@@ -22,7 +22,7 @@
 | 0.2 | ESLint boundary rules from CLAUDE.md §3, as errors that fail `pnpm lint` and `pnpm check` (Next.js no longer lints during `next build`). **Done 2026-12-19.** | 0.5 |
 | 0.3 | Shared UI set: every control in CLAUDE.md §5, form field wrappers, `/dev/ui` page, `docs/UI_COMPONENTS.md`. Theme tokens with light and dark. | 2 |
 | 0.4 | Messages file and the text helper. App shell: layout, navigation, the Posts / Snaps switch. | 1 |
-| 0.5 | Gateways: Prisma + our DB, HafSQL pool (timeouts, retry, circuit breaker per the skill), Hive RPC client. | 1 |
+| 0.5 | Gateways: Prisma + our DB, HafSQL pool (timeouts, retry, circuit breaker per the skill), Hive RPC client. **Done 2026-12-19** (plus `/api/health` and the shared asset parser). Remaining: the database itself (role, `DATABASE_URL`, first models and migrations; Prisma's schema-engine build script is blocked in `pnpm-workspace.yaml` and must be allowed or checked when migrations start). | 1 |
 
 ## Phase 1 — Login and session (2–3 days)
 

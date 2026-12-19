@@ -1,6 +1,6 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Scaffold and lint boundaries in place (tasks 0.1, 0.2); no features yet.**
+> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries and server gateways in place (tasks 0.1, 0.2, 0.5); no features yet.**
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
@@ -72,8 +72,12 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm build` / `pnpm start` | Production build / serve it on 3400 |
 | `pnpm lint` | ESLint, including the §3 boundary rules (`boundaries/*` in `eslint.config.mjs`) |
 | `pnpm typecheck` | `next typegen` then `tsc --noEmit` |
-| `pnpm test` | Vitest, once (`*.test.ts` next to the code) |
+| `pnpm test` | Vitest, once (`*.test.ts` next to the code). Unit tests only, no network. |
+| `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
+
+`pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
+`prisma/schema.prisma`. The generated client lives in `src/generated/prisma` (gitignored).
 
 Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them instead of relying on memory.
 
@@ -107,6 +111,17 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Label providers (CombFlow etc.) | `src/server/labels` |
+
+Gateway entry points (each module starts with `import "server-only"`; only `*.data.ts` files call them):
+
+| Gateway | Entry point | Notes |
+|---|---|---|
+| HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
+| Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
+| Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
+
+Gateways never cache. Hive asset amounts (`"1.000 HIVE"` or `{ amount, precision, nai }`) are parsed only by
+`parseAsset` / `assetSchema` in `src/domain/asset/asset.ts`, on the server and in the browser.
 
 ---
 
@@ -158,7 +173,16 @@ Rules:
 - **Raw rows never leave the DAL.** Pages and components only ever see DTOs. A DTO carries what the UI needs and
   nothing sensitive.
 - **Never query an entity outside its `*.data.ts`.** A page calls `getUser(name)`. It does not write SQL.
-- **Wrap DAL reads in React `cache()`** so the same lookup is shared across one request.
+- **Caching lives in the DAL, never in a gateway.** `cacheComponents` is on, so (per the Next.js docs
+  `getting-started/fetching-data.md` "Reusing data with React.cache", `getting-started/caching.md` and
+  `api-reference/directives/use-cache.md`):
+  - React `cache()` only de-duplicates within one request. Use it for reads that several components make in the
+    same render; it is not a cache across requests.
+  - Across requests, put `'use cache'` with `cacheLife` (and `cacheTag` for targeted invalidation) on the DAL
+    function. Its arguments are the cache key, and `cache()` values from outside do not reach inside it.
+  - An uncached DAL read is request-time data: the component that awaits it needs a `<Suspense>` boundary.
+  - A DAL function that must be fresh on every request but might finish without real I/O calls
+    `await connection()` from `next/server` first (as `getSystemHealth` does), so it is never prerendered.
 - **Authorisation lives in the DAL and in each Server Action** (`verifySession()` from `session.data.ts`).
   `proxy.ts` does optimistic redirects only and is never the only check.
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.

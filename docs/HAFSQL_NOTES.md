@@ -11,7 +11,8 @@
 | Trap | Symptom | Fix |
 |---|---|---|
 | `hivemind_app.*` time columns (`created_at`, `payout_at`, …) are `timestamp` **without** time zone, holding UTC. node-postgres reads them as local time. | Times off by the server's UTC offset (we saw 8 hours). `hafsql.comments.created` is `timestamptz` and is correct. | Select `created_at AT TIME ZONE 'utc'`, or set the `pg` type parser for OID 1114 to parse as UTC, once, in `src/server/hafsql`. |
-| `statement_timeout` as a connection startup parameter | `unsupported startup parameter: statement_timeout` (the node sits behind a pooler) | Run `SET statement_timeout = …` after connecting, as the skill's pool code does. |
+| `statement_timeout` as a connection startup parameter | `unsupported startup parameter: statement_timeout` (also when passed in `options`). The node sits behind a pooler. | See the next row. |
+| A plain `SET statement_timeout = …` after connecting (the skill's §15 pool code) | **Silently has no effect.** The pooler runs in transaction mode: consecutive statements on one client land on different backends (`pg_backend_pid()` changed between queries, and `current_setting('statement_timeout')` stayed at the server default of 45 s). | `BEGIN READ ONLY; SET LOCAL statement_timeout = N` in one round trip, then the query, then `COMMIT`. Verified: a 200 ms limit cancels a long query with 57014. `src/server/hafsql` does this. Costs one extra round trip (~165 ms from the dev machine). |
 | `hafsql.reblogs … WHERE account_name = $1 ORDER BY created_at DESC` | 4 s | Use `hivemind_app.hive_feed_cache` (§4) for "what this account posted or reblogged, newest first". |
 | `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
 | `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
