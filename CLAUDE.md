@@ -1,6 +1,7 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Planning only, no code exists yet.** Open items are in §10.
+> **Status: agreed with the owner 2026-12-19. Scaffold and lint boundaries in place (tasks 0.1, 0.2); no features yet.**
+> Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
 A general Hive blockchain frontend with two sections: **Posts** (Reddit-like: communities, threaded comments) and
@@ -60,6 +61,21 @@ read and formatted inline everywhere.)
 | Text | All UI strings in a messages file (next-intl), English first |
 | Tests | Vitest, for domain and ranking logic |
 | Package manager | pnpm |
+
+### Commands
+
+pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
+
+| Command | Does |
+|---|---|
+| `pnpm dev` | Dev server on http://localhost:3400 |
+| `pnpm build` / `pnpm start` | Production build / serve it on 3400 |
+| `pnpm lint` | ESLint, including the §3 boundary rules (`boundaries/*` in `eslint.config.mjs`) |
+| `pnpm typecheck` | `next typegen` then `tsc --noEmit` |
+| `pnpm test` | Vitest, once (`*.test.ts` next to the code) |
+| `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
+
+Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them instead of relying on memory.
 
 ---
 

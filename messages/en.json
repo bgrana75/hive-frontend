@@ -1,0 +1,9 @@
+{
+  "Metadata": {
+    "description": "A Hive blockchain frontend for posts and snaps."
+  },
+  "HomePage": {
+    "heading": "Welcome to {siteName}",
+    "status": "This site is under construction."
+  }
+}

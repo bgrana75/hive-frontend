@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+
+import { parseServerEnv } from "./env";
+
+describe("parseServerEnv", () => {
+  it("parses a complete, valid environment", () => {
+    const env = parseServerEnv({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://app:pw@localhost:5432/app",
+      HAFSQL_HOST: "hafsql.example.org",
+      HAFSQL_PORT: "6543",
+      HAFSQL_DB: "haf_block_log",
+      HAFSQL_USER: "reader",
+      HAFSQL_PASSWORD: "reader-pw",
+      HAFSQL_SSL: "false",
+    });
+
+    expect(env).toEqual({
+      NODE_ENV: "production",
+      DATABASE_URL: "postgresql://app:pw@localhost:5432/app",
+      HAFSQL_HOST: "hafsql.example.org",
+      HAFSQL_PORT: 6543,
+      HAFSQL_DB: "haf_block_log",
+      HAFSQL_USER: "reader",
+      HAFSQL_PASSWORD: "reader-pw",
+      HAFSQL_SSL: false,
+    });
+  });
+
+  it("applies defaults and leaves unused vars unset when they are missing", () => {
+    expect(parseServerEnv({})).toEqual({
+      NODE_ENV: "development",
+      HAFSQL_PORT: 5432,
+      HAFSQL_SSL: true,
+    });
+  });
+
+  it("treats empty strings as unset", () => {
+    const env = parseServerEnv({ DATABASE_URL: "", HAFSQL_PORT: "", HAFSQL_SSL: "" });
+
+    expect(env.DATABASE_URL).toBeUndefined();
+    expect(env.HAFSQL_PORT).toBe(5432);
+    expect(env.HAFSQL_SSL).toBe(true);
+  });
+
+  it.each([
+    ["NODE_ENV", "staging"],
+    ["DATABASE_URL", "not a url"],
+    ["HAFSQL_PORT", "abc"],
+    ["HAFSQL_PORT", "70000"],
+    ["HAFSQL_SSL", "maybe"],
+  ])("rejects %s=%s and names the variable", (name, value) => {
+    expect(() => parseServerEnv({ [name]: value })).toThrow(name);
+  });
+
+  it("reports every bad variable at once", () => {
+    expect(() => parseServerEnv({ NODE_ENV: "staging", HAFSQL_PORT: "abc" })).toThrow(
+      /NODE_ENV[\s\S]*HAFSQL_PORT|HAFSQL_PORT[\s\S]*NODE_ENV/,
+    );
+  });
+
+  it("never echoes a value in the error message", () => {
+    const secret = "s3cret-not-a-url";
+
+    expect(() => parseServerEnv({ DATABASE_URL: secret })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining(secret) }),
+    );
+  });
+});
