@@ -156,6 +156,9 @@ Rules:
 
 ## 5. UI rules
 
+- **No UI is built before its design is agreed.** `docs/UI_DESIGN.md` is the approved design for layout, navigation,
+  feed cards, post and snap views, and the visual language. A screen or shared component that is not covered there
+  gets designed and approved first. The UI is a core part of this product, not a finishing step.
 - **Every control is a shared component.** Input, select, toggle, checkbox, radio, date field, search box, button,
   badge, tabs, modal, toast, empty state, skeleton, pagination. Pages only compose them.
 - **Shared components agree with each other** (height, radius, font size, border). A style change happens in the
@@ -196,6 +199,8 @@ Rules:
 - Sanitise all Hive content before rendering, in the one content renderer.
 - Every chain broadcast goes through `src/chain`, which shows the shared "approve in your wallet" state.
 - Domain mappers, pure functions and ranking code get Vitest tests. Money and reward maths always do.
+- **Stop every server or background process you start** (dev server, watcher, test runner) before reporting a
+  task done, and check the port is free. This applies to agents and to the main session. Never leave one running.
 - Before finishing a task: remove debug logs, scratch files, commented-out code, unused imports, and components
   that were replaced.
 
@@ -214,6 +219,7 @@ Rules:
 | File | Purpose |
 |---|---|
 | `docs/PLAN.md` | Status and backlog. Updated when work starts or ships. |
+| `docs/UI_DESIGN.md` | The approved UI design. Read before any UI work. |
 | `docs/UI_COMPONENTS.md` | Shared component catalogue. |
 | `docs/HAFSQL_NOTES.md` | Tables and query shapes we use beyond the skill. |
 | `docs/LIKES_SPEC.md` | The on-chain like operation. |

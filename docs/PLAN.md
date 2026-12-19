@@ -12,6 +12,7 @@
 | P2 | Write the like operation spec: custom JSON id, payload, validation rules, unlike. | `docs/LIKES_SPEC.md` |
 | P3 | Write the recommender design: signals, weights, feed rules, cold start, how it is measured. | `docs/RECOMMENDER.md` |
 | P4 | Owner decides the server and dev/prod workflow. | CLAUDE.md §10 closed |
+| P5 | **UI design, with the owner.** Layout and navigation for both sections, feed cards, post and snap views, composer, profile, mobile behaviour, visual language and themes. Reviewed as mock-ups before anything is built. **Blocks 0.3, 0.4 and every later UI task.** | `docs/UI_DESIGN.md`, approved |
 
 ## Phase 0 — Foundations (about 1 week)
 
