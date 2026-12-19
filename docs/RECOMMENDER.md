@@ -1,7 +1,7 @@
 # Recommender — signals, scoring and feed rules
 
-> **Status: DRAFT for the owner to react to (2026-12-19). Nothing here is built.** Every number is a starting
-> value to tune, and each open choice is listed in §9.
+> **Status: direction agreed with the owner 2026-12-19; nothing is built.** Every number is a starting value to
+> tune. Decisions and the remaining open choices are in §9.
 
 The feed is the product's differentiator. It ranks by **what a person is interested in**, never by payout.
 
@@ -94,15 +94,18 @@ freshness = 0.5 ^ (age_hours / 36)
 Snaps use the same profile but their own scoring: a 6-hour half-life, author affinity weighted above topic, and
 reply-chain context kept together. Details are written when the Snaps section is designed.
 
-## 9. Open choices for the owner
+## 9. Decisions and open choices
 
-1. **Are likes public by name?** On-chain means anyone can see who liked what. The alternative is an on-chain
-   count with a private per-user record, which other apps could not reuse. (Draft assumes public.)
-2. **Does an unlike remove the signal entirely**, or leave a small trace? (Draft: removes it.)
-3. **Exploration rate**: 1 in 8 is a guess. Higher means more discovery and more misses.
-4. **Should the 7-day candidate window be longer?** Tips work on old posts, so resurfacing older evergreen posts
-   is possible. (Draft: 7 days for v1, older posts only through search and profiles.)
-5. **Does a tip count as a signal?** It is money, but deliberate and not reward-seeking. (Draft: yes.)
+Decided by the owner (2026-12-19):
+
+- **Likes are public by name**, on-chain, and open to other apps (see `docs/LIKES_SPEC.md`).
+- **A tip counts as an interest signal.**
+- **Candidates come from the last 7 days** for now. Older posts are reached through search and profiles.
+
+Still open:
+
+1. **Does an unlike remove the signal entirely**, or leave a small trace? (Draft: removes it.)
+2. **Exploration rate**: 1 in 8 is a guess. Higher means more discovery and more misses.
 
 ## 10. Versions
 
