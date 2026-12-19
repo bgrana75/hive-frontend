@@ -23,3 +23,6 @@ coverage/
 .claude/worktrees/
 .DS_Store
 *.log
+
+# local-only notes (server details stay out of this public repo)
+*.local.md

@@ -248,4 +248,5 @@ Rules:
 1. **Project name** and repo. Not decided; "Hive frontend" is a placeholder. The owner does not want a bee-themed
    name. ("Waggle" was liked as a word but its Hive account and domains are taken.) The name appears only in `src/config`
    and the messages file, so choosing or changing it later is a one-file edit.
-2. **Which server** hosts the app and database, and the dev/prod workflow.
+2. **Hosting:** the owner's shared server (decided 2026-12-19). Server details are kept out of this public repo, in
+   the gitignored `docs/SERVER.local.md`. Still open: database and role, port, domain, deploy script.
