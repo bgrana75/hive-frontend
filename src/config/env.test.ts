@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseServerEnv } from "./env";
+import { DEFAULT_HIVE_RPC_NODES, parseServerEnv } from "./env";
 
 describe("parseServerEnv", () => {
   it("parses a complete, valid environment", () => {
@@ -13,6 +13,7 @@ describe("parseServerEnv", () => {
       HAFSQL_USER: "reader",
       HAFSQL_PASSWORD: "reader-pw",
       HAFSQL_SSL: "false",
+      HIVE_RPC_NODES: " https://rpc.one.example , https://rpc.two.example ",
     });
 
     expect(env).toEqual({
@@ -24,6 +25,7 @@ describe("parseServerEnv", () => {
       HAFSQL_USER: "reader",
       HAFSQL_PASSWORD: "reader-pw",
       HAFSQL_SSL: false,
+      HIVE_RPC_NODES: ["https://rpc.one.example", "https://rpc.two.example"],
     });
   });
 
@@ -32,6 +34,7 @@ describe("parseServerEnv", () => {
       NODE_ENV: "development",
       HAFSQL_PORT: 5432,
       HAFSQL_SSL: true,
+      HIVE_RPC_NODES: DEFAULT_HIVE_RPC_NODES,
     });
   });
 
@@ -49,6 +52,9 @@ describe("parseServerEnv", () => {
     ["HAFSQL_PORT", "abc"],
     ["HAFSQL_PORT", "70000"],
     ["HAFSQL_SSL", "maybe"],
+    ["HIVE_RPC_NODES", "not a url"],
+    ["HIVE_RPC_NODES", "ftp://rpc.example"],
+    ["HIVE_RPC_NODES", " , "],
   ])("rejects %s=%s and names the variable", (name, value) => {
     expect(() => parseServerEnv({ [name]: value })).toThrow(name);
   });
