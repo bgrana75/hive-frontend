@@ -1,0 +1,5 @@
+# Dependency build scripts are blocked by default. These two belong to next-intl's optional
+# message extractor, which we do not use; they ship prebuilt binaries and need no build step.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
