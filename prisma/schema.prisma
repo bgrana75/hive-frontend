@@ -1,0 +1,12 @@
+// Our own PostgreSQL. The client is generated into src/generated/prisma (gitignored) and is only
+// imported by src/server/db and *.data.ts files (CLAUDE.md §3). The connection URL is not here:
+// the CLI reads it from prisma.config.ts, the app from src/config/env.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
