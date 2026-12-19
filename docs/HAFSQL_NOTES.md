@@ -1,0 +1,160 @@
+# HafSQL notes — what we use beyond the `hafsql-hive` skill
+
+> Companion to the `hafsql-hive` skill (github.com/rantree-hive/hafsql-hive). Read the skill first; this file only
+> adds what it does not cover. Everything here was run against the public instance
+> (`hafsql-sql.mahdiyari.info`) on **2026-12-19**. Timings are single runs on a shared node, so treat them as
+> "fast" or "slow", not as benchmarks. Schemas can change with a HafSQL or hivemind release: re-check before relying
+> on a column.
+
+## 1. Traps found while probing
+
+| Trap | Symptom | Fix |
+|---|---|---|
+| `hivemind_app.*` time columns (`created_at`, `payout_at`, …) are `timestamp` **without** time zone, holding UTC. node-postgres reads them as local time. | Times off by the server's UTC offset (we saw 8 hours). `hafsql.comments.created` is `timestamptz` and is correct. | Select `created_at AT TIME ZONE 'utc'`, or set the `pg` type parser for OID 1114 to parse as UTC, once, in `src/server/hafsql`. |
+| `statement_timeout` as a connection startup parameter | `unsupported startup parameter: statement_timeout` (the node sits behind a pooler) | Run `SET statement_timeout = …` after connecting, as the skill's pool code does. |
+| `hafsql.reblogs … WHERE account_name = $1 ORDER BY created_at DESC` | 4 s | Use `hivemind_app.hive_feed_cache` (§4) for "what this account posted or reblogged, newest first". |
+| `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
+| `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
+| `hafsql.comments.id` vs `hivemind_app.hive_posts.id` | Different id spaces | Join on author + permlink, never on id. |
+
+## 2. Social graph
+
+All `hafsql` social relations are views over hivemind tables, with account names already joined in.
+
+| Need | Query on | Columns | Index used | Timing |
+|---|---|---|---|---|
+| Who A follows | `hafsql.follows WHERE follower_name = $1` | `follower_name`, `following_name`, `block_num` | unique `(follower, following)` | 360 ms for 1,722 rows |
+| Does A follow B | `hafsql.follows WHERE follower_name = $1 AND following_name = $2` | | same | 166 ms |
+| A's followers | `hafsql.follows WHERE following_name = $1` | | `(following)` | paginate; count is slow |
+| Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | | 174 ms |
+| Blacklists | `hafsql.blacklists` | `blacklister_name`, `blacklisted_name` | | not timed |
+| Reblog count of a post | `hivemind_app.hive_reblogs WHERE post_id = …` | | `(post_id)` | 168 ms |
+
+There is no timestamp on follows, only `block_num`.
+
+## 3. Communities
+
+| Need | Query on | Notes | Timing |
+|---|---|---|---|
+| Community details | `hivemind_app.hive_communities WHERE name = $1` | `title`, `about`, `description`, `flag_text`, `subscribers`, `num_authors`, `num_pending`, `rank`, `lang`, `is_nsfw`, `settings` (jsonb) | 168 ms |
+| Directory | `… WHERE rank > 0 ORDER BY rank` | 5,487 communities in total. There is a GIN full-text index on `title || about` (English config). | 166 ms |
+| A user's subscriptions | `hafsql.community_subs WHERE account_name = $1` | `community_name`, `created_at` | 168 ms |
+| Moderators and roles | `hafsql.community_roles WHERE community_name = $1 AND role_id >= 4` | `role` is text: `owner` (8), `admin` (6), `mod` (4), `member` (2), `guest` (0), `muted` (-2). `title` is the user's flair. | 166 ms |
+| Posts in a community, newest | `hafsql.comments WHERE parent_author = '' AND category = $1 AND NOT deleted ORDER BY id DESC` | Index `(category, id)`. Simplest form, gives body and tags directly. | 207 ms |
+| Same, with moderation flags | `hivemind_app.hive_posts WHERE community_id = … AND NOT is_pinned AND depth = 0 AND counter_deleted = 0 ORDER BY id DESC` | Needs joins to `hive_accounts` and `hive_permlink_data` for author and permlink. | 170 ms |
+| Pinned posts | `hivemind_app.hive_posts WHERE community_id = … AND is_pinned AND counter_deleted = 0` | Partial index exists. | 168 ms |
+
+## 4. Post state and ranking (hivemind)
+
+`hivemind_app.hive_posts` carries what `hafsql.comments` lacks:
+
+- **Moderation:** `is_muted`, `muted_reasons`, `is_hidden`, `is_pinned`, `is_nsfw`.
+- **Counts:** `children` (reply count), `total_votes`, `net_votes`.
+- **Ranking scores:** `sc_hot`, `sc_trend`, both indexed for unpaid root posts.
+
+Look a post up by author and permlink:
+
+```sql
+SELECT hp.id, hp.is_muted, hp.is_pinned, hp.is_nsfw, hp.children, hp.total_votes, hp.sc_hot, hp.sc_trend
+FROM hivemind_app.hive_posts hp
+JOIN hivemind_app.hive_accounts ha       ON ha.id = hp.author_id
+JOIN hivemind_app.hive_permlink_data pd  ON pd.id = hp.permlink_id
+WHERE ha.name = $1 AND pd.permlink = $2 AND hp.counter_deleted = 0;      -- 166 ms
+```
+
+Chain-wide Hot (same shape with `sc_trend` for Trending), 167 ms:
+
+```sql
+… WHERE NOT hp.is_paidout AND hp.counter_deleted = 0 AND hp.depth = 0
+ORDER BY hp.sc_hot DESC, hp.id DESC LIMIT 20
+```
+
+`sc_hot` and `sc_trend` are payout-driven, so they reflect votes. We use them as a fallback sort only, never as an
+interest signal (CLAUDE.md §6).
+
+**Blog feed with reblogs:** `hivemind_app.hive_feed_cache (account_id, post_id, created_at)` lists everything an
+account posted or reblogged, indexed `(account_id, created_at DESC, post_id DESC)`. 168 ms.
+
+**Tags:** `hivemind_app.hive_post_tags (tag_id, post_id DESC)` with `hive_tag_data` gives newest posts for a tag in
+194 ms. `hafsql.comments.tags @> …` (GIN) also works and returns the body in one step.
+
+## 5. Comment trees
+
+The whole thread of a post in one query, using the `(root_author, root_permlink)` index. 174 ms on a small thread;
+not yet timed on a very large one.
+
+```sql
+SELECT author, permlink, parent_author, parent_permlink, created, body, …
+FROM hafsql.comments
+WHERE root_author = $1 AND root_permlink = $2 AND NOT deleted
+ORDER BY created;
+```
+
+Build the tree in code from `parent_author` / `parent_permlink`. Direct replies only: filter on
+`(parent_author, parent_permlink)`, also indexed.
+
+## 6. Snaps (microblog)
+
+Snaps are replies to container posts owned by four accounts. Volume on 2026-12-19 was about 750 a day:
+`ecency.waves` 301, `peak.snaps` 258, `sportsbites` 133, `leothreads` 56.
+
+| Need | Query | Timing |
+|---|---|---|
+| Merged timeline | `hafsql.comments WHERE parent_author = ANY($containers) AND created > now() - interval '2 days' AND NOT deleted ORDER BY created DESC` | 173 ms |
+| Following timeline | add `AND author = ANY($following)`; tested with 20 authors over 7 days | 215 ms |
+| Replies to a snap | the comment-tree query in §5 does not apply (root is the container); use `(parent_author, parent_permlink)` and walk down | not timed |
+
+Container accounts are an observation, not a chain rule (see the skill §18). Keep the list in one constant.
+Not yet tested: the Following timeline with a realistic list of 1,000+ authors. If it is slow, the snaps mirror in
+our own DB answers it.
+
+## 7. Notifications
+
+`hivemind_app.hive_notification_cache`: `dst` (recipient account id), `src`, `type_id`, `score`, `created_at`,
+`payload`, `post_id`, `community`, `community_title`. Index `(dst, score)`.
+
+```sql
+SELECT n.type_id, n.created_at AT TIME ZONE 'utc' AS created, n.score, n.payload, sa.name AS src
+FROM hivemind_app.hive_notification_cache n
+LEFT JOIN hivemind_app.hive_accounts sa ON sa.id = n.src
+WHERE n.dst = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+ORDER BY n.id DESC LIMIT 30;                                             -- 265 ms
+```
+
+`type_id` 17 is a vote (payload is the vote value). The full type table is not mapped yet; take it from the
+hivemind source before building the notifications tab. Mentions are also in `hivemind_app.hive_mentions`.
+
+## 8. Search
+
+The node has ParadeDB `pg_search` 0.25.3 with a BM25 index on `hivemind_app.hive_post_data (title, body)`, limited
+to root posts.
+
+- `SELECT id FROM hivemind_app.hive_post_data WHERE body @@@ 'skateboarding' LIMIT 10` works: 726 ms.
+- Ordering by `paradedb.score(id)` failed with "Unsupported query shape". Ranked search needs more work, or a newer
+  query form, before we can depend on it.
+- `pgvector` 0.8.6 is installed on the node, but we have read-only access, so embeddings live in our own database.
+
+Plan of record stays a full-text index on our own post mirror. Revisit this if ranked BM25 can be made to work.
+
+## 9. Custom JSON ingest (for likes)
+
+Reading all operations for one custom id since a point in time is fast. Tested with `follow` as a stand-in, last
+hour, 287 ms:
+
+```sql
+SELECT id, required_posting_auths, json
+FROM hafsql.operation_custom_json_view
+WHERE custom_id = $1 AND id > $2          -- $2 = last ingested id, or hafsql.id_from_timestamp(...) on first run
+ORDER BY id LIMIT 500;
+```
+
+`id` is a bigint beyond JavaScript's safe integer range and arrives as a string. Keep it a string or `BigInt` as the
+ingest cursor. Note that the `follow` id also carries reblogs (`["reblog", {...}]`).
+
+## 10. Not yet probed
+
+- Comment tree timing on a post with thousands of replies.
+- Following timeline with 1,000+ authors.
+- Notification `type_id` meanings.
+- `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` for the wallet.
+- `hivemind_app.hive_accounts_info_view` timing for profile pages.

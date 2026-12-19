@@ -1,0 +1,92 @@
+# Plan — status and backlog
+
+> **Status: DRAFT, 2026-12-19. Not yet reviewed by the owner. Nothing is built.**
+> Rules for how the work is done are in `../CLAUDE.md`. This file only says what is built, in what order.
+> Each numbered task is sized for one coding agent. Estimates are working days and are rough.
+
+## Before any code (main session)
+
+| # | Task | Output |
+|---|---|---|
+| P1 | Probe the HafSQL tables the skill does not document: follows, mutes, reblogs, community subs and roles, hivemind post flags (muted, pinned, hot/trend scores), notifications, mentions. Record columns, indexes, timings. | **Done 2026-12-19.** `docs/HAFSQL_NOTES.md`; also sent upstream as rantree-hive/hafsql-hive PR #7. Open items listed in its §10. |
+| P2 | Write the like operation spec: custom JSON id, payload, validation rules, unlike. | `docs/LIKES_SPEC.md` |
+| P3 | Write the recommender design: signals, weights, feed rules, cold start, how it is measured. | `docs/RECOMMENDER.md` |
+| P4 | Owner decides the server and dev/prod workflow. | CLAUDE.md §10 closed |
+
+## Phase 0 — Foundations (about 1 week)
+
+| # | Task | Days |
+|---|---|---|
+| 0.1 | Scaffold: Next.js, TypeScript strict, pnpm, Tailwind + shadcn, folder layout from CLAUDE.md §3, `src/config` with zod env, Vitest. | 1 |
+| 0.2 | ESLint boundary rules from CLAUDE.md §3, failing the build. | 0.5 |
+| 0.3 | Shared UI set: every control in CLAUDE.md §5, form field wrappers, `/dev/ui` page, `docs/UI_COMPONENTS.md`. Theme tokens with light and dark. | 2 |
+| 0.4 | Messages file and the text helper. App shell: layout, navigation, the Posts / Snaps switch. | 1 |
+| 0.5 | Gateways: Prisma + our DB, HafSQL pool (timeouts, retry, circuit breaker per the skill), Hive RPC client. | 1 |
+
+## Phase 1 — Login and session (2–3 days)
+
+| # | Task | Days |
+|---|---|---|
+| 1.1 | `src/chain` gateway around Aioha core, our own login modal, the shared "approve in your wallet" state. | 1.5 |
+| 1.2 | Signed-message login, session cookie, `verifySession()`, `proxy.ts`. | 1 |
+
+## Phase 2 — Reading Hive (about 1.5 weeks)
+
+| # | Task | Days |
+|---|---|---|
+| 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. | 2 |
+| 2.2 | The content renderer: markdown, sanitising, embeds, images. Ported from mycommunity, one home. | 1.5 |
+| 2.3 | Entities `post` and `comment`: post page rendered on the server with link-preview metadata, whole comment tree in one query, collapsible threads. | 2.5 |
+| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. | 2 |
+
+## Phase 3 — Writing to Hive (about 1 week)
+
+| # | Task | Days |
+|---|---|---|
+| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. | 2 |
+| 3.2 | Post composer with image upload, tags, community picker. | 2.5 |
+
+## Phase 4 — Likes (3–5 days)
+
+| # | Task | Days |
+|---|---|---|
+| 4.1 | Like and unlike on-chain per the spec, instant UI, ingest of like operations into our index, counts on posts and comments. | 3 |
+| 4.2 | Optional: posting-authority route so likes need no wallet prompt. Owner decides. | 1.5 |
+
+## Phase 5 — Snaps (about 1.5 weeks)
+
+| # | Task | Days |
+|---|---|---|
+| 5.1 | Entity `snap`: one timeline across all microblog containers, snap page, threads. | 3 |
+| 5.2 | Snap composer, replies, reblogs, quote-snaps. | 2.5 |
+| 5.3 | Hashtags, mentions, trending tags, Following tab. | 2 |
+
+## Phase 6 — Recommender v1 (1–2 weeks)
+
+| # | Task | Days |
+|---|---|---|
+| 6.1 | Event tracking: impressions, views, dwell normalised by length, actions. | 2 |
+| 6.2 | Interest profiles: cold start from follows, subscriptions, reblogs and comments; updates from likes, dwell, bookmarks. Topic picker at first login. | 3 |
+| 6.3 | For You feed for posts: scoring, feed rules, "not interested", templated-post detection. | 3 |
+| 6.4 | For You for snaps, with its own ranking. | 2 |
+
+## Phase 7 — Add-ons and the rest (about 2 weeks)
+
+| # | Task | Days |
+|---|---|---|
+| 7.1 | Label provider interface; CombFlow provider; local language detection; language filter. | 2 |
+| 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. | 3 |
+| 7.3 | Notifications. | 1.5 |
+| 7.4 | Bookmarks and search (full-text index on the mirror). | 2.5 |
+
+## Later, only with usage data
+
+- Collaborative signal from likes.
+- Semantic matching with embeddings (pgvector).
+- Our own post classifier, compared against CombFlow on a fixed sample before switching.
+- Our own HAF node.
+
+## Rough total
+
+About 9–11 weeks of agent work for phases 0–7. The first usable milestone is the end of phase 3: a working
+read-and-write Hive frontend without likes, snaps or the recommender.

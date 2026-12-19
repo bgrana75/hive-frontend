@@ -1,0 +1,229 @@
+# Hive frontend (working name) — CLAUDE.md
+
+> **Status: agreed with the owner 2026-12-19. Planning only, no code exists yet.** Open items are in §10.
+> This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
+
+A general Hive blockchain frontend with two sections: **Posts** (Reddit-like: communities, threaded comments) and
+**Snaps** (X-like: short posts merged from all Hive microblog apps). It has its own recommendation feed, a like
+button separate from votes, and a server layer that reads Hive data from HafSQL.
+
+It is a fresh codebase. `../mycommunity` is the predecessor: port logic from it (markdown rendering and
+sanitising, wallet operations, snap composer, image upload), never its structure.
+
+---
+
+## 0. PRIORITY RULE — one source of truth, never repeat yourself
+
+**Every piece of logic, formatting, query, permission check, UI control and composition lives in ONE place and is
+reused everywhere. A change must be a one-file edit.** This rule beats speed and applies to every agent on every task.
+(Why: in another project, adding one function to users touched 50+ files in about 500 places, because user data was
+read and formatted inline everywhere.)
+
+- **Search before writing.** Look in `src/domain`, `src/components`, `src/lib` and `docs/UI_COMPONENTS.md`. Reuse it;
+  if it almost fits, extend it. Never fork a copy.
+- **Second use = extract.** The moment the same logic, mapping, label, query shape, formatting or JSX composition
+  appears twice, it moves to a shared module and both places use it.
+- **Found duplication in code you touch?** Consolidate it in the same change if small. Otherwise list it
+  (`file:line`) in your report. Never add one more copy.
+- Reviewers check this rule first, before correctness.
+
+---
+
+## 1. How we work — model roles
+
+- **The main session (Fable) plans, reviews and directs. It writes no application code.** It does research, plans,
+  docs, reviews, merges and ops.
+- **All application code is written by an Opus coding agent.** When the owner asks to code something, the main
+  session spawns one with the Agent tool (`model: "opus"`, the newest Opus) and gives it a full brief: the goal, the
+  relevant sections of this file, the plan doc, the files involved, and the PRIORITY RULE.
+- **One agent per task, kept alive for that task.** Follow-ups, fixes and polish on the same piece of work go to the
+  *same* agent with `SendMessage`, so it keeps its context. Do not respawn for each request.
+- **Release the agent when the task is done.** Once the owner accepts the work, stop using that agent. The next task
+  gets a fresh one, briefed from this file and `docs/PLAN.md`.
+- **Agents work in a git worktree on a branch** (`isolation: "worktree"`). The agent commits on its branch and
+  reports, including any duplication it found. It never merges, pushes or deploys. The main session reviews, then
+  merges.
+- **The owner decides** pushes, deploys, anything outward-facing, and anything that costs money.
+
+---
+
+## 2. Tech stack
+
+| Layer | Choice |
+|---|---|
+| Framework | Next.js (current stable), App Router, TypeScript strict |
+| Our database | PostgreSQL on the owner's server, accessed with Prisma |
+| Hive reads | HafSQL (PostgreSQL) through `pg`, raw SQL, server-side only |
+| Hive writes | Aioha core (`@aioha/aioha`), signed in the browser. No `@aioha/react-ui` |
+| UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
+| Validation | zod (env, action inputs, external API responses) |
+| Text | All UI strings in a messages file (next-intl), English first |
+| Tests | Vitest, for domain and ranking logic |
+| Package manager | pnpm |
+
+---
+
+## 3. Architecture — layers and who may import what
+
+```
+src/
+├── proxy.ts        Optimistic auth redirects only (the Next.js request proxy).
+├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
+├── components/
+│   ├── ui/         Primitives (shadcn). The only place a raw <input>, <select>, <button> may appear.
+│   ├── form/       Field wrappers built on ui/ (label + control + error). What forms actually use.
+│   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/ …
+├── domain/         One folder per business object: its DTO type, data access layer, actions. See §4.
+├── server/         Gateways to the outside world, server-only: db (Prisma), hafsql, hive-rpc, label providers.
+├── chain/          The single browser gateway for signing and broadcasting (wraps Aioha).
+├── lib/            Pure helpers with no business meaning (cn, date and number formatters).
+└── config/         Env parsed once with zod. Nothing else reads process.env.
+```
+
+Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift:
+
+| Thing | Only allowed in |
+|---|---|
+| `process.env` | `src/config` |
+| Prisma client | `src/server/db` and `*.data.ts` files |
+| HafSQL (`pg`) and any SQL string | `src/server/hafsql` and `*.data.ts` files |
+| Hive RPC calls | `src/server/hive-rpc` |
+| `@aioha/*` | `src/chain` |
+| Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
+| Label providers (CombFlow etc.) | `src/server/labels` |
+
+---
+
+## 4. Entities — one home per business object
+
+The owner thinks in objects: everything about users lives in one place. We get that with the standard Next.js
+pattern for new projects, the **Data Access Layer (DAL) returning Data Transfer Objects (DTOs)**, as described in the
+official Next.js data-security and authentication guides. Do not invent another pattern, and do not use class
+instances as data (Next.js blocks classes from crossing to Client Components).
+
+Entities: `user`, `post`, `snap`, `comment`, `community`, `like`, `vote`, `wallet`, `notification`, `feed`,
+`interest-profile`, `session`. Each has a folder `src/domain/<entity>/` with up to four files:
+
+| File | Runs | Holds |
+|---|---|---|
+| `user.ts` | server and browser | The `User` DTO type, and pure functions about users that both sides need. No I/O. |
+| `user.data.ts` | server only | The DAL for users. Starts with `import 'server-only'`. Every read and write, the authorisation checks, and the one mapper that builds a `User`. |
+| `user.actions.ts` | server only | Server Actions that change our DB (bookmark, mute, preferences). Each verifies the session itself. |
+| `user.chain.ts` | browser only | On-chain operations for users (follow, update profile), built here and sent through `src/chain`. |
+
+```ts
+// src/domain/user/user.ts — the shape every component receives. Plain, serialisable, minimal.
+export interface User {
+  name: string;
+  displayName: string;   // derived once, in the mapper
+  avatarUrl: string;
+  profileUrl: string;
+  reputation: number;
+  about: string | null;
+}
+
+// src/domain/user/user.data.ts
+import 'server-only';
+import { cache } from 'react';
+
+export const getUser = cache(async (name: string): Promise<User | null> => {
+  const row = await hafsql.query(/* … */);
+  return row ? toUser(row) : null;
+});
+
+// The ONE place a raw account row becomes a User. Add a user field or rule here and nowhere else.
+function toUser(row: AccountRow): User { /* … */ }
+```
+
+Rules:
+
+- **Derived values are computed once, in the mapper, and shipped as DTO fields.** Components read
+  `user.displayName` and `user.profileUrl`. No component parses `posting_json_metadata` or builds `'/@' + name`.
+- **Raw rows never leave the DAL.** Pages and components only ever see DTOs. A DTO carries what the UI needs and
+  nothing sensitive.
+- **Never query an entity outside its `*.data.ts`.** A page calls `getUser(name)`. It does not write SQL.
+- **Wrap DAL reads in React `cache()`** so the same lookup is shared across one request.
+- **Authorisation lives in the DAL and in each Server Action** (`verifySession()` from `session.data.ts`).
+  `proxy.ts` does optimistic redirects only and is never the only check.
+- **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
+  Nothing else renders a user.
+- **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module
+  that their mappers call, not three copies.
+- **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
+  rendering and sanitising each exist exactly once.
+
+---
+
+## 5. UI rules
+
+- **Every control is a shared component.** Input, select, toggle, checkbox, radio, date field, search box, button,
+  badge, tabs, modal, toast, empty state, skeleton, pagination. Pages only compose them.
+- **Shared components agree with each other** (height, radius, font size, border). A style change happens in the
+  component, never on a page. Never override a shared component's size from outside.
+- **No raw colours.** Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-primary`). Themes are sets
+  of CSS variables, so a theme change is one file.
+- **`docs/UI_COMPONENTS.md` is the catalogue.** Read it before any UI work. Update it in the same change that adds
+  or alters a shared component.
+- **`/dev/ui` shows every shared component** in all its states, so a change can be checked in one place.
+- **All user-facing text comes from the messages file**, never inline string literals.
+- Server Components by default. `"use client"` only where interactivity or wallet access needs it.
+- Loading, empty and error states are required for every data view, built from the shared components.
+
+---
+
+## 6. Data sources
+
+- **HafSQL** is the main read source for Hive data. Follow the `hafsql-hive` skill and `docs/HAFSQL_NOTES.md` (our
+  notes on tables the skill does not cover). Indexed queries only; always bound by time or account.
+- **Request-time reads never hit the public HafSQL node directly for feeds.** An ingest job mirrors recent posts
+  into our database; feeds read the mirror.
+- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
+  bookmarks, sessions, labels.
+- **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
+- **Likes** are on-chain custom JSON, indexed into our DB by the ingest job. The spec lives in `docs/LIKES_SPEC.md`.
+- **Add-ons are removable.** Anything external and optional (CombFlow labels, a future classifier) sits behind a
+  provider interface in `src/server/labels`, writes to its own table, and is switched by config. The app must run
+  with every add-on turned off; a missing label contributes nothing and is never an error.
+- **Hive votes are not an interest signal** for ranking. Likes, dwell time, bookmarks, follows and subscriptions are.
+
+---
+
+## 7. Conventions
+
+- Files and folders `kebab-case`; components and classes `PascalCase`; constants `UPPER_SNAKE_CASE`.
+- Server Actions return `{ success: boolean; error?: string; data?: T }` and never throw.
+- No `any`. Validate everything that comes from outside (chain JSON, API responses) with zod at the gateway.
+- Sanitise all Hive content before rendering, in the one content renderer.
+- Every chain broadcast goes through `src/chain`, which shows the shared "approve in your wallet" state.
+- Domain mappers, pure functions and ranking code get Vitest tests. Money and reward maths always do.
+- Before finishing a task: remove debug logs, scratch files, commented-out code, unused imports, and components
+  that were replaced.
+
+---
+
+## 8. Security and privacy
+
+- Secrets are never printed, committed or pasted. Refer to keys by name. `.env` files are never committed.
+- Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly.
+- A user's keys never reach our server. Signing happens in their wallet.
+
+---
+
+## 9. Docs
+
+| File | Purpose |
+|---|---|
+| `docs/PLAN.md` | Status and backlog. Updated when work starts or ships. |
+| `docs/UI_COMPONENTS.md` | Shared component catalogue. |
+| `docs/HAFSQL_NOTES.md` | Tables and query shapes we use beyond the skill. |
+| `docs/LIKES_SPEC.md` | The on-chain like operation. |
+| `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
+
+---
+
+## 10. Open decisions (owner)
+
+1. **Project name** and repo. Not decided; "Hive frontend" is a placeholder. The owner does not want a bee-themed
+   name. ("Waggle" was liked as a word but its Hive account and domains are taken.) The name appears only in `src/config`
+   and the messages file, so choosing or changing it later is a one-file edit.
+2. **Which server** hosts the app and database, and the dev/prod workflow.

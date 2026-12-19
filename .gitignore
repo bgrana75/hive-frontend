@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# env — never commit
+.env
+.env.*
+!.env.example
+
+# generated
+src/generated/
+*.tsbuildinfo
+coverage/
+
+# local tooling
+.claude/settings.local.json
+.claude/skills/
+.claude/worktrees/
+.DS_Store
+*.log
