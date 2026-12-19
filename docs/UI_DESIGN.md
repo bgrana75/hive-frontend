@@ -7,9 +7,13 @@
 
 - **Posts section follows Reddit's current card layout** as closely as Hive data allows: left navigation,
   centre feed of cards, right sidebar with community information.
-- **Two separate actions on every post and comment:**
-  - **Like** — an up arrow with a count. Up-only (no down arrow), free and unlimited. This is the interest signal.
-  - **Vote** — the Hive stake-weighted (financial) vote, shown with the payout amount. Visually distinct from Like.
+- **Three separate actions on every post and comment, kept visually apart:**
+  - **Like** — a heart with a count. Free and unlimited. This is the interest signal that drives the feed.
+  - **Hive vote** — a badge of its own, away from the heart: up arrow, payout amount, down arrow. This is the
+    stake-weighted (financial) vote. After the 7-day payout the arrows go and the final amount stays.
+  - **Tip** — always available, before and after payout. Sends HIVE or HBD to the author.
+- **The feed is the product's differentiator**: ranked by interest (likes, reading time and the other signals in
+  `docs/RECOMMENDER.md`), never by payout. No "why am I seeing this" explanation on cards for now.
 - **Posts that are not in a community get topic pages** built from tags, so they still have a subreddit-like home.
 - Open: Snaps section, mobile layout, visual language (colours, type), post composer, profile, wallet, notifications.
 
