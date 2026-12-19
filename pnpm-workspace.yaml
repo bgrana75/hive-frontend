@@ -1,5 +1,9 @@
 # Dependency build scripts are blocked by default. These two belong to next-intl's optional
 # message extractor, which we do not use; they ship prebuilt binaries and need no build step.
+# prisma and @prisma/engines: a Node version check and a schema-engine download. `prisma generate`
+# (Prisma 7) needs neither; the engine is only for migrations, which are not set up yet.
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': false
+  '@prisma/engines': false
+  prisma: false

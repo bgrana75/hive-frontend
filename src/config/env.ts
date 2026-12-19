@@ -2,6 +2,26 @@ import "server-only";
 
 import { z } from "zod";
 
+/** Public Hive API nodes, tried in this order. Override with HIVE_RPC_NODES. */
+export const DEFAULT_HIVE_RPC_NODES = [
+  "https://api.hive.blog",
+  "https://api.deathwing.me",
+  "https://api.openhive.network",
+  "https://techcoderx.com",
+  "https://hive-api.arcange.eu",
+];
+
+/** Comma-separated list of http(s) URLs, at least one. */
+const urlList = z
+  .string()
+  .transform((value) =>
+    value
+      .split(",")
+      .map((url) => url.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1));
+
 /**
  * Server environment. Vars that no code uses yet are optional so the app builds without a `.env`;
  * the gateway that needs one reports it when it is missing.
@@ -17,6 +37,8 @@ const serverEnvSchema = z.object({
   HAFSQL_USER: z.string().optional(),
   HAFSQL_PASSWORD: z.string().optional(),
   HAFSQL_SSL: z.stringbool().default(true),
+
+  HIVE_RPC_NODES: urlList.default(DEFAULT_HIVE_RPC_NODES),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
