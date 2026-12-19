@@ -73,6 +73,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm lint` | ESLint, including the §3 boundary rules (`boundaries/*` in `eslint.config.mjs`) |
 | `pnpm typecheck` | `next typegen` then `tsc --noEmit` |
 | `pnpm test` | Vitest, once (`*.test.ts` next to the code) |
+| `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 
 Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them instead of relying on memory.
 

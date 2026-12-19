@@ -8,7 +8,8 @@
     "start": "next start --port 3400",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "packageManager": "pnpm@12.30.1",
   "dependencies": {
