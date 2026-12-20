@@ -22,7 +22,7 @@
 | Sign in with Google | Google OAuth. Creates our session. No Hive involved yet. | none |
 | Link a Hive account | The user proves they control the account (§3). We store Google id ↔ Hive username. | posting |
 | Grant posting authority (optional) | The user adds the app account to their posting authority, on chain. | **active**, once |
-| Everyday actions | Like, vote, comment, post, follow, reblog, community subscribe: our **server** signs with the app account's posting key, naming the user as the acting account. | none from the user |
+| Everyday actions | **Every posting-level action the app offers** (like, vote, comment, post, edit, delete, follow, mute, reblog, community subscribe): our **server** signs with the app account's posting key, naming the user as the acting account. The user's wallet is not asked. | none from the user |
 | Money | Tips, transfers, power up/down, changing authorities. Always signed by the user's own wallet. | active, every time |
 
 Facts that shape the design:
@@ -91,7 +91,10 @@ granted authority**. That is the price of this convenience, and it is where the 
    Google login is optional.
 2. **The app account's name.** It appears on chain in every user's authority list.
 3. **One Hive account per Google account, or several?** (Proposal: several, with one active at a time.)
-4. **Which operations the server may sign.** §4 lists a proposed allow-list. Should **votes** (which move
-   rewards) be included, or stay a wallet action?
+4. ~~Which operations the server may sign.~~ **Decided 2026-12-20:** once a user grants posting authority, **all**
+   posting-level actions in the app are signed by the server, votes included; the wallet is used only for
+   active-key actions. The allow-list in §4 stays as the safety boundary: it is the list of operations the app
+   offers, built by the server from validated inputs, and it grows when the app gains a posting-level feature.
+   The server never signs an operation the browser supplies.
 5. **People without a Hive account.** Google login makes it possible to create one for them later (the app
    account can claim account-creation tokens). It raises key-custody questions and is out of scope for now.
