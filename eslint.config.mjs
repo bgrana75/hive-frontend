@@ -24,6 +24,10 @@ const BOUNDARY_RULES = {
   "data-in-client": "no-restricted-syntax",
   "data-in-chain": "no-restricted-imports",
   "raw-form-elements": "no-restricted-syntax",
+  "cn-import": "no-restricted-imports",
+  icons: "no-restricted-imports",
+  "inline-svg": "no-restricted-syntax",
+  "raw-colours": "no-restricted-syntax",
 };
 
 const boundaries = {
@@ -47,6 +51,26 @@ const restrictImports = (patterns, message) => [
 ];
 
 const DATA_IMPORT = /\.data(\.tsx?)?$/.source;
+const ICON_MODULE = "src/components/ui/icons.tsx";
+
+/**
+ * Raw colours in class strings or styles (CLAUDE.md §5: semantic tokens only; values live in
+ * src/app/globals.css). Catches Tailwind palette classes (bg-red-500, text-white), arbitrary colour
+ * values (bg-[#fff], text-[rgb(…)]), CSS colour functions, bare hex strings, and the `dark:`
+ * variant (components must not know which theme is active).
+ */
+const PALETTE =
+  "(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}";
+const COLOUR_UTILITY = "(bg|text|border|ring|outline|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder)";
+const RAW_COLOUR = [
+  `(^|[^a-z-])${COLOUR_UTILITY}-(black|white|${PALETTE})([^a-z0-9-]|$)`,
+  "-\\[(#|rgb|hsl|oklch|oklab|lab|lch|color)",
+  "(^|[^a-z-])(rgba?|hsla?|oklch|oklab)\\(",
+  "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+  "(^|\\s)dark:",
+].join("|");
+const RAW_COLOUR_MESSAGE =
+  "No raw colours or dark: variants. Use a semantic token (bg-card, text-muted-foreground, text-like …); theme values live in src/app/globals.css.";
 const RAW_FORM_ELEMENT = /^(input|select|textarea|button)$/.source;
 
 export default defineConfig([
@@ -185,4 +209,28 @@ export default defineConfig([
       },
     ],
   ),
+
+  // One class-merging helper: the `cn` package (what shadcn generates). No local wrapper, no clsx/tailwind-merge.
+  boundary("cn-import", [], restrictImports(
+    [{ group: ["clsx", "tailwind-merge", "classnames"] }, { regex: "^(@/|(\\.\\./)+)lib/utils$" }],
+    "Import { cn } from \"cn\". There is no local cn wrapper.",
+  )),
+
+  // One icon module.
+  boundary("icons", [ICON_MODULE], restrictImports(
+    [{ group: ["lucide-react", "lucide-react/*", "@radix-ui/react-icons", "react-icons", "react-icons/*"] }],
+    "Import icons from @/components/ui/icons.",
+  )),
+  boundary("inline-svg", [ICON_MODULE], [
+    {
+      selector: 'JSXOpeningElement[name.name="svg"]',
+      message: "No inline SVG. Add the icon to src/components/ui/icons.tsx and import it from there.",
+    },
+  ]),
+
+  // Semantic colour tokens only.
+  boundary("raw-colours", [], [
+    { selector: `Literal[value=/${RAW_COLOUR}/]`, message: RAW_COLOUR_MESSAGE },
+    { selector: `TemplateElement[value.raw=/${RAW_COLOUR}/]`, message: RAW_COLOUR_MESSAGE },
+  ]),
 ]);
