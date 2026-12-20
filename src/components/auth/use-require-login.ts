@@ -6,7 +6,7 @@ import { useCallback } from "react";
 import { toast } from "@/components/ui/toast";
 
 /** Actions that need a logged-in Hive account. */
-export type LoginAction = "like" | "vote" | "tip" | "save";
+export type LoginAction = "like" | "vote" | "tip" | "save" | "reply" | "follow" | "join";
 
 /**
  * The one response to an action that needs login, while login does not exist yet: a toast

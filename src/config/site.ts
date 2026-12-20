@@ -4,6 +4,8 @@
  */
 export const SITE = {
   name: "Hive frontend",
+  /** The public origin: canonical URLs and share images are absolute against it. */
+  url: "https://hivebr.app",
   defaultLocale: "en",
 } as const;
 

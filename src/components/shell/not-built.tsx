@@ -23,7 +23,8 @@ export type NotBuiltFeature =
   | "alerts"
   | "forYou"
   | "following"
-  | "notFound";
+  | "notFound"
+  | "postNotFound";
 
 /**
  * The ONE "not built yet" page: the shell with an EmptyState saying the feature is coming and a

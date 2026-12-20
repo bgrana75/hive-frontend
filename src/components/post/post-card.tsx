@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { useRequireLogin } from "@/components/auth/use-require-login";
-import { CommunityLink } from "@/components/community/community-link";
-import { ActionBar } from "@/components/content/action-bar";
 import { ContentImage } from "@/components/content/content-image";
-import { useShare } from "@/components/content/use-share";
-import { TopicLink } from "@/components/topic/topic-link";
 import { Card } from "@/components/ui/card";
-import { RelativeTime } from "@/components/ui/relative-time";
-import { UserLink } from "@/components/user/user-link";
 import type { PostSummary } from "@/domain/post/post";
+
+import { PostActions } from "./post-actions";
+import { PostMeta } from "./post-meta";
 
 export type PostCardProps = {
   post: PostSummary;
@@ -36,24 +32,11 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
  */
 export function PostCard({ post, reference, eagerImage = false }: PostCardProps) {
   const t = useTranslations("Post");
-  const requireLogin = useRequireLogin();
-  const share = useShare();
   const titleId = `post-${post.id}`;
-  const place = post.community ? (
-    <CommunityLink community={post.community} />
-  ) : post.topic ? (
-    <TopicLink topic={post.topic} />
-  ) : null;
 
   return (
     <Card as="article" flushOnPhone aria-labelledby={titleId} data-slot="post-card">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-        {place}
-        {place ? <span aria-hidden>{t("separator")}</span> : null}
-        <UserLink user={post.author} />
-        <span aria-hidden>{t("separator")}</span>
-        <RelativeTime date={post.createdAt} reference={reference} />
-      </div>
+      <PostMeta post={post} reference={reference} />
       <h2 id={titleId} className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px]">
         <Link href={post.url} className="focus-ring rounded-sm hover:underline">
           {post.title}
@@ -67,20 +50,7 @@ export function PostCard({ post, reference, eagerImage = false }: PostCardProps)
         </p>
       ) : null}
       {post.thumbnailUrl ? <ContentImage src={post.thumbnailUrl} alt={t("imageAlt", { title: post.title })} eager={eagerImage} /> : null}
-      <ActionBar
-        variant="card"
-        like={{ liked: false, count: post.likeCount, onToggle: requireLogin("like") }}
-        replies={{ count: post.replyCount, href: post.url }}
-        vote={{
-          amount: post.payout.amount,
-          paidOut: post.payout.paidOut,
-          onUpvote: requireLogin("vote"),
-          onDownvote: requireLogin("vote"),
-        }}
-        onTip={requireLogin("tip")}
-        save={{ saved: false, onToggle: requireLogin("save") }}
-        onShare={() => share({ path: post.url, title: post.title })}
-      />
+      <PostActions post={post} />
     </Card>
   );
 }

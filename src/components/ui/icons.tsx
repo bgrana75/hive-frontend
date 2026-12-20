@@ -18,6 +18,7 @@ import {
   ChevronUp,
   CircleCheck,
   Ellipsis,
+  EyeOff,
   Flame,
   Gift,
   Hash,
@@ -83,4 +84,5 @@ export {
   UserCheck as FollowingIcon,
   MessagesSquare as SnapsIcon,
   Hash as TopicIcon,
+  EyeOff as HiddenIcon,
 };
