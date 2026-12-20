@@ -23,7 +23,28 @@
   - Composer limit of 280 characters is provisional.
 - The mock-ups (design canvas, private to the owner) are the reference for layout until this file has the full
   spec. Colours and type in them are placeholders.
-- Open: mobile layout, visual language (colours, type), post composer, profile, wallet, notifications, topic page.
+- Open: mobile layout, post composer, profile, wallet, notifications, topic page.
+
+## Visual language (owner, 2026-12-19)
+
+**"Night" is the default theme; a light theme ships alongside it.** Both use the same type and shapes, so a theme
+is only a set of colour tokens (CLAUDE.md §5). Starting values, from the approved mock-ups:
+
+| Token | Night (default) | Light |
+|---|---|---|
+| Page background | `#0E1116` | `#F3F4F6` |
+| Card / surface | `#171B22` | `#FFFFFF` |
+| Text | `#E8EAED` | `#14171C` |
+| Muted text | `#9AA3B2` | `#555C69` |
+| Border | `#2A303B` | `#E2E5EA` |
+| Like (heart) | `#FF7A96` on `#2A1620` | `#BE123C` on `#FFF1F3` |
+| Payout amount | `#5BD08A` | `#166534` |
+| Primary button | text colour as background, page colour as label | same rule |
+
+- **Type:** Inter for everything. Card titles 19px semibold; post page title 30px; body 14–17px.
+- **Shapes:** cards 14px radius, pills and buttons fully rounded (20px), 1px borders, no shadows.
+- The theme follows the user's choice and is remembered; first visit uses Night.
+- Every text/background pair must pass 4.5:1 contrast in both themes.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
