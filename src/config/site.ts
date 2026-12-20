@@ -7,6 +7,11 @@ export const SITE = {
   /** The public origin: canonical URLs and share images are absolute against it. */
   url: "https://hivebr.app",
   defaultLocale: "en",
+  /**
+   * The `app` field this site writes into its on-chain operations (the like op, LIKES_SPEC §2;
+   * later json_metadata.app): `name/version`, at most 64 characters.
+   */
+  hiveApp: "hivebr.app/0.1",
 } as const;
 
 export type Locale = typeof SITE.defaultLocale;

@@ -25,12 +25,32 @@ export const routes = {
   communities: () => "/communities",
   topic: (tag: string) => `/t/${segment(tag)}`,
   search: (query?: string) => (query ? `/search?q=${encodeURIComponent(query)}` : "/search"),
-  login: () => "/login",
+  /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
+  login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
   createPost: () => "/submit",
   alerts: () => "/notifications",
   forYou: () => "/for-you",
   following: () => "/following",
 } as const;
+
+/** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts()];
+
+/**
+ * Where to send the user after login: `next` when it is a path on this site, else the home page.
+ * Refuses absolute and protocol-relative URLs ("//evil.example"), backslash tricks and the login
+ * page itself, so a login link cannot redirect anywhere else (open redirect).
+ */
+export function safeNextPath(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
+  try {
+    const url = new URL(next, "https://local.invalid");
+    if (url.origin !== "https://local.invalid" || url.pathname === "/login") return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
+}
 
 /** Public Hive-style paths → the route folders that serve them (used by next.config.ts rewrites). */
 export const HIVE_PATH_REWRITES = [

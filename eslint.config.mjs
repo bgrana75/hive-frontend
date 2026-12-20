@@ -18,6 +18,7 @@ const BOUNDARY_RULES = {
   prisma: "no-restricted-imports",
   hafsql: "no-restricted-imports",
   "hive-rpc": "no-restricted-imports",
+  "hive-crypto": "no-restricted-imports",
   aioha: "no-restricted-imports",
   "label-providers": "no-restricted-imports",
   "server-from-ui": "no-restricted-imports",
@@ -129,8 +130,18 @@ export default defineConfig([
     "hive-rpc",
     ["src/server/hive-rpc/**"],
     restrictImports(
-      [{ group: ["@hiveio/*", "hive-tx", "hive-tx/*"] }],
+      [{ group: ["@hiveio/*"] }],
       "Hive RPC clients are only used in src/server/hive-rpc.",
+    ),
+  ),
+
+  // Hive crypto (hive-tx: keys, signatures, later transaction signing): only the hive-crypto gateway.
+  boundary(
+    "hive-crypto",
+    ["src/server/hive-crypto/**"],
+    restrictImports(
+      [{ group: ["hive-tx", "hive-tx/*"] }],
+      "hive-tx is only used in src/server/hive-crypto.",
     ),
   ),
 
