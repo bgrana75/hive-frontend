@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev --port 3400",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start --port 3400",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "prisma generate && next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:integration": "INTEGRATION=1 vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
