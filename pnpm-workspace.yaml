@@ -1,9 +1,16 @@
 # Dependency build scripts are blocked by default. These two belong to next-intl's optional
 # message extractor, which we do not use; they ship prebuilt binaries and need no build step.
-# prisma and @prisma/engines: a Node version check and a schema-engine download. `prisma generate`
-# (Prisma 7) needs neither; the engine is only for migrations, which are not set up yet.
+#
+# prisma and @prisma/engines: a Node version check and a schema-engine download. Neither is needed
+# (checked with Prisma 7.10.1): `prisma generate` uses a bundled WASM engine, and the migrate
+# commands fetch the schema engine for the platform themselves on first use (cached in
+# ~/.cache/prisma), so migrations work with these scripts blocked.
+#
+# esbuild (used by tsx, which runs `pnpm ingest`): its script only verifies that the platform
+# binary from the optional @esbuild/<platform> package is installed, which pnpm already does.
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': false
   '@prisma/engines': false
   prisma: false
+  esbuild: false
