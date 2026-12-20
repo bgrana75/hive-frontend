@@ -133,3 +133,175 @@
     @apply font-sans;
   }
 }
+
+/*
+ * RENDERED HIVE CONTENT — the one style for bodies from the content renderer
+ * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
+ * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Long-form type
+ * for posts; `data-variant="comment"` is the denser comment size.
+ */
+@layer components {
+  .hive-content {
+    @apply text-[17px] leading-[1.7] break-words text-foreground;
+    overflow-wrap: anywhere;
+    &[data-variant="comment"] {
+      @apply text-[15px] leading-[1.55];
+    }
+    & > * + * {
+      @apply mt-4;
+    }
+    &[data-variant="comment"] > * + * {
+      @apply mt-2.5;
+    }
+    &::after {
+      content: "";
+      display: block;
+      clear: both;
+    }
+    & :where(h2, h3, h4, h5, h6) {
+      @apply mt-7 leading-snug font-semibold;
+    }
+    & :where(h2) {
+      @apply text-2xl;
+    }
+    & :where(h3) {
+      @apply text-xl;
+    }
+    & :where(h4) {
+      @apply text-lg;
+    }
+    & :where(h5, h6) {
+      @apply text-base;
+    }
+    &[data-variant="comment"] :where(h3, h4, h5, h6) {
+      @apply mt-4 text-base;
+    }
+    & :where(a) {
+      @apply rounded-sm underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground;
+    }
+    & :where(a:focus-visible) {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    & :where(strong, b) {
+      @apply font-semibold;
+    }
+    & :where(ul, ol) {
+      @apply ps-6;
+    }
+    & :where(ul) {
+      @apply list-disc;
+    }
+    & :where(ol) {
+      @apply list-decimal;
+    }
+    & :where(li + li, li > ul, li > ol) {
+      @apply mt-1;
+    }
+    & :where(blockquote) {
+      @apply border-s-2 border-border ps-4 text-muted-foreground;
+    }
+    & :where(blockquote > * + *) {
+      @apply mt-2;
+    }
+    & :where(code, kbd, samp) {
+      @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.875em];
+    }
+    & :where(pre) {
+      @apply overflow-x-auto rounded-lg border border-border bg-muted p-4 text-sm leading-relaxed;
+      overflow-wrap: normal;
+    }
+    & :where(pre code) {
+      @apply bg-transparent p-0 text-[inherit];
+    }
+    & :where(hr) {
+      @apply my-6 border-border;
+    }
+    & :where(img) {
+      @apply inline-block h-auto max-w-full rounded-lg align-middle;
+    }
+    /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
+    &[data-variant="comment"] :where(img) {
+      @apply max-h-96 w-auto object-contain;
+    }
+    & :where(mark) {
+      @apply rounded-sm bg-accent px-0.5 text-foreground;
+    }
+    & :where(sub, sup) {
+      @apply text-[0.75em];
+    }
+    & :where(details) {
+      @apply rounded-lg border border-border px-4 py-2;
+    }
+    & :where(summary) {
+      @apply cursor-pointer font-semibold;
+    }
+    & :where(.hc-table) {
+      @apply max-w-full overflow-x-auto rounded-lg border border-border;
+    }
+    & :where(table) {
+      @apply w-full border-collapse text-[0.9em];
+    }
+    & :where(th, td) {
+      @apply border-b border-border px-3 py-2 text-start align-top;
+      /* Words stay whole in cells: a wide table scrolls in its box instead of splitting "HIVE". */
+      overflow-wrap: normal;
+    }
+    & :where(th) {
+      @apply bg-muted font-semibold;
+    }
+    & :where(tr:last-child > td) {
+      @apply border-b-0;
+    }
+    & :where(.hc-center) {
+      @apply text-center;
+    }
+    & :where(.hc-right) {
+      @apply text-end;
+    }
+    & :where(.hc-justify) {
+      @apply text-justify;
+    }
+    & :where(.hc-rtl) {
+      direction: rtl;
+    }
+    /* Floats only where there is room for text beside them; stacked on phones. */
+    & :where(.hc-pull-left, .hc-pull-right) {
+      @apply my-2 sm:max-w-1/2;
+    }
+    & :where(.hc-pull-left) {
+      @apply sm:float-left sm:me-4;
+    }
+    & :where(.hc-pull-right) {
+      @apply sm:float-right sm:ms-4;
+    }
+    /* Video facade: a 16:9 link with a still and a play mark; clicking loads the player in place. */
+    & :where(.hc-embed, .hc-embed-frame) {
+      @apply relative block aspect-video w-full overflow-hidden rounded-lg bg-muted no-underline;
+    }
+    & :where(.hc-embed-thumb) {
+      @apply absolute inset-0 size-full rounded-none object-cover;
+    }
+    & :where(.hc-embed-play) {
+      @apply absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full border border-border bg-card/90;
+    }
+    & :where(.hc-embed-play)::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 54%;
+      translate: -50% -50%;
+      border-block: 12px solid transparent;
+      border-inline-start: 20px solid var(--foreground);
+    }
+    & :where(.hc-embed:hover .hc-embed-play) {
+      @apply bg-card;
+    }
+    & :where(.hc-embed-label) {
+      @apply absolute start-3 bottom-3 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-foreground;
+    }
+    & :where(.hc-embed-frame iframe) {
+      @apply absolute inset-0 size-full border-0;
+    }
+  }
+}

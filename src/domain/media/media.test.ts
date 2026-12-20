@@ -19,6 +19,11 @@ describe("proxiedImageUrl", () => {
     expect(proxiedImageUrl(`https://x.example/${"a".repeat(2000)}.jpg`)).toBeNull();
   });
 
+  it("unwraps the older sized proxy form instead of proxying the proxy", () => {
+    expect(proxiedImageUrl(`https://images.hive.blog/0x0/${SOURCE}`)).toBe(PROXIED);
+    expect(proxiedImageUrl(`https://images.hive.blog/640x480/${SOURCE}`)).toBe(PROXIED);
+  });
+
   it("keeps an already proxied image without its old size", () => {
     expect(proxiedImageUrl(`${PROXIED}&width=200`)).toBe(PROXIED);
   });

@@ -1,0 +1,284 @@
+import { isTag, type ChildNode, type Element } from "domhandler";
+import { parseDocument } from "htmlparser2";
+import { describe, expect, it } from "vitest";
+
+import { IMAGE_PROXY_ORIGIN, proxiedImageUrl } from "@/domain/media/media";
+
+import { EXTERNAL_REL, linkTarget, linkifyText, prepareSource, renderBody, type RenderVariant } from "./content-renderer";
+
+const playLabel = (provider: string) => `Play the ${provider} video`;
+const html = (body: string, variant: RenderVariant = "post") => renderBody(body, { variant, playLabel });
+
+/** Every element of a rendered body, for structural assertions. */
+function elements(output: string): Element[] {
+  const found: Element[] = [];
+  const walk = (nodes: ChildNode[]) => {
+    for (const node of nodes) {
+      if (!isTag(node)) continue;
+      found.push(node);
+      walk(node.children);
+    }
+  };
+  walk(parseDocument(output).children);
+  return found;
+}
+
+const IMAGE = "https://files.peakd.com/file/peakd-hive/alice/photo.jpg";
+const PROXIED = proxiedImageUrl(IMAGE) ?? "";
+
+describe("renderBody: markdown and Hive's dialect", () => {
+  it("renders markdown with single newlines as line breaks", () => {
+    expect(html("**bold** and _em_\nnext line")).toBe("<p><strong>bold</strong> and <em>em</em><br />\nnext line</p>");
+  });
+
+  it("shifts headings below the page's own (post h1 → h2, comment h1 → h3)", () => {
+    expect(html("# Title\n## Sub")).toContain("<h2>Title</h2>");
+    expect(html("# Title\n## Sub")).toContain("<h3>Sub</h3>");
+    expect(html("# Title", "comment")).toContain("<h3>Title</h3>");
+    expect(html("###### Deep")).toContain("<h6>Deep</h6>");
+  });
+
+  it("parses markdown inside <center> and <div> wrappers", () => {
+    const out = html(`<center>\n![a cat](${IMAGE})\n</center>`);
+    const [wrapper] = elements(out).filter((el) => el.name === "div");
+    expect(wrapper.attribs.class).toBe("hc-center");
+    const [img] = elements(out).filter((el) => el.name === "img");
+    expect(img.attribs.src).toBe(`${PROXIED}&width=724`);
+    expect(out).not.toContain("![");
+  });
+
+  it("leaves wrapper tags inside code alone", () => {
+    expect(prepareSource("```\n<center>\n```")).toBe("```\n<center>\n```");
+    expect(prepareSource("use `<center>` here")).toBe("use `<center>` here");
+  });
+
+  it("keeps fenced code as code, without links or mentions", () => {
+    const out = html("```\n@alice #tag https://example.com <b>x</b>\n```");
+    expect(out).toContain("<pre><code>@alice #tag https://example.com &lt;b&gt;x&lt;/b&gt;\n</code></pre>");
+  });
+
+  it("wraps tables in their own scrolling box", () => {
+    const out = html("| a | b |\n|---|---|\n| 1 | 2 |");
+    expect(out.startsWith('<div class="hc-table"><table>')).toBe(true);
+  });
+
+  it("maps legacy classes and alignment to ours and drops the rest", () => {
+    const out = html('<div class="pull-right evil">x</div><p align="center">y</p><div class="text-justify">z</div>');
+    const classes = elements(out).flatMap((el) => (el.attribs.class ? [el.attribs.class] : []));
+    expect(classes).toEqual(["hc-pull-right", "hc-center", "hc-justify"]);
+  });
+
+  it("strips HTML comments", () => {
+    expect(html("a <!-- secret --> b")).toBe("<p>a  b</p>");
+  });
+});
+
+describe("renderBody: images", () => {
+  it("sends every image through the proxy, lazy, with a 1x/2x srcset", () => {
+    const [img] = elements(html(`![a cat](${IMAGE})`)).filter((el) => el.name === "img");
+    expect(img.attribs.src).toBe(`${PROXIED}&width=724`);
+    expect(img.attribs.srcset).toBe(`${PROXIED}&width=724 724w, ${PROXIED}&width=1448 1448w`);
+    expect(img.attribs.loading).toBe("lazy");
+    expect(img.attribs.alt).toBe("a cat");
+  });
+
+  it("turns a bare image link into the image", () => {
+    const tags = elements(html(`Look:\n${IMAGE}`)).map((el) => el.name);
+    expect(tags).toEqual(["p", "br", "img"]);
+  });
+
+  it("keeps the author's width and height so the space is reserved", () => {
+    const [img] = elements(html(`<img src="${IMAGE}" width="640" height="480" style="x">`)).filter((el) => el.name === "img");
+    expect(img.attribs.width).toBe("640");
+    expect(img.attribs.height).toBe("480");
+    expect(img.attribs.style).toBeUndefined();
+  });
+
+  it("drops images that cannot be proxied", () => {
+    expect(html('<img src="/relative.png"><img src="data:image/png;base64,AA=="><img src="javascript:x">')).toBe("");
+  });
+
+  it("uses the comment size for comments", () => {
+    expect(html(`![](${IMAGE})`, "comment")).toContain("width=640");
+  });
+
+  it("floats an image aligned left or right", () => {
+    const [img] = elements(html(`<img src="${IMAGE}" align="right">`)).filter((el) => el.name === "img");
+    expect(img.attribs.class).toBe("hc-pull-right");
+  });
+});
+
+describe("renderBody: links", () => {
+  it("opens external links safely", () => {
+    const [a] = elements(html("[site](https://example.com/page)")).filter((el) => el.name === "a");
+    expect(a.attribs).toEqual({ href: "https://example.com/page", rel: EXTERNAL_REL, target: "_blank" });
+  });
+
+  it("rewrites other Hive front-ends to our own pages", () => {
+    const out = html(
+      "[a](https://peakd.com/hive-1/@alice/my-post) [b](https://ecency.com/@bob) [c](https://hive.blog/trending/photography) [d](https://www.inleo.io/@carol/x-1)",
+    );
+    const links = elements(out).filter((el) => el.name === "a");
+    expect(links.map((a) => a.attribs.href)).toEqual(["/@alice/my-post", "/@bob", "/t/photography", "/@carol/x-1"]);
+    expect(links.every((a) => a.attribs.target === undefined && a.attribs.rel === undefined)).toBe(true);
+  });
+
+  it("maps relative Hive paths, and resolves the rest against hive.blog", () => {
+    expect(linkTarget("/@alice/my-post")).toEqual({ href: "/@alice/my-post", kind: "internal" });
+    expect(linkTarget("/faq.html")).toEqual({ href: "https://hive.blog/faq.html", kind: "external" });
+  });
+
+  it("prefixes in-page anchors and ids so they cannot clobber the page", () => {
+    const out = html('<a href="#notes">jump</a> <a id="main" name="x">here</a>');
+    const [jump, here] = elements(out).filter((el) => el.name === "a");
+    expect(jump.attribs.href).toBe("#hc-notes");
+    expect(here.attribs.id).toBe("hc-main");
+  });
+
+  it("links bare URLs but not bare domains or emails", () => {
+    expect(html("see https://example.com now")).toContain('<a href="https://example.com/"');
+    expect(html("see example.com or me@example.com")).not.toContain("<a");
+  });
+});
+
+describe("linkifyText: mentions and tags", () => {
+  const rendered = (text: string) => html(text);
+
+  it("links @mentions to profiles and #tags to topics", () => {
+    const out = rendered("Thanks @alice and @Bob.Smith-1. See #photography, #Travel!");
+    const links = elements(out).filter((el) => el.name === "a");
+    expect(links.map((a) => a.attribs.href)).toEqual(["/@alice", "/@bob.smith-1", "/t/photography", "/t/travel"]);
+    expect(out).toContain("@Bob.Smith-1</a>.");
+  });
+
+  it("ignores emails, invalid names, numbers and text inside links or code", () => {
+    expect(rendered("mail me@alice.com, @ab, @-bad, #1, #123abc")).not.toContain("<a");
+    expect(rendered("[hello @alice](https://example.com)")).not.toContain('href="/@alice"');
+    expect(rendered("`@alice #tag`")).not.toContain("<a");
+  });
+
+  it("returns the text untouched when there is nothing to link", () => {
+    expect(linkifyText("plain")).toHaveLength(1);
+  });
+});
+
+describe("renderBody: embeds", () => {
+  const YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+  it("turns a video link on its own line into a click-to-load facade", () => {
+    const out = html(`Watch:\n${YOUTUBE}\nmore`);
+    const [facade] = elements(out).filter((el) => el.attribs.class === "hc-embed");
+    expect(facade.name).toBe("a");
+    expect(facade.attribs["data-embed"]).toBe("youtube");
+    expect(facade.attribs["data-embed-id"]).toBe("dQw4w9WgXcQ");
+    expect(facade.attribs["aria-label"]).toBe("Play the YouTube video");
+    expect(facade.attribs.href).toBe(YOUTUBE);
+    // The still comes through the image proxy, never from YouTube on page view.
+    const [still] = elements(out).filter((el) => el.name === "img");
+    expect(still.attribs.src.startsWith(`${IMAGE_PROXY_ORIGIN}/p/`)).toBe(true);
+    expect(out).not.toContain("<iframe");
+  });
+
+  it("keeps a video link inside a sentence as a plain link", () => {
+    const out = html(`I liked ${YOUTUBE} a lot`);
+    expect(out).not.toContain("hc-embed");
+    expect(out).toContain(`href="${YOUTUBE}"`);
+  });
+
+  it("replaces YouTube and 3Speak iframes with facades and other iframes with links", () => {
+    const out = html(
+      '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?start=30"></iframe>\n\n<iframe src="https://3speak.tv/embed?v=alice/abcd1234"></iframe>\n\n<iframe src="https://player.vimeo.com/video/1"></iframe>',
+    );
+    const facades = elements(out).filter((el) => el.attribs.class === "hc-embed");
+    expect(facades.map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"]])).toEqual([
+      ["youtube", "dQw4w9WgXcQ?start=30"],
+      ["3speak", "alice/abcd1234"],
+    ]);
+    expect(out).toContain('<a href="https://player.vimeo.com/video/1" rel="nofollow noopener noreferrer ugc" target="_blank">');
+  });
+
+  it("never keeps embed attributes an author wrote", () => {
+    const out = html('<a href="https://example.com" data-embed="youtube" data-embed-id="x" class="hc-embed">x</a>');
+    expect(out).not.toContain("data-embed");
+    expect(out).not.toContain("hc-embed");
+  });
+});
+
+/**
+ * XSS vectors (OWASP cheat sheet, mXSS classics, Hive-specific tricks). Each output is checked
+ * structurally: only allowed elements, no event handlers or styles, every URL safe.
+ */
+const XSS_VECTORS = [
+  "<script>alert(1)</script>",
+  "<scr<script>ipt>alert(1)</scr</script>ipt>",
+  "<img src=x onerror=alert(1)>",
+  `<img src="${IMAGE}" onerror="alert(1)" onload="alert(2)">`,
+  "[click](javascript:alert(1))",
+  "[click](JaVaScRiPt:alert(1))",
+  '<a href="javascript:alert(1)">x</a>',
+  '<a href=" &#106;avascript:alert(1)">x</a>',
+  '<a href="java&#x09;script:alert(1)">x</a>',
+  '<a href="&#x6A;&#x61;&#x76;&#x61;&#x73;&#x63;&#x72;&#x69;&#x70;&#x74;:alert(1)">x</a>',
+  '<a href="vbscript:msgbox(1)">x</a>',
+  '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>',
+  "![x](data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=)",
+  '<a href="https://example.com" onclick="alert(1)" onmouseover="alert(2)">x</a>',
+  '<iframe src="javascript:alert(1)"></iframe>',
+  '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+  "<svg onload=alert(1)>",
+  "<svg><script>alert(1)</script></svg>",
+  "<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>",
+  '<noscript><p title="</noscript><img src=x onerror=alert(1)>">',
+  "<style>body{display:none}</style>",
+  '<div style="position:fixed;inset:0;background:red">cover</div>',
+  '<form action="https://evil.example"><input name="password"><button>Go</button></form>',
+  '<object data="https://evil.example/x.swf"></object><embed src="https://evil.example/x.swf">',
+  '<meta http-equiv="refresh" content="0;url=https://evil.example">',
+  '<base href="https://evil.example/">',
+  '<link rel="stylesheet" href="https://evil.example/x.css">',
+  "<details open ontoggle=alert(1)><summary>x</summary></details>",
+  "<textarea><img src=x onerror=alert(1)></textarea>",
+  '<template><img src=x onerror=alert(1)></template>',
+  `![x" onerror="alert(1)](${IMAGE})`,
+  `<img src="${IMAGE}" srcset="https://evil.example/a.png 2x">`,
+  '<a href="//evil.example">protocol relative</a>',
+  '<video src="https://evil.example/v.mp4" autoplay onplay="alert(1)"></video>',
+  '<p><a href="https://example.com"><a href="javascript:alert(1)">nested</a></a></p>',
+  "<!-- <script>alert(1)</script> -->",
+  '<div id="main" class="x" data-x="1" aria-hidden="true" tabindex="1" contenteditable>t</div>',
+  '<img src="https://images.hive.blog/0x0/javascript:alert(1)">',
+  '<a href="https://example.com" style="display:block;position:absolute;inset:0">overlay</a>',
+  '<isindex action="javascript:alert(1)" type="image">',
+  '<input type="image" src="x" onerror="alert(1)">',
+  '<marquee onstart="alert(1)">x</marquee>',
+  '<a href="&#0000106&#0000097&#0000118&#0000097&#0000115&#0000099&#0000114&#0000105&#0000112&#0000116&#0000058alert(1)">x</a>',
+];
+
+const ALLOWED_ATTRIBUTES = new Set([
+  "href", "rel", "target", "title", "class", "id", "data-embed", "data-embed-id", "aria-label",
+  "src", "srcset", "sizes", "alt", "width", "height", "loading", "decoding", "colspan", "rowspan", "start",
+]);
+const SAFE_HREF = /^(\/(?!\/)|#|https?:\/\/|mailto:)/i;
+
+describe("renderBody: XSS vectors", () => {
+  it.each(XSS_VECTORS)("neutralises %s", (vector) => {
+    const out = html(vector);
+    expect(out).not.toMatch(/<(script|style|iframe|object|embed|svg|math|form|input|button|textarea|meta|base|link|template|noscript|video|marquee|isindex)\b/i);
+    // Text may mention "javascript:" (a markdown link we refused stays text); attributes may not.
+    expect(out).not.toMatch(/=\s*"\s*(javascript|vbscript|data):/i);
+    for (const el of elements(out)) {
+      for (const [name, value] of Object.entries(el.attribs)) {
+        expect(ALLOWED_ATTRIBUTES.has(name), `${el.name}[${name}]`).toBe(true);
+        if (name === "href") expect(value).toMatch(SAFE_HREF);
+        if (name === "src") expect(value.startsWith(`${IMAGE_PROXY_ORIGIN}/`)).toBe(true);
+        if (name === "id") expect(value.startsWith("hc-")).toBe(true);
+      }
+    }
+  });
+
+  it("survives absurd nesting and length", () => {
+    expect(() => html("<div>".repeat(20_000) + "x")).not.toThrow();
+    expect(() => html("> ".repeat(5_000) + "x")).not.toThrow();
+    expect(html("a".repeat(200_000)).length).toBeLessThan(110_000);
+  });
+});

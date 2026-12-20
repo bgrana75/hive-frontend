@@ -11,15 +11,21 @@ import { base58 } from "@/lib/base58";
  *   `/<w>x<h>/<source URL>` form answers with a 301 to this one, so we skip the extra hop.
  * - avatar: `/u/<account>/avatar/<small|medium|large>` (64, 128, 512 px), a 302 to the proxied
  *   profile picture; 404 for an unknown account (the Avatar component then shows initials).
+ * Bodies often hold the older form already (`https://images.hive.blog/0x0/<source>`): the source
+ * inside it is unwrapped and proxied once, never proxied through the proxy.
  */
 export const IMAGE_PROXY_ORIGIN = "https://images.hive.blog";
 
 const MAX_SOURCE_URL_LENGTH = 1_000;
+/** The older sized proxy form: `https://images.hive.blog/<w>x<h>/<source URL>`. */
+const LEGACY_PROXY_URL = /^https?:\/\/images\.hive\.blog\/\d+x\d+\/(https?:\/\/.+)$/i;
 
 /** Proxied content image without a size; `sizedImageUrl` adds the width. Null for a non-http(s) or malformed source. */
 export function proxiedImageUrl(source: string): string | null {
   const trimmed = source.trim();
   if (trimmed.length > MAX_SOURCE_URL_LENGTH) return null;
+  const legacy = LEGACY_PROXY_URL.exec(trimmed);
+  if (legacy) return proxiedImageUrl(legacy[1]);
   let url: URL;
   try {
     url = new URL(trimmed);
