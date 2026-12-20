@@ -1,6 +1,6 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries and server gateways in place (tasks 0.1, 0.2, 0.5); no features yet.**
+> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema and the ingest job in place (tasks 0.1, 0.2, 0.5, 2.4 ingest); no UI features yet.**
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
@@ -75,9 +75,12 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm test` | Vitest, once (`*.test.ts` next to the code). Unit tests only, no network. |
 | `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
+| `pnpm ingest` | One ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
+| `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 
 `pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
-`prisma/schema.prisma`. The generated client lives in `src/generated/prisma` (gitignored).
+`prisma/schema.prisma`. The generated client lives in `src/generated/prisma` (gitignored). The schema is
+`prisma/schema.prisma`, migrations are in `prisma/migrations` (how to write one: `docs/INGEST.md` §1).
 
 Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them instead of relying on memory.
 
@@ -94,7 +97,10 @@ src/
 │   ├── form/       Field wrappers built on ui/ (label + control + error). What forms actually use.
 │   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/ …
 ├── domain/         One folder per business object: its DTO type, data access layer, actions. See §4.
-├── server/         Gateways to the outside world, server-only: db (Prisma), hafsql, hive-rpc, label providers.
+├── server/         Gateways to the outside world, server-only: db (Prisma), hafsql, hive-rpc, label providers;
+│                   and logger.ts, the one logger for processes outside a request.
+├── jobs/           Entry points of processes run outside Next.js (`ingest.ts` = `pnpm ingest`). They only call
+│                   `*.data.ts` functions and the logger; no SQL, no gateways. Nothing imports a job.
 ├── chain/          The single browser gateway for signing and broadcasting (wraps Aioha).
 ├── lib/            Pure helpers with no business meaning (cn, date and number formatters).
 └── config/         Env parsed once with zod. Nothing else reads process.env.
@@ -119,6 +125,10 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
+
+Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
+`--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
+gateways and DAL; the lint boundaries apply to them unchanged.
 
 Gateways never cache. Hive asset amounts (`"1.000 HIVE"` or `{ amount, precision, nai }`) are parsed only by
 `parseAsset` / `assetSchema` in `src/domain/asset/asset.ts`, on the server and in the browser.
@@ -188,7 +198,9 @@ Rules:
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
   Nothing else renders a user.
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module
-  that their mappers call, not three copies.
+  that their mappers call, not three copies. That module is `src/domain/content/`: `content.ts` (pure: kind,
+  tags, images, word count, payout parsing, `SNAP_CONTAINERS`) and `content.data.ts` (the mirror table `content`,
+  one row per post or snap, `kind` tells them apart). Ingest bookkeeping lives in `src/domain/ingest/`.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once.
 
@@ -218,8 +230,8 @@ Rules:
 
 - **HafSQL** is the main read source for Hive data. Follow the `hafsql-hive` skill and `docs/HAFSQL_NOTES.md` (our
   notes on tables the skill does not cover). Indexed queries only; always bound by time or account.
-- **Request-time reads never hit the public HafSQL node directly for feeds.** An ingest job mirrors recent posts
-  into our database; feeds read the mirror.
+- **Request-time reads never hit the public HafSQL node directly for feeds.** An ingest job (`pnpm ingest`,
+  `docs/INGEST.md`) mirrors recent posts, snaps, communities and likes into our database; feeds read the mirror.
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
   bookmarks, sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
@@ -264,6 +276,7 @@ Rules:
 | `docs/HAFSQL_NOTES.md` | Tables and query shapes we use beyond the skill. |
 | `docs/LIKES_SPEC.md` | The on-chain like operation. |
 | `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
+| `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
 
 ---
 
