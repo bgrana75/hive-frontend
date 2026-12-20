@@ -13,6 +13,11 @@ import {
   formatPayout,
   isPaidOut,
   MAX_IMAGES,
+  MODERATION,
+  moderationOf,
+  PUBLIC_FEED_MODERATION_MASK,
+  replyFingerprint,
+  titleFingerprint,
   MAX_TAGS,
   normaliseTags,
   payoutDisplay,
@@ -274,5 +279,82 @@ describe("payout display", () => {
     const content = { createdAt: created, pendingPayoutHbd: BigInt(2500), payoutHbd: BigInt(13240) };
     expect(payoutDisplay(content, new Date("2026-12-02T00:00:00Z"), "en")).toEqual({ amount: "$2.50", paidOut: false });
     expect(payoutDisplay(content, new Date("2026-12-09T00:00:00Z"), "en")).toEqual({ amount: "$13.24", paidOut: true });
+  });
+});
+
+describe("replyFingerprint", () => {
+  it("matches replies that open the same way and vary later", () => {
+    const a = replyFingerprint(
+      "Congrats on providing **Proof of Activity** via your Actifit report! You have been rewarded 81.765 AFIT tokens for 8499 activity",
+    );
+    const b = replyFingerprint(
+      "Congrats on providing **Proof of Activity** via your Actifit report! You have been rewarded 43.4 AFIT tokens, and a 2.5% upvote",
+    );
+    expect(a).toBe(b);
+  });
+
+  it("tells different openings apart", () => {
+    expect(replyFingerprint("Great photos, the second one is my favourite")).not.toBe(
+      replyFingerprint("Thanks for sharing this, I learned a lot today"),
+    );
+  });
+});
+
+describe("titleFingerprint", () => {
+  it("blanks dates and numbers so a daily series matches", () => {
+    expect(titleFingerprint("HiveGrove Campfire — Dec 20, 2026")).toBe("hivegrove campfire #");
+    expect(titleFingerprint("HiveGrove Campfire — Dec 21, 2026")).toBe("hivegrove campfire #");
+    expect(titleFingerprint("Curangel curation compilation December 19, 2026")).toBe("curangel curation compilation #");
+    expect(titleFingerprint("Mi informe de Actifit: 19 de diciembre")).toBe("mi informe de actifit # de #");
+    expect(titleFingerprint("Sunday Funday: December 20th, 2026")).toBe("# funday #");
+  });
+
+  it("keeps letters of any script", () => {
+    expect(titleFingerprint("Đồng hồ treo tường 2026")).toBe("đồng hồ treo tường #");
+  });
+
+  it("is null when too few letters are left to compare", () => {
+    expect(titleFingerprint("")).toBeNull();
+    expect(titleFingerprint("12/20/2026")).toBeNull();
+    expect(titleFingerprint("🎄🎄 Dec 20 🎄")).toBeNull();
+  });
+});
+
+describe("moderationOf and the public-feed mask", () => {
+  const clean = {
+    isMuted: false,
+    mutedReasons: 0,
+    isHidden: false,
+    authorGrayed: false,
+    authorRole: null,
+    authorOnMuteList: false,
+  };
+
+  it("is 0 for an item nothing is wrong with, or that hivemind does not know", () => {
+    expect(moderationOf(clean)).toBe(0);
+    expect(moderationOf({ ...clean, isMuted: null, mutedReasons: null, isHidden: null, authorGrayed: null })).toBe(0);
+  });
+
+  it("keeps hivemind's stored reasons with their bridge numbering", () => {
+    expect(moderationOf({ ...clean, isMuted: true, mutedReasons: 1 })).toBe(MODERATION.communityMute);
+    expect(moderationOf({ ...clean, isMuted: true, mutedReasons: 2 })).toBe(MODERATION.communityType);
+    expect(moderationOf({ ...clean, isMuted: true, mutedReasons: 4 })).toBe(MODERATION.mutedParent);
+  });
+
+  it("counts a muted post without a reason as a moderator mute", () => {
+    expect(moderationOf({ ...clean, isMuted: true, mutedReasons: 0 })).toBe(MODERATION.communityMute);
+  });
+
+  it("adds the author's standing, hidden and the shared mute lists", () => {
+    expect(moderationOf({ ...clean, authorGrayed: true })).toBe(MODERATION.lowReputation);
+    expect(moderationOf({ ...clean, authorRole: -2 })).toBe(MODERATION.mutedRole);
+    expect(moderationOf({ ...clean, authorRole: 4 })).toBe(0);
+    expect(moderationOf({ ...clean, isHidden: true })).toBe(MODERATION.hidden);
+    expect(moderationOf({ ...clean, authorOnMuteList: true })).toBe(MODERATION.muteList);
+  });
+
+  it("hides every reason from a public feed", () => {
+    expect(PUBLIC_FEED_MODERATION_MASK).toBe(127);
+    for (const bit of Object.values(MODERATION)) expect(bit & PUBLIC_FEED_MODERATION_MASK).toBe(bit);
   });
 });

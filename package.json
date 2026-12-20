@@ -12,6 +12,8 @@
     "test:integration": "INTEGRATION=1 vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "ingest": "node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/ingest.ts",
+    "ingest:light": "node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/ingest.ts --light",
+    "feed:report": "node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/feed-report.ts",
     "db:migrate": "prisma migrate deploy",
     "postinstall": "prisma generate"
   },

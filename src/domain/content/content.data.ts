@@ -2,9 +2,12 @@ import "server-only";
 
 import type { QueryResultRow } from "pg";
 
+import { humanReplyStats } from "@/domain/comment/comment.data";
+import { SERIES, TEMPLATE } from "@/domain/feed/feed";
 import {
   bulkUpdate,
   bulkUpsert,
+  commentsBackfillStart,
   commitPage,
   finishRun,
   inTransaction,
@@ -15,7 +18,6 @@ import {
   type MeteredQuery,
 } from "@/domain/ingest/ingest.data";
 import {
-  BACKFILL_DAYS,
   emptyQueryStats,
   REFRESH_WINDOW_HOURS,
   RETENTION_DAYS,
@@ -33,9 +35,11 @@ import {
   contentKey,
   contentKindOf,
   excerptOf,
+  moderationOf,
   normaliseTags,
-  REPLY_BOT_ACCOUNTS,
+  SHARED_MUTE_LISTS,
   SNAP_CONTAINERS,
+  titleFingerprint,
   toMilliHbd,
   wordCount,
   type ContentKind,
@@ -83,7 +87,7 @@ const CONTENT_COLUMNS = `c.id, c.author, c.permlink, c.parent_author, c.parent_p
  * Root posts (except the containers' own posts) and snaps. `$containers` is the parameter holding
  * SNAP_CONTAINERS. Mirrors `contentKindOf`.
  */
-const isMirrored = (containers: string) =>
+export const isMirrored = (containers: string) =>
   `((c.parent_author = '' AND c.author <> ALL(${containers})) OR c.parent_author = ANY(${containers}))`;
 
 interface ContentKeys {
@@ -146,6 +150,8 @@ export interface ContentRecord {
   imageCount: number;
   wordCount: number;
   bodyFingerprint: string;
+  /** "" when the title gives none (titleFingerprint returned null); null is "not derived yet". */
+  titleFingerprint: string;
   createdAt: Date;
   editedAt: Date | null;
   deleted: boolean;
@@ -155,6 +161,9 @@ export interface ContentRecord {
 
 /** Postgres text cannot hold NUL; a few old bodies contain it. */
 const withoutNul = (text: string | null) => (text ?? "").replaceAll("\u0000", "");
+
+/** What `content.title_fingerprint` holds for a title: its fingerprint, or "" when it has none. */
+const storedTitleFingerprint = (title: string) => titleFingerprint(title) ?? "";
 
 /**
  * The ONE place a HafSQL comment row becomes a stored post or snap. Returns null for an ordinary
@@ -185,6 +194,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     imageCount: bodyImages(body).length,
     wordCount: wordCount(body),
     bodyFingerprint: bodyFingerprint(body),
+    titleFingerprint: storedTitleFingerprint(kind === "SNAP" ? "" : withoutNul(row.title)),
     createdAt: row.created,
     editedAt: row.last_edited,
     deleted: row.deleted,
@@ -216,6 +226,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "image_count", type: "integer" },
     { name: "word_count", type: "integer" },
     { name: "body_fingerprint", type: "text" },
+    { name: "title_fingerprint", type: "text" },
     { name: "created_at", type: "timestamptz" },
     { name: "edited_at", type: "timestamptz" },
     { name: "deleted", type: "boolean" },
@@ -243,6 +254,7 @@ const toContentColumns = (record: ContentRecord) => ({
   image_count: record.imageCount,
   word_count: record.wordCount,
   body_fingerprint: record.bodyFingerprint,
+  title_fingerprint: record.titleFingerprint,
   created_at: record.createdAt,
   edited_at: record.editedAt,
   deleted: record.deleted,
@@ -252,23 +264,6 @@ const toContentColumns = (record: ContentRecord) => ({
 
 const mapRows = (rows: readonly HafsqlContentRow[]) =>
   rows.map(toContentRecord).filter((record) => record !== null);
-
-/** Where the first run starts: just before the first comment of BACKFILL_DAYS ago. */
-async function backfillStart(query: MeteredQuery): Promise<string> {
-  const [first] = await query<{ id: number }>(
-    `SELECT id FROM hafsql.comments_table
-     WHERE created > now() - make_interval(days => $1) ORDER BY created LIMIT 1`,
-    [BACKFILL_DAYS],
-    { timeoutMs: HAFSQL_TIMEOUT_MS },
-  );
-  if (first) return String(first.id - 1);
-  const [last] = await query<{ id: number | null }>(
-    "SELECT max(id) AS id FROM hafsql.comments_table",
-    [],
-    { timeoutMs: HAFSQL_TIMEOUT_MS },
-  );
-  return String(last?.id ?? 0);
-}
 
 /**
  * New posts and snaps, in HafSQL id order from the stored cursor. Each page and its cursor are
@@ -282,7 +277,7 @@ export async function ingestContent(): Promise<StreamResult> {
   const state = await readStreamState("content");
 
   let stored = state.cursor;
-  let cursor = stored ?? (await backfillStart(query));
+  let cursor = stored ?? (await commentsBackfillStart(query));
   let read = 0;
   let written = 0;
   let pages = 0;
@@ -314,6 +309,7 @@ export async function ingestContent(): Promise<StreamResult> {
   return { stream: "content", read, written, details: { pages }, hafsql: stats };
 }
 
+/** A mirrored item's current state on chain, with hivemind's moderation facts (null when hivemind has no row). */
 interface HafsqlStateRow {
   author: string;
   permlink: string;
@@ -321,13 +317,98 @@ interface HafsqlStateRow {
   deleted: boolean;
   pending_payout_value: string | null;
   payout: string | null;
+  is_muted: boolean | null;
+  muted_reasons: number | null;
+  is_hidden: boolean | null;
+  role_id: number | null;
 }
 
-interface HafsqlReplyStatsRow {
+/**
+ * Current state of the given items: comments_table by its unique (author, permlink) index, and
+ * hivemind's post flags and the author's community role through hivemind's unique indexes
+ * (hive_accounts.name, hive_permlink_data.permlink, hive_posts (author_id, permlink_id,
+ * counter_deleted), hive_roles (community_id, account_id)). About 0.65 s per 1,000 keys
+ * (2026-12-20). The one query shape behind `refreshContent` and `moderateNewContent`.
+ */
+function selectState(query: MeteredQuery, keys: readonly ContentKeys[]): Promise<HafsqlStateRow[]> {
+  return query<HafsqlStateRow>(
+    `SELECT c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout,
+            hp.is_muted, hp.muted_reasons, hp.is_hidden, hr.role_id
+     FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+     JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink
+     LEFT JOIN hivemind_app.hive_accounts ha ON ha.name = c.author
+     LEFT JOIN hivemind_app.hive_permlink_data pd ON pd.permlink = c.permlink
+     LEFT JOIN hivemind_app.hive_posts hp
+       ON hp.author_id = ha.id AND hp.permlink_id = pd.id AND hp.counter_deleted = 0
+     LEFT JOIN hivemind_app.hive_roles hr ON hr.account_id = ha.id AND hr.community_id = hp.community_id`,
+    [keys.map(({ author }) => author), keys.map(({ permlink }) => permlink)],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+}
+
+interface AuthorStanding {
+  grayed: boolean | null;
+  onMuteList: boolean;
+}
+
+/**
+ * Per author: hivemind's grey flag (reputation at or below its line, hive_accounts_view.is_grayed)
+ * and whether a SHARED_MUTE_LISTS account mutes them (hivemind_app.muted, by its `following` index).
+ * About 0.1 s for 2,400 authors (2026-12-20).
+ */
+async function authorStanding(query: MeteredQuery, authors: readonly string[]): Promise<Map<string, AuthorStanding>> {
+  const standing = new Map<string, AuthorStanding>();
+  for (const batch of chunks([...new Set(authors)], AUTHOR_BATCH_SIZE)) {
+    const rows = await query<{ name: string; is_grayed: boolean | null; listed: boolean }>(
+      `SELECT v.name, v.is_grayed,
+              EXISTS (SELECT 1 FROM hivemind_app.muted m
+                      WHERE m.following = v.id
+                        AND m.follower IN (SELECT id FROM hivemind_app.hive_accounts WHERE name = ANY($2::text[])))
+                AS listed
+       FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1::text[])`,
+      [batch, SHARED_MUTE_LISTS],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    for (const row of rows) standing.set(row.name, { grayed: row.is_grayed, onMuteList: row.listed });
+  }
+  return standing;
+}
+
+/** Authors per standing lookup. */
+const AUTHOR_BATCH_SIZE = 2_500;
+
+/** The MODERATION mask of an item from its state row and its author's standing. */
+const moderationFromState = (row: HafsqlStateRow, standing: AuthorStanding | undefined) =>
+  moderationOf({
+    isMuted: row.is_muted,
+    mutedReasons: row.muted_reasons,
+    isHidden: row.is_hidden,
+    authorGrayed: standing?.grayed ?? null,
+    authorRole: row.role_id,
+    authorOnMuteList: standing?.onMuteList ?? false,
+  });
+
+/** State rows of `items` keyed with `contentKey`, and the standing of their authors. */
+async function readState(
+  query: MeteredQuery,
+  items: readonly ContentKeys[],
+): Promise<{ state: Map<string, HafsqlStateRow>; standing: Map<string, AuthorStanding> }> {
+  const state = new Map<string, HafsqlStateRow>();
+  for (const batch of chunks(items, REFRESH_BATCH_SIZE)) {
+    for (const row of await selectState(query, batch)) state.set(contentKey(row.author, row.permlink), row);
+    await pauseBetweenPages();
+  }
+  const standing = await authorStanding(
+    query,
+    [...state.values()].map(({ author }) => author),
+  );
+  return { state, standing };
+}
+
+interface HafsqlReplyCountRow {
   author: string;
   permlink: string;
   replies: number;
-  humans: number;
 }
 
 const STATS_WRITE: BulkWrite = {
@@ -339,21 +420,25 @@ const STATS_WRITE: BulkWrite = {
     { name: "permlink", type: "text" },
     { name: "deleted", type: "boolean" },
     { name: "reply_count", type: "integer" },
-    { name: "human_replier_count", type: "integer" },
+    { name: "human_repliers", type: "integer" },
+    { name: "engaged_repliers", type: "integer" },
+    { name: "human_replies", type: "integer" },
+    { name: "one_liner_replies", type: "integer" },
+    { name: "moderation", type: "integer" },
     { name: "pending_payout_hbd", type: "bigint" },
     { name: "payout_hbd", type: "bigint" },
   ],
 };
 
-
 /**
  * Re-reads everything that changes after publication for content younger than
- * REFRESH_WINDOW_HOURS: deleted flag, payout, reply counts, and the body of anything edited since
- * we stored it. Idempotent: only rows whose values differ are written.
+ * REFRESH_WINDOW_HOURS: deleted flag, payout, reply counts, moderation, and the body of anything
+ * edited since we stored it. Idempotent: only rows whose values differ are written.
  *
- * Reply counts: for posts, every non-deleted reply in the thread (root_author / root_permlink),
- * one aggregate over the window's id range; for snaps, direct replies only (a snap's root is the
- * container). "Human repliers" are distinct repliers other than the author and REPLY_BOT_ACCOUNTS.
+ * Reply counts (HafSQL): for posts, every non-deleted reply in the thread (root_author /
+ * root_permlink), one aggregate over the window's id range; for snaps, direct replies only (a
+ * snap's root is the container). Human reply stats come from our own reply mirror
+ * (`humanReplyStats`), so the automated-account list never travels to HafSQL.
  */
 export async function refreshContent(): Promise<StreamResult> {
   const stats = emptyQueryStats();
@@ -371,48 +456,35 @@ export async function refreshContent(): Promise<StreamResult> {
   }
   const fromId = mirrored.reduce((min, { sourceId }) => Math.min(min, sourceId), Infinity) - 1;
 
-  // Current state of every mirrored item.
-  const state = new Map<string, HafsqlStateRow>();
-  for (const batch of chunks(mirrored, REFRESH_BATCH_SIZE)) {
-    const rows = await selectByKeys<HafsqlStateRow>(
-      query,
-      "c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout",
-      batch,
-    );
-    for (const row of rows) state.set(contentKey(row.author, row.permlink), row);
-    await pauseBetweenPages();
-  }
+  const { state, standing } = await readState(query, mirrored);
 
-  // Reply stats: posts by thread root over the window's id range, snaps by direct parent.
-  const replies = new Map<string, HafsqlReplyStatsRow>();
-  const threadRows = await query<HafsqlReplyStatsRow>(
-    `SELECT c.root_author AS author, c.root_permlink AS permlink, count(*)::int AS replies,
-            (count(DISTINCT c.author) FILTER (
-              WHERE c.author <> c.root_author AND c.author <> ALL($2::text[])))::int AS humans
+  // Reply counts: posts by thread root over the window's id range, snaps by direct parent.
+  const replyCounts = new Map<string, number>();
+  const threadRows = await query<HafsqlReplyCountRow>(
+    `SELECT c.root_author AS author, c.root_permlink AS permlink, count(*)::int AS replies
      FROM hafsql.comments_table c
      WHERE c.id > $1 AND c.parent_author <> '' AND NOT c.deleted
      GROUP BY c.root_author, c.root_permlink`,
-    [fromId, REPLY_BOT_ACCOUNTS],
+    [fromId],
     { timeoutMs: HAFSQL_TIMEOUT_MS },
   );
-  for (const row of threadRows) replies.set(contentKey(row.author, row.permlink), row);
+  for (const row of threadRows) replyCounts.set(contentKey(row.author, row.permlink), row.replies);
 
   const snaps = mirrored.filter(({ kind }) => kind === "SNAP");
   for (const batch of chunks(snaps, REFRESH_BATCH_SIZE)) {
     await pauseBetweenPages();
-    const rows = await query<HafsqlReplyStatsRow>(
-      `SELECT c.parent_author AS author, c.parent_permlink AS permlink, count(*)::int AS replies,
-              (count(DISTINCT c.author) FILTER (
-                WHERE c.author <> c.parent_author AND c.author <> ALL($4::text[])))::int AS humans
+    const rows = await query<HafsqlReplyCountRow>(
+      `SELECT c.parent_author AS author, c.parent_permlink AS permlink, count(*)::int AS replies
        FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
        JOIN hafsql.comments_table c ON c.parent_author = k.author AND c.parent_permlink = k.permlink
        WHERE c.id > $3 AND NOT c.deleted
        GROUP BY c.parent_author, c.parent_permlink`,
-      [batch.map(({ author }) => author), batch.map(({ permlink }) => permlink), fromId, REPLY_BOT_ACCOUNTS],
+      [batch.map(({ author }) => author), batch.map(({ permlink }) => permlink), fromId],
       { timeoutMs: HAFSQL_TIMEOUT_MS },
     );
-    for (const row of rows) replies.set(contentKey(row.author, row.permlink), row);
+    for (const row of rows) replyCounts.set(contentKey(row.author, row.permlink), row.replies);
   }
+  const human = await humanReplyStats();
 
   // Bodies of content edited since we stored it, re-read and re-mapped by the one mapper.
   const edited = mirrored.filter(({ author, permlink, editedAt }) => {
@@ -429,17 +501,22 @@ export async function refreshContent(): Promise<StreamResult> {
     );
   }
 
-  const updates = mirrored.flatMap(({ author, permlink }) => {
-    const current = state.get(contentKey(author, permlink));
+  const updates = mirrored.flatMap(({ author, permlink, kind }) => {
+    const key = contentKey(author, permlink);
+    const current = state.get(key);
     if (!current) return [];
-    const replyStats = replies.get(contentKey(author, permlink));
+    const humanStats = (kind === "SNAP" ? human.bySnap : human.byRoot).get(key);
     return [
       {
         author,
         permlink,
         deleted: current.deleted,
-        reply_count: replyStats?.replies ?? 0,
-        human_replier_count: replyStats?.humans ?? 0,
+        reply_count: replyCounts.get(key) ?? 0,
+        human_repliers: humanStats?.humanRepliers ?? 0,
+        engaged_repliers: humanStats?.engagedRepliers ?? 0,
+        human_replies: humanStats?.humanReplies ?? 0,
+        one_liner_replies: humanStats?.oneLinerReplies ?? 0,
+        moderation: moderationFromState(current, standing.get(author)),
         pending_payout_hbd: toMilliHbd(current.pending_payout_value),
         payout_hbd: toMilliHbd(current.payout),
       },
@@ -460,45 +537,132 @@ export async function refreshContent(): Promise<StreamResult> {
   };
 }
 
-/** Rows per excerpt backfill batch (bodies only, from our own database). */
-const EXCERPT_BATCH_SIZE = 500;
+const MODERATION_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  touch: "updated_at",
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "moderation", type: "integer" },
+  ],
+};
 
-const EXCERPT_WRITE: BulkWrite = {
+/**
+ * Moderation for content not checked yet (`moderation IS NULL`, inside the refresh window): new
+ * posts and snaps, so they are filtered before their first feed appearance instead of at the next
+ * full refresh. The light pass runs it after `content`; at most REFRESH_BATCH_SIZE items, usually
+ * a handful, so two HafSQL queries. An item hivemind has not indexed yet (it trails the chain by a
+ * few blocks) gets its author's standing now and is checked again by the next refresh.
+ */
+export async function moderateNewContent(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const since = new Date(Date.now() - REFRESH_WINDOW_HOURS * 3_600_000);
+  const unchecked = await getDb().content.findMany({
+    where: { moderation: null, createdAt: { gte: since } },
+    select: { author: true, permlink: true },
+    orderBy: { id: "desc" },
+    take: REFRESH_BATCH_SIZE,
+  });
+  let written = 0;
+  if (unchecked.length > 0) {
+    const { state, standing } = await readState(query, unchecked);
+    const updates = [...state.values()].map((row) => ({
+      author: row.author,
+      permlink: row.permlink,
+      moderation: moderationFromState(row, standing.get(row.author)),
+    }));
+    written = await inTransaction((tx) => bulkUpdate(tx, MODERATION_WRITE, updates));
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("moderation", { completed: true, count: written, durationMs });
+  return { stream: "moderation", read: unchecked.length, written, hafsql: stats };
+}
+
+/** Rows per derived-columns batch (bodies and titles, from our own database). */
+const DERIVED_BATCH_SIZE = 500;
+
+const DERIVED_WRITE: BulkWrite = {
   table: "content",
   key: ["author", "permlink"],
   columns: [
     { name: "author", type: "text" },
     { name: "permlink", type: "text" },
     { name: "excerpt", type: "text" },
+    { name: "title_fingerprint", type: "text" },
   ],
 };
 
 /**
- * Derives the excerpt of every stored row that has none, from the body we already store (no
- * HafSQL). Fills rows from before the column existed, and re-derives everything after a change of
- * the excerpt rule (a migration sets the column to NULL). A no-op once every row has one.
+ * Derives the columns the mapper computes from a row's own body and title (excerpt, title
+ * fingerprint) for stored rows that lack one, with no HafSQL: rows from before a column existed,
+ * and every row after a rule change (the migration that changes a rule sets its column to NULL).
+ * A no-op once every row has both.
  */
-export async function backfillExcerpts(): Promise<StreamResult> {
+export async function backfillDerived(): Promise<StreamResult> {
   const started = performance.now();
   let written = 0;
   let read = 0;
   for (let afterId = 0; ; ) {
     const rows = await getDb().content.findMany({
-      where: { excerpt: null, id: { gt: afterId } },
-      select: { id: true, author: true, permlink: true, body: true },
+      where: { id: { gt: afterId }, OR: [{ excerpt: null }, { titleFingerprint: null }] },
+      select: { id: true, author: true, permlink: true, body: true, title: true },
       orderBy: { id: "asc" },
-      take: EXCERPT_BATCH_SIZE,
+      take: DERIVED_BATCH_SIZE,
     });
     if (rows.length === 0) break;
     read += rows.length;
     afterId = rows[rows.length - 1].id;
-    const updates = rows.map(({ author, permlink, body }) => ({ author, permlink, excerpt: excerptOf(body) }));
-    written += await inTransaction((tx) => bulkUpdate(tx, EXCERPT_WRITE, updates));
-    if (rows.length < EXCERPT_BATCH_SIZE) break;
+    const updates = rows.map(({ author, permlink, body, title }) => ({
+      author,
+      permlink,
+      excerpt: excerptOf(body),
+      title_fingerprint: storedTitleFingerprint(title),
+    }));
+    written += await inTransaction((tx) => bulkUpdate(tx, DERIVED_WRITE, updates));
+    if (rows.length < DERIVED_BATCH_SIZE) break;
   }
   const durationMs = Math.round(performance.now() - started);
-  await finishRun("excerpts", { completed: true, count: written, durationMs });
-  return { stream: "excerpts", read, written, hafsql: emptyQueryStats() };
+  await finishRun("derived", { completed: true, count: written, durationMs });
+  return { stream: "derived", read, written, hafsql: emptyQueryStats() };
+}
+
+/**
+ * Recurring-series and template counts for posts in the refresh window (RECOMMENDER §6), one SQL
+ * statement on our own database: for each post, how many posts by the same author with the same
+ * title fingerprint (`series_count`) and the same body fingerprint (`template_count`) were created
+ * in the SERIES.windowDays ending at it, itself included. Bodies under TEMPLATE.minWords words
+ * count 1 (image-only posts all share a skeleton). Only changed rows are written.
+ */
+export async function computeSeries(): Promise<StreamResult> {
+  const started = performance.now();
+  const since = new Date(Date.now() - REFRESH_WINDOW_HOURS * 3_600_000);
+  // Counting needs the posts of one more window before the oldest post updated.
+  const from = new Date(since.getTime() - SERIES.windowDays * 86_400_000);
+  const window = `${SERIES.windowDays} days`;
+  const written = await getDb().$executeRaw`
+    UPDATE content t SET series_count = s.series_count, template_count = s.template_count
+    FROM (
+      SELECT id, created_at,
+        CASE WHEN title_fingerprint IS NULL OR title_fingerprint = '' THEN 1
+             ELSE count(*) OVER (PARTITION BY author, title_fingerprint ORDER BY created_at
+                                 RANGE BETWEEN ${window}::interval PRECEDING AND CURRENT ROW)
+        END AS series_count,
+        CASE WHEN word_count < ${TEMPLATE.minWords} THEN 1
+             ELSE count(*) FILTER (WHERE word_count >= ${TEMPLATE.minWords})
+                  OVER (PARTITION BY author, body_fingerprint ORDER BY created_at
+                        RANGE BETWEEN ${window}::interval PRECEDING AND CURRENT ROW)
+        END AS template_count
+      FROM content
+      WHERE kind = 'POST' AND created_at >= ${from}
+    ) s
+    WHERE t.id = s.id AND s.created_at >= ${since}
+      AND (t.series_count, t.template_count) IS DISTINCT FROM (s.series_count::int, s.template_count::int)`;
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("series", { completed: true, count: written, durationMs });
+  return { stream: "series", read: 0, written, hafsql: emptyQueryStats() };
 }
 
 /** Deletes mirrored posts and snaps older than RETENTION_DAYS. */

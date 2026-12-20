@@ -11,6 +11,11 @@ export const RETENTION_DAYS = 30;
  * The 7-day payout window plus half a day, so the final payout is read after it happens.
  */
 export const REFRESH_WINDOW_HOURS = 7 * 24 + 12;
+/**
+ * Replies are kept this long in our `reply` mirror: the refresh window (reply stats of content up
+ * to 7.5 days old) plus a little, which also covers the automated-replier window (7 days).
+ */
+export const REPLY_RETENTION_DAYS = 8;
 /** Communities change slowly; they are fully re-synced at most this often. */
 export const COMMUNITY_SYNC_INTERVAL_HOURS = 6;
 /**
@@ -19,7 +24,17 @@ export const COMMUNITY_SYNC_INTERVAL_HOURS = 6;
  */
 export const PAGE_PAUSE_MS = 250;
 
-export type IngestStream = "communities" | "content" | "likes" | "refresh" | "excerpts" | "retention";
+export type IngestStream =
+  | "communities"
+  | "content"
+  | "replies"
+  | "automated"
+  | "likes"
+  | "moderation"
+  | "refresh"
+  | "derived"
+  | "series"
+  | "retention";
 
 /** What one stream did in one pass. Counts only: no bodies, no settings. */
 export interface StreamResult {

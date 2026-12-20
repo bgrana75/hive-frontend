@@ -2,11 +2,15 @@ import { z } from "zod";
 
 import type { CommunityRef } from "@/domain/community/community";
 import type { PayoutDisplay } from "@/domain/content/content";
+// Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
+// config loader does not resolve the alias.
+import { CAPS } from "../feed/feed";
 import type { UserRef } from "@/domain/user/user";
 
 /**
- * Posts (root Hive comments): the DTOs a feed receives, the feed sorts, the Hot score and the
- * feed cursors. Pure; runs on the server and in the browser. The DAL is `post.data.ts`.
+ * Posts (root Hive comments): the DTOs a feed receives, the feed sorts and the feed cursors. Pure;
+ * runs on the server and in the browser. The DAL is `post.data.ts`; the Hot score and the caps are
+ * in src/domain/feed/feed.ts.
  */
 
 /** Feed sort orders, as they appear in the URL (`?sort=new`). The first is the default. */
@@ -71,77 +75,40 @@ export function mobileMediaOf(thumbnailUrl: string | null, excerpt: string): Pos
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hot: quality × freshness (RECOMMENDER.md §6–7) with the signals the mirror has today. Never
-// payout, never votes. Likes and distinct human repliers both weigh +3, as in RECOMMENDER §2.
-
-export const HOT_SCORE = {
-  likeWeight: 3,
-  replierWeight: 3,
-  /** freshness = 0.5 ^ (age_hours / halfLifeHours) */
-  halfLifeHours: 36,
-} as const;
-
-export interface HotInputs {
-  /** Likes from accounts other than the author (LIKES_SPEC §7: self-likes are left out of ranking). */
-  likes: number;
-  /** Distinct repliers other than the author and known bots. */
-  humanRepliers: number;
-  createdAt: Date;
-}
-
-/**
- * quality × freshness. quality = 1 + ln(1 + 3·likes + 3·repliers): log-scaled, so the hundredth
- * reaction counts less than the first, and 1 for a post nobody has reacted to yet, so new posts
- * still order by age. freshness halves every 36 hours.
- */
-export function hotScore({ likes, humanRepliers, createdAt }: HotInputs, asOf: Date): number {
-  const engagement = HOT_SCORE.likeWeight * Math.max(0, likes) + HOT_SCORE.replierWeight * Math.max(0, humanRepliers);
-  const quality = 1 + Math.log1p(engagement);
-  const ageHours = Math.max(0, (asOf.getTime() - createdAt.getTime()) / 3_600_000);
-  return quality * 0.5 ** (ageHours / HOT_SCORE.halfLifeHours);
-}
-
-export interface Ranked {
-  id: number;
-  score: number;
-}
-
-/** Hot order: highest score first, newer id first on ties. Deterministic for a given `asOf`. */
-export function rankHot(candidates: readonly (HotInputs & { id: number })[], asOf: Date): Ranked[] {
-  return candidates
-    .map(({ id, ...inputs }) => ({ id, score: hotScore(inputs, asOf) }))
-    .sort((a, b) => b.score - a.score || b.id - a.id);
-}
-
-/** The ranked items after a keyset position (score, id), in order. */
-export const rankedAfter = (ranked: readonly Ranked[], after: Ranked | null): Ranked[] =>
-  after === null ? [...ranked] : ranked.filter(({ score, id }) => score < after.score || (score === after.score && id < after.id));
-
-// ---------------------------------------------------------------------------------------------
 // Cursors: stable keysets, not offsets, so new posts arriving between pages do not shift them.
-// New: (createdAt, id). Hot: (score, id) for a fixed asOf, so every page ranks with the same clock.
+// New: (createdAt, id). Hot: (score, id) for a fixed asOf, so every page ranks with the same clock,
+// plus the cap state (src/domain/feed/feed.ts `capPage`).
 
 const newCursorSchema = z.object({ sort: z.literal("new"), createdAt: z.iso.datetime(), id: z.number().int() });
+/** Ids carried by a Hot cursor (CapCursor): CAPS.maxDeferred waiting, CAPS.window − 1 recent. */
+const idList = (max: number) => z.array(z.number().int()).max(max).default([]);
 const hotCursorSchema = z.object({
   sort: z.literal("hot"),
   asOf: z.iso.datetime(),
+  /** The keyset of the last ranked post consumed. */
   score: z.number().nonnegative(),
   id: z.number().int(),
+  /** Cap state (`capPage`). Absent in cursors from before the caps: nothing waiting. */
+  deferred: idList(CAPS.maxDeferred),
+  recent: idList(CAPS.window - 1),
 });
 const cursorSchema = z.discriminatedUnion("sort", [newCursorSchema, hotCursorSchema]);
 
 export type FeedCursor = z.infer<typeof cursorSchema>;
 
+/** Longest cursor accepted: a Hot cursor carries up to CAPS.maxDeferred + CAPS.window ids. */
+export const FEED_CURSOR_MAX_LENGTH = 2_048;
+
 const toBase64Url = (text: string) => btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const fromBase64Url = (text: string) => atob(text.replace(/-/g, "+").replace(/_/g, "/"));
 
-export function encodeCursor(cursor: FeedCursor): string {
+export function encodeCursor(cursor: z.input<typeof cursorSchema>): string {
   return toBase64Url(JSON.stringify(cursor));
 }
 
 /** The cursor for `sort`, or null for anything malformed or for another sort (= first page). */
 export function decodeCursor(sort: PostSort, value: string | null | undefined): FeedCursor | null {
-  if (!value || value.length > 300) return null;
+  if (!value || value.length > FEED_CURSOR_MAX_LENGTH) return null;
   try {
     const parsed = cursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
     return parsed.success && parsed.data.sort === sort ? parsed.data : null;

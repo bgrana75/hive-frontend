@@ -1,30 +1,57 @@
 /**
  * `pnpm ingest`: one ingest pass, then exit (docs/INGEST.md). Mirrors communities, new posts and
- * snaps, and likes from HafSQL into our database, refreshes recent content, and prunes old
- * content. A timer (systemd, later) runs it every few minutes; every stream resumes from its
- * cursor, so an interrupted pass loses nothing.
+ * snaps, replies and likes from HafSQL into our database, refreshes recent content, derives the
+ * feed's quality facts, and prunes old content. Every stream resumes from its cursor, so an
+ * interrupted pass loses nothing.
+ *
+ * Two modes over ONE stream list: the full pass (`pnpm ingest`, every 5 minutes) runs every
+ * stream; the light pass (`pnpm ingest:light`, `--light`, every 30 seconds) runs only the streams
+ * marked `light`: what a new post or like needs to reach the feed, flagged. Passes may overlap:
+ * cursors are compare-and-set per page and every write is idempotent (docs/INGEST.md §3).
  *
  * Runs in plain Node outside Next.js; `package.json` starts it with tsx (TypeScript and the `@/`
  * alias), `--conditions=react-server` (so `server-only` imports resolve to its no-op build) and
  * `--env-file-if-exists=.env`. Exit code 1 when any stream failed.
  */
+import { detectAutomatedAccounts, ingestReplies } from "@/domain/comment/comment.data";
 import { syncCommunities } from "@/domain/community/community.data";
-import { backfillExcerpts, ingestContent, pruneContent, refreshContent } from "@/domain/content/content.data";
+import {
+  backfillDerived,
+  computeSeries,
+  ingestContent,
+  moderateNewContent,
+  pruneContent,
+  refreshContent,
+} from "@/domain/content/content.data";
 import { describeResult, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
-import { closeIngestConnections } from "@/domain/ingest/ingest.data";
+import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
 import { ingestLikes } from "@/domain/like/like.data";
 import { createLogger } from "@/server/logger";
 
-const STREAMS: readonly [IngestStream, () => Promise<StreamResult>][] = [
-  ["communities", syncCommunities],
-  ["content", ingestContent],
-  ["likes", ingestLikes],
-  ["refresh", refreshContent],
-  ["excerpts", backfillExcerpts],
-  ["retention", pruneContent],
+interface Stream {
+  name: IngestStream;
+  run: () => Promise<StreamResult>;
+  /** Also run by the light pass. */
+  light: boolean;
+}
+
+/** Every stream, in pass order. */
+const STREAMS: readonly Stream[] = [
+  { name: "communities", run: syncCommunities, light: false },
+  { name: "content", run: ingestContent, light: true },
+  // A new post is checked against moderation and series before its first feed appearance.
+  { name: "moderation", run: moderateNewContent, light: true },
+  { name: "replies", run: ingestReplies, light: false },
+  { name: "automated", run: detectAutomatedAccounts, light: false },
+  { name: "likes", run: ingestLikes, light: true },
+  { name: "refresh", run: refreshContent, light: false },
+  { name: "derived", run: backfillDerived, light: false },
+  { name: "series", run: computeSeries, light: true },
+  { name: "retention", run: pruneContent, light: false },
 ];
 
-const log = createLogger("ingest");
+const light = process.argv.includes("--light");
+const log = createLogger(light ? "ingest:light" : "ingest");
 
 const describeError = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -32,14 +59,19 @@ const describeError = (error: unknown) =>
 async function main(): Promise<number> {
   const started = performance.now();
   let failures = 0;
-  for (const [stream, run] of STREAMS) {
+  for (const { name, run } of STREAMS.filter((stream) => !light || stream.light)) {
     const streamStarted = performance.now();
     try {
       const result = await run();
-      log.info(`${stream}: ${describeResult(result, Math.round(performance.now() - streamStarted))}`);
+      log.info(`${name}: ${describeResult(result, Math.round(performance.now() - streamStarted))}`);
     } catch (error) {
+      if (error instanceof IngestConflictError) {
+        // An overlapping pass committed this stream's next page first; it carries on from there.
+        log.info(`${name}: yielded to a concurrent pass (${describeError(error)})`);
+        continue;
+      }
       failures += 1;
-      log.error(`${stream}: failed after ${Math.round(performance.now() - streamStarted)}ms: ${describeError(error)}`);
+      log.error(`${name}: failed after ${Math.round(performance.now() - streamStarted)}ms: ${describeError(error)}`);
     }
   }
   await closeIngestConnections();

@@ -1,0 +1,326 @@
+import "server-only";
+
+import { contentKey, contentKindOf, replyFingerprint, SNAP_CONTAINERS, wordCount } from "@/domain/content/content";
+import {
+  AUTOMATED_ACCOUNT_OVERRIDES,
+  AUTOMATED_REPLIER,
+  automatedSource,
+  SUBSTANTIVE_REPLY_WORDS,
+  type AutomatedSource,
+  type ReplierEvidence,
+} from "@/domain/feed/feed";
+import {
+  commentsBackfillStart,
+  bulkUpsert,
+  commitPage,
+  finishRun,
+  inTransaction,
+  meteredHafsql,
+  pauseBetweenPages,
+  readStreamState,
+  type BulkWrite,
+} from "@/domain/ingest/ingest.data";
+import { emptyQueryStats, REPLY_RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
+import { Prisma } from "@/generated/prisma/client";
+import { getDb } from "@/server/db";
+
+/**
+ * Replies (Hive comments that are neither posts nor snaps), mirrored into our `reply` table for
+ * reply counting and the automated-replier detector (docs/INGEST.md). Bodies are read once, turned
+ * into a fingerprint and a word count, and not stored.
+ */
+
+/** Replies per page. Bodies average about 600 characters, so a page is under 1 MB. */
+const REPLY_PAGE_SIZE = 1_000;
+const HAFSQL_TIMEOUT_MS = 30_000;
+
+interface HafsqlReplyRow {
+  id: number;
+  author: string;
+  permlink: string;
+  parent_author: string;
+  parent_permlink: string;
+  root_author: string;
+  root_permlink: string;
+  body: string | null;
+  created: Date;
+}
+
+export interface ReplyRecord {
+  sourceId: number;
+  author: string;
+  permlink: string;
+  parentAuthor: string;
+  parentPermlink: string;
+  rootAuthor: string;
+  rootPermlink: string;
+  fingerprint: string;
+  wordCount: number;
+  createdAt: Date;
+}
+
+/**
+ * The ONE place a HafSQL comment row becomes a stored reply. Null for a post or a snap (those are
+ * `content`). Add a reply field or rule here and nowhere else.
+ */
+export function toReplyRecord(row: HafsqlReplyRow): ReplyRecord | null {
+  if (row.parent_author === "" || contentKindOf(row.parent_author) !== null) return null;
+  const body = row.body ?? "";
+  return {
+    sourceId: row.id,
+    author: row.author,
+    permlink: row.permlink,
+    parentAuthor: row.parent_author,
+    parentPermlink: row.parent_permlink,
+    rootAuthor: row.root_author,
+    rootPermlink: row.root_permlink,
+    fingerprint: replyFingerprint(body),
+    wordCount: wordCount(body),
+    createdAt: row.created,
+  };
+}
+
+const REPLY_WRITE: BulkWrite = {
+  table: "reply",
+  key: ["source_id"],
+  columns: [
+    { name: "source_id", type: "integer" },
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "parent_author", type: "text" },
+    { name: "parent_permlink", type: "text" },
+    { name: "root_author", type: "text" },
+    { name: "root_permlink", type: "text" },
+    { name: "fingerprint", type: "text" },
+    { name: "word_count", type: "integer" },
+    { name: "created_at", type: "timestamptz" },
+  ],
+};
+
+/**
+ * A reply: not a root post and not a snap. The SQL side of `contentKindOf(parent) === null`, with
+ * `$2` = SNAP_CONTAINERS; `toReplyRecord` checks again with `contentKindOf` itself.
+ */
+const IS_REPLY = "c.parent_author <> '' AND c.parent_author <> ALL($2::text[])";
+
+const toReplyColumns = (record: ReplyRecord) => ({
+  source_id: record.sourceId,
+  author: record.author,
+  permlink: record.permlink,
+  parent_author: record.parentAuthor,
+  parent_permlink: record.parentPermlink,
+  root_author: record.rootAuthor,
+  root_permlink: record.rootPermlink,
+  fingerprint: record.fingerprint,
+  word_count: record.wordCount,
+  created_at: record.createdAt,
+});
+
+/**
+ * New replies in HafSQL id order from the stored cursor, a page and its cursor per transaction,
+ * then deletes replies older than REPLY_RETENTION_DAYS. The first run, and a run after the stream
+ * stood still longer than the retention, starts BACKFILL_DAYS back.
+ */
+export async function ingestReplies(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const state = await readStreamState("replies");
+
+  const stale =
+    state.completedAt === null || Date.now() - state.completedAt.getTime() > REPLY_RETENTION_DAYS * 86_400_000;
+  let stored = state.cursor;
+  let cursor = stored !== null && !stale ? stored : await commentsBackfillStart(query);
+  let read = 0;
+  let written = 0;
+  let pages = 0;
+  for (;;) {
+    const rows = await query<HafsqlReplyRow>(
+      `SELECT c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.root_author,
+              c.root_permlink, c.body, c.created
+       FROM hafsql.comments_table c
+       WHERE c.id > $1 AND NOT c.deleted AND ${IS_REPLY}
+       ORDER BY c.id LIMIT $3`,
+      [cursor, SNAP_CONTAINERS, REPLY_PAGE_SIZE],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    const next = rows.length > 0 ? String(rows[rows.length - 1].id) : cursor;
+    if (next !== stored) {
+      const records = rows.map(toReplyRecord).filter((record) => record !== null);
+      written += await commitPage("replies", stored, next, (tx) =>
+        bulkUpsert(tx, REPLY_WRITE, records.map(toReplyColumns)),
+      );
+      stored = next;
+    }
+    cursor = next;
+    read += rows.length;
+    pages += 1;
+    if (rows.length < REPLY_PAGE_SIZE) break;
+    await pauseBetweenPages();
+  }
+
+  const cutoff = new Date(Date.now() - REPLY_RETENTION_DAYS * 86_400_000);
+  const { count: pruned } = await getDb().reply.deleteMany({ where: { createdAt: { lt: cutoff } } });
+
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("replies", { completed: true, count: written, durationMs });
+  return { stream: "replies", read, written, details: { pages, pruned }, hafsql: stats };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Automated repliers
+
+interface EvidenceRow {
+  account: string;
+  replies: number;
+  roots: number;
+  templates: number;
+  top_template: string;
+  top_template_count: number;
+}
+
+/**
+ * Reply evidence per account over the last AUTOMATED_REPLIER.windowDays of our reply mirror, for
+ * accounts with at least `minReplies` replies. Replies in the account's own threads are left out:
+ * an author answering under their own post is never counted as a replier anyway.
+ */
+async function replierEvidence(): Promise<EvidenceRow[]> {
+  const since = new Date(Date.now() - AUTOMATED_REPLIER.windowDays * 86_400_000);
+  return getDb().$queryRaw<EvidenceRow[]>`
+    WITH r AS (
+      SELECT author, root_author, root_permlink, fingerprint FROM reply
+      WHERE created_at > ${since} AND author <> root_author
+    ), per_account AS (
+      SELECT author, count(*)::int AS replies,
+             count(DISTINCT (root_author, root_permlink))::int AS roots,
+             count(DISTINCT fingerprint)::int AS templates
+      FROM r GROUP BY author HAVING count(*) >= ${AUTOMATED_REPLIER.minReplies}
+    ), top AS (
+      SELECT DISTINCT ON (author) author, fingerprint, count(*)::int AS n
+      FROM r WHERE author IN (SELECT author FROM per_account)
+      GROUP BY author, fingerprint ORDER BY author, n DESC, fingerprint
+    )
+    SELECT a.author AS account, a.replies, a.roots, a.templates,
+           t.fingerprint AS top_template, t.n AS top_template_count
+    FROM per_account a JOIN top t USING (author)`;
+}
+
+const AUTOMATED_WRITE: BulkWrite = {
+  table: "automated_account",
+  key: ["account"],
+  touch: "updated_at",
+  columns: [
+    { name: "account", type: "text" },
+    { name: "source", type: "text" },
+    { name: "replies", type: "integer" },
+    { name: "roots", type: "integer" },
+    { name: "templates", type: "integer" },
+    { name: "top_template", type: "text" },
+    { name: "top_template_count", type: "integer" },
+  ],
+};
+
+/** A row of automated_account; evidence is null for a manual entry with too few replies. */
+type AutomatedRow = { [K in keyof EvidenceRow]: K extends "account" ? string : EvidenceRow[K] | null } & {
+  source: AutomatedSource;
+};
+
+const toEvidence = (row: EvidenceRow): ReplierEvidence => ({
+  replies: row.replies,
+  roots: row.roots,
+  templates: row.templates,
+  topTemplateCount: row.top_template_count,
+});
+
+/**
+ * Rewrites `automated_account` from the reply mirror: every account the rule (`automatedSource`)
+ * finds automated, plus the manual overrides; accounts no longer automated are removed. No HafSQL.
+ */
+export async function detectAutomatedAccounts(): Promise<StreamResult> {
+  const started = performance.now();
+  const evidence = await replierEvidence();
+  const rows: AutomatedRow[] = evidence.flatMap((row) => {
+    const source = automatedSource(row.account, toEvidence(row));
+    return source === null ? [] : [{ ...row, source }];
+  });
+  const measured = new Set(evidence.map(({ account }) => account));
+  for (const account of AUTOMATED_ACCOUNT_OVERRIDES.automated) {
+    if (measured.has(account)) continue;
+    rows.push({ account, source: "manual", replies: null, roots: null, templates: null, top_template: null, top_template_count: null });
+  }
+  const keep = rows.map(({ account }) => account);
+  const written = await inTransaction(async (tx) => {
+    const { count: removed } = await tx.automatedAccount.deleteMany({ where: { account: { notIn: keep } } });
+    return removed + (await bulkUpsert(tx, AUTOMATED_WRITE, rows));
+  });
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("automated", { completed: true, count: written, durationMs });
+  return {
+    stream: "automated",
+    read: evidence.length,
+    written,
+    details: { automated: rows.length },
+    hafsql: emptyQueryStats(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reply stats for the refresh stream
+
+export interface ReplyStats {
+  humanRepliers: number;
+  engagedRepliers: number;
+  humanReplies: number;
+  oneLinerReplies: number;
+}
+
+interface ReplyStatsRow {
+  author: string;
+  permlink: string;
+  human_repliers: number;
+  engaged_repliers: number;
+  human_replies: number;
+  one_liner_replies: number;
+}
+
+const STATS_COLUMNS = Prisma.sql`count(DISTINCT r.author)::int AS human_repliers,
+  (count(DISTINCT r.author) FILTER (WHERE r.word_count >= ${SUBSTANTIVE_REPLY_WORDS}))::int AS engaged_repliers,
+  count(*)::int AS human_replies,
+  (count(*) FILTER (WHERE r.word_count < ${SUBSTANTIVE_REPLY_WORDS}))::int AS one_liner_replies`;
+const NOT_AUTOMATED = Prisma.sql`NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = r.author)`;
+
+const toReplyStats = (rows: readonly ReplyStatsRow[]) =>
+  new Map(
+    rows.map((row) => [
+      contentKey(row.author, row.permlink),
+      {
+        humanRepliers: row.human_repliers,
+        engagedRepliers: row.engaged_repliers,
+        humanReplies: row.human_replies,
+        oneLinerReplies: row.one_liner_replies,
+      },
+    ]),
+  );
+
+/**
+ * Human reply stats from our reply mirror, keyed with `contentKey`: per thread root for posts
+ * (every depth), per direct parent for snaps (a snap's root is the container). Human = not the
+ * post's author and not an automated account; a reply under SUBSTANTIVE_REPLY_WORDS words is a
+ * one-liner. No HafSQL.
+ */
+export async function humanReplyStats(): Promise<{ byRoot: Map<string, ReplyStats>; bySnap: Map<string, ReplyStats> }> {
+  const [roots, snaps] = await Promise.all([
+    getDb().$queryRaw<ReplyStatsRow[]>`
+      SELECT r.root_author AS author, r.root_permlink AS permlink, ${STATS_COLUMNS}
+      FROM reply r
+      WHERE r.author <> r.root_author AND ${NOT_AUTOMATED}
+      GROUP BY 1, 2`,
+    getDb().$queryRaw<ReplyStatsRow[]>`
+      SELECT r.parent_author AS author, r.parent_permlink AS permlink, ${STATS_COLUMNS}
+      FROM reply r
+      JOIN content s ON s.kind = 'SNAP' AND s.author = r.parent_author AND s.permlink = r.parent_permlink
+      WHERE r.author <> r.parent_author AND ${NOT_AUTOMATED}
+      GROUP BY 1, 2`,
+  ]);
+  return { byRoot: toReplyStats(roots), bySnap: toReplyStats(snaps) };
+}
