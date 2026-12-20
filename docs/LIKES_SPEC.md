@@ -1,7 +1,8 @@
 # Likes — an open on-chain like for Hive
 
 > **Status: DRAFT for the owner (2026-12-19). Not built, not announced.** Written so that it can be published
-> as a proposal other frontends can adopt. Nothing in it is specific to this app. Open choices are in §9.
+> as a proposal other frontends can adopt. Nothing in it is specific to this app. The id (`like`) and the `app`
+> field were decided by the owner on 2026-12-19; the remaining open choice is in §9.
 
 ## 1. What it is
 
@@ -23,9 +24,13 @@ A `custom_json` operation signed with the liker's **posting** authority.
 | `json` | one of the two forms below |
 
 ```json
-["like",   { "account": "alice", "author": "bob", "permlink": "my-post" }]
-["unlike", { "account": "alice", "author": "bob", "permlink": "my-post" }]
+["like",   { "account": "alice", "author": "bob", "permlink": "my-post", "app": "example/1.0" }]
+["unlike", { "account": "alice", "author": "bob", "permlink": "my-post", "app": "example/1.0" }]
 ```
+
+`app` is **optional**: the name of the app that sent the operation, as `name` or `name/version`, in the same
+style as the `app` field of a post's `json_metadata`. It is for attribution and statistics only. It never
+affects whether a like is valid or how it counts, and anyone can write any value, so it must not be trusted.
 
 The shape copies Hive's existing social operations (`follow`, `reblog`), so indexers and developers already know
 how to read it. `author` + `permlink` identify a root post or a comment; both can be liked.
@@ -39,7 +44,9 @@ An operation is ignored unless all of these hold:
 1. `json` parses, is a two-element array, and the first element is `like` or `unlike`.
 2. `account` equals the single entry of `required_posting_auths`.
 3. `author` and `permlink` are strings naming a post or comment that exists at that block.
-4. Unknown extra fields in the object are **ignored, not rejected**, so the format can grow.
+4. `app`, when present, is a string of at most 64 characters; a missing or malformed `app` is treated as
+   absent and the like still counts.
+5. Unknown extra fields in the object are **ignored, not rejected**, so the format can grow.
 
 State rules:
 
@@ -66,7 +73,7 @@ ORDER BY id LIMIT 500;
 Apply §3 in order and keep a table of current likes plus a count per target:
 
 ```
-likes(account, author, permlink, liked_at, op_id)   primary key (account, author, permlink)
+likes(account, author, permlink, liked_at, op_id, app)   primary key (account, author, permlink)
 ```
 
 No existing id on chain clashes: in a 6-hour sample on 2026-12-19 (200 distinct custom ids in use) none
@@ -112,13 +119,15 @@ self-likes out. The displayed count and the ranking weight do not have to be the
    can show like counts with one query and no indexer of its own. Offer to write it.
 5. **Keep the id neutral.** It is `like`, not an app-prefixed id, so adopting it does not mean adopting us.
 
-## 9. Open choices for the owner
+## 9. Decisions and open choices
 
-1. **The id.** `like` is short and neutral, in the style of `follow` and `reblog`. The risk is that a bare,
-   generic id can be claimed or polluted by anyone. The alternative is a namespaced id such as `hive.like`.
-   (Draft: `like`.)
-2. **Announce before or after we ship?** Earlier invites feedback on the format while it is cheap to change;
+Decided by the owner (2026-12-19):
+
+- **The id is `like`.** It is unused on chain, short and neutral, in the style of `follow` and `reblog`.
+- **The optional `app` field is part of the format from the start** (§2).
+
+Still open:
+
+1. **Announce before or after we ship?** Earlier invites feedback on the format while it is cheap to change;
    later comes with proof. (Draft: share the draft with a few Hive developers before building, announce widely
    after shipping.)
-3. **An optional `app` field** naming the app that sent the like, for attribution and statistics. Hive social
-   operations do not carry one. (Draft: leave it out; rule 4 lets it be added later.)
