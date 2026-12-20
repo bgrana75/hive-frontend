@@ -1,6 +1,9 @@
 // Our own PostgreSQL. The client is generated into src/generated/prisma (gitignored) and is only
 // imported by src/server/db and *.data.ts files (CLAUDE.md §3). The connection URL is not here:
 // the CLI reads it from prisma.config.ts, the app from src/config/env.ts.
+//
+// Tables and columns are snake_case (@@map / @map) because the ingest writes in bulk with raw SQL
+// (src/domain/*/*.data.ts). Model and field names are what TypeScript sees.
 
 generator client {
   provider = "prisma-client"
@@ -9,4 +12,140 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+/// What a mirrored Hive comment is to us. Posts, snaps and comments are all Hive comments
+/// (CLAUDE.md §4), so they share one table and one mapper; `kind` tells them apart.
+enum ContentKind {
+  /// A root post (parent_author = '').
+  POST
+  /// A top-level reply to a microblog container (SNAP_CONTAINERS in src/domain/content/content.ts).
+  SNAP
+
+  @@map("content_kind")
+}
+
+/// The mirror of recent Hive posts and snaps, copied from HafSQL by the ingest job
+/// (docs/INGEST.md). Kept for RETENTION_DAYS (src/domain/ingest/ingest.ts); reply counts, payout,
+/// edits and the deleted flag are refreshed for REFRESH_WINDOW_HOURS.
+model Content {
+  id                Int         @id @default(autoincrement())
+  kind              ContentKind
+  author            String
+  permlink          String
+  /// HafSQL's comments_table id. Increases with chain order; bounds the reply-count query.
+  sourceId          Int         @map("source_id")
+  /// Snaps: the container post they reply to. Null for posts.
+  parentAuthor      String?     @map("parent_author")
+  parentPermlink    String?     @map("parent_permlink")
+  /// Empty for snaps.
+  title             String
+  body              String
+  /// The Hive category: the community name (hive-NNNNNN) or the first tag.
+  category          String
+  /// The community name when the category is one, else null.
+  community         String?
+  /// Normalised topic tags, in author order, without the community name (normaliseTags).
+  tags              String[]
+  /// json_metadata.app as written ("peakd/2026.12.6"); untrusted, for display and detection.
+  app               String?
+  /// The app name before the slash, lower case ("peakd"). Input to app-generated detection.
+  appName           String?     @map("app_name")
+  /// Image URLs from json_metadata, else from the body; at most MAX_IMAGES.
+  images            String[]
+  /// Images in the body. Reading-time input (RECOMMENDER.md §3: 4 s per image).
+  imageCount        Int         @map("image_count")
+  /// Words of readable text in the body. Reading-time input (230 wpm).
+  wordCount         Int         @map("word_count")
+  /// Hash of the body with digits, URLs and mentions blanked: equal for templated posts.
+  bodyFingerprint   String      @map("body_fingerprint")
+  /// ISO 639-1. Not available cheaply from HafSQL; filled by language detection later (PLAN 7.1).
+  language          String?
+  createdAt         DateTime    @map("created_at") @db.Timestamptz(3)
+  editedAt          DateTime?   @map("edited_at") @db.Timestamptz(3)
+  deleted           Boolean     @default(false)
+  /// Non-deleted replies: every depth for posts, direct replies for snaps.
+  replyCount        Int         @default(0) @map("reply_count")
+  /// Distinct repliers other than the author and the known reply bots.
+  humanReplierCount Int         @default(0) @map("human_replier_count")
+  /// Display only, never ranking. Milli-HBD (HBD × 1000), parsed with parseAsset.
+  pendingPayoutHbd  BigInt      @default(0) @map("pending_payout_hbd")
+  /// Display only. Total paid out (author + curators + beneficiaries), milli-HBD.
+  payoutHbd         BigInt      @default(0) @map("payout_hbd")
+  ingestedAt        DateTime    @default(now()) @map("ingested_at") @db.Timestamptz(3)
+  /// Last time the ingest changed this row. Untouched when a pass finds nothing new.
+  updatedAt         DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([author, permlink])
+  @@index([kind, createdAt(sort: Desc)])
+  @@index([community, createdAt(sort: Desc)])
+  @@index([author, createdAt(sort: Desc)])
+  @@index([tags], type: Gin)
+  @@map("content")
+}
+
+/// Mirror of hivemind_app.hive_communities. Fully re-synced every COMMUNITY_SYNC_INTERVAL.
+model Community {
+  /// hive-NNNNNN
+  name        String   @id
+  title       String
+  about       String
+  description String
+  /// Language the community declares (two letters), as hivemind stores it.
+  lang        String?
+  isNsfw      Boolean  @map("is_nsfw")
+  subscribers Int
+  numAuthors  Int      @map("num_authors")
+  /// Hivemind rank; 0 = unranked.
+  rank        Int
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  /// Last time a sync changed this row.
+  syncedAt    DateTime @default(now()) @map("synced_at") @db.Timestamptz(3)
+
+  @@index([rank])
+  @@map("community")
+}
+
+/// Current likes (docs/LIKES_SPEC.md): one row per account and target while the latest valid
+/// operation is a like. An unlike deletes the row.
+model Like {
+  account  String
+  author   String
+  permlink String
+  /// The custom_json operation id that set this like (exceeds JS safe integers).
+  opId     BigInt   @map("op_id")
+  likedAt  DateTime @map("liked_at") @db.Timestamptz(3)
+  /// The optional `app` field, untrusted; at most 64 characters.
+  app      String?
+
+  @@id([account, author, permlink])
+  @@index([author, permlink])
+  @@map("like")
+}
+
+/// Current like count per target, kept in the same transaction as `like`. All likes are counted
+/// here; read-time rules (deleted targets, self-likes) are applied by the reader (LIKES_SPEC §6–7).
+model LikeCount {
+  author   String
+  permlink String
+  count    Int
+
+  @@id([author, permlink])
+  @@map("like_count")
+}
+
+/// One row per ingest stream. A stream writes its rows and its cursor in one transaction, so it
+/// resumes exactly where it stopped.
+model IngestState {
+  stream         String    @id
+  /// Stream-specific position (an id as text); null before the first run.
+  cursor         String?
+  /// When the stream last caught up (content, likes) or finished a full pass (communities, refresh).
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+  /// Rows written by the last completed run, and how long it took.
+  lastCount      Int?      @map("last_count")
+  lastDurationMs Int?      @map("last_duration_ms")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ingest_state")
 }

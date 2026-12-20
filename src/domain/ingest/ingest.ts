@@ -1,0 +1,62 @@
+/**
+ * The ingest job's shared settings and result shape (docs/INGEST.md). Pure.
+ */
+
+/** How far back the first run reads, and the feed's candidate window (RECOMMENDER.md §6). */
+export const BACKFILL_DAYS = 7;
+/** Mirrored posts and snaps older than this are deleted. Likes are kept (they never expire). */
+export const RETENTION_DAYS = 30;
+/**
+ * Content younger than this gets its reply counts, payout, edits and deleted flag refreshed.
+ * The 7-day payout window plus half a day, so the final payout is read after it happens.
+ */
+export const REFRESH_WINDOW_HOURS = 7 * 24 + 12;
+/** Communities change slowly; they are fully re-synced at most this often. */
+export const COMMUNITY_SYNC_INTERVAL_HOURS = 6;
+/**
+ * Pause between HafSQL pages. The public node is one person's shared server: a backfill must
+ * not hammer it.
+ */
+export const PAGE_PAUSE_MS = 250;
+
+export type IngestStream = "communities" | "content" | "likes" | "refresh" | "retention";
+
+/** What one stream did in one pass. Counts only: no bodies, no settings. */
+export interface StreamResult {
+  stream: IngestStream;
+  /** Rows read from HafSQL. */
+  read: number;
+  /** Rows inserted, updated or deleted in our database. */
+  written: number;
+  /** Stream-specific counts (e.g. likes ignored, edits re-read). */
+  details?: Record<string, number>;
+  /** Set when the stream did nothing on purpose (e.g. communities synced recently). */
+  skipped?: string;
+  hafsql: QueryStats;
+}
+
+/** HafSQL query timings for one stream. */
+export interface QueryStats {
+  queries: number;
+  totalMs: number;
+  maxMs: number;
+}
+
+export const emptyQueryStats = (): QueryStats => ({ queries: 0, totalMs: 0, maxMs: 0 });
+
+/** One log line's fields for a stream result: `read=… written=… hafsql=3q/540ms(max 210ms) …`. */
+export function describeResult(result: StreamResult, durationMs: number): string {
+  const { read, written, details, skipped, hafsql } = result;
+  const parts = skipped
+    ? [`skipped (${skipped})`]
+    : [
+        `read=${read}`,
+        `written=${written}`,
+        ...Object.entries(details ?? {}).map(([key, value]) => `${key}=${value}`),
+      ];
+  if (hafsql.queries > 0) {
+    parts.push(`hafsql=${hafsql.queries}q/${hafsql.totalMs}ms(max ${hafsql.maxMs}ms)`);
+  }
+  parts.push(`took=${durationMs}ms`);
+  return parts.join(" ");
+}

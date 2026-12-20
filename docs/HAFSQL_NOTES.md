@@ -38,7 +38,7 @@ There is no timestamp on follows, only `block_num`.
 | Need | Query on | Notes | Timing |
 |---|---|---|---|
 | Community details | `hivemind_app.hive_communities WHERE name = $1` | `title`, `about`, `description`, `flag_text`, `subscribers`, `num_authors`, `num_pending`, `rank`, `lang`, `is_nsfw`, `settings` (jsonb) | 168 ms |
-| Directory | `… WHERE rank > 0 ORDER BY rank` | 5,487 communities in total. There is a GIN full-text index on `title || about` (English config). | 166 ms |
+| Directory | `… WHERE rank > 0 ORDER BY rank` | 4,268 communities in total on 2026-12-19 (an earlier count said 5,487). There is a GIN full-text index on `title || about` (English config). | 166 ms |
 | A user's subscriptions | `hafsql.community_subs WHERE account_name = $1` | `community_name`, `created_at` | 168 ms |
 | Moderators and roles | `hafsql.community_roles WHERE community_name = $1 AND role_id >= 4` | `role` is text: `owner` (8), `admin` (6), `mod` (4), `member` (2), `guest` (0), `muted` (-2). `title` is the user's flair. | 166 ms |
 | Posts in a community, newest | `hafsql.comments WHERE parent_author = '' AND category = $1 AND NOT deleted ORDER BY id DESC` | Index `(category, id)`. Simplest form, gives body and tags directly. | 207 ms |
@@ -152,7 +152,31 @@ ORDER BY id LIMIT 500;
 `id` is a bigint beyond JavaScript's safe integer range and arrives as a string. Keep it a string or `BigInt` as the
 ingest cursor. Note that the `follow` id also carries reblogs (`["reblog", {...}]`).
 
-## 10. Not yet probed
+## 10. Mirroring content (the ingest job)
+
+Probed 2026-12-19 while building `docs/INGEST.md`.
+
+- **`hafsql.comments` is a view over `hafsql.comments_table`** with per-row lateral joins (latest comment options,
+  and vote rshares from `hafd.operations` when those columns are selected). The table holds every column the
+  mirror needs (`metadata` is the view's `json_metadata`, `payout` its `total_payout_value`). A 7-day reply
+  aggregate took **1,750 ms on the view and 218 ms on the table**, so the ingest reads the table.
+- **`comments_table.id` increases with chain order** and is never reused; edits update the row in place
+  (`last_edited`), deletions set `deleted`. So "new content since X" is `id > cursor ORDER BY id`, using the
+  primary key; edits need a re-read of known rows.
+- Volume: **about 8,000 comments a day** (56,500 in 7 days; 100 of them deleted). Root posts plus snaps are ~1,800
+  a day, so the 7-day mirror is ~12,400 rows (39 MB with bodies).
+- Indexes on `comments_table`: unique `(author, permlink)`, pk `(id)`, `(created, author, parent_author)`,
+  `(parent_author, parent_permlink)`, `(root_author, root_permlink)`, `(category, id)`, `(author, created)`,
+  `(author, id DESC)`, partial `(parent_author, deleted, id) WHERE parent_author = ''`, GIN `(tags)`.
+- Lookups by a list of keys: `unnest($1::text[], $2::text[]) AS k(author, permlink) JOIN comments_table c ON …`
+  uses the unique index; 1,000 keys per query in about 0.5–1 s.
+- Payout columns are `numeric` with three decimals (HBD); `payout` is the total paid (author + curators +
+  beneficiaries).
+- `hivemind_app.hive_communities` had **4,268** rows (not 5,487 as §3 said earlier); `created_at` is zone-less UTC.
+- `hafsql.operation_custom_json_view.timestamp` is zone-less UTC too (the gateway parses it as UTC).
+- No `like` custom_json exists on chain yet (checked over 30 days).
+
+## 11. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
 - Following timeline with 1,000+ authors.

@@ -1,0 +1,161 @@
+import "server-only";
+
+import { commentCreatedAt } from "@/domain/content/content.data";
+import { contentKey } from "@/domain/content/content";
+import {
+  commitPage,
+  finishRun,
+  meteredHafsql,
+  pauseBetweenPages,
+  readStreamState,
+  type MeteredQuery,
+  type Tx,
+} from "@/domain/ingest/ingest.data";
+import { BACKFILL_DAYS, emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
+
+import {
+  LIKE_CUSTOM_ID,
+  likeKey,
+  parseLikeOperation,
+  planLikeChanges,
+  type LikeChanges,
+  type LikeOperation,
+} from "./like";
+
+/**
+ * The likes index (docs/LIKES_SPEC.md §4): `like` custom_json operations read from HafSQL by
+ * operation id, validated by `parseLikeOperation` and applied by `planLikeChanges`. Each page,
+ * its like changes, its count changes and its cursor are written in one transaction.
+ */
+
+const LIKE_PAGE_SIZE = 500;
+const HAFSQL_TIMEOUT_MS = 30_000;
+
+interface HafsqlCustomJsonRow {
+  id: string;
+  timestamp: Date;
+  required_posting_auths: unknown;
+  json: string;
+}
+
+/** Applies one page's planned changes. Runs inside the page transaction. Returns rows written. */
+async function applyLikeChanges(tx: Tx, { inserts, deletes, countDeltas }: LikeChanges) {
+  let written = 0;
+  if (deletes.length > 0) {
+    const { count } = await tx.like.deleteMany({ where: { OR: deletes } });
+    written += count;
+  }
+  if (inserts.length > 0) {
+    const { count } = await tx.like.createMany({
+      data: inserts.map(({ opId, ...like }) => ({ ...like, opId: BigInt(opId) })),
+    });
+    written += count;
+  }
+  if (countDeltas.size > 0) {
+    const deltas = JSON.stringify([...countDeltas.values()]);
+    await tx.$executeRaw`
+      INSERT INTO like_count AS t (author, permlink, count)
+      SELECT r.author, r.permlink, r.delta
+      FROM jsonb_to_recordset(${deltas}::jsonb) AS r(author text, permlink text, delta integer)
+      ON CONFLICT (author, permlink) DO UPDATE SET count = t.count + EXCLUDED.count`;
+    await tx.$executeRaw`
+      DELETE FROM like_count t
+      USING jsonb_to_recordset(${deltas}::jsonb) AS r(author text, permlink text, delta integer)
+      WHERE t.author = r.author AND t.permlink = r.permlink AND t.count <= 0`;
+  }
+  return written;
+}
+
+/** Plans and applies a page of parsed operations against the likes stored now. Call inside a transaction. */
+export async function writeLikePage(
+  tx: Tx,
+  operations: readonly LikeOperation[],
+  targetCreatedAt: ReadonlyMap<string, Date>,
+): Promise<number> {
+  const keys = new Map(
+    operations.map(({ account, author, permlink }) => [
+      likeKey(account, author, permlink),
+      { account, author, permlink },
+    ]),
+  );
+  if (keys.size === 0) return 0;
+  const stored = await tx.like.findMany({
+    where: { OR: [...keys.values()] },
+    select: { account: true, author: true, permlink: true },
+  });
+  const current = new Set(stored.map(({ account, author, permlink }) => likeKey(account, author, permlink)));
+  return applyLikeChanges(tx, planLikeChanges(operations, targetCreatedAt, current));
+}
+
+/** Where the first run starts: the first operation of BACKFILL_DAYS ago. */
+async function backfillStart(query: MeteredQuery): Promise<string> {
+  const [start] = await query<{ id: string }>(
+    `SELECT (hafsql.id_from_timestamp((now() AT TIME ZONE 'utc') - make_interval(days => $1), true) - 1)::text AS id`,
+    [BACKFILL_DAYS],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  return start.id;
+}
+
+/** Reads `like` operations after the stored cursor and applies them, page by page. */
+export async function ingestLikes(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const state = await readStreamState("likes");
+
+  let stored = state.cursor;
+  let cursor = stored ?? (await backfillStart(query));
+
+  let read = 0;
+  let valid = 0;
+  let written = 0;
+  for (;;) {
+    const rows: HafsqlCustomJsonRow[] = await query<HafsqlCustomJsonRow>(
+      `SELECT id, timestamp, required_posting_auths, json
+       FROM hafsql.operation_custom_json_view
+       WHERE custom_id = $1 AND id > $2::bigint
+       ORDER BY id LIMIT $3`,
+      [LIKE_CUSTOM_ID, cursor, LIKE_PAGE_SIZE],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    const operations = rows
+      .map((row) =>
+        parseLikeOperation({
+          id: row.id,
+          timestamp: row.timestamp,
+          requiredPostingAuths: row.required_posting_auths,
+          json: row.json,
+        }),
+      )
+      .filter((operation) => operation !== null);
+    const targets = new Map(
+      operations.map(({ author, permlink }) => [contentKey(author, permlink), { author, permlink }]),
+    );
+    const targetCreatedAt =
+      targets.size > 0 ? await commentCreatedAt(query, [...targets.values()]) : new Map<string, Date>();
+
+    const next: string = rows.length > 0 ? rows[rows.length - 1].id : cursor;
+    if (next !== stored) {
+      written += await commitPage("likes", stored, next, (tx) =>
+        writeLikePage(tx, operations, targetCreatedAt),
+      );
+      stored = next;
+    }
+    cursor = next;
+    read += rows.length;
+    valid += operations.length;
+    if (rows.length < LIKE_PAGE_SIZE) break;
+    await pauseBetweenPages();
+  }
+
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("likes", { completed: true, count: written, durationMs });
+  return {
+    stream: "likes",
+    read,
+    written,
+    details: { ignored: read - valid },
+    hafsql: stats,
+  };
+}
