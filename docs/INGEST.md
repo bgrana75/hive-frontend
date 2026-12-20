@@ -43,6 +43,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `content` | `hafsql.comments_table`: root posts and snaps, paged by id | last comments_table id stored | `content.data.ts` `ingestContent` |
 | `likes` | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
 | `refresh` | `hafsql.comments_table` for every mirrored item younger than `REFRESH_WINDOW_HOURS` | none (a full pass) | `content.data.ts` `refreshContent` |
+| `excerpts` | our `content` table (stored bodies) | none (rows with `excerpt IS NULL`) | `content.data.ts` `backfillExcerpts` |
 | `retention` | our `content` table | none | `content.data.ts` `pruneContent` |
 
 - **Communities** are re-synced at most every `COMMUNITY_SYNC_INTERVAL_HOURS` (6). There are about 4,300.
@@ -55,6 +56,11 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
   of anything edited since we stored it (`last_edited` newer than ours). Reply counts: posts count every non-deleted
   reply in the thread; snaps count direct replies (a snap's root is the container). Human repliers exclude the
   author and `REPLY_BOT_ACCOUNTS`.
+- **Excerpts**: the content mapper stores `excerpt` (plain-text preview, `excerptOf`) with every row it writes.
+  This stream derives it for rows that have none, from the body we already store, with no HafSQL query: rows
+  from before the column existed (migration `20261220000000_content_excerpt`) and, after a change of the excerpt
+  rule, every row (the migration that changes the rule sets the column to NULL). A no-op otherwise. Feeds derive
+  the excerpt on read for a row that has none yet, so deploy order does not matter.
 - **Retention** deletes content older than `RETENTION_DAYS` (30). Likes are kept: a like never expires.
 
 All constants are in `src/domain/ingest/ingest.ts`; the container and bot lists in `src/domain/content/content.ts`.

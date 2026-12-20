@@ -32,6 +32,7 @@ import {
   contentImages,
   contentKey,
   contentKindOf,
+  excerptOf,
   normaliseTags,
   REPLY_BOT_ACCOUNTS,
   SNAP_CONTAINERS,
@@ -135,6 +136,7 @@ export interface ContentRecord {
   parentPermlink: string | null;
   title: string;
   body: string;
+  excerpt: string;
   category: string;
   community: string | null;
   tags: string[];
@@ -173,6 +175,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     parentPermlink: kind === "SNAP" ? row.parent_permlink : null,
     title: kind === "SNAP" ? "" : withoutNul(row.title),
     body,
+    excerpt: excerptOf(body),
     category,
     community: communityOf(category),
     tags: normaliseTags(row.tags),
@@ -203,6 +206,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "parent_permlink", type: "text" },
     { name: "title", type: "text" },
     { name: "body", type: "text" },
+    { name: "excerpt", type: "text" },
     { name: "category", type: "text" },
     { name: "community", type: "text" },
     { name: "tags", type: "text[]" },
@@ -229,6 +233,7 @@ const toContentColumns = (record: ContentRecord) => ({
   parent_permlink: record.parentPermlink,
   title: record.title,
   body: record.body,
+  excerpt: record.excerpt,
   category: record.category,
   community: record.community,
   tags: record.tags,
@@ -453,6 +458,47 @@ export async function refreshContent(): Promise<StreamResult> {
     details: { edited: edited.length, missing: mirrored.length - state.size },
     hafsql: stats,
   };
+}
+
+/** Rows per excerpt backfill batch (bodies only, from our own database). */
+const EXCERPT_BATCH_SIZE = 500;
+
+const EXCERPT_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "excerpt", type: "text" },
+  ],
+};
+
+/**
+ * Derives the excerpt of every stored row that has none, from the body we already store (no
+ * HafSQL). Fills rows from before the column existed, and re-derives everything after a change of
+ * the excerpt rule (a migration sets the column to NULL). A no-op once every row has one.
+ */
+export async function backfillExcerpts(): Promise<StreamResult> {
+  const started = performance.now();
+  let written = 0;
+  let read = 0;
+  for (let afterId = 0; ; ) {
+    const rows = await getDb().content.findMany({
+      where: { excerpt: null, id: { gt: afterId } },
+      select: { id: true, author: true, permlink: true, body: true },
+      orderBy: { id: "asc" },
+      take: EXCERPT_BATCH_SIZE,
+    });
+    if (rows.length === 0) break;
+    read += rows.length;
+    afterId = rows[rows.length - 1].id;
+    const updates = rows.map(({ author, permlink, body }) => ({ author, permlink, excerpt: excerptOf(body) }));
+    written += await inTransaction((tx) => bulkUpdate(tx, EXCERPT_WRITE, updates));
+    if (rows.length < EXCERPT_BATCH_SIZE) break;
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("excerpts", { completed: true, count: written, durationMs });
+  return { stream: "excerpts", read, written, hafsql: emptyQueryStats() };
 }
 
 /** Deletes mirrored posts and snaps older than RETENTION_DAYS. */

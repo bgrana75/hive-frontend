@@ -41,6 +41,10 @@ model Content {
   /// Empty for snaps.
   title             String
   body              String
+  /// Plain-text preview of the body (excerptOf in src/domain/content/content.ts), derived by the
+  /// ingest mapper. Null until derived: rows stored before the column existed, or after a change
+  /// of the excerpt rule (set the column to NULL in a migration); the `excerpts` stream fills them.
+  excerpt           String?
   /// The Hive category: the community name (hive-NNNNNN) or the first tag.
   category          String
   /// The community name when the category is one, else null.

@@ -34,6 +34,7 @@ describe("toContentRecord", () => {
       parentPermlink: null,
       title: "Not all that comes will stay",
       body: "![](https://i.ecency.com/a.jpg)\n\nSome words here.",
+      excerpt: "Some words here.",
       category: "hive-170798",
       community: "hive-170798",
       tags: ["creativenonfiction", "writing"],
