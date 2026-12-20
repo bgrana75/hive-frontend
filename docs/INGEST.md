@@ -1,10 +1,12 @@
 # Ingest — mirroring Hive into our database
 
-> **Status: built 2026-12-19 (feature/ingest).** Runs as `pnpm ingest`, one pass then exit. Not yet scheduled on
-> the server; a systemd timer will run it every few minutes.
+> **Status: built 2026-12-19 (feature/ingest); light pass, reply mirror, moderation and feed-quality streams
+> added 2026-12-20 (feature/feed-quality).** Runs as `pnpm ingest` (full pass) and `pnpm ingest:light` (light
+> pass), one pass then exit, each on its own systemd timer (§1).
 
 The feed never reads the public HafSQL node at request time (CLAUDE.md §6). This job copies what the feed needs into
-our PostgreSQL: recent posts and snaps, communities, and likes.
+our PostgreSQL: recent posts and snaps, replies (without bodies), communities, likes, and the moderation
+and quality facts the feed filters and ranks by.
 
 ## 1. How it runs
 
@@ -21,6 +23,35 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 - **`--env-file-if-exists=.env`**: Node loads `.env` itself; `src/config/env.ts` still parses it once. Node 22.9 or
   later.
 - Exit code 1 when any stream failed. Each stream is independent: one failing does not stop the others.
+
+### Two modes, one stream list
+
+`STREAMS` in `src/jobs/ingest.ts` is the only list; each stream is marked `light` or not.
+
+| Mode | Command | Runs | Recommended interval |
+|---|---|---|---|
+| Full | `pnpm ingest` | every stream | every 5 minutes |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `likes`, `series` | every 30 seconds |
+
+The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
+derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
+counts the new post's repeats, so a new post never shows before its filter and penalties are known. Reply
+stats, bot detection, payouts and edits move slowly and stay in the full pass.
+
+Systemd (written by the main session at deploy; not in this repo): two `Type=oneshot` services, each with
+its own timer, e.g. `OnBootSec=1min` + `OnUnitActiveSec=30s` running `pnpm ingest:light`, and
+`OnUnitActiveSec=5min` running `pnpm ingest`, both with the app directory as working directory. A oneshot
+service never starts twice at once, so each mode never overlaps itself; the two modes may overlap each
+other, which is safe (§3).
+
+Measured end to end (2026-12-20, dev machine through the tunnel): a light pass takes 3.3–6 s; a new post is
+in the mirror at most ~35 s after its block reaches HafSQL, and in the feed within the cache lifetime after
+that (New 15 s, Hot 30 s; `src/domain/post/post.data.ts`).
+
+**HafSQL load of the light pass:** 2 queries when nothing is new (content page, likes page: ~0.5 s each on
+the node), 4 when something is (plus the moderation state lookup and the author lookup, ~0.5 s each). At
+one pass per 30 s that is 4–8 queries a minute, all by primary or unique index. The full pass is ~25 queries
+every 5 minutes (refresh 21, others 1 each), as before.
 
 Why a script and not a route handler hit by a timer: a pass can take minutes (the first one about two), which does
 not fit a request; a script needs no secret to protect an endpoint, no running web server, and fails visibly through
@@ -39,12 +70,20 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 
 | Stream | Source | Cursor | Code |
 |---|---|---|---|
-| `communities` | `hivemind_app.hive_communities`, all rows, paged by id | last id of a sync in progress, null between syncs | `community.data.ts` `syncCommunities` |
-| `content` | `hafsql.comments_table`: root posts and snaps, paged by id | last comments_table id stored | `content.data.ts` `ingestContent` |
-| `likes` | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
-| `refresh` | `hafsql.comments_table` for every mirrored item younger than `REFRESH_WINDOW_HOURS` | none (a full pass) | `content.data.ts` `refreshContent` |
-| `excerpts` | our `content` table (stored bodies) | none (rows with `excerpt IS NULL`) | `content.data.ts` `backfillExcerpts` |
-| `retention` | our `content` table | none | `content.data.ts` `pruneContent` |
+| Stream | Light | Source | Cursor | Code |
+|---|---|---|---|---|
+| `communities` | | `hivemind_app.hive_communities`, all rows, paged by id | last id of a sync in progress, null between syncs | `community.data.ts` `syncCommunities` |
+| `content` | ✓ | `hafsql.comments_table`: root posts and snaps, paged by id | last comments_table id stored | `content.data.ts` `ingestContent` |
+| `moderation` | ✓ | hivemind, for mirrored rows with `moderation IS NULL` (new ones) | none | `content.data.ts` `moderateNewContent` |
+| `replies` | | `hafsql.comments_table`: replies (not posts, not snaps), paged by id; bodies become a fingerprint and a word count | last comments_table id stored | `comment.data.ts` `ingestReplies` |
+| `automated` | | our `reply` table | none (rewritten every pass) | `comment.data.ts` `detectAutomatedAccounts` |
+| `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
+| `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
+| `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
+| `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
+| `retention` | | our `content` table | none | `content.data.ts` `pruneContent` |
+
+(`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 
 - **Communities** are re-synced at most every `COMMUNITY_SYNC_INTERVAL_HOURS` (6). There are about 4,300.
 - **Content**: root posts (except the containers' own posts) and snaps (top-level replies to a `SNAP_CONTAINERS`
@@ -52,18 +91,33 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 - **Likes** follow `docs/LIKES_SPEC.md` §3 exactly: `parseLikeOperation` (rules 1, 2, 4, 5), target existence and
   ordering in `planLikeChanges` (rule 3, latest operation wins, repeats change nothing). The target check reads
   `hafsql.comments_table` (posts, snaps and replies can all be liked). `like_count` is kept in the same transaction.
-- **Refresh** re-reads, for content younger than 7.5 days: the deleted flag, payout, reply counts, and the whole row
-  of anything edited since we stored it (`last_edited` newer than ours). Reply counts: posts count every non-deleted
-  reply in the thread; snaps count direct replies (a snap's root is the container). Human repliers exclude the
-  author and `REPLY_BOT_ACCOUNTS`.
-- **Excerpts**: the content mapper stores `excerpt` (plain-text preview, `excerptOf`) with every row it writes.
-  This stream derives it for rows that have none, from the body we already store, with no HafSQL query: rows
-  from before the column existed (migration `20261220000000_content_excerpt`) and, after a change of the excerpt
-  rule, every row (the migration that changes the rule sets the column to NULL). A no-op otherwise. Feeds derive
-  the excerpt on read for a row that has none yet, so deploy order does not matter.
+- **Moderation** (light): rows not checked yet get `content.moderation` (MODERATION bits, docs/HAFSQL_NOTES.md §11)
+  from the same state query the refresh uses plus one author lookup. Hivemind trails the chain by a few blocks; a
+  post it has not indexed yet gets its author's standing now and its post flags at the next refresh.
+- **Replies**: every reply (not a post, not a snap) is stored as keys, `fingerprint` (`replyFingerprint`: the first
+  60 characters of the body's template skeleton) and `word_count` (`wordCount`); the body is not kept. Pruned after
+  `REPLY_RETENTION_DAYS` (8). The first run, or a run after the stream stood still for longer than the retention,
+  starts `BACKFILL_DAYS` back. Edits and deletions of replies are not followed (≈0.2 % of replies are deleted).
+- **Automated**: recomputes `automated_account` from the reply mirror (§6), plus `AUTOMATED_ACCOUNT_OVERRIDES`.
+- **Refresh** re-reads, for content younger than 7.5 days: the deleted flag, payout, reply counts, moderation, and the
+  whole row of anything edited since we stored it (`last_edited` newer than ours). Reply counts (HafSQL): posts count
+  every non-deleted reply in the thread; snaps count direct replies (a snap's root is the container). Human reply
+  stats (our `reply` table, `humanReplyStats`): `human_repliers` (distinct, not the author, not an automated
+  account), `engaged_repliers` (of those, with a reply of at least `SUBSTANTIVE_REPLY_WORDS` words), `human_replies`
+  and `one_liner_replies`. The legacy `human_replier_count` is no longer written (the feed reads it only for rows
+  the current refresh has not reached yet).
+- **Derived**: the content mapper stores `excerpt` (`excerptOf`) and `title_fingerprint` (`titleFingerprint`, `""`
+  when the title gives none) with every row it writes. This stream derives them for rows that lack one, from the
+  body and title we already store, with no HafSQL query: rows from before a column existed and, after a rule
+  change, every row (the migration that changes the rule sets the column to NULL). A no-op otherwise.
+- **Series**: one UPDATE over posts of the refresh window: `series_count` (same author, same title fingerprint, in
+  the `SERIES.windowDays` ending at the post, itself included) and `template_count` (same for the body fingerprint;
+  bodies under `TEMPLATE.minWords` words count 1). Only changed rows are written. 0.3 s.
 - **Retention** deletes content older than `RETENTION_DAYS` (30). Likes are kept: a like never expires.
 
-All constants are in `src/domain/ingest/ingest.ts`; the container and bot lists in `src/domain/content/content.ts`.
+All ingest constants are in `src/domain/ingest/ingest.ts`; the container and shared mute lists in
+`src/domain/content/content.ts`; every feed threshold (bot detector, series, penalties, caps) in
+`src/domain/feed/feed.ts`.
 
 ## 3. Guarantees
 
@@ -73,11 +127,18 @@ All constants are in `src/domain/ingest/ingest.ts`; the container and bot lists 
   (`bulkUpsert`, `bulkUpdate`), so a row that has not changed on chain is not touched; `updated_at` moves only on a
   real change. Re-reading pages already stored writes only rows whose payout, edits or deletion changed since.
 - **No double writers.** `commitPage` moves the cursor only if it still holds the value the page started from;
-  otherwise the page is rolled back (`IngestConflictError`).
+  otherwise the page is rolled back (`IngestConflictError`), and the job logs that stream as "yielded to a
+  concurrent pass" (not a failure): the other pass already wrote that page and carries on from it. Streams
+  without a cursor (moderation, refresh, series, derived) write idempotent values, so two passes writing the same
+  row write the same thing. Checked 2026-12-20 with a full pass and four light passes running at once (and the
+  server's own pass writing too): the full pass's `content` yielded to a light pass, nothing failed, and the
+  mirror held exactly the 1,336 posts and snaps HafSQL had in the id range checked; the `reply` table had no
+  duplicate ids. No lock is needed: a light pass is never blocked by a full one (they only contend on a cursor
+  row for the length of one page transaction).
 - **Gentle on HafSQL.** All access through `hafsql.query` (pool of 5, retry, circuit breaker), sequential, indexed
   or id-bounded queries, `PAGE_PAUSE_MS` between pages.
 
-## 4. Measured (2026-12-19, dev machine, database through an SSH tunnel)
+## 4. Measured (dev machine, database through an SSH tunnel)
 
 | Pass | Result |
 |---|---|
@@ -88,12 +149,38 @@ All constants are in `src/domain/ingest/ingest.ts`; the container and bot lists 
 Content pages cost about 0.9 s on HafSQL (bodies, ~1 MB) and 0.7 s writing through the tunnel. The refresh is ~19
 HafSQL queries (13 key lookups, 1 thread aggregate over the window's id range, 5 snap-reply lookups).
 
-## 5. Known gaps
+| 2026-12-20, first pass with the new streams | replies: 44,916 in 45 pages, 77 s (46 HafSQL queries, 46 s on the node); automated 0.65 s; moderation of 1,000 new-to-it rows 3.3 s; refresh 13,251 items, 21 queries, 28–30 s (the hivemind joins ride on the existing state lookup); derived 13,518 rows once, 15 s; series 8,354 rows, 0.4 s. |
+| 2026-12-20, steady state | full pass 38 s (refresh 29 s of it); light pass 3.3–6 s, 2–4 HafSQL queries. |
+
+## 5. Automated repliers (the detector)
+
+An account is automated for reply counting when, over the last 7 days of replies (its replies in its own threads
+left out), it wrote at least 20 replies on at least 5 posts and either its distinct openings
+(`replyFingerprint`) per reply are at most 0.15, or one opening covers at least 80 % of its replies
+(`AUTOMATED_REPLIER`, `isTemplatedReplier` in `src/domain/feed/feed.ts`). Manual corrections go in
+`AUTOMATED_ACCOUNT_OVERRIDES` in the same file.
+
+How the thresholds were chosen (a week of replies, 2026-12-20): with a full-body fingerprint, `actifit` (amounts in
+every reply) had 167 distinct bodies in 537 replies and `pizzabot` 107 in 417, so whole bodies miss bots that vary
+the tail. With the first 60 characters of the skeleton, templated bots fall to a ratio of 0.00–0.10 (actifit
+0.00, hivebuzz 0.05, pizzabot 0.13) and conversational people sit at 0.30 and above (bitandi 0.30, yalloveme 0.46,
+slwzl 0.55), with a thin band between. 51 accounts were automated on the first run (50 detected, 1 manual); the
+list with evidence is in `automated_account`.
+
+Known misses and debatable calls: `hivebits` opens each reply with the replier's name (ratio 0.31) and
+`kgakakillerg` rotates a few pasted walls (0.15+): both are manual entries. People whose replies are almost all
+tip commands (`bradleyarrow` "!BBH Posted using …", `secret-art` "Have some !BEER", `candy49` "!BBH") are flagged:
+their replies are not discussion, but they are people; move one to `human` if that is wrong. Link-droppers
+(`farazarif`, `lee1938`) stay human.
+
+## 6. Known gaps
 
 - **Language** is not available from HafSQL cheaply; `content.language` stays null until detection (PLAN 7.1).
   Communities carry a declared `lang`, which is not the post's language.
 - **Edits after the refresh window** are not picked up (rare; such content leaves the feed after 7 days anyway).
 - **Deeper replies to snaps** are not in a snap's reply count (direct replies only).
-- **Human repliers** rely on a hand-kept bot list. A better signal (reply-rate per account, app names) can replace
-  it in one place.
+- **Reply edits and deletions** after ingest are not followed by the `reply` mirror; a deleted reply's author
+  still counts as a replier for that post.
+- **Hivemind lag**: a brand-new post's own moderation flags (community mute) arrive with the next refresh if
+  hivemind had not indexed it during the light pass; its author's standing is checked at once.
 - **The `required_auths` field** of a like is not checked; LIKES_SPEC §3 does not mention it.

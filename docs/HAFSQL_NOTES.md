@@ -29,6 +29,7 @@ All `hafsql` social relations are views over hivemind tables, with account names
 | A's followers | `hafsql.follows WHERE following_name = $1` | | `(following)` | paginate; count is slow |
 | Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | | 174 ms |
 | Blacklists | `hafsql.blacklists` | `blacklister_name`, `blacklisted_name` | | not timed |
+| Shared mute lists | `hivemind_app.muted` / `follow_muted` | see §11 | `(following)` | 0.11 s for 2,400 authors |
 | Reblog count of a post | `hivemind_app.hive_reblogs WHERE post_id = …` | | `(post_id)` | 168 ms |
 
 There is no timestamp on follows, only `block_num`.
@@ -49,7 +50,7 @@ There is no timestamp on follows, only `block_num`.
 
 `hivemind_app.hive_posts` carries what `hafsql.comments` lacks:
 
-- **Moderation:** `is_muted`, `muted_reasons`, `is_hidden`, `is_pinned`, `is_nsfw`.
+- **Moderation:** `is_muted`, `muted_reasons`, `is_hidden`, `is_pinned`, `is_nsfw` (meanings in §11).
 - **Counts:** `children` (reply count), `total_votes`, `net_votes`.
 - **Ranking scores:** `sc_hot`, `sc_trend`, both indexed for unpaid root posts.
 
@@ -176,7 +177,90 @@ Probed 2026-12-19 while building `docs/INGEST.md`.
 - `hafsql.operation_custom_json_view.timestamp` is zone-less UTC too (the gateway parses it as UTC).
 - No `like` custom_json exists on chain yet (checked over 30 days).
 
-## 11. Not yet probed
+## 11. Moderation: what Hive front-ends hide or grey (probed 2026-12-20)
+
+Read from hivemind's own SQL on the node (`hivemind_postgrest_utilities.get_all_hot_ranked_posts`,
+`create_bridge_post_object`, `create_muted_reasons_bitmask`, `hivemind_app.hive_accounts_view`,
+`process_root_posts_batch`), then checked on real rows. This is what the bridge API
+(`bridge.get_ranked_posts`, `get_post`) uses, so what PeakD, Ecency and hive.blog see.
+
+**Muted reasons.** The bridge reports `stats.muted_reasons` as a list of reason ids, and accepts a
+`muted_reasons_filter` list that is turned into a bitmask `1 << id`:
+
+| id | bit | Meaning | Where it comes from |
+|---|---|---|---|
+| 0 | 1 | Muted by a community moderator (`mutePost`) | `hive_posts.muted_reasons`, set by `community_mute_post` |
+| 1 | 2 | Non-member posting in a restricted community (journal / council type) | `hive_posts.muted_reasons`, set at insert (`process_root_posts_batch`) |
+| 2 | 4 | Under a muted parent (replies only) | `hive_posts.muted_reasons`, propagated down the thread |
+| 3 | 8 | Author's reputation at or below the grey line | computed at read: `hive_accounts_view.is_grayed` |
+| 4 | 16 | Author has the muted role (-2) in the post's community | computed at read: `hive_roles.role_id = -2` |
+
+- `hive_posts.is_muted` is true exactly when a stored reason is set (on 2026-12-20, of 7,893 unpaid
+  root posts: 22 with reason bit 1, 2 with bit 2, none muted without a reason).
+- **Grey** (`stats.gray` in the bridge) = `is_grayed OR is_muted OR role_id = -2`. Front-ends collapse
+  or hide grey posts. `is_grayed` is defined in `hive_accounts_view` as raw reputation
+  `<= -464800000000` (from `reptracker_app.account_reputations`), i.e. a display reputation of about 1
+  or less. Of 2,417 authors in our 8-day mirror, 30 were grey (one, `web2.support`, had 213 posts) and
+  68 had a negative raw reputation above the line (not grey; we do not filter them).
+- **Hidden** (`stats.hide`) = `hive_posts.is_hidden`. No unpaid root post had it on 2026-12-20; mirrored
+  anyway.
+- The muted role does **not** mute a member's posts in an open (topic) community at insert time
+  (`process_root_posts_batch` only mutes non-members of journal / council communities); the bridge
+  flags them at read time, as reason 4.
+- The bridge applies **no** filter for a logged-out call (`muted_reasons_filter` empty); front-ends
+  grey the flagged posts themselves.
+
+**Shared mute lists.** Personal mutes are `hivemind_app.muted` (`follower` mutes `following`; indexes
+`(follower, following)` unique and `(following)`). Accounts can follow another account's mute list
+(`hivemind_app.follow_muted`, 1,448 rows). The most followed lists on 2026-12-20: `hive.blog` (761
+followers, 956 muted accounts) and `plentyofphish` (630 followers, 914 muted, phishing). Together
+1,085 accounts; 8 of them had posted in the last week (bilpcoin troll accounts, a spammer). A personal
+`blacklisted` table also exists (`themarkymark` blacklists 71,007 accounts), but no front-end applies
+a blacklist without an observer, so we do not.
+
+**What we mirror** (`content.moderation`, bits in `MODERATION`, src/domain/content/content.ts): the five
+bridge reasons with the same bits, plus `hidden` (32) and `muteList` (64, the author is muted by
+`SHARED_MUTE_LISTS`). The public feed leaves out any post with any bit set.
+
+**Queries** (all through unique indexes):
+
+```sql
+-- Per item, with the refresh's state lookup in the same query (1,000 keys: 0.65 s)
+SELECT c.author, c.permlink, …, hp.is_muted, hp.muted_reasons, hp.is_hidden, hr.role_id
+FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink
+LEFT JOIN hivemind_app.hive_accounts ha ON ha.name = c.author
+LEFT JOIN hivemind_app.hive_permlink_data pd ON pd.permlink = c.permlink
+LEFT JOIN hivemind_app.hive_posts hp ON hp.author_id = ha.id AND hp.permlink_id = pd.id AND hp.counter_deleted = 0
+LEFT JOIN hivemind_app.hive_roles hr ON hr.account_id = ha.id AND hr.community_id = hp.community_id;
+
+-- Per author (2,417 authors: 0.11 s)
+SELECT v.name, v.is_grayed,
+       EXISTS (SELECT 1 FROM hivemind_app.muted m WHERE m.following = v.id
+               AND m.follower IN (SELECT id FROM hivemind_app.hive_accounts WHERE name = ANY($2))) AS listed
+FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
+```
+
+**What we do not mirror:**
+
+- Observer-based filtering: a logged-in user's own mutes and the mute / blacklists they follow
+  (`muted_accounts_by_id_view` per observer). That needs a session (PLAN phase 1), and is a per-user
+  filter at read time, not a mirror column.
+- Moderation changes after the refresh window (7.5 days): such posts have left the feed by then.
+- Downvote-driven hiding: condenser greys posts with heavily negative net rshares. That is a vote
+  signal, which we do not use (CLAUDE.md §6).
+
+## 12. Replies (for reply counting and bot detection, 2026-12-20)
+
+- About **45,000 replies in 7 days** (6,400 a day) outside snaps, 28 MB of bodies (average 628
+  characters). Read once by id: `comments_table WHERE id > $1 AND NOT deleted AND parent_author <> ''
+  AND parent_author <> ALL($containers) ORDER BY id LIMIT 1000` uses the primary key: 14 ms on the
+  node, ~1 s round trip with bodies. A 7-day backfill is 45 pages, 77 s with the page pause.
+- An all-replies aggregate per author over 7 days with the fingerprint computed in SQL took 3–6 s:
+  fine for a one-off probe, too heavy to repeat. The ingest mirrors replies instead (`reply` table)
+  and aggregates in our own database.
+
+## 13. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
 - Following timeline with 1,000+ authors.

@@ -1,7 +1,8 @@
 # Recommender — signals, scoring and feed rules
 
-> **Status: direction agreed with the owner 2026-12-19; nothing is built.** Every number is a starting value to
-> tune. Decisions and the remaining open choices are in §9.
+> **Status: direction agreed with the owner 2026-12-19. The logged-out Hot feed's quality rules are built
+> (2026-12-20, §12); nothing personal is.** Every number is a starting value to tune. Decisions and the remaining
+> open choices are in §9.
 
 The feed is the product's differentiator. It ranks by **what a person is interested in**, never by payout.
 
@@ -117,3 +118,48 @@ Still open:
 
 Tracked from day one, per feed: open rate (opened ÷ shown), average completion, likes per session, and return
 rate. A change to weights or rules is kept only if these improve against the previous version.
+
+## 12. Implemented so far (2026-12-20): the public Hot and New feeds
+
+Everything tunable is a named constant in `src/domain/feed/feed.ts`; the moderation bits are in
+`src/domain/content/content.ts`. The facts come from the ingest (docs/INGEST.md).
+
+**Filter (both tabs), the one rule `IS_PUBLIC_POST` in `src/domain/post/post.data.ts`:** root posts, not deleted,
+not NSFW (tag or community), and no `MODERATION` bit: community mute, restricted-community non-member, author
+below hivemind's grey reputation line, author muted in the community, hidden, author on a shared mute list
+(`hive.blog`, `plentyofphish`). Reputation is used only here, as a spam filter, never as quality.
+
+**Hot score:** `quality × penalty × freshness`.
+
+- `quality = 1 + ln(1 + 3·likes + 3·engaged repliers + 1·one-liner repliers)`. A replier is a distinct account
+  other than the author and not an automated account (detector in docs/INGEST.md §5); engaged = wrote at least
+  one reply of 8+ words. This is §6's "distinct non-bot repliers" with replies weighted by substance; likes,
+  completions and saves join when they exist (likes have no on-chain data yet, so today the term is 0).
+- `penalty` multiplies: recurring series (3+ posts by the author with the same title, dates and numbers blanked,
+  in 7 days) or templated body (2+ with the same body fingerprint) ×0.5, once; author is an automated account
+  ×0.3; chat room (30+ human replies, 60 %+ one-liners) ×0.6.
+- `freshness = 0.5 ^ (age_hours / 36)`.
+
+**Caps (Hot only):** at most 2 posts per author and 3 per community in any 20 consecutive items (`capPage`). A post
+that does not fit waits and is shown as soon as it fits; when nothing fits, the best waiting post is shown anyway,
+so every candidate appears exactly once. The cap state travels in the cursor, so "load more" gives the same
+sequence as one long page.
+
+**New stays purely chronological** (with the same filter, no caps, no penalties): it is the tab for seeing
+everything as it arrives (§7 "simple and predictable"); caps would reorder it, and a penalty would hide a
+series post that a reader of New expects to see in its place.
+
+**Deliberate deviations from §6–7:**
+
+- Low-effort and app-generated posts are penalised, not bundled into one card (bundling needs a UI pattern).
+- App-generated detection uses the author's own repetition (title series, body template, automated author),
+  not the app name: on 2026-12-20 app names did not separate templated posts (one `ecency` or `peakd` app
+  covers both kinds; `actifit` reports are human-written with a template title, which the series rule catches).
+- Series and templated are one fact seen two ways, so their penalty applies once.
+- The community cap does not apply to posts in no community.
+
+**Where it is still weak (2026-12-20 data):** with likes at zero and most posts having 2–5 repliers, quality sits
+in a narrow band (about 2.5–5), so freshness decides most of the order and the top is "recent posts a few
+people answered". Reply counts cannot tell a thoughtful thread from a friendly one. Weekly series (less than
+three in 7 days) are not penalised. Curation-notice comments by community accounts are excluded only when
+templated enough to be detected. Reading time and likes, once collected, are the real fix.

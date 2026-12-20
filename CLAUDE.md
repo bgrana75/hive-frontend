@@ -75,7 +75,9 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm test` | Vitest, once (`*.test.ts(x)` next to the code). Unit tests only, no network. Component tests start with `// @vitest-environment jsdom` and render with `renderWithIntl` from `src/test/render.tsx`. |
 | `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
-| `pnpm ingest` | One ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
+| `pnpm ingest` | One full ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
+| `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
+| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 
 `pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
@@ -208,7 +210,9 @@ Rules:
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module
   that their mappers call, not three copies. That module is `src/domain/content/`: `content.ts` (pure: kind,
   tags, images, word count, payout parsing, `SNAP_CONTAINERS`) and `content.data.ts` (the mirror table `content`,
-  one row per post or snap, `kind` tells them apart). Ingest bookkeeping lives in `src/domain/ingest/`.
+  one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
+  `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
+  penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
