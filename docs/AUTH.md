@@ -5,8 +5,11 @@
 
 ## 1. What the owner decided
 
-- **Google login** is the way into the app. A Hive username is **linked** to the Google account.
-- The user is **offered** the option to grant **posting authority** to the app's own Hive account. With it, the app
+- **Two ways to log in, both first-class:**
+  - **Wallet login** (Keychain and the other Aioha providers), as usual on Hive: no Google account, and the user
+    signs every transaction in their wallet.
+  - **Google login, optional.** A Hive username is **linked** to the Google account.
+- A Google user is **offered** the option to grant **posting authority** to the app's own Hive account. With it, the app
   signs posting-level operations for them, so they do not approve every action in a wallet.
 - This must make the app usable **on a phone in a normal browser, without Keychain**.
 - The app gets its own Hive account for this.
@@ -15,7 +18,8 @@
 
 | Step | What happens | Key needed |
 |---|---|---|
-| Sign in | Google OAuth. Creates our session. No Hive involved. | none |
+| Sign in with a wallet | The user signs a login challenge with their posting key. Creates our session for that Hive account. Every later action is signed in the wallet. | posting |
+| Sign in with Google | Google OAuth. Creates our session. No Hive involved yet. | none |
 | Link a Hive account | The user proves they control the account (§3). We store Google id ↔ Hive username. | posting |
 | Grant posting authority (optional) | The user adds the app account to their posting authority, on chain. | **active**, once |
 | Everyday actions | Like, vote, comment, post, follow, reblog, community subscribe: our **server** signs with the app account's posting key, naming the user as the acting account. | none from the user |
@@ -31,7 +35,9 @@ Facts that shape the design:
 - **Tips can never go through the app account.** A transfer needs the active key, so a tip always opens a wallet
   step. On a phone that is a HiveSigner or Keychain-mobile hand-off.
 - A user who does not grant authority can still use the app: every action is then signed in their wallet, as in
-  the original plan.
+  the original plan. A session therefore knows **how it signs**: in the wallet, or through the server. The one
+  broadcast gateway hides that difference from every component (`CLAUDE.md` §7).
+- The wallet login challenge and the Google link proof (§3) are the same mechanism, built once.
 
 ## 3. Proving the link (do not skip)
 
@@ -81,8 +87,8 @@ granted authority**. That is the price of this convenience, and it is where the 
 
 ## 6. Open choices for the owner
 
-1. **Is Google the only way in**, or can someone also log in with a wallet alone (no Google account, signs
-   everything)? (Proposal: offer both; the wallet-only path is nearly free once linking is built.)
+1. ~~Is Google the only way in?~~ **Decided 2026-12-20: no.** Wallet login stays, signing every transaction;
+   Google login is optional.
 2. **The app account's name.** It appears on chain in every user's authority list.
 3. **One Hive account per Google account, or several?** (Proposal: several, with one active at a time.)
 4. **Which operations the server may sign.** §4 lists a proposed allow-list. Should **votes** (which move
