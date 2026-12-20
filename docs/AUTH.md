@@ -116,13 +116,13 @@ must be worth exactly one Hive account, so it cannot be farmed.
     Gmail delivers all those spellings to the same mailbox.
   The rule is one pure, tested function. Only Google-verified emails are accepted (`email_verified`).
 - **Linking can change; creation is once, ever** (owner, 2026-12-20).
-  - A Google account has at most one Hive account linked **at a time**. After unlinking, it may link a
-    **different existing** Hive account.
-  - We keep a permanent record of every Google identity that has ever been paired with a Hive account (its
-    `sub` and normalised email), even after unlinking. The user cannot delete it.
-  - **Account creation** (future) is allowed only for a Google identity with **no** record, and it writes one.
-    So an identity that has ever linked or created an account can never create one, and unlinking never
-    mints a second account.
+  - **Linking:** a Google account has at most one Hive account linked **at a time**. It can unlink and link a
+    different existing Hive account. Linking does not use up anything.
+  - **Creating** (future): one Google account can create **one** Hive account, ever. Unlinking does not give the
+    right back.
+  - To enforce that, every account creation writes a permanent record keyed by the Google identity (its `sub`
+    and normalised email). The record survives unlinking and the user cannot delete it. Creation is refused when
+    a record exists for that `sub` **or** that normalised email.
 - A user who loses access to their Google account is not locked out of Hive: wallet login always works.
   A Hive account that was unlinked may be linked by another Google account, subject to the same proof (§3).
 
