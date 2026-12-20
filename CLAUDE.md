@@ -300,4 +300,4 @@ Rules:
 2. **Hosting:** the owner's shared server. Deployed 2026-12-19 as an experimental, non-public instance: the web
    app as a service and the ingest on a 5-minute timer. Deploying is a push to GitHub followed by the server's
    deploy script; the main session does it, on the owner's word. Server details, paths and commands are kept
-   out of this public repo, in the gitignored `docs/SERVER.local.md`. The domain is `hivebr.app`, password-protected and not indexed until launch.
+   out of this public repo, in the gitignored `docs/SERVER.local.md`. The domain is `hivebr.app`: public, but marked not-to-index until launch.
