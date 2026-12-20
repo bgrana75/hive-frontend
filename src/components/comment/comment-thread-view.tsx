@@ -1,0 +1,78 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+
+import { EmptyState } from "@/components/ui/empty";
+import { LoadMore } from "@/components/ui/load-more";
+import { toast } from "@/components/ui/toast";
+import type { CommentPage, CommentSort } from "@/domain/comment/comment";
+import { loadMoreComments } from "@/domain/comment/comment.actions";
+
+import { CommentList } from "./comment-thread";
+
+export type CommentThreadViewProps = {
+  /** What the thread hangs from: the post, or the comment whose permalink is open. */
+  anchor: { author: string; permlink: string };
+  sort: CommentSort;
+  /** The first page, rendered on the server. */
+  initialPage: CommentPage;
+  /** When a comment's permalink is open: its key (highlighted) and the full discussion's URL. */
+  focus?: { key: string; postUrl: string } | null;
+};
+
+/**
+ * The comments under a post (or one comment's thread on its permalink): the threads, then "Load
+ * more" for further top-level comments, which pages the same cached tree through a Server Action.
+ * Remount it (`key={sort}`) to start over in another order.
+ */
+export function CommentThreadView({ anchor, sort, initialPage, focus = null }: CommentThreadViewProps) {
+  const t = useTranslations("Comments");
+  const [pages, setPages] = useState<CommentPage[]>([initialPage]);
+  const [loading, startLoading] = useTransition();
+  const nextOffset = pages[pages.length - 1].nextOffset;
+
+  const loadMore = () => {
+    if (nextOffset === null) return;
+    startLoading(async () => {
+      const result = await loadMoreComments(anchor.author, anchor.permlink, sort, nextOffset);
+      const page = result.data;
+      if (result.success && page) setPages((current) => [...current, page]);
+      else toast.error(t("loadMoreError"));
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {focus ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground">
+          <span>{t("singleThread")}</span>
+          <Link href={focus.postUrl} className="focus-ring rounded-sm font-semibold text-foreground hover:underline">
+            {t("viewFullDiscussion")}
+          </Link>
+          {initialPage.parentUrl ? (
+            <Link href={initialPage.parentUrl} className="focus-ring rounded-sm font-semibold text-foreground hover:underline">
+              {t("parentComment")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {initialPage.threads.length === 0 ? (
+        <EmptyState title={t("empty.title")} description={t("empty.description")} />
+      ) : (
+        <>
+          {pages.map((page, index) => (
+            <CommentList key={index} comments={page.threads} reference={page.asOf} focusKey={focus?.key ?? null} />
+          ))}
+          {nextOffset !== null ? <LoadMore onLoadMore={loadMore} loading={loading} /> : null}
+          {initialPage.loaded < initialPage.total && nextOffset === null ? (
+            <p className="text-[13px] text-muted-foreground">
+              {t("truncated", { loaded: initialPage.loaded, total: initialPage.total })}
+            </p>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

@@ -82,18 +82,41 @@ account posted or reblogged, indexed `(account_id, created_at DESC, post_id DESC
 
 ## 5. Comment trees
 
-The whole thread of a post in one query, using the `(root_author, root_permlink)` index. 174 ms on a small thread;
-not yet timed on a very large one.
+**Do not read a thread by its root key with a LIMIT.** `WHERE root_author = $1 AND root_permlink = $2 ORDER BY id
+LIMIT n` uses the root index but must fetch and sort every row of the thread before the limit: on
+`waivio.updates06/kws-hashtag` (479,146 replies, 18.4 MB of bodies) it hit the 30 s statement timeout, and even a
+`count(*)` took 11.8 s. Fine for small threads (174 ms), unbounded for big ones.
+
+**Walk down the parent index instead** (what `src/domain/comment/comment.data.ts` does): a recursive CTE from the
+anchor row (post or comment, by the unique key) joining children on `(parent_author, parent_permlink)`, with the
+LIMIT outside. Postgres stops the walk once it has enough rows, the order is breadth first (every direct reply
+before any reply-to-a-reply), so a cut never leaves a reply without its parent.
 
 ```sql
-SELECT author, permlink, parent_author, parent_permlink, created, body, …
-FROM hafsql.comments
-WHERE root_author = $1 AND root_permlink = $2 AND NOT deleted
-ORDER BY created;
+WITH RECURSIVE t AS (
+  SELECT c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.deleted, 0 AS level
+  FROM hafsql.comments_table c WHERE c.author = $1 AND c.permlink = $2
+  UNION ALL
+  SELECT c.id, …, t.level + 1
+  FROM t JOIN hafsql.comments_table c ON c.parent_author = t.author AND c.parent_permlink = t.permlink
+  WHERE NOT t.deleted AND t.level < 50
+), page AS (SELECT * FROM t WHERE NOT deleted LIMIT 1001)
+SELECT … FROM page JOIN hafsql.comments_table c ON c.id = page.id   -- bodies only for the page
+  LEFT JOIN … hivemind flags and author standing (§11), all by unique indexes
 ```
 
-Build the tree in code from `parent_author` / `parent_permlink`. Direct replies only: filter on
-`(parent_author, parent_permlink)`, also indexed.
+Measured 2026-12-20 (EXPLAIN ANALYZE on the public node; wall time from a dev machine, bodies included):
+
+| Thread | Replies | Rows | Execution | Wall |
+|---|---|---|---|---|
+| `waivio.updates06/kws-hashtag` | 479,146 | 1,001 | 657 ms cold, 16 ms warm | 1.28 s |
+| `hive-grove/hivegrove-campfire-2026-12-14` | 1,217 | 1,001 | 78 ms cold, 21 ms warm | 0.88 s |
+| `aafeng/macbook` | 7 | 8 | 0.4 ms | 0.17 s |
+| one comment's subtree (`sacra97/hg-msg-mxminw3x`) | 6 | 7 | 0.4 ms | 0.17 s |
+
+`hivemind_app.hive_posts.children` is the number of replies at every depth (1,217 for the campfire thread, checked
+against the walk), so a page can say "N more replies" for what it did not load. Largest threads in our 30-day mirror
+on that day: 1,294; daily "campfire" threads 755–1,217.
 
 ## 6. Snaps (microblog)
 

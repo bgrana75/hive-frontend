@@ -12,6 +12,7 @@ import {
   type Tx,
 } from "@/domain/ingest/ingest.data";
 import { BACKFILL_DAYS, emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
+import { getDb } from "@/server/db";
 
 import {
   LIKE_CUSTOM_ID,
@@ -158,4 +159,21 @@ export async function ingestLikes(): Promise<StreamResult> {
     details: { ignored: read - valid },
     hafsql: stats,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reads for pages
+
+/**
+ * Displayed like counts (all likes, as `like_count` keeps them) for the given Hive comments, keyed
+ * with `contentKey`; a key without likes is absent. One query by the table's primary key.
+ */
+export async function likeCounts(keys: readonly { author: string; permlink: string }[]): Promise<Map<string, number>> {
+  if (keys.length === 0) return new Map();
+  const rows = await getDb().$queryRaw<{ author: string; permlink: string; count: number }[]>`
+    SELECT l.author, l.permlink, l.count
+    FROM unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[])
+      AS k(author, permlink)
+    JOIN like_count l ON l.author = k.author AND l.permlink = k.permlink`;
+  return new Map(rows.map((row) => [contentKey(row.author, row.permlink), row.count]));
 }

@@ -8,16 +8,20 @@ import {
   contentImages,
   contentKindOf,
   decodeEntities,
+  displayedEditTime,
   EXCERPT_MAX_LENGTH,
   excerptOf,
   formatPayout,
+  isImageUrl,
   isPaidOut,
   MAX_IMAGES,
   MODERATION,
   moderationOf,
+  payoutDaysLeft,
   PUBLIC_FEED_MODERATION_MASK,
   replyFingerprint,
   titleFingerprint,
+  visibilityOf,
   MAX_TAGS,
   normaliseTags,
   payoutDisplay,
@@ -356,5 +360,51 @@ describe("moderationOf and the public-feed mask", () => {
   it("hides every reason from a public feed", () => {
     expect(PUBLIC_FEED_MODERATION_MASK).toBe(127);
     for (const bit of Object.values(MODERATION)) expect(bit & PUBLIC_FEED_MODERATION_MASK).toBe(bit);
+  });
+});
+
+describe("visibilityOf (the moderation display rule)", () => {
+  it("shows content with no moderation and no NSFW mark", () => {
+    expect(visibilityOf(0, false)).toEqual({ hidden: false, reasons: [] });
+    expect(visibilityOf(null, false)).toEqual({ hidden: false, reasons: [] });
+  });
+
+  it("hides on every moderation reason, listing them in a fixed order, NSFW last", () => {
+    expect(visibilityOf(MODERATION.muteList | MODERATION.communityMute, true)).toEqual({
+      hidden: true,
+      reasons: ["communityMute", "muteList", "nsfw"],
+    });
+    expect(visibilityOf(MODERATION.lowReputation, false)).toEqual({ hidden: true, reasons: ["lowReputation"] });
+  });
+
+  it("hides NSFW content on its own", () => {
+    expect(visibilityOf(0, true)).toEqual({ hidden: true, reasons: ["nsfw"] });
+  });
+});
+
+describe("payoutDaysLeft", () => {
+  const created = new Date("2026-12-14T12:00:00Z");
+  it("counts whole days left in the 7-day window, 0 on the last day, null after", () => {
+    expect(payoutDaysLeft(created, new Date("2026-12-14T13:00:00Z"))).toBe(6);
+    expect(payoutDaysLeft(created, new Date("2026-12-21T01:00:00Z"))).toBe(0);
+    expect(payoutDaysLeft(created, new Date("2026-12-21T12:00:01Z"))).toBeNull();
+  });
+});
+
+describe("displayedEditTime", () => {
+  const created = new Date("2026-12-14T12:00:00Z");
+  it("ignores no edit and a quick re-save, shows a real edit", () => {
+    expect(displayedEditTime(created, null)).toBeNull();
+    expect(displayedEditTime(created, new Date("2026-12-14T12:00:30Z"))).toBeNull();
+    expect(displayedEditTime(created, new Date("2026-12-14T15:00:00Z"))).toBe("2026-12-14T15:00:00.000Z");
+  });
+});
+
+describe("isImageUrl", () => {
+  it("knows image links by extension or by a Hive image host", () => {
+    expect(isImageUrl("https://example.com/a/b.JPG?x=1")).toBe(true);
+    expect(isImageUrl("https://images.hive.blog/DQm123/photo")).toBe(true);
+    expect(isImageUrl("https://example.com/page")).toBe(false);
+    expect(isImageUrl("javascript:alert(1)//.png")).toBe(false);
   });
 });

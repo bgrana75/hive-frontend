@@ -19,7 +19,7 @@ import {
 } from "@/domain/ingest/ingest";
 import { getDb } from "@/server/db";
 
-import { POPULAR_COMMUNITIES_LIMIT, toCommunityRef, type CommunitySummary } from "./community";
+import { POPULAR_COMMUNITIES_LIMIT, toCommunityRef, type CommunityDetail, type CommunitySummary } from "./community";
 
 /**
  * The community mirror: hivemind_app.hive_communities copied into our `community` table. There
@@ -179,4 +179,35 @@ async function cachedPopularCommunities(): Promise<CommunitySummary[]> {
     select: { name: true, title: true, subscribers: true },
   });
   return rows.map(toCommunitySummary);
+}
+
+/** The ONE place a stored community becomes a CommunityDetail. */
+export function toCommunityDetail(row: {
+  name: string;
+  title: string;
+  subscribers: number;
+  about: string;
+  numAuthors: number;
+}): CommunityDetail {
+  return { ...toCommunitySummary(row), about: row.about.trim(), activeAuthors: row.numAuthors };
+}
+
+/**
+ * One community from the mirror, or null when it is not mirrored. Cached for an hour like the
+ * popular list: communities re-sync every 6 hours. `connection()` keeps it out of the prerender.
+ */
+export async function getCommunity(name: string): Promise<CommunityDetail | null> {
+  await connection();
+  return cachedCommunity(name);
+}
+
+async function cachedCommunity(name: string): Promise<CommunityDetail | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("communities");
+  const row = await getDb().community.findUnique({
+    where: { name },
+    select: { name: true, title: true, subscribers: true, about: true, numAuthors: true },
+  });
+  return row ? toCommunityDetail(row) : null;
 }

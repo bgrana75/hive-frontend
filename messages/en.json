@@ -61,7 +61,17 @@
     "author": "@{name}",
     "topic": "#{tag}",
     "imageAlt": "Image from the post “{title}”",
-    "community": "Community: {title}"
+    "community": "Community: {title}",
+    "edited": "edited",
+    "editedAt": "Edited {date}",
+    "tagsLabel": "Tags",
+    "payoutNote": "{days, plural, =0 {Rewards pay out today.} one {Rewards pay out in # day.} other {Rewards pay out in # days.}} After that the arrows go away and the final amount stays.",
+    "back": "Back",
+    "loading": "Loading the post",
+    "error": {
+      "title": "This post could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    }
   },
   "Sidebar": {
     "label": "About this page",
@@ -70,7 +80,13 @@
     "communitiesEmpty": "No communities to show yet.",
     "communitiesError": "Communities could not load.",
     "likesTitle": "Likes and votes",
-    "likesText": "The heart is a like: free, unlimited, and it shapes your feed. The arrows are the Hive vote: they use your stake and change the payout. Tip sends the author HIVE or HBD at any time."
+    "likesText": "The heart is a like: free, unlimited, and it shapes your feed. The arrows are the Hive vote: they use your stake and change the payout. Tip sends the author HIVE or HBD at any time.",
+    "author": "Author",
+    "follow": "Follow",
+    "join": "Join",
+    "activeAuthors": "{count, plural, one {active author} other {active authors}}",
+    "subscribersShort": "{count, plural, one {subscriber} other {subscribers}}",
+    "communityError": "This community could not load."
   },
   "Time": {
     "now": "just now",
@@ -87,7 +103,10 @@
       "like": "like posts",
       "vote": "vote",
       "tip": "send tips",
-      "save": "save posts"
+      "save": "save posts",
+      "reply": "reply",
+      "follow": "follow people",
+      "join": "join communities"
     }
   },
   "Share": {
@@ -147,6 +166,10 @@
     "notFound": {
       "title": "Page not found",
       "description": "There is nothing at this address. It may have moved, or the link may be mistyped."
+    },
+    "postNotFound": {
+      "title": "Post not found",
+      "description": "There is no post at this address. It may have been deleted, or the link may be mistyped."
     }
   },
   "UI": {
@@ -215,7 +238,8 @@
       "paging": "Pagination and load more",
       "icons": "Icons",
       "tokens": "Colour tokens",
-      "navigation": "Navigation"
+      "navigation": "Navigation",
+      "post": "Post page"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -229,7 +253,8 @@
       "paging": "Previous and next links for URL-based lists; load more for feeds.",
       "icons": "The whole icon set, from src/components/ui/icons.tsx.",
       "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css.",
-      "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech."
+      "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
+      "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons."
     },
     "labels": {
       "variants": "Variants",
@@ -282,7 +307,13 @@
       "alerts": "Alerts",
       "error": "Error state",
       "relativeTime": "Relative time",
-      "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)"
+      "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)",
+      "renderedContent": "Rendered content (torture test)",
+      "hiddenPost": "Hidden post notice",
+      "hiddenComment": "Hidden comment notice",
+      "commentThread": "Comment thread: nesting, collapse, more replies, automated",
+      "sidebarBoxes": "Sidebar: community and author",
+      "postSkeletons": "Loading: post and comments"
     },
     "fields": {
       "searchLabel": "Search",
@@ -384,12 +415,75 @@
       "snapText": "The world is getting crazier and noisier by the day. I just can't even think about it! Protect what peace you have and hang on to your sanity. Smile through it all. Hope you have a great weekend!",
       "snapPayout": "$0.03",
       "tag": "#photography",
-      "brokenImage": "Hive Gaming"
+      "brokenImage": "Hive Gaming",
+      "communityAbout": "art / design / creativity",
+      "commentA": "Painting white really is its own problem. The squirrel doubling back was the real surprise, though.",
+      "commentB": "Yeah it probably does. :D",
+      "commentC": "Woahhh you got skills buddy",
+      "commentBot": "This post was curated by an automated account."
     },
     "error": {
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment.",
       "action": "Try again"
     }
+  },
+  "Content": {
+    "playVideo": "Play the {provider} video",
+    "videoPlayer": "{provider} video player",
+    "hidden": {
+      "post": {
+        "title": "This post is hidden",
+        "show": "Show the post anyway"
+      },
+      "comment": {
+        "title": "Comment hidden",
+        "show": "Show"
+      },
+      "reasons": {
+        "communityMute": "A moderator of this community muted it.",
+        "communityType": "It was posted in a community that only shows posts from its members.",
+        "mutedParent": "It replies to a muted comment.",
+        "lowReputation": "The author's Hive reputation is below the level Hive apps show by default.",
+        "mutedRole": "The author is muted in this community.",
+        "hidden": "It is marked as hidden on Hive.",
+        "muteList": "The author is on a mute list that Hive apps share ({lists}).",
+        "nsfw": "It is marked NSFW (not safe for work)."
+      }
+    }
+  },
+  "Comments": {
+    "heading": "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
+    "sortLabel": "Sort comments",
+    "sorts": {
+      "top": "Top",
+      "new": "New",
+      "old": "Old"
+    },
+    "addComment": "Add a comment",
+    "loading": "Loading comments",
+    "empty": {
+      "title": "No comments yet",
+      "description": "Replies to this post show up here."
+    },
+    "error": {
+      "title": "Comments could not load",
+      "description": "The post is fine; its comments come from the Hive database, which did not answer. Try again in a moment."
+    },
+    "loadMoreError": "More comments could not load. Try again in a moment.",
+    "collapse": "Collapse the comment by @{name}",
+    "expand": "Expand the comment by @{name}",
+    "collapsedReplies": "{count, plural, =0 {collapsed} one {collapsed · # reply} other {collapsed · # replies}}",
+    "continueThread": "Continue this thread",
+    "moreReplies": "{count, plural, one {# more reply} other {# more replies}}",
+    "automatedHidden": "{count, plural, one {# automated comment hidden} other {# automated comments hidden}}",
+    "automatedShown": "{count, plural, one {# automated comment} other {# automated comments}}",
+    "show": "Show",
+    "hide": "Hide",
+    "singleThread": "You are viewing one comment's thread.",
+    "viewFullDiscussion": "View the full discussion",
+    "parentComment": "Show the parent comment",
+    "truncated": "Showing {loaded, number} of {total, number} comments. The rest are not loaded here; open a comment to see more of its thread.",
+    "permalink": "Link to this comment"
   }
 }

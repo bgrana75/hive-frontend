@@ -6,7 +6,18 @@ import { connection } from "next/server";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
-import { excerptOf, payoutDisplay, PUBLIC_FEED_MODERATION_MASK } from "@/domain/content/content";
+import {
+  contentKey,
+  displayedEditTime,
+  excerptOf,
+  payoutDaysLeft,
+  payoutDisplay,
+  PUBLIC_FEED_MODERATION_MASK,
+  visibilityOf,
+} from "@/domain/content/content";
+import { chainContentByKey, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
+import { getContentRenderer } from "@/domain/content/content-render";
+import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
   capPage,
   explainHot,
@@ -17,6 +28,7 @@ import {
   type HotBreakdown,
   type HotInputs,
 } from "@/domain/feed/feed";
+import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
@@ -29,9 +41,12 @@ import {
   mobileMediaOf,
   POST_PAGE_SIZE,
   type FeedCursor,
+  type PostDetail,
   type PostFeedPage,
+  type PostPage,
   type PostSort,
   type PostSummary,
+  type TopicRef,
 } from "./post";
 
 /**
@@ -106,6 +121,9 @@ const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
 
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
 
+/** The ONE place a tag becomes a TopicRef. */
+const toTopicRef = (tag: string): TopicRef => ({ tag, url: routes.topic(tag) });
+
 /**
  * The ONE place a feed row becomes a PostSummary. Add a card field or rule here and nowhere else.
  * `asOf` is when the page was computed: payout state is relative to it.
@@ -113,7 +131,7 @@ const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author
 export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
   const excerpt = row.excerpt ?? excerptOf(row.body ?? "");
   const thumbnailUrl = row.image === null ? null : proxiedImageUrl(row.image);
-  const topic = row.community === null && row.topic ? { tag: row.topic, url: routes.topic(row.topic) } : null;
+  const topic = row.community === null && row.topic ? toTopicRef(row.topic) : null;
   return {
     id: row.id,
     author: toUserRef(row.author),
@@ -133,6 +151,135 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
       SITE.defaultLocale,
     ),
     mobileMedia: mobileMediaOf(thumbnailUrl, excerpt),
+  };
+}
+
+/** A post page's row: a feed row plus what only the page needs. */
+interface PostDetailRow extends PostRow {
+  source_body: string;
+  tags: string[];
+  edited_at: Date | null;
+  moderation: number | null;
+  community_nsfw: boolean | null;
+  deleted: boolean;
+}
+
+/**
+ * The ONE place a post row becomes a PostDetail: `toPostSummary` plus the rendered body and the
+ * page's fields. `render` is the content renderer (`getContentRenderer("post")`).
+ */
+export function toPostDetail(row: PostDetailRow, asOf: Date, render: (body: string) => string): PostDetail {
+  return {
+    ...toPostSummary(row, asOf),
+    bodyHtml: render(row.source_body),
+    tags: row.tags.map(toTopicRef),
+    editedAt: displayedEditTime(row.created_at, row.edited_at),
+    visibility: visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true),
+    payoutDaysLeft: payoutDaysLeft(row.created_at, asOf),
+    asOf: asOf.toISOString(),
+  };
+}
+
+/**
+ * Post pages (`/@author/permlink`), cached across requests:
+ * - revalidate 2 min: payout, reply and like counts move; an edit reaches the mirror within one
+ *   full ingest pass (5 min) anyway. Each URL costs at most one mirror query (and, for a post
+ *   outside the mirror, one HafSQL key lookup) per 2 minutes however many people read it, and the
+ *   body is rendered once per entry, not per request.
+ * - expire 1 h: an idle entry is dropped, so the in-memory cache holds the posts people read.
+ * - stale 1 min: the client router may reuse a visited page that long.
+ * Unknown URLs are cached too (as null), so junk URLs cannot turn into a stream of HafSQL lookups.
+ */
+const POST_PAGE_CACHE_LIFE = { stale: 60, revalidate: 120, expire: 3_600 } as const;
+/** Tag for on-demand invalidation of one post page (e.g. after its author edits it here). */
+export const postCacheTag = (author: string, permlink: string) => `post:${author}/${permlink}`;
+
+/**
+ * What `/@author/permlink` shows, or null for an unknown or deleted post: the root post, read from
+ * our mirror first and from HafSQL by key when the mirror does not hold it (so any Hive post URL
+ * works); for a reply's URL, its root post with the reply in focus. Throws when the mirror misses
+ * and HafSQL fails.
+ */
+export async function getPostPage(author: string, permlink: string): Promise<PostPage | null> {
+  await connection();
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  return cachedPostPage(author, permlink);
+}
+
+async function cachedPostPage(author: string, permlink: string): Promise<PostPage | null> {
+  "use cache";
+  cacheLife(POST_PAGE_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG, postCacheTag(author, permlink));
+  const asOf = new Date();
+  const render = await getContentRenderer("post");
+  const mirrored = await mirroredPostRow(author, permlink);
+  if (mirrored) return mirrored.deleted ? null : { post: toPostDetail(mirrored, asOf, render), focus: null };
+
+  const chain = await chainContentByKey(author, permlink);
+  if (!chain || chain.deleted) return null;
+  if (chain.parentAuthor === "" && chain.record) {
+    return { post: toPostDetail(await chainPostRow(chain, chain.record), asOf, render), focus: null };
+  }
+  // A reply or a snap: the page is its root post, focused on it.
+  const root = await rootPostRow(chain.rootAuthor, chain.rootPermlink);
+  if (!root || root.deleted) return null;
+  return { post: toPostDetail(root, asOf, render), focus: { author, permlink } };
+}
+
+const DETAIL_COLUMNS = Prisma.sql`${POST_COLUMNS}, c.body AS source_body, c.tags, c.edited_at, c.moderation,
+  m.is_nsfw AS community_nsfw, c.deleted`;
+
+/** A root post from the mirror (deleted ones too, so the caller can say "gone"), by its unique key. */
+async function mirroredPostRow(author: string, permlink: string): Promise<PostDetailRow | null> {
+  const [row] = await getDb().$queryRaw<PostDetailRow[]>`
+    SELECT ${DETAIL_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+    WHERE c.kind = 'POST' AND c.author = ${author} AND c.permlink = ${permlink}`;
+  return row ?? null;
+}
+
+/** A thread's root post: from the mirror, else from HafSQL. Null when it is not a root post. */
+async function rootPostRow(author: string, permlink: string): Promise<PostDetailRow | null> {
+  const mirrored = await mirroredPostRow(author, permlink);
+  if (mirrored) return mirrored;
+  const chain = await chainContentByKey(author, permlink);
+  return chain && chain.parentAuthor === "" && chain.record ? chainPostRow(chain, chain.record) : null;
+}
+
+/**
+ * A post read from HafSQL as the row the mirror would give: the community's title and NSFW flag
+ * from our community mirror, likes from our likes index. The same mapper turns it into a PostDetail.
+ */
+async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise<PostDetailRow> {
+  const [community, likes] = await Promise.all([
+    record.community === null
+      ? null
+      : getDb().community.findUnique({ where: { name: record.community }, select: { title: true, isNsfw: true } }),
+    likeCounts([record]),
+  ]);
+  return {
+    // Not in our mirror: HafSQL's id is the stable key instead.
+    id: record.sourceId,
+    author: record.author,
+    permlink: record.permlink,
+    title: record.title,
+    excerpt: record.excerpt,
+    body: null,
+    image: record.images[0] ?? null,
+    community: record.community,
+    community_title: community?.title ?? null,
+    topic: record.tags[0] ?? null,
+    created_at: record.createdAt,
+    reply_count: chain.replyCount,
+    like_count: likes.get(contentKey(record.author, record.permlink)) ?? 0,
+    pending_payout_hbd: record.pendingPayoutHbd,
+    payout_hbd: record.payoutHbd,
+    source_body: record.body,
+    tags: record.tags,
+    edited_at: record.editedAt,
+    moderation: chain.moderation,
+    community_nsfw: community?.isNsfw ?? null,
+    deleted: record.deleted,
   };
 }
 

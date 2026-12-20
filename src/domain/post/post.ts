@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { CommunityRef } from "@/domain/community/community";
-import type { PayoutDisplay } from "@/domain/content/content";
+import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content";
 // Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
@@ -57,6 +57,37 @@ export interface PostSummary {
   payout: PayoutDisplay;
   /** The approved phone card shows the image OR a three-line excerpt, never both. */
   mobileMedia: "image" | "excerpt" | "none";
+}
+
+/**
+ * A post on its own page: everything the card has, plus the rendered body. Built by the same
+ * mapper path as PostSummary (`toPostDetail` extends `toPostSummary`), never a parallel one.
+ */
+export interface PostDetail extends PostSummary {
+  /** The body as sanitised HTML, from the one content renderer. */
+  bodyHtml: string;
+  /** Every topic tag, as links. The community is not a tag. */
+  tags: TopicRef[];
+  /** ISO 8601, when the author edited it after publishing; null otherwise. */
+  editedAt: string | null;
+  /** Shown normally, or collapsed behind a notice (muted, grey author, NSFW …). */
+  visibility: ContentVisibility;
+  /** Whole days until the payout window closes (0 = today); null once paid out. */
+  payoutDaysLeft: number | null;
+  /** ISO time the detail was computed at: the reference for payout state and time labels. */
+  asOf: string;
+}
+
+/** A comment a page is focused on (its permalink was opened): the post page shows its thread. */
+export interface CommentFocus {
+  author: string;
+  permlink: string;
+}
+
+/** What `/@author/permlink` shows: the root post, and the comment in focus when the URL is a reply's. */
+export interface PostPage {
+  post: PostDetail;
+  focus: CommentFocus | null;
 }
 
 /** One page of a posts feed. */

@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
+import { CommentList } from "@/components/comment/comment-thread";
+import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { ActionBar } from "@/components/content/action-bar";
 import { ContentImage } from "@/components/content/content-image";
+import { HiddenContent } from "@/components/content/hidden-content";
+import { RenderedBody } from "@/components/content/rendered-body";
 import { CheckboxField, SwitchField } from "@/components/form/choice-field";
 import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
@@ -12,6 +17,7 @@ import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
@@ -29,14 +35,18 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UserCard } from "@/components/user/user-card";
 import { VoteBadge } from "@/components/vote/vote-badge";
 import { routes } from "@/config/routes";
+import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
 import { toCommunityRef } from "@/domain/community/community";
+import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
 import { toUserRef } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 
+import { CONTENT_SAMPLE } from "./content-sample";
 import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastDemo, TooltipDemo } from "./demos";
 
 /** Shown on the deployed server for design checks, never indexed. */
@@ -69,6 +79,8 @@ const TOKENS = [
 export default function DevUiPage() {
   const t = useTranslations("DevUi");
   const s = useTranslations("DevUi.sample");
+  const content = useTranslations("Content");
+  const sidebar = useTranslations("Sidebar");
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
@@ -113,6 +125,48 @@ export default function DevUiPage() {
             <ActionBarDemo variant="snap" likes={12} replies={3} amount={s("snapPayout")} />
           </div>
         </Card>
+      </Section>
+
+      <Section title={t("sections.post")} description={t("descriptions.post")}>
+        <Stack label={t("labels.renderedContent")}>
+          <Card padding="lg">
+            <RenderedBody
+              html={renderBody(CONTENT_SAMPLE, { variant: "post", playLabel: (provider) => content("playVideo", { provider }) })}
+            />
+          </Card>
+        </Stack>
+        <Stack label={t("labels.hiddenPost")}>
+          <HiddenContent visibility={{ hidden: true, reasons: ["communityMute", "nsfw"] }} kind="post">
+            <p>{s("postExcerpt")}</p>
+          </HiddenContent>
+        </Stack>
+        <Stack label={t("labels.hiddenComment")}>
+          <HiddenContent visibility={{ hidden: true, reasons: ["lowReputation"] }} kind="comment">
+            <p>{s("commentC")}</p>
+          </HiddenContent>
+        </Stack>
+        <Stack label={t("labels.commentThread")}>
+          <Card padding="lg">
+            <CommentList comments={sampleThread(s)} reference={SAMPLE_NOW} />
+          </Card>
+        </Stack>
+        <Stack label={t("labels.sidebarBoxes")}>
+          <div className="flex max-w-80 flex-col gap-4">
+            <CommunityAboutCard
+              community={{
+                ...toCommunityRef("hive-194913", s("community")),
+                subscribers: 10102,
+                about: s("communityAbout"),
+                activeAuthors: 94,
+              }}
+            />
+            <UserCard user={toUserRef(s("postAuthor"))} title={sidebar("author")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.postSkeletons")}>
+          <PostDetailSkeleton />
+          <CommentThreadSkeleton />
+        </Stack>
       </Section>
 
       <Section title={t("sections.buttons")} description={t("descriptions.buttons")}>
@@ -389,6 +443,39 @@ export default function DevUiPage() {
       </Section>
     </main>
   );
+}
+
+/** A small thread for the catalogue: nesting, a reply cut at the depth limit, a hidden and an automated comment. */
+function sampleThread(s: (key: "commentA" | "commentB" | "commentC" | "commentBot" | "postAuthor") => string) {
+  const op = s("postAuthor");
+  const base = (author: string, permlink: string, parentKey: string, body: string, extra: Partial<Comment> = {}): Comment => ({
+    key: `${author}/${permlink}`,
+    parentKey,
+    author: toUserRef(author),
+    permlink,
+    url: routes.post(author, permlink),
+    bodyHtml: renderBody(body, { variant: "comment", playLabel: () => "" }),
+    createdAt: SAMPLE_CREATED,
+    editedAt: null,
+    depth: 1,
+    replyCount: 0,
+    likeCount: 9,
+    payout: { amount: "$0.003", paidOut: false },
+    visibility: { hidden: false, reasons: [] },
+    automated: false,
+    ...extra,
+  });
+  const root = `${op}/almost-winter`;
+  const { roots } = buildCommentTree(
+    [
+      base("cryptocoinkb", "c1", root, s("commentA"), { replyCount: 3 }),
+      base(op, "c2", "cryptocoinkb/c1", s("commentB"), { depth: 2, replyCount: 1, editedAt: SAMPLE_NOW }),
+      base("fairymist", "c3", root, s("commentC"), { visibility: { hidden: true, reasons: ["lowReputation"] } }),
+      base("curation-bot", "c4", root, s("commentBot"), { automated: true }),
+    ],
+    root,
+  );
+  return pageOfThreads(roots, { offset: 0, threads: 20, budget: 80, threadBudget: 10, maxDepth: 6 }).threads;
 }
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {

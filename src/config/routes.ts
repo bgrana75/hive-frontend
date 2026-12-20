@@ -9,6 +9,7 @@
  */
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
+import { isAccountName, isPermlink } from "../domain/content/hive-identifiers";
 import { POST_SORTS, type PostSort } from "../domain/post/post";
 
 const segment = (value: string) => encodeURIComponent(value);
@@ -36,3 +37,93 @@ export const HIVE_PATH_REWRITES = [
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
+
+/**
+ * Other Hive front-ends. A link to one of them in Hive content is rewritten to our own page for the
+ * same post, profile, community or topic (`localPathOfHiveUrl`), so readers stay here. Hosts are
+ * compared without a leading "www.". Wallet hosts are left out on purpose: we have no wallet yet.
+ */
+export const HIVE_FRONTEND_HOSTS: readonly string[] = [
+  "peakd.com",
+  "beta.peakd.com",
+  "hive.blog",
+  "hiveblog.io",
+  "ecency.com",
+  "inleo.io",
+  "leofinance.io",
+  "liketu.com",
+];
+
+/** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
+const PROFILE_TABS = new Set([
+  "blog",
+  "posts",
+  "comments",
+  "replies",
+  "feed",
+  "wallet",
+  "notifications",
+  "followers",
+  "following",
+  "payout",
+  "communities",
+  "activities",
+  "settings",
+  "permissions",
+  "rewards",
+  "trail",
+  "snaps",
+  "threads",
+  "waves",
+]);
+
+/** First path segments that list a tag or community on Hive front-ends (`/trending/photography`). */
+const LISTING_PREFIXES = new Set(["trending", "created", "hot", "new", "promoted", "payout", "muted", "c", "f"]);
+
+const COMMUNITY_NAME = /^hive-\d+$/;
+
+const decodeSegment = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+/** Our page for a tag or community listing. */
+const listingPath = (tag: string) => {
+  const name = tag.toLowerCase();
+  return COMMUNITY_NAME.test(name) ? routes.community(name) : routes.topic(name);
+};
+
+/**
+ * Our path for a Hive front-end URL (a host in HIVE_FRONTEND_HOSTS, or a path relative to one),
+ * or null when it is not a post, profile, community or topic we can show:
+ * - `/@author/permlink`, `/<category>/@author/permlink` → the post
+ * - a `#@author/permlink` fragment (a comment anchor on hive.blog) → that comment's own page
+ * - `/@account`, `/@account/<profile tab>` → the profile
+ * - `/trending/<tag>`, `/created/<tag>`, `/c/hive-NNN` … → the topic or community
+ * - `/hive-NNN`, a bare community name → the community
+ */
+export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
+  const anchor = /^#@([^/]+)\/([^/?#]+)$/.exec(hash);
+  if (anchor) {
+    const [author, permlink] = [decodeSegment(anchor[1]).toLowerCase(), decodeSegment(anchor[2])];
+    if (isAccountName(author) && isPermlink(permlink)) return routes.post(author, permlink);
+  }
+  const segments = pathname.split("/").filter(Boolean).map(decodeSegment);
+  const accountAt = segments.findIndex((segment) => segment.startsWith("@"));
+  if (accountAt !== -1 && accountAt <= 1) {
+    const account = segments[accountAt].slice(1).toLowerCase();
+    if (!isAccountName(account)) return null;
+    const next = segments[accountAt + 1];
+    if (next === undefined || (accountAt === 0 && PROFILE_TABS.has(next))) return routes.user(account);
+    return isPermlink(next) && segments.length === accountAt + 2 ? routes.post(account, next) : null;
+  }
+  if (segments.length === 1 && COMMUNITY_NAME.test(segments[0])) return routes.community(segments[0]);
+  if (segments.length >= 2 && LISTING_PREFIXES.has(segments[0].toLowerCase())) {
+    const tag = segments[1];
+    return /^[\p{L}\p{N}-]{1,24}$/u.test(tag) ? listingPath(tag) : null;
+  }
+  return null;
+}

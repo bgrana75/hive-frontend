@@ -26,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
 
   return {
+    metadataBase: new URL(SITE.url),
     title: {
       default: t("title", { siteName: SITE.name }),
       template: t("titleTemplate", { siteName: SITE.name }),

@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { replyFingerprint } from "@/domain/content/content";
 
-import { toReplyRecord } from "./comment.data";
+import { toComment, toReplyRecord } from "./comment.data";
 
 type Row = Parameters<typeof toReplyRecord>[0];
+type ThreadRow = Parameters<typeof toComment>[0];
 
 /** A reply as hafsql.comments_table returns it (shape from a real row, 2026-12-20). */
 const reply: Row = {
@@ -44,5 +45,76 @@ describe("toReplyRecord", () => {
 
   it("tolerates a null body", () => {
     expect(toReplyRecord({ ...reply, body: null })).toMatchObject({ wordCount: 0 });
+  });
+});
+
+const threadAsOf = new Date("2026-12-19T12:00:00Z");
+
+/** A reply as the thread query returns it (shape from a real row, 2026-12-20). */
+const threadRow: ThreadRow = {
+  id: 1,
+  author: "tegoshei",
+  permlink: "hg-msg-mxmilxjj",
+  parent_author: "hive-grove",
+  parent_permlink: "hivegrove-campfire-2026-12-14",
+  level: 1,
+  body: "Good morning @shiftrox",
+  created: new Date("2026-12-14T06:00:00Z"),
+  last_edited: null,
+  pending_payout_value: "0.012",
+  payout: "0.000",
+  depth: 1,
+  children: 4,
+  is_muted: false,
+  muted_reasons: 0,
+  is_hidden: false,
+  role_id: null,
+  is_grayed: false,
+  listed: false,
+};
+
+const context = {
+  asOf: threadAsOf,
+  render: (body: string) => `<p>${body}</p>`,
+  automated: new Set(["curation-bot"]),
+  likes: new Map([["tegoshei/hg-msg-mxmilxjj", 3]]),
+};
+
+describe("toComment", () => {
+  it("maps a thread row to the Comment DTO", () => {
+    expect(toComment(threadRow, context)).toEqual({
+      key: "tegoshei/hg-msg-mxmilxjj",
+      parentKey: "hive-grove/hivegrove-campfire-2026-12-14",
+      author: {
+        name: "tegoshei",
+        avatarUrl: "https://images.hive.blog/u/tegoshei/avatar/small",
+        profileUrl: "/@tegoshei",
+      },
+      permlink: "hg-msg-mxmilxjj",
+      url: "/@tegoshei/hg-msg-mxmilxjj",
+      bodyHtml: "<p>Good morning @shiftrox</p>",
+      createdAt: "2026-12-14T06:00:00.000Z",
+      editedAt: null,
+      depth: 1,
+      replyCount: 4,
+      likeCount: 3,
+      payout: { amount: "$0.01", paidOut: false },
+      visibility: { hidden: false, reasons: [] },
+      automated: false,
+    });
+  });
+
+  it("marks automated authors and moderated comments", () => {
+    const bot = toComment({ ...threadRow, author: "curation-bot" }, context);
+    expect(bot.automated).toBe(true);
+    expect(bot.likeCount).toBe(0);
+    const grey = toComment({ ...threadRow, is_grayed: true, muted_reasons: 4 }, context);
+    expect(grey.visibility).toEqual({ hidden: true, reasons: ["mutedParent", "lowReputation"] });
+  });
+
+  it("falls back to the walk level when hivemind has not indexed the reply yet", () => {
+    const fresh = toComment({ ...threadRow, depth: null, children: null, level: 2 }, context);
+    expect(fresh.depth).toBe(2);
+    expect(fresh.replyCount).toBe(0);
   });
 });

@@ -52,6 +52,31 @@ export const MODERATION = {
 /** Every reason a logged-out, public feed leaves an item out for: all of them. */
 export const PUBLIC_FEED_MODERATION_MASK = Object.values(MODERATION).reduce((mask, bit) => mask | bit, 0);
 
+/** Why a page collapses a post or comment behind a notice: a MODERATION reason, or NSFW. */
+export type HiddenReason = keyof typeof MODERATION | "nsfw";
+
+/** How a post or comment page shows an item: normally, or collapsed behind a notice the reader can open. */
+export interface ContentVisibility {
+  hidden: boolean;
+  /** Why, in MODERATION bit order then NSFW. Empty when not hidden. */
+  reasons: HiddenReason[];
+}
+
+/**
+ * The ONE display rule for posts and comments on their own page. Hive front-ends do not show a
+ * muted, grey or hidden item as normal, and neither do we: the page exists, but the body is
+ * collapsed behind a notice that says why, and the reader can open it. NSFW is treated the same
+ * way. `moderation` is the MODERATION mask (null = not checked yet: shown); `nsfw` is the post's
+ * nsfw tag or its community's NSFW flag.
+ */
+export function visibilityOf(moderation: number | null, nsfw: boolean): ContentVisibility {
+  const reasons: HiddenReason[] = (Object.keys(MODERATION) as (keyof typeof MODERATION)[]).filter(
+    (reason) => ((moderation ?? 0) & MODERATION[reason]) !== 0,
+  );
+  if (nsfw) reasons.push("nsfw");
+  return { hidden: reasons.length > 0, reasons };
+}
+
 /** What the ingest reads about an item's moderation; null fields were not found in hivemind. */
 export interface ModerationFacts {
   /** hive_posts.is_muted */
@@ -162,7 +187,30 @@ export function appOf(metadata: unknown): AppInfo {
 
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+["'][^)]*["'])?\s*\)/gi;
 const HTML_IMAGE = /<img\b[^>]*?\bsrc\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi;
-const BARE_IMAGE_URL = /(?<![("'=])\bhttps?:\/\/\S+?\.(?:png|jpe?g|gif|webp|avif)(?:\?\S*)?(?=\s|$)/gi;
+/** File extensions of pictures a body links to bare. The one list (bare image links, image URLs). */
+const IMAGE_EXTENSIONS = "png|jpe?g|gif|webp|avif";
+const BARE_IMAGE_URL = new RegExp(
+  `(?<![("'=])\\bhttps?:\\/\\/\\S+?\\.(?:${IMAGE_EXTENSIONS})(?:\\?\\S*)?(?=\\s|$)`,
+  "gi",
+);
+const IMAGE_PATH = new RegExp(`\\.(?:${IMAGE_EXTENSIONS})$`, "i");
+/** Image hosts whose URLs have no file extension. */
+const IMAGE_HOSTS = new Set(["images.hive.blog", "images.ecency.com"]);
+
+/**
+ * Whether an http(s) URL points at a picture: its path ends in an image extension, or it is on an
+ * image host. A bare link to one is shown as the image (as Hive front-ends do).
+ */
+export function isImageUrl(href: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  return IMAGE_PATH.test(url.pathname) || IMAGE_HOSTS.has(url.hostname.toLowerCase());
+}
 
 /** Distinct image URLs in a body, in order of appearance: markdown, `<img>` and bare image links. */
 export function bodyImages(body: string): string[] {
@@ -175,7 +223,7 @@ export function bodyImages(body: string): string[] {
   return [...new Set(found.map(({ url }) => url))];
 }
 
-const isImageUrl = (value: unknown): value is string =>
+const isStorableImageUrl = (value: unknown): value is string =>
   typeof value === "string" && /^https?:\/\//i.test(value) && value.length <= MAX_URL_LENGTH;
 
 /**
@@ -186,8 +234,8 @@ export function contentImages(metadata: unknown, body: string): string[] {
   const fromMetadata = isRecord(metadata)
     ? [metadata.image, metadata.images].flatMap((list) => (Array.isArray(list) ? list : []))
     : [];
-  const listed = fromMetadata.filter(isImageUrl);
-  const images = listed.length > 0 ? listed : bodyImages(body).filter(isImageUrl);
+  const listed = fromMetadata.filter(isStorableImageUrl);
+  const images = listed.length > 0 ? listed : bodyImages(body).filter(isStorableImageUrl);
   return [...new Set(images)].slice(0, MAX_IMAGES);
 }
 
@@ -414,6 +462,21 @@ export const PAYOUT_WINDOW_DAYS = 7;
 /** Whether the payout window of content created at `createdAt` has closed at `asOf`. */
 export function isPaidOut(createdAt: Date, asOf: Date): boolean {
   return asOf.getTime() - createdAt.getTime() >= PAYOUT_WINDOW_DAYS * 86_400_000;
+}
+
+/** An edit within this long of publishing is not shown as one (apps often save a post twice). */
+const EDIT_GRACE_MS = 60_000;
+
+/** When to show content as edited: its last edit as ISO 8601, or null when it was not edited after publishing. */
+export function displayedEditTime(createdAt: Date, editedAt: Date | null): string | null {
+  return editedAt !== null && editedAt.getTime() - createdAt.getTime() > EDIT_GRACE_MS ? editedAt.toISOString() : null;
+}
+
+/** Whole days left in the payout window at `asOf` (0 on the last day), or null once it has closed. */
+export function payoutDaysLeft(createdAt: Date, asOf: Date): number | null {
+  if (isPaidOut(createdAt, asOf)) return null;
+  const left = createdAt.getTime() + PAYOUT_WINDOW_DAYS * 86_400_000 - asOf.getTime();
+  return Math.floor(left / 86_400_000);
 }
 
 const payoutFormatters = new Map<string, Intl.NumberFormat>();
