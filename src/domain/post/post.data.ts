@@ -6,7 +6,17 @@ import { connection } from "next/server";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
-import { excerptOf, payoutDisplay } from "@/domain/content/content";
+import { excerptOf, payoutDisplay, PUBLIC_FEED_MODERATION_MASK } from "@/domain/content/content";
+import {
+  capPage,
+  explainHot,
+  rankHot,
+  START_CAP_CURSOR,
+  type CapCursor,
+  type CapKey,
+  type HotBreakdown,
+  type HotInputs,
+} from "@/domain/feed/feed";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
@@ -18,8 +28,6 @@ import {
   HOT_WINDOW_DAYS,
   mobileMediaOf,
   POST_PAGE_SIZE,
-  rankedAfter,
-  rankHot,
   type FeedCursor,
   type PostFeedPage,
   type PostSort,
@@ -31,18 +39,25 @@ import {
  * time (CLAUDE.md §6).
  *
  * Caching (CLAUDE.md §4): the logged-out feed is public and the same for everyone, so pages are
- * cached across requests with `'use cache'`. Lifetime `FEED_CACHE_LIFE`:
- * - revalidate 60 s: the ingest writes every 5 minutes, so a page is at most a minute behind the
- *   mirror, and the database sees about one feed query per sort per minute however busy the site.
- * - expire 4 min: under 5 minutes, so Next.js keeps the feed out of the build-time prerender (a
- *   "dynamic hole", cacheLife docs "Prerendering behavior"): `next build` never needs the
- *   database, and an idle server never serves a feed older than 4 minutes.
+ * cached across requests with `'use cache'`. The light ingest pass writes new posts every 30 s
+ * (docs/INGEST.md §1), so the lifetimes are short enough not to waste that, and long enough that
+ * the database sees a bounded number of feed queries however busy the site:
+ * - New, revalidate 15 s (`NEW_FEED_CACHE_LIFE`): a new post is in the mirror at most ~30 s after
+ *   its block, and in New at most 15 s later (plus the one request that triggers the background
+ *   refresh). Cost: at most 4 queries a minute per cached page, i.e. per cursor in use.
+ * - Hot, revalidate 30 s (`HOT_FEED_CACHE_LIFE`), for the candidate snapshot and its pages: the
+ *   snapshot is the heavier query (every candidate's ranking inputs) and ranks move slowly; a new
+ *   post (score near 1, the top third) appears within 30 s of reaching the mirror.
+ * - expire 4 min for both: under 5 minutes, so Next.js keeps the feed out of the build-time
+ *   prerender (a "dynamic hole", cacheLife docs "Prerendering behavior"): `next build` never needs
+ *   the database, and an idle server never serves a feed older than 4 minutes.
  * - stale 30 s: the client router's minimum.
  * The public functions also call `connection()` first, so nothing here runs while prerendering
  * even if the lifetime is changed later.
  */
 
-const FEED_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 240 } as const;
+const NEW_FEED_CACHE_LIFE = { stale: 30, revalidate: 15, expire: 240 } as const;
+const HOT_FEED_CACHE_LIFE = { stale: 30, revalidate: 30, expire: 240 } as const;
 /** Tag for on-demand invalidation of every posts feed (e.g. after our own post is published). */
 export const POSTS_CACHE_TAG = "posts";
 
@@ -51,13 +66,17 @@ const POSTS_WITH_COMMUNITY = Prisma.sql`content c LEFT JOIN community m ON m.nam
 
 /**
  * The ONE rule for which posts a logged-out, public feed may show: root posts, not deleted, not
- * tagged nsfw, not in a community flagged NSFW. Every feed query has it in its WHERE clause, over
+ * tagged nsfw, not in a community flagged NSFW, and nothing a Hive front-end would hide or grey
+ * (`content.moderation`, MODERATION in src/domain/content/content.ts: community mutes, low
+ * reputation, muted role, hidden, shared mute lists). A post not checked yet (null; the light pass
+ * checks new posts within seconds) is shown. Every feed query has it in its WHERE clause, over
  * POSTS_WITH_COMMUNITY.
  */
 const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
   AND NOT c.deleted
   AND NOT ('nsfw' = ANY(c.tags))
-  AND m.is_nsfw IS NOT TRUE`;
+  AND m.is_nsfw IS NOT TRUE
+  AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)`;
 
 /** A feed row: the columns the card needs, already joined. */
 interface PostRow {
@@ -128,7 +147,7 @@ export async function getPostFeed(sort: PostSort, cursor: string | null): Promis
 
 async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null): Promise<PostFeedPage> {
   "use cache";
-  cacheLife(FEED_CACHE_LIFE);
+  cacheLife(sort === "new" ? NEW_FEED_CACHE_LIFE : HOT_FEED_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   return sort === "new"
     ? newPage(cursor?.sort === "new" ? cursor : null)
@@ -159,68 +178,161 @@ async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Pro
   };
 }
 
+/** A Hot candidate: its ranking inputs and what the caps count it against. */
+type HotCandidate = HotInputs & CapKey & { id: number };
+
 interface HotCandidates {
   asOf: string;
-  candidates: { id: number; likes: number; humanRepliers: number; createdAt: Date }[];
+  candidates: HotCandidate[];
+}
+
+interface HotCandidateRow {
+  id: number;
+  author: string;
+  community: string | null;
+  created_at: Date;
+  human_repliers: number;
+  engaged_repliers: number | null;
+  human_replies: number | null;
+  one_liner_replies: number | null;
+  series_count: number | null;
+  template_count: number | null;
+  automated_author: boolean;
+  likes: bigint;
 }
 
 /**
- * Hot candidates: every public post of the last HOT_WINDOW_DAYS with its ranking inputs (no
- * bodies; about 8,000 small rows). Cached on its own so every Hot page in the same minute ranks
- * the same snapshot. Likes leave out self-likes (LIKES_SPEC §7).
+ * Every public post of the last HOT_WINDOW_DAYS with its ranking inputs (no bodies; about 8,000
+ * small rows). Likes leave out self-likes (LIKES_SPEC §7). Reply stats not measured yet (null,
+ * before the first refresh by current code) fall back to the legacy `human_replier_count`.
  */
-async function getHotCandidates(): Promise<HotCandidates> {
-  "use cache";
-  cacheLife(FEED_CACHE_LIFE);
-  cacheTag(POSTS_CACHE_TAG);
-  const asOf = new Date();
+async function loadHotCandidates(asOf: Date): Promise<HotCandidate[]> {
   const since = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
-  const rows = await getDb().$queryRaw<{ id: number; created_at: Date; human_replier_count: number; likes: bigint }[]>`
-    SELECT c.id, c.created_at, c.human_replier_count,
+  const rows = await getDb().$queryRaw<HotCandidateRow[]>`
+    SELECT c.id, c.author, c.community, c.created_at,
+      COALESCE(c.human_repliers, c.human_replier_count) AS human_repliers,
+      c.engaged_repliers, c.human_replies, c.one_liner_replies, c.series_count, c.template_count,
+      EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author) AS automated_author,
       (SELECT count(*) FROM "like" k
         WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author) AS likes
     FROM ${POSTS_WITH_COMMUNITY}
     WHERE ${IS_PUBLIC_POST} AND c.created_at > ${since}`;
-  return {
-    asOf: asOf.toISOString(),
-    candidates: rows.map((row) => ({
-      id: row.id,
-      likes: Number(row.likes),
-      humanRepliers: row.human_replier_count,
-      createdAt: row.created_at,
-    })),
-  };
+  return rows.map((row) => ({
+    id: row.id,
+    author: row.author,
+    community: row.community,
+    createdAt: row.created_at,
+    likes: Number(row.likes),
+    humanRepliers: row.human_repliers,
+    engagedRepliers: row.engaged_repliers,
+    humanReplies: row.human_replies,
+    oneLinerReplies: row.one_liner_replies,
+    seriesCount: row.series_count,
+    templateCount: row.template_count,
+    automatedAuthor: row.automated_author,
+  }));
 }
 
+/** The Hot candidates, cached on their own so every Hot page in the same half minute ranks the same snapshot. */
+async function getHotCandidates(): Promise<HotCandidates> {
+  "use cache";
+  cacheLife(HOT_FEED_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG);
+  const asOf = new Date();
+  return { asOf: asOf.toISOString(), candidates: await loadHotCandidates(asOf) };
+}
+
+/** One capped Hot page over a snapshot (`capPage`), ranked with `asOf`. */
+function hotPageOf(candidates: readonly HotCandidate[], asOf: Date, cursor: CapCursor, count: number) {
+  const ranked = rankHot(candidates, asOf);
+  const keys = new Map(candidates.map(({ id, author, community }) => [id, { author, community }]));
+  return capPage(ranked, keys, cursor, count);
+}
+
+const toCapCursor = (cursor: Extract<FeedCursor, { sort: "hot" }> | null): CapCursor =>
+  cursor
+    ? { after: { score: cursor.score, id: cursor.id }, deferred: cursor.deferred, recent: cursor.recent }
+    : START_CAP_CURSOR;
+
 /**
- * Hot: quality × freshness (`hotScore`), ranked in memory over the candidates. Every page of one
- * scroll ranks with the first page's `asOf`, so the order stays put while the user reads; the
- * keyset is (score, id).
+ * Hot: quality × penalty × freshness (src/domain/feed/feed.ts), ranked in memory over the
+ * candidates, with the per-author and per-community caps. Every page of one scroll ranks with the
+ * first page's `asOf`, so the order stays put while the user reads; the cursor carries the
+ * ranking keyset and the cap state.
  */
 async function hotPage(cursor: Extract<FeedCursor, { sort: "hot" }> | null): Promise<PostFeedPage> {
   const snapshot = await getHotCandidates();
   const asOf = new Date(cursor?.asOf ?? snapshot.asOf);
-  const ranked = rankHot(snapshot.candidates, asOf);
-  const remaining = rankedAfter(ranked, cursor ? { score: cursor.score, id: cursor.id } : null);
-  const page = remaining.slice(0, POST_PAGE_SIZE);
-  if (page.length === 0) return { posts: [], nextCursor: null, asOf: asOf.toISOString() };
+  const page = hotPageOf(snapshot.candidates, asOf, toCapCursor(cursor), POST_PAGE_SIZE);
+  if (page.items.length === 0) return { posts: [], nextCursor: null, asOf: asOf.toISOString() };
 
   const rows = await getDb().$queryRaw<PostRow[]>`
     SELECT ${POST_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(page.map(({ id }) => id))})`;
+    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(page.items.map(({ id }) => id))})`;
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const last = page[page.length - 1];
+  const { after, deferred, recent } = page.cursor;
   return {
-    // A post deleted (or pruned) since the snapshot is skipped.
-    posts: page.flatMap(({ id }) => {
+    // A post deleted (or pruned, or muted) since the snapshot is skipped.
+    posts: page.items.flatMap(({ id }) => {
       const row = byId.get(id);
       return row ? [toPostSummary(row, asOf)] : [];
     }),
     nextCursor:
-      remaining.length > POST_PAGE_SIZE
-        ? encodeCursor({ sort: "hot", asOf: asOf.toISOString(), score: last.score, id: last.id })
+      page.hasMore && after
+        ? encodeCursor({ sort: "hot", asOf: asOf.toISOString(), score: after.score, id: after.id, deferred, recent })
         : null,
     asOf: asOf.toISOString(),
   };
+}
+
+/** One line of the Hot report: a post, why it scored what it did, and what the caps did. */
+export interface HotReportItem {
+  rank: number;
+  title: string;
+  author: string;
+  community: string | null;
+  replyCount: number;
+  inputs: HotCandidate;
+  breakdown: HotBreakdown;
+  capDeferred: boolean;
+  capForced: boolean;
+}
+
+/**
+ * The first `limit` posts of Hot, as the feed would show them now, with the score breakdown and
+ * the caps' effect: for `pnpm feed:report`, not the UI. Uncached; reads the mirror directly.
+ */
+export async function explainHotFeed(limit: number): Promise<{ asOf: Date; candidates: number; items: HotReportItem[] }> {
+  const asOf = new Date();
+  const candidates = await loadHotCandidates(asOf);
+  const page = hotPageOf(candidates, asOf, START_CAP_CURSOR, limit);
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  const ids = page.items.map(({ id }) => id);
+  const rows =
+    ids.length === 0
+      ? []
+      : await getDb().$queryRaw<{ id: number; title: string; community_title: string | null; reply_count: number }[]>`
+          SELECT c.id, c.title, m.title AS community_title, c.reply_count
+          FROM ${POSTS_WITH_COMMUNITY} WHERE c.id IN (${Prisma.join(ids)})`;
+  const details = new Map(rows.map((row) => [row.id, row]));
+  const items = page.items.flatMap((item, index) => {
+    const inputs = byId.get(item.id);
+    const detail = details.get(item.id);
+    if (!inputs || !detail) return [];
+    return [
+      {
+        rank: index + 1,
+        title: detail.title.trim(),
+        author: inputs.author,
+        community: detail.community_title ?? inputs.community,
+        replyCount: detail.reply_count,
+        inputs,
+        breakdown: explainHot(inputs, asOf),
+        capDeferred: item.deferred,
+        capForced: item.forced,
+      },
+    ];
+  });
+  return { asOf, candidates: candidates.length, items };
 }

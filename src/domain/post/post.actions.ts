@@ -4,12 +4,12 @@ import { z } from "zod";
 
 import { createLogger } from "@/server/logger";
 
-import { POST_SORTS, type PostFeedPage } from "./post";
+import { FEED_CURSOR_MAX_LENGTH, POST_SORTS, type PostFeedPage } from "./post";
 import { getPostFeed } from "./post.data";
 
 const log = createLogger("post.actions");
 
-const inputSchema = z.object({ sort: z.enum(POST_SORTS), cursor: z.string().min(1).max(300) });
+const inputSchema = z.object({ sort: z.enum(POST_SORTS), cursor: z.string().min(1).max(FEED_CURSOR_MAX_LENGTH) });
 
 /**
  * The next page of a public posts feed, for "Load more". Read-only and public (no session): it
