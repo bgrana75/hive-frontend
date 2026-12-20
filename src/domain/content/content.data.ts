@@ -25,7 +25,16 @@ import {
 } from "@/domain/ingest/ingest";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
+import { hafsql } from "@/server/hafsql";
 
+import {
+  authorStandingColumns,
+  HIVEMIND_POST_COLUMNS,
+  hivemindPostJoins,
+  moderationOfFacts,
+  type AuthorStandingFacts,
+  type HivemindPostFacts,
+} from "./moderation.data";
 import {
   appOf,
   bodyFingerprint,
@@ -35,7 +44,6 @@ import {
   contentKey,
   contentKindOf,
   excerptOf,
-  moderationOf,
   normaliseTags,
   SHARED_MUTE_LISTS,
   SNAP_CONTAINERS,
@@ -309,18 +317,14 @@ export async function ingestContent(): Promise<StreamResult> {
   return { stream: "content", read, written, details: { pages }, hafsql: stats };
 }
 
-/** A mirrored item's current state on chain, with hivemind's moderation facts (null when hivemind has no row). */
-interface HafsqlStateRow {
+/** A mirrored item's current state on chain, with hivemind's moderation facts. */
+interface HafsqlStateRow extends HivemindPostFacts {
   author: string;
   permlink: string;
   last_edited: Date | null;
   deleted: boolean;
   pending_payout_value: string | null;
   payout: string | null;
-  is_muted: boolean | null;
-  muted_reasons: number | null;
-  is_hidden: boolean | null;
-  role_id: number | null;
 }
 
 /**
@@ -333,43 +337,32 @@ interface HafsqlStateRow {
 function selectState(query: MeteredQuery, keys: readonly ContentKeys[]): Promise<HafsqlStateRow[]> {
   return query<HafsqlStateRow>(
     `SELECT c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout,
-            hp.is_muted, hp.muted_reasons, hp.is_hidden, hr.role_id
+            ${HIVEMIND_POST_COLUMNS}
      FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
      JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink
      LEFT JOIN hivemind_app.hive_accounts ha ON ha.name = c.author
-     LEFT JOIN hivemind_app.hive_permlink_data pd ON pd.permlink = c.permlink
-     LEFT JOIN hivemind_app.hive_posts hp
-       ON hp.author_id = ha.id AND hp.permlink_id = pd.id AND hp.counter_deleted = 0
-     LEFT JOIN hivemind_app.hive_roles hr ON hr.account_id = ha.id AND hr.community_id = hp.community_id`,
+     ${hivemindPostJoins("c", "ha")}`,
     [keys.map(({ author }) => author), keys.map(({ permlink }) => permlink)],
     { timeoutMs: HAFSQL_TIMEOUT_MS },
   );
 }
 
-interface AuthorStanding {
-  grayed: boolean | null;
-  onMuteList: boolean;
-}
 
 /**
  * Per author: hivemind's grey flag (reputation at or below its line, hive_accounts_view.is_grayed)
  * and whether a SHARED_MUTE_LISTS account mutes them (hivemind_app.muted, by its `following` index).
  * About 0.1 s for 2,400 authors (2026-12-20).
  */
-async function authorStanding(query: MeteredQuery, authors: readonly string[]): Promise<Map<string, AuthorStanding>> {
-  const standing = new Map<string, AuthorStanding>();
+async function authorStanding(query: MeteredQuery, authors: readonly string[]): Promise<Map<string, AuthorStandingFacts>> {
+  const standing = new Map<string, AuthorStandingFacts>();
   for (const batch of chunks([...new Set(authors)], AUTHOR_BATCH_SIZE)) {
-    const rows = await query<{ name: string; is_grayed: boolean | null; listed: boolean }>(
-      `SELECT v.name, v.is_grayed,
-              EXISTS (SELECT 1 FROM hivemind_app.muted m
-                      WHERE m.following = v.id
-                        AND m.follower IN (SELECT id FROM hivemind_app.hive_accounts WHERE name = ANY($2::text[])))
-                AS listed
+    const rows = await query<AuthorStandingFacts & { name: string }>(
+      `SELECT v.name, ${authorStandingColumns("v", "$2::text[]")}
        FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1::text[])`,
       [batch, SHARED_MUTE_LISTS],
       { timeoutMs: HAFSQL_TIMEOUT_MS },
     );
-    for (const row of rows) standing.set(row.name, { grayed: row.is_grayed, onMuteList: row.listed });
+    for (const row of rows) standing.set(row.name, row);
   }
   return standing;
 }
@@ -377,22 +370,12 @@ async function authorStanding(query: MeteredQuery, authors: readonly string[]): 
 /** Authors per standing lookup. */
 const AUTHOR_BATCH_SIZE = 2_500;
 
-/** The MODERATION mask of an item from its state row and its author's standing. */
-const moderationFromState = (row: HafsqlStateRow, standing: AuthorStanding | undefined) =>
-  moderationOf({
-    isMuted: row.is_muted,
-    mutedReasons: row.muted_reasons,
-    isHidden: row.is_hidden,
-    authorGrayed: standing?.grayed ?? null,
-    authorRole: row.role_id,
-    authorOnMuteList: standing?.onMuteList ?? false,
-  });
 
 /** State rows of `items` keyed with `contentKey`, and the standing of their authors. */
 async function readState(
   query: MeteredQuery,
   items: readonly ContentKeys[],
-): Promise<{ state: Map<string, HafsqlStateRow>; standing: Map<string, AuthorStanding> }> {
+): Promise<{ state: Map<string, HafsqlStateRow>; standing: Map<string, AuthorStandingFacts> }> {
   const state = new Map<string, HafsqlStateRow>();
   for (const batch of chunks(items, REFRESH_BATCH_SIZE)) {
     for (const row of await selectState(query, batch)) state.set(contentKey(row.author, row.permlink), row);
@@ -516,7 +499,7 @@ export async function refreshContent(): Promise<StreamResult> {
         engaged_repliers: humanStats?.engagedRepliers ?? 0,
         human_replies: humanStats?.humanReplies ?? 0,
         one_liner_replies: humanStats?.oneLinerReplies ?? 0,
-        moderation: moderationFromState(current, standing.get(author)),
+        moderation: moderationOfFacts(current, standing.get(author)),
         pending_payout_hbd: toMilliHbd(current.pending_payout_value),
         payout_hbd: toMilliHbd(current.payout),
       },
@@ -572,7 +555,7 @@ export async function moderateNewContent(): Promise<StreamResult> {
     const updates = [...state.values()].map((row) => ({
       author: row.author,
       permlink: row.permlink,
-      moderation: moderationFromState(row, standing.get(row.author)),
+      moderation: moderationOfFacts(row, standing.get(row.author)),
     }));
     written = await inTransaction((tx) => bulkUpdate(tx, MODERATION_WRITE, updates));
   }
@@ -676,4 +659,66 @@ export async function pruneContent(): Promise<StreamResult> {
     durationMs: Math.round(performance.now() - started),
   });
   return { stream: "retention", read: 0, written: count, hafsql: emptyQueryStats() };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Request-time reads (pages), for content outside the mirror.
+
+/** A request waits at most this long for one key lookup; a page must not hang on the shared node. */
+const LOOKUP_TIMEOUT_MS = 5_000;
+
+/** A Hive comment (post, snap or reply) read from the chain by its key. */
+export interface ChainContent {
+  /** The post or snap as the mirror would store it; null for an ordinary reply. */
+  record: ContentRecord | null;
+  author: string;
+  permlink: string;
+  parentAuthor: string;
+  parentPermlink: string;
+  rootAuthor: string;
+  rootPermlink: string;
+  deleted: boolean;
+  /** MODERATION mask, from hivemind and the author's standing (0 when hivemind has no row yet). */
+  moderation: number;
+  /** Replies under it at every depth (hivemind's `children`); 0 when hivemind has no row yet. */
+  replyCount: number;
+}
+
+interface HafsqlLookupRow extends HafsqlContentRow, HivemindPostFacts, AuthorStandingFacts {
+  root_author: string;
+  root_permlink: string;
+  children: number | null;
+}
+
+/**
+ * Any Hive comment by its key, straight from HafSQL: comments_table by its unique (author,
+ * permlink) index, hivemind's flags and the author's standing through unique indexes, in one query
+ * (0.1-0.2 ms on the node, about 0.18 s round trip, 2026-12-20). For a page asked for content the
+ * mirror does not hold (older than RETENTION_DAYS, newer than the last ingest pass, or a reply).
+ * Null when it does not exist. Throws when HafSQL fails; the caller decides what the page shows.
+ */
+export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
+  const [row] = await hafsql.query<HafsqlLookupRow>(
+    `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_permlink, hp.children, ${HIVEMIND_POST_COLUMNS},
+            ${authorStandingColumns("ha", "$3::text[]")}
+     FROM hafsql.comments_table c
+     LEFT JOIN hivemind_app.hive_accounts_view ha ON ha.name = c.author
+     ${hivemindPostJoins("c", "ha")}
+     WHERE c.author = $1 AND c.permlink = $2`,
+    [author, permlink, SHARED_MUTE_LISTS],
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  if (!row) return null;
+  return {
+    record: toContentRecord(row),
+    author: row.author,
+    permlink: row.permlink,
+    parentAuthor: row.parent_author,
+    parentPermlink: row.parent_permlink,
+    rootAuthor: row.root_author,
+    rootPermlink: row.root_permlink,
+    deleted: row.deleted,
+    moderation: moderationOfFacts(row, row),
+    replyCount: row.children ?? 0,
+  };
 }

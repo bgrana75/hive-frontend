@@ -25,5 +25,13 @@ export function toCommunityRef(name: string, title: string | null): CommunityRef
   return { name, title: trimmed === "" ? name : trimmed, url: routes.community(name), avatarUrl: avatarUrl(name) };
 }
 
+/** A community as its "about" box shows it (post page sidebar, later the community page). */
+export interface CommunityDetail extends CommunitySummary {
+  /** The one-line description; empty when the community has none. */
+  about: string;
+  /** Authors active recently, as hivemind counts them. */
+  activeAuthors: number;
+}
+
 /** Communities in the "Popular communities" sidebar box. */
 export const POPULAR_COMMUNITIES_LIMIT = 6;

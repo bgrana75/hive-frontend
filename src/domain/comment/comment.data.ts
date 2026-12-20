@@ -1,6 +1,32 @@
 import "server-only";
 
-import { contentKey, contentKindOf, replyFingerprint, SNAP_CONTAINERS, wordCount } from "@/domain/content/content";
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+
+import { routes } from "@/config/routes";
+import { SITE } from "@/config/site";
+import {
+  contentKey,
+  contentKindOf,
+  displayedEditTime,
+  payoutDisplay,
+  replyFingerprint,
+  SHARED_MUTE_LISTS,
+  SNAP_CONTAINERS,
+  toMilliHbd,
+  visibilityOf,
+  wordCount,
+} from "@/domain/content/content";
+import {
+  authorStandingColumns,
+  HIVEMIND_POST_COLUMNS,
+  hivemindPostJoins,
+  moderationOfFacts,
+  type AuthorStandingFacts,
+  type HivemindPostFacts,
+} from "@/domain/content/moderation.data";
+import { getContentRenderer } from "@/domain/content/content-render";
+import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
   AUTOMATED_ACCOUNT_OVERRIDES,
   AUTOMATED_REPLIER,
@@ -21,8 +47,25 @@ import {
   type BulkWrite,
 } from "@/domain/ingest/ingest.data";
 import { emptyQueryStats, REPLY_RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
+import { likeCounts } from "@/domain/like/like.data";
+import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
+import { hafsql } from "@/server/hafsql";
+
+import {
+  buildCommentTree,
+  COMMENT_FETCH_LIMIT,
+  COMMENT_MAX_DEPTH,
+  COMMENT_PAGE_BUDGET,
+  COMMENT_PAGE_THREADS,
+  COMMENT_THREAD_BUDGET,
+  pageOfThreads,
+  sortCommentTree,
+  type Comment,
+  type CommentPage,
+  type CommentSort,
+} from "./comment";
 
 /**
  * Replies (Hive comments that are neither posts nor snaps), mirrored into our `reply` table for
@@ -323,4 +366,188 @@ export async function humanReplyStats(): Promise<{ byRoot: Map<string, ReplyStat
       GROUP BY 1, 2`,
   ]);
   return { byRoot: toReplyStats(roots), bySnap: toReplyStats(snaps) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Threads for pages: read live from HafSQL (the mirror keeps replies without bodies).
+
+/**
+ * Thread cache lifetimes: revalidate 1 min, so a popular post costs the shared node at most one
+ * tree query a minute however many people read it, and a new reply shows within about a minute;
+ * expire 10 min, so idle threads leave memory; stale 30 s for the client router. The tree (with
+ * every body rendered) is the cached unit; sorting and paging it per request is cheap.
+ */
+const COMMENTS_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 600 } as const;
+/** Tag for on-demand invalidation of one thread (e.g. after a reply is posted here). */
+export const commentsCacheTag = (author: string, permlink: string) => `comments:${author}/${permlink}`;
+/** The walk never goes deeper than this many levels below the anchor (a guard; real threads are shallower). */
+const WALK_MAX_LEVELS = 50;
+/** A page waits at most this long for a thread; then it shows the error state with a retry. */
+const THREAD_TIMEOUT_MS = 8_000;
+
+/** A thread row: comments_table, hivemind's flags and depth, and the author's standing. */
+interface HafsqlThreadRow extends HivemindPostFacts, AuthorStandingFacts {
+  id: number;
+  author: string;
+  permlink: string;
+  parent_author: string;
+  parent_permlink: string;
+  /** Levels below the anchor: 0 is the anchor itself. */
+  level: number;
+  /** Null for the anchor when it is the root post (its body is not needed). */
+  body: string | null;
+  created: Date;
+  last_edited: Date | null;
+  pending_payout_value: string | null;
+  payout: string | null;
+  /** hivemind's depth in the discussion (1 = a reply to the post) and reply count; null when not indexed yet. */
+  depth: number | null;
+  children: number | null;
+}
+
+/**
+ * The anchor (a post or a comment) and the replies under it, breadth first, at most
+ * COMMENT_FETCH_LIMIT. A recursive walk down the (parent_author, parent_permlink) index, not the
+ * (root_author, root_permlink) one: the root index has no order, so a LIMIT on it still reads and
+ * sorts the whole thread (a 479,146-reply thread hit the 30 s timeout), while the walk stops as soon
+ * as it has enough rows (that thread: 0.17 s for 1,000) and never returns a reply without its
+ * parent. hivemind's flags and the authors' standing come through unique indexes in the same query
+ * (1,000 rows: 16-21 ms warm, 0.66 s cold on the node; 0.9-1.3 s with bodies over the wire). Measured 2026-12-20, docs/HAFSQL_NOTES.md §5.
+ */
+const THREAD_SQL = `
+WITH RECURSIVE t AS (
+  SELECT c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.deleted, 0 AS level
+  FROM hafsql.comments_table c WHERE c.author = $1 AND c.permlink = $2
+  UNION ALL
+  SELECT c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.deleted, t.level + 1
+  FROM t JOIN hafsql.comments_table c ON c.parent_author = t.author AND c.parent_permlink = t.permlink
+  WHERE NOT t.deleted AND t.level < $4
+), page AS (
+  SELECT * FROM t WHERE NOT deleted LIMIT $5
+), authors AS (
+  SELECT ha.id, ha.name, ${authorStandingColumns("ha", "$3::text[]")}
+  FROM hivemind_app.hive_accounts_view ha WHERE ha.name IN (SELECT DISTINCT author FROM page)
+)
+SELECT p.id, p.author, p.permlink, p.parent_author, p.parent_permlink, p.level,
+  CASE WHEN p.level = 0 AND p.parent_author = '' THEN NULL ELSE c.body END AS body,
+  c.created, c.last_edited, c.pending_payout_value, c.payout,
+  hp.depth, hp.children, ${HIVEMIND_POST_COLUMNS}, ha.is_grayed, ha.listed
+FROM page p
+JOIN hafsql.comments_table c ON c.id = p.id
+LEFT JOIN authors ha ON ha.name = p.author
+${hivemindPostJoins("p", "ha")}`;
+
+/** What a thread's mapper needs besides the row. */
+interface ThreadContext {
+  asOf: Date;
+  render: (body: string) => string;
+  automated: ReadonlySet<string>;
+  likes: ReadonlyMap<string, number>;
+}
+
+/** The ONE place a HafSQL thread row becomes a Comment. Add a comment field or rule here and nowhere else. */
+export function toComment(row: HafsqlThreadRow, { asOf, render, automated, likes }: ThreadContext): Comment {
+  const key = contentKey(row.author, row.permlink);
+  return {
+    key,
+    parentKey: contentKey(row.parent_author, row.parent_permlink),
+    author: toUserRef(row.author),
+    permlink: row.permlink,
+    url: routes.post(row.author, row.permlink),
+    bodyHtml: render(row.body ?? ""),
+    createdAt: row.created.toISOString(),
+    editedAt: displayedEditTime(row.created, row.last_edited),
+    depth: row.depth ?? row.level,
+    replyCount: row.children ?? 0,
+    likeCount: likes.get(key) ?? 0,
+    payout: payoutDisplay(
+      {
+        createdAt: row.created,
+        pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
+        payoutHbd: toMilliHbd(row.payout),
+      },
+      asOf,
+      SITE.defaultLocale,
+    ),
+    visibility: visibilityOf(moderationOfFacts(row, row), false),
+    automated: automated.has(row.author),
+  };
+}
+
+/** A thread as cached: flat comments, and what a page needs to build and label it. */
+interface CommentTree {
+  comments: Comment[];
+  /** The key the top-level comments reply to. */
+  rootKey: string;
+  total: number;
+  loaded: number;
+  parentUrl: string | null;
+  asOf: string;
+}
+
+/**
+ * One page of the thread under a post or a comment (its own page: the comment and its replies), in
+ * `sort` order from top-level comment `offset`. Null when the post or comment does not exist.
+ * Read live from HafSQL, the tree cached across requests (COMMENTS_CACHE_LIFE). Throws when HafSQL
+ * fails: the page's error boundary shows the shared error state with a retry, and the post above
+ * it still renders.
+ */
+export async function getComments(
+  author: string,
+  permlink: string,
+  sort: CommentSort,
+  offset = 0,
+): Promise<CommentPage | null> {
+  await connection();
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  const tree = await cachedCommentTree(author, permlink);
+  if (tree === null) return null;
+  const { roots } = buildCommentTree(tree.comments, tree.rootKey);
+  const page = pageOfThreads(sortCommentTree(roots, sort), {
+    offset,
+    threads: COMMENT_PAGE_THREADS,
+    budget: COMMENT_PAGE_BUDGET,
+    threadBudget: COMMENT_THREAD_BUDGET,
+    maxDepth: COMMENT_MAX_DEPTH,
+  });
+  return {
+    ...page,
+    total: tree.total,
+    loaded: tree.loaded,
+    parentUrl: tree.parentUrl,
+    asOf: tree.asOf,
+  };
+}
+
+async function cachedCommentTree(author: string, permlink: string): Promise<CommentTree | null> {
+  "use cache";
+  cacheLife(COMMENTS_CACHE_LIFE);
+  cacheTag("comments", commentsCacheTag(author, permlink));
+  const asOf = new Date();
+  const rows = await hafsql.query<HafsqlThreadRow>(
+    THREAD_SQL,
+    [author, permlink, SHARED_MUTE_LISTS, WALK_MAX_LEVELS, COMMENT_FETCH_LIMIT + 1],
+    { timeoutMs: THREAD_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  const anchor = rows.find(({ level }) => level === 0);
+  if (!anchor) return null;
+  const isPost = anchor.parent_author === "";
+  const shown = isPost ? rows.filter(({ level }) => level > 0) : rows;
+  const authors = [...new Set(shown.map(({ author: name }) => name))];
+  const [render, automatedRows, likes] = await Promise.all([
+    getContentRenderer("comment"),
+    authors.length === 0
+      ? []
+      : getDb().automatedAccount.findMany({ where: { account: { in: authors } }, select: { account: true } }),
+    likeCounts(shown),
+  ]);
+  const context: ThreadContext = { asOf, render, automated: new Set(automatedRows.map(({ account }) => account)), likes };
+  return {
+    comments: shown.map((row) => toComment(row, context)),
+    rootKey: isPost ? contentKey(anchor.author, anchor.permlink) : contentKey(anchor.parent_author, anchor.parent_permlink),
+    total: anchor.children ?? rows.length - 1,
+    loaded: rows.length - 1,
+    parentUrl: !isPost && (anchor.depth ?? 0) > 1 ? routes.post(anchor.parent_author, anchor.parent_permlink) : null,
+    asOf: asOf.toISOString(),
+  };
 }

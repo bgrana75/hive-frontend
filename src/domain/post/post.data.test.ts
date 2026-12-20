@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toPostSummary } from "./post.data";
+import { toPostDetail, toPostSummary } from "./post.data";
 
 type Row = Parameters<typeof toPostSummary>[0];
 
@@ -79,5 +79,47 @@ describe("toPostSummary", () => {
 
   it("accepts a bigint like count from the database", () => {
     expect(toPostSummary({ ...row, like_count: BigInt(5) }, asOf).likeCount).toBe(5);
+  });
+});
+
+describe("toPostDetail", () => {
+  const detailRow = {
+    ...row,
+    source_body: "Hello @alice",
+    tags: ["photography", "winter"],
+    edited_at: new Date("2026-12-18T15:00:00Z"),
+    moderation: 0,
+    community_nsfw: false,
+    deleted: false,
+  };
+  const render = (body: string) => `<p>${body}</p>`;
+
+  it("extends the card DTO through toPostSummary, adding the page fields", () => {
+    const post = toPostDetail(detailRow, asOf, render);
+    expect(post).toEqual({
+      ...toPostSummary(row, asOf),
+      bodyHtml: "<p>Hello @alice</p>",
+      tags: [
+        { tag: "photography", url: "/t/photography" },
+        { tag: "winter", url: "/t/winter" },
+      ],
+      editedAt: "2026-12-18T15:00:00.000Z",
+      visibility: { hidden: false, reasons: [] },
+      payoutDaysLeft: 6,
+      asOf: asOf.toISOString(),
+    });
+  });
+
+  it("hides a moderated post, and an NSFW one by tag or by its community", () => {
+    expect(toPostDetail({ ...detailRow, moderation: 8 }, asOf, render).visibility).toEqual({
+      hidden: true,
+      reasons: ["lowReputation"],
+    });
+    expect(toPostDetail({ ...detailRow, tags: ["nsfw"] }, asOf, render).visibility.reasons).toEqual(["nsfw"]);
+    expect(toPostDetail({ ...detailRow, community_nsfw: true }, asOf, render).visibility.reasons).toEqual(["nsfw"]);
+  });
+
+  it("has no payout countdown once paid out", () => {
+    expect(toPostDetail(detailRow, new Date("2026-12-26T12:00:00Z"), render).payoutDaysLeft).toBeNull();
   });
 });
