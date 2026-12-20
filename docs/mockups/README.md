@@ -1,0 +1,15 @@
+# Mock-ups (reference only)
+
+Exports of the screens the owner approved on the design canvas. They are **reference for layout, spacing and
+composition**, not code to copy: they are static design files with inline styles and placeholder data.
+
+| File | Screen | Theme shown |
+|---|---|---|
+| `home-feed.night.dc.html` | Posts home feed | Night (the default) |
+| `community.light.dc.html` | Community page | Light |
+| `post.light.dc.html` | Post page with comments | Light |
+| `snaps.light.dc.html` | Snaps timeline | Light |
+
+The markup inside `<x-dc>` is plain HTML with inline styles; `{{ … }}` holes and `<sc-for>` / `<sc-if>` are the
+design tool's template syntax, and the data is in the script at the end of each file. Colours for both themes are
+in `docs/UI_DESIGN.md`, which wins over anything in these files. Like counts are illustrative.

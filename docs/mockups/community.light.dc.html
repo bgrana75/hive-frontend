@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Community page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:#F3F4F6;color:#14171C}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F3F4F6"><header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 10px 24px; background: #FFFFFF; border-bottom: 1px solid #E2E5EA">
+<a href="Main.dc.html" style="font-size: 18px; font-weight: 700">[APP NAME]</a>
+<nav aria-label="Section" style="display: flex; gap: 4px; padding: 4px; background: #F3F4F6; border-radius: 22px">
+<a href="Main.dc.html" style="padding: 9px 18px; border-radius: 18px; background: #FFFFFF; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">Posts</a>
+<a href="Snaps.dc.html" style="padding: 9px 18px; border-radius: 18px; font-size: 14px; font-weight: 600; color: #555C69">Snaps</a>
+</nav>
+<div style="flex: 1 1 260px; display: flex; align-items: center; gap: 8px; max-width: 560px; height: 42px; padding: 0 14px; background: #F3F4F6; border-radius: 21px; color: #555C69">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><label for="q" style="position: absolute; left: -9999px">Search</label><input id="q" type="search" placeholder="Search posts, communities, people" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14px; outline: none">
+</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-left: auto">
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: #14171C; color: #fff; border: 0">Create post</button>
+<button aria-label="Your account" style="width: 40px; height: 40px; border-radius: 50%; border: 0; background: #C7D2FE; color: #1E293B; font: inherit; font-weight: 700; cursor: pointer">M</button>
+</div>
+</header><div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px">
+<nav aria-label="Browse" style="flex: 1 1 200px; max-width: 230px; display: flex; flex-direction: column; gap: 2px">
+<a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">For you</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">Following</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">Popular</a>
+<div style="margin: 18px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #555C69">Your communities</div>
+<a href="Community.dc.html" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; background: #FFFFFF; border: 1px solid #E2E5EA">Photography Lovers</a>
+<a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">Sketchbook</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">Worldmappin</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">Hive Gaming</a>
+<div style="margin: 18px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #555C69">Topics</div>
+<a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">#travel</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">#photography</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">#art</a><a href="#" style="display: block; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; border: 1px solid transparent; color: #14171C">#food</a>
+</nav>
+<main style="flex: 999 1 520px; min-width: 0; max-width: 760px; display: flex; flex-direction: column; gap: 14px"><section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 14px; overflow: hidden">
+<div aria-hidden="true" style="height: 110px; background: #CFE3F5"></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px 16px">
+<span aria-hidden="true" style="width: 64px; height: 64px; margin-top: -40px; border-radius: 50%; background: #9FC3E6; border: 4px solid #FFFFFF"></span>
+<div style="flex: 1 1 200px"><h1 style="margin: 0; font-size: 24px; line-height: 1.2">Photography Lovers</h1><div style="font-size: 13px; color: #555C69">hive-194913 · 26,259 subscribers</div></div>
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: #14171C; border: 0; color: #fff">Join</button><button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: #FFFFFF; border: 1px solid #E2E5EA; color: #14171C">Create post</button>
+</div>
+</section><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: #FFFFFF; border: 1px solid #E2E5EA; color: #14171C">Best</button><button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69">Hot</button><button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69">New</button><button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69">Top</button>
+</div><sc-for list="{{ posts }}" as="item" hint-placeholder-count="4">
+<article style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #555C69">
+<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: {{ item.tint }}"></span>
+<a href="Community.dc.html" style="font-weight: 600; color: #14171C">{{ item.community }}</a><span>·</span><span>@{{ item.author }}</span><span>·</span><span>{{ item.age }}</span>
+</div>
+<a href="Post.dc.html" style="font-size: 19px; line-height: 1.3; font-weight: 600">{{ item.title }}</a>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #555C69; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{ item.excerpt }}</p>
+<sc-if value="{{ item.image }}" hint-placeholder-val="{{ true }}">
+<div aria-hidden="true" style="height: 260px; border-radius: 10px; background: {{ item.tint }}; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #334155">Post image</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button onClick="{{ item.toggle }}" aria-pressed="{{ item.liked }}" aria-label="Like" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: {{ item.likeBg }}; border: 1px solid {{ item.likeBorder }}; color: {{ item.likeFg }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>{{ item.likes }}</span></button>
+<a href="Post.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.6A8 8 0 1 1 21 12z"/></svg><span>{{ item.replies }}</span></a>
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.5-2-5 1z"/></svg><span>Tip</span></button>
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg><span>Save</span></button>
+<button style="display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; background: transparent; border: 1px solid transparent; color: #555C69"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7h16v-7"/><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/></svg><span>Share</span></button>
+<div role="group" aria-label="Hive vote" style="display: inline-flex; align-items: center; margin-left: auto; border: 1px solid #E2E5EA; border-radius: 20px; background: #FFFFFF">
+<button aria-label="Upvote with your Hive stake" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 20px; background: transparent; cursor: pointer; color: #555C69; width: 40px; height: 40px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
+<span style="padding: 0 2px; font-size: 14px; font-weight: 600; color: #166534">{{ item.pay }}</span>
+<button aria-label="Downvote with your Hive stake" style="display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 20px; background: transparent; cursor: pointer; color: #555C69; width: 40px; height: 40px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12l7 7 7-7"/></svg></button>
+</div>
+</div>
+</article>
+</sc-for></main>
+<aside style="flex: 1 1 260px; max-width: 320px; display: flex; flex-direction: column; gap: 16px"><section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 14px; padding: 16px 18px"><h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">About</h2><p style="margin: 0 0 12px; font-size: 14px; line-height: 1.55">A place for photography lovers to share their work and photography tips.</p><div style="display: flex; gap: 24px; font-size: 13px; color: #555C69"><div><div style="font-size: 16px; font-weight: 600; color: #14171C">26,259</div>subscribers</div><div><div style="font-size: 16px; font-weight: 600; color: #14171C">173</div>active authors</div></div></section><section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 14px; padding: 16px 18px"><h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Rules</h2><p style="margin: 0; font-size: 14px; line-height: 1.55; color: #555C69">[COMMUNITY RULES — from the community's own settings]</p></section><section style="background: #FFFFFF; border: 1px solid #E2E5EA; border-radius: 14px; padding: 16px 18px"><h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Moderators</h2><p style="margin: 0; font-size: 14px; line-height: 1.55; color: #555C69">[MODERATOR LIST]</p></section></aside>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+state = { liked: {} };
+renderVals() {
+const liked = this.state.liked || {};
+const data = [{"id":"p1","community":"Photography Lovers","tint":"#CFE3F5","author":"erikah","age":"1d ago","title":"Almost Winter","excerpt":"Oh, wait, I mean it's winter as December the 1st was the 1st winter day in the calendar, but for most people where I live winter means snow as well. Snow, a nice word and an even nicer phenomenon if you know how to appreciate it.","image":true,"likes":86,"pay":"$14.99","replies":22},{"id":"p6","community":"Photography Lovers","tint":"#CFE3F5","author":"steven-patrick","age":"1d ago","title":"Beautiful overnight snow","excerpt":"Beautiful sunrise this morning combined with a lovely overnight snowfall. First thing in the morning, we usually turn on the porch light and check the snow. Then after getting around and some coffee, its off for the morning walk.","image":true,"likes":64,"pay":"$2.47","replies":18},{"id":"p7","community":"Photography Lovers","tint":"#CFE3F5","author":"daveks","age":"1d ago","title":"First Day Adventure","excerpt":"After about thirty minutes or so I reached the lower portion of Bugaboo Falls. Apparently the upper falls pale in comparison to the lower falls, or so they say (I’ll need to visit the upper falls someday and confirm that).","image":false,"likes":23,"pay":"$6.70","replies":17}];
+return { posts: data.map((p) => { const on = !!liked[p.id]; return { ...p, liked: on, likes: p.likes + (on ? 1 : 0),
+likeBg: on ? '#BE123C' : '#FFF1F3', likeFg: on ? '#FFFFFF' : '#BE123C', likeBorder: on ? '#BE123C' : '#F9C6D0',
+toggle: () => this.setState({ liked: { ...liked, [p.id]: !on } }) }; }) };
+}
+}
+</script>
+</body>
+</html>
