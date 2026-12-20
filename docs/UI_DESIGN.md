@@ -23,7 +23,16 @@
   - Composer limit of 280 characters is provisional.
 - The mock-ups (design canvas, private to the owner) are the reference for layout until this file has the full
   spec. Colours and type in them are placeholders.
-- Open: mobile layout, post composer, profile, wallet, notifications, topic page.
+- **Mobile layout approved (owner, 2026-12-19)**, per the mobile mock-ups in `docs/mockups/`:
+  - Compact top bar with the Posts/Snaps switch and search; sort or tab chips below it.
+  - Full-width cards. A card shows the image **or** a three-line excerpt, not both.
+  - The left navigation becomes a bottom tab bar: Home, Communities, Create, Alerts, Profile. A user's
+    communities and topics live under Communities.
+  - Post page: back arrow and community name with Join in the top bar; replies indented with a thin line; the
+    comment box pinned at the bottom. Snaps: a round "new snap" button.
+  - Open detail: the phone action row. As built, it wraps to two lines with the vote badge on the second; the
+    mock-up kept one line by moving Save and Share into a menu.
+- Open: post composer, profile, wallet, notifications, topic page.
 
 ## Visual language (owner, 2026-12-19)
 
