@@ -1,0 +1,469 @@
+import "server-only";
+
+import type { QueryResultRow } from "pg";
+
+import {
+  bulkUpdate,
+  bulkUpsert,
+  commitPage,
+  finishRun,
+  inTransaction,
+  meteredHafsql,
+  pauseBetweenPages,
+  readStreamState,
+  type BulkWrite,
+  type MeteredQuery,
+} from "@/domain/ingest/ingest.data";
+import {
+  BACKFILL_DAYS,
+  emptyQueryStats,
+  REFRESH_WINDOW_HOURS,
+  RETENTION_DAYS,
+  type StreamResult,
+} from "@/domain/ingest/ingest";
+import { chunks } from "@/lib/chunks";
+import { getDb } from "@/server/db";
+
+import {
+  appOf,
+  bodyFingerprint,
+  bodyImages,
+  communityOf,
+  contentImages,
+  contentKey,
+  contentKindOf,
+  normaliseTags,
+  REPLY_BOT_ACCOUNTS,
+  SNAP_CONTAINERS,
+  toMilliHbd,
+  wordCount,
+  type ContentKind,
+} from "./content";
+
+/**
+ * The content mirror: root posts and snaps copied from HafSQL into our `content` table
+ * (docs/INGEST.md). Reads `hafsql.comments_table`, the table behind the `hafsql.comments` view:
+ * it has every column we need, and skips the view's per-row lateral join (about 8 times faster
+ * for the reply aggregate, measured 2026-12-19).
+ */
+
+/** Rows per content page. Bodies average a few kB, so a page is about 1 MB. */
+const CONTENT_PAGE_SIZE = 200;
+/** Keys per lookup in the refresh pass (no bodies). */
+const REFRESH_BATCH_SIZE = 1_000;
+/** Keys per body re-read for edited content. */
+const EDIT_BATCH_SIZE = 100;
+const HAFSQL_TIMEOUT_MS = 30_000;
+
+/** A row of hafsql.comments_table with the columns the mirror reads. */
+interface HafsqlContentRow {
+  id: number;
+  author: string;
+  permlink: string;
+  parent_author: string;
+  parent_permlink: string;
+  title: string | null;
+  body: string | null;
+  category: string | null;
+  tags: unknown;
+  metadata: unknown;
+  created: Date;
+  last_edited: Date | null;
+  deleted: boolean;
+  pending_payout_value: string | null;
+  payout: string | null;
+}
+
+const CONTENT_COLUMNS = `c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.title,
+  c.body, c.category, c.tags, c.metadata, c.created, c.last_edited, c.deleted,
+  c.pending_payout_value, c.payout`;
+
+/**
+ * Root posts (except the containers' own posts) and snaps. `$containers` is the parameter holding
+ * SNAP_CONTAINERS. Mirrors `contentKindOf`.
+ */
+const isMirrored = (containers: string) =>
+  `((c.parent_author = '' AND c.author <> ALL(${containers})) OR c.parent_author = ANY(${containers}))`;
+
+interface ContentKeys {
+  author: string;
+  permlink: string;
+}
+
+/** Rows of hafsql.comments_table for the given (author, permlink) keys, via its unique index. */
+function selectByKeys<Row extends QueryResultRow>(
+  query: MeteredQuery,
+  columns: string,
+  keys: readonly ContentKeys[],
+): Promise<Row[]> {
+  return query<Row>(
+    `SELECT ${columns}
+     FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+     JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink`,
+    [keys.map(({ author }) => author), keys.map(({ permlink }) => permlink)],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+}
+
+/**
+ * When each existing Hive comment (post, snap or reply) among `keys` was created, keyed with
+ * `contentKey`. Missing keys do not exist on chain. Used to validate like targets.
+ */
+export async function commentCreatedAt(
+  query: MeteredQuery,
+  keys: readonly ContentKeys[],
+): Promise<Map<string, Date>> {
+  const created = new Map<string, Date>();
+  for (const batch of chunks(keys, REFRESH_BATCH_SIZE)) {
+    const rows = await selectByKeys<{ author: string; permlink: string; created: Date }>(
+      query,
+      "c.author, c.permlink, c.created",
+      batch,
+    );
+    for (const row of rows) created.set(contentKey(row.author, row.permlink), row.created);
+  }
+  return created;
+}
+
+/** What we store for a post or snap, before the reply stats the refresh pass adds. */
+export interface ContentRecord {
+  kind: ContentKind;
+  author: string;
+  permlink: string;
+  sourceId: number;
+  parentAuthor: string | null;
+  parentPermlink: string | null;
+  title: string;
+  body: string;
+  category: string;
+  community: string | null;
+  tags: string[];
+  app: string | null;
+  appName: string | null;
+  images: string[];
+  imageCount: number;
+  wordCount: number;
+  bodyFingerprint: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  deleted: boolean;
+  pendingPayoutHbd: bigint;
+  payoutHbd: bigint;
+}
+
+/** Postgres text cannot hold NUL; a few old bodies contain it. */
+const withoutNul = (text: string | null) => (text ?? "").replaceAll("\u0000", "");
+
+/**
+ * The ONE place a HafSQL comment row becomes a stored post or snap. Returns null for an ordinary
+ * reply. Add a mirrored field or rule here and nowhere else.
+ */
+export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
+  const kind = contentKindOf(row.parent_author);
+  if (kind === null) return null;
+  const body = withoutNul(row.body);
+  const category = withoutNul(row.category);
+  const { app, appName } = appOf(row.metadata);
+  return {
+    kind,
+    author: row.author,
+    permlink: row.permlink,
+    sourceId: row.id,
+    parentAuthor: kind === "SNAP" ? row.parent_author : null,
+    parentPermlink: kind === "SNAP" ? row.parent_permlink : null,
+    title: kind === "SNAP" ? "" : withoutNul(row.title),
+    body,
+    category,
+    community: communityOf(category),
+    tags: normaliseTags(row.tags),
+    app,
+    appName,
+    images: contentImages(row.metadata, body),
+    imageCount: bodyImages(body).length,
+    wordCount: wordCount(body),
+    bodyFingerprint: bodyFingerprint(body),
+    createdAt: row.created,
+    editedAt: row.last_edited,
+    deleted: row.deleted,
+    pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
+    payoutHbd: toMilliHbd(row.payout),
+  };
+}
+
+const CONTENT_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  touch: "updated_at",
+  columns: [
+    { name: "kind", type: "content_kind" },
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "source_id", type: "integer" },
+    { name: "parent_author", type: "text" },
+    { name: "parent_permlink", type: "text" },
+    { name: "title", type: "text" },
+    { name: "body", type: "text" },
+    { name: "category", type: "text" },
+    { name: "community", type: "text" },
+    { name: "tags", type: "text[]" },
+    { name: "app", type: "text" },
+    { name: "app_name", type: "text" },
+    { name: "images", type: "text[]" },
+    { name: "image_count", type: "integer" },
+    { name: "word_count", type: "integer" },
+    { name: "body_fingerprint", type: "text" },
+    { name: "created_at", type: "timestamptz" },
+    { name: "edited_at", type: "timestamptz" },
+    { name: "deleted", type: "boolean" },
+    { name: "pending_payout_hbd", type: "bigint" },
+    { name: "payout_hbd", type: "bigint" },
+  ],
+};
+
+const toContentColumns = (record: ContentRecord) => ({
+  kind: record.kind,
+  author: record.author,
+  permlink: record.permlink,
+  source_id: record.sourceId,
+  parent_author: record.parentAuthor,
+  parent_permlink: record.parentPermlink,
+  title: record.title,
+  body: record.body,
+  category: record.category,
+  community: record.community,
+  tags: record.tags,
+  app: record.app,
+  app_name: record.appName,
+  images: record.images,
+  image_count: record.imageCount,
+  word_count: record.wordCount,
+  body_fingerprint: record.bodyFingerprint,
+  created_at: record.createdAt,
+  edited_at: record.editedAt,
+  deleted: record.deleted,
+  pending_payout_hbd: record.pendingPayoutHbd,
+  payout_hbd: record.payoutHbd,
+});
+
+const mapRows = (rows: readonly HafsqlContentRow[]) =>
+  rows.map(toContentRecord).filter((record) => record !== null);
+
+/** Where the first run starts: just before the first comment of BACKFILL_DAYS ago. */
+async function backfillStart(query: MeteredQuery): Promise<string> {
+  const [first] = await query<{ id: number }>(
+    `SELECT id FROM hafsql.comments_table
+     WHERE created > now() - make_interval(days => $1) ORDER BY created LIMIT 1`,
+    [BACKFILL_DAYS],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  if (first) return String(first.id - 1);
+  const [last] = await query<{ id: number | null }>(
+    "SELECT max(id) AS id FROM hafsql.comments_table",
+    [],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  return String(last?.id ?? 0);
+}
+
+/**
+ * New posts and snaps, in HafSQL id order from the stored cursor. Each page and its cursor are
+ * written in one transaction. The first run starts BACKFILL_DAYS back. Edits and deletions of
+ * content already mirrored are picked up by `refreshContent`.
+ */
+export async function ingestContent(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const state = await readStreamState("content");
+
+  let stored = state.cursor;
+  let cursor = stored ?? (await backfillStart(query));
+  let read = 0;
+  let written = 0;
+  let pages = 0;
+  for (;;) {
+    const rows = await query<HafsqlContentRow>(
+      `SELECT ${CONTENT_COLUMNS} FROM hafsql.comments_table c
+       WHERE c.id > $1 AND NOT c.deleted AND ${isMirrored("$2::text[]")}
+       ORDER BY c.id LIMIT $3`,
+      [cursor, SNAP_CONTAINERS, CONTENT_PAGE_SIZE],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    const next = rows.length > 0 ? String(rows[rows.length - 1].id) : cursor;
+    if (next !== stored) {
+      const records = mapRows(rows);
+      written += await commitPage("content", stored, next, (tx) =>
+        bulkUpsert(tx, CONTENT_WRITE, records.map(toContentColumns)),
+      );
+      stored = next;
+    }
+    cursor = next;
+    read += rows.length;
+    pages += 1;
+    if (rows.length < CONTENT_PAGE_SIZE) break;
+    await pauseBetweenPages();
+  }
+
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("content", { completed: true, count: written, durationMs });
+  return { stream: "content", read, written, details: { pages }, hafsql: stats };
+}
+
+interface HafsqlStateRow {
+  author: string;
+  permlink: string;
+  last_edited: Date | null;
+  deleted: boolean;
+  pending_payout_value: string | null;
+  payout: string | null;
+}
+
+interface HafsqlReplyStatsRow {
+  author: string;
+  permlink: string;
+  replies: number;
+  humans: number;
+}
+
+const STATS_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  touch: "updated_at",
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "deleted", type: "boolean" },
+    { name: "reply_count", type: "integer" },
+    { name: "human_replier_count", type: "integer" },
+    { name: "pending_payout_hbd", type: "bigint" },
+    { name: "payout_hbd", type: "bigint" },
+  ],
+};
+
+
+/**
+ * Re-reads everything that changes after publication for content younger than
+ * REFRESH_WINDOW_HOURS: deleted flag, payout, reply counts, and the body of anything edited since
+ * we stored it. Idempotent: only rows whose values differ are written.
+ *
+ * Reply counts: for posts, every non-deleted reply in the thread (root_author / root_permlink),
+ * one aggregate over the window's id range; for snaps, direct replies only (a snap's root is the
+ * container). "Human repliers" are distinct repliers other than the author and REPLY_BOT_ACCOUNTS.
+ */
+export async function refreshContent(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const since = new Date(Date.now() - REFRESH_WINDOW_HOURS * 3_600_000);
+
+  const mirrored = await getDb().content.findMany({
+    where: { createdAt: { gte: since } },
+    select: { author: true, permlink: true, kind: true, sourceId: true, editedAt: true },
+  });
+  if (mirrored.length === 0) {
+    await finishRun("refresh", { completed: true, count: 0, durationMs: 0 });
+    return { stream: "refresh", read: 0, written: 0, hafsql: stats };
+  }
+  const fromId = mirrored.reduce((min, { sourceId }) => Math.min(min, sourceId), Infinity) - 1;
+
+  // Current state of every mirrored item.
+  const state = new Map<string, HafsqlStateRow>();
+  for (const batch of chunks(mirrored, REFRESH_BATCH_SIZE)) {
+    const rows = await selectByKeys<HafsqlStateRow>(
+      query,
+      "c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout",
+      batch,
+    );
+    for (const row of rows) state.set(contentKey(row.author, row.permlink), row);
+    await pauseBetweenPages();
+  }
+
+  // Reply stats: posts by thread root over the window's id range, snaps by direct parent.
+  const replies = new Map<string, HafsqlReplyStatsRow>();
+  const threadRows = await query<HafsqlReplyStatsRow>(
+    `SELECT c.root_author AS author, c.root_permlink AS permlink, count(*)::int AS replies,
+            (count(DISTINCT c.author) FILTER (
+              WHERE c.author <> c.root_author AND c.author <> ALL($2::text[])))::int AS humans
+     FROM hafsql.comments_table c
+     WHERE c.id > $1 AND c.parent_author <> '' AND NOT c.deleted
+     GROUP BY c.root_author, c.root_permlink`,
+    [fromId, REPLY_BOT_ACCOUNTS],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  for (const row of threadRows) replies.set(contentKey(row.author, row.permlink), row);
+
+  const snaps = mirrored.filter(({ kind }) => kind === "SNAP");
+  for (const batch of chunks(snaps, REFRESH_BATCH_SIZE)) {
+    await pauseBetweenPages();
+    const rows = await query<HafsqlReplyStatsRow>(
+      `SELECT c.parent_author AS author, c.parent_permlink AS permlink, count(*)::int AS replies,
+              (count(DISTINCT c.author) FILTER (
+                WHERE c.author <> c.parent_author AND c.author <> ALL($4::text[])))::int AS humans
+       FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+       JOIN hafsql.comments_table c ON c.parent_author = k.author AND c.parent_permlink = k.permlink
+       WHERE c.id > $3 AND NOT c.deleted
+       GROUP BY c.parent_author, c.parent_permlink`,
+      [batch.map(({ author }) => author), batch.map(({ permlink }) => permlink), fromId, REPLY_BOT_ACCOUNTS],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    for (const row of rows) replies.set(contentKey(row.author, row.permlink), row);
+  }
+
+  // Bodies of content edited since we stored it, re-read and re-mapped by the one mapper.
+  const edited = mirrored.filter(({ author, permlink, editedAt }) => {
+    const lastEdited = state.get(contentKey(author, permlink))?.last_edited;
+    return lastEdited != null && (editedAt === null || lastEdited.getTime() > editedAt.getTime());
+  });
+  let written = 0;
+  for (const batch of chunks(edited, EDIT_BATCH_SIZE)) {
+    await pauseBetweenPages();
+    const rows = await selectByKeys<HafsqlContentRow>(query, CONTENT_COLUMNS, batch);
+    const records = mapRows(rows);
+    written += await inTransaction((tx) =>
+      bulkUpsert(tx, CONTENT_WRITE, records.map(toContentColumns)),
+    );
+  }
+
+  const updates = mirrored.flatMap(({ author, permlink }) => {
+    const current = state.get(contentKey(author, permlink));
+    if (!current) return [];
+    const replyStats = replies.get(contentKey(author, permlink));
+    return [
+      {
+        author,
+        permlink,
+        deleted: current.deleted,
+        reply_count: replyStats?.replies ?? 0,
+        human_replier_count: replyStats?.humans ?? 0,
+        pending_payout_hbd: toMilliHbd(current.pending_payout_value),
+        payout_hbd: toMilliHbd(current.payout),
+      },
+    ];
+  });
+  for (const batch of chunks(updates, REFRESH_BATCH_SIZE)) {
+    written += await inTransaction((tx) => bulkUpdate(tx, STATS_WRITE, batch));
+  }
+
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("refresh", { completed: true, count: written, durationMs });
+  return {
+    stream: "refresh",
+    read: mirrored.length,
+    written,
+    details: { edited: edited.length, missing: mirrored.length - state.size },
+    hafsql: stats,
+  };
+}
+
+/** Deletes mirrored posts and snaps older than RETENTION_DAYS. */
+export async function pruneContent(): Promise<StreamResult> {
+  const started = performance.now();
+  const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000);
+  const { count } = await getDb().content.deleteMany({ where: { createdAt: { lt: cutoff } } });
+  await finishRun("retention", {
+    completed: true,
+    count,
+    durationMs: Math.round(performance.now() - started),
+  });
+  return { stream: "retention", read: 0, written: count, hafsql: emptyQueryStats() };
+}
