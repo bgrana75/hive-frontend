@@ -89,8 +89,9 @@ granted authority**. That is the price of this convenience, and it is where the 
 
 1. ~~Is Google the only way in?~~ **Decided 2026-12-20: no.** Wallet login stays, signing every transaction;
    Google login is optional.
-2. **The app account's name.** It appears on chain in every user's authority list.
-3. **One Hive account per Google account, or several?** (Proposal: several, with one active at a time.)
+2. ~~The app account's name.~~ **The owner creates the app's Hive account** and chooses its name. Its posting
+   key goes into the server environment by the owner's hand; its active and owner keys never touch the server.
+3. ~~One Hive account per Google account, or several?~~ **Decided 2026-12-20: strictly one to one** (see §7).
 4. ~~Which operations the server may sign.~~ **Decided 2026-12-20:** once a user grants posting authority, **all**
    posting-level actions in the app are signed by the server, votes included; the wallet is used only for
    active-key actions. The allow-list in §4 stays as the safety boundary: it is the list of operations the app
@@ -98,3 +99,29 @@ granted authority**. That is the price of this convenience, and it is where the 
    The server never signs an operation the browser supplies.
 5. **People without a Hive account.** Google login makes it possible to create one for them later (the app
    account can claim account-creation tokens). It raises key-custody questions and is out of scope for now.
+
+## 7. One Google account, one Hive account
+
+Decided by the owner (2026-12-20), with future account creation through Google login in mind: a Google identity
+must be worth exactly one Hive account, so it cannot be farmed.
+
+- **One to one, both ways.** A Google account links to at most one Hive account, and a Hive account to at most
+  one Google account. Both are unique constraints in the database, not just checks in code.
+- **The identity is Google's stable account id (`sub`), never the email text.** Emails can change; `sub` cannot.
+- **Email aliases do not count as a different person.** We also store a **normalised email** and require it to be
+  unique:
+  - lower-cased;
+  - everything from a `+` to the `@` removed (`name+anything@…` → `name@…`), for every domain;
+  - for Gmail (`gmail.com` and `googlemail.com`): dots in the name removed and the domain unified, because
+    Gmail delivers all those spellings to the same mailbox.
+  The rule is one pure, tested function. Only Google-verified emails are accepted (`email_verified`).
+- **Unlinking does not free a second chance.** A Google account that has linked (or, later, created) a Hive account
+  keeps that history; whether it may link a different one afterwards is an open choice (below), and it will never
+  be allowed to create a second account.
+
+What this does **not** stop, to be solved before account creation is switched on: someone who owns a domain with
+a catch-all mailbox, or who simply registers several real Google accounts. Likely answers then: limit creation to
+Gmail addresses, a daily cap, and a cost or delay per created account. Not needed for linking existing accounts.
+
+Open: after unlinking, may the same Google account link a **different** Hive account? (Proposal: yes for linking
+existing accounts, since no new account is minted; with a cooling-off period to make account-sharing awkward.)
