@@ -43,7 +43,7 @@ model Content {
   body              String
   /// Plain-text preview of the body (excerptOf in src/domain/content/content.ts), derived by the
   /// ingest mapper. Null until derived: rows stored before the column existed, or after a change
-  /// of the excerpt rule (set the column to NULL in a migration); the `excerpts` stream fills them.
+  /// of the excerpt rule (set the column to NULL in a migration); the `derived` stream fills them.
   excerpt           String?
   /// The Hive category: the community name (hive-NNNNNN) or the first tag.
   category          String
@@ -70,8 +70,31 @@ model Content {
   deleted           Boolean     @default(false)
   /// Non-deleted replies: every depth for posts, direct replies for snaps.
   replyCount        Int         @default(0) @map("reply_count")
-  /// Distinct repliers other than the author and the known reply bots.
+  /// LEGACY: distinct repliers other than the author and a hand-kept bot list. Written only by
+  /// ingest code from before 2026-12-20 (feature/feed-quality); feeds read it only while
+  /// `human_repliers` is still null. Drop once no deployed ingest writes it.
   humanReplierCount Int         @default(0) @map("human_replier_count")
+  /// Reply stats from our `reply` mirror, set by the refresh stream; null until the first pass.
+  /// Posts count the whole thread, snaps their direct replies. Human = not the author and not an
+  /// `automated_account`.
+  /// Distinct human repliers.
+  humanRepliers     Int?        @map("human_repliers")
+  /// Distinct human repliers with at least one substantive reply (SUBSTANTIVE_REPLY_WORDS).
+  engagedRepliers   Int?        @map("engaged_repliers")
+  /// Replies by human repliers, and how many of them were one-liners.
+  humanReplies      Int?        @map("human_replies")
+  oneLinerReplies   Int?        @map("one_liner_replies")
+  /// Why a Hive front-end would hide or grey this item: MODERATION bits (src/domain/content/content.ts,
+  /// docs/HAFSQL_NOTES.md §11). 0 = nothing; null = not checked yet. Refreshed with the refresh window.
+  moderation        Int?
+  /// The title with dates and numbers blanked (titleFingerprint); null for titles too short to compare
+  /// and until derived. Recurring series share it.
+  titleFingerprint  String?     @map("title_fingerprint")
+  /// Posts by this author with the same title fingerprint in the SERIES window ending at this post
+  /// (this one included). Null until the `series` stream runs.
+  seriesCount       Int?        @map("series_count")
+  /// Same, for the same body fingerprint (bodies under TEMPLATE.minWords words count 1).
+  templateCount     Int?        @map("template_count")
   /// Display only, never ranking. Milli-HBD (HBD × 1000), parsed with parseAsset.
   pendingPayoutHbd  BigInt      @default(0) @map("pending_payout_hbd")
   /// Display only. Total paid out (author + curators + beneficiaries), milli-HBD.
@@ -86,6 +109,53 @@ model Content {
   @@index([author, createdAt(sort: Desc)])
   @@index([tags], type: Gin)
   @@map("content")
+}
+
+/// Replies (Hive comments that are neither posts nor snaps), mirrored without their bodies: only
+/// what reply counting and the automated-replier detector need (docs/INGEST.md). Kept for
+/// REPLY_RETENTION_DAYS. Edits and deletions after ingest are not followed.
+model Reply {
+  /// HafSQL's comments_table id.
+  sourceId       Int      @id @map("source_id")
+  author         String
+  permlink       String
+  parentAuthor   String   @map("parent_author")
+  parentPermlink String   @map("parent_permlink")
+  rootAuthor     String   @map("root_author")
+  rootPermlink   String   @map("root_permlink")
+  /// How the reply opens, templates blanked (replyFingerprint): equal for a bot's templated replies.
+  fingerprint    String
+  /// Words of readable text (wordCount).
+  wordCount      Int      @map("word_count")
+  createdAt      DateTime @map("created_at") @db.Timestamptz(3)
+
+  @@index([rootAuthor, rootPermlink])
+  @@index([parentAuthor, parentPermlink])
+  @@index([createdAt])
+  @@map("reply")
+}
+
+/// Accounts treated as automated for reply counting: detected from their recent replies
+/// (AUTOMATED_REPLIER in src/domain/feed/feed.ts) or listed in AUTOMATED_ACCOUNT_OVERRIDES.
+/// Rewritten by the `automated` stream on every pass; the evidence columns are null for a manual
+/// entry without enough replies.
+model AutomatedAccount {
+  account          String   @id
+  /// "detected" or "manual".
+  source           String
+  /// Replies in the detector window (own threads left out), distinct root posts, distinct openings.
+  replies          Int?
+  roots            Int?
+  templates        Int?
+  /// The most common opening (replyFingerprint) and how many replies have it.
+  topTemplate      String?  @map("top_template")
+  topTemplateCount Int?     @map("top_template_count")
+  /// First time the account was found automated (kept while it stays automated).
+  detectedAt       DateTime @default(now()) @map("detected_at") @db.Timestamptz(3)
+  /// Last pass that changed this row.
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("automated_account")
 }
 
 /// Mirror of hivemind_app.hive_communities. Fully re-synced every COMMUNITY_SYNC_INTERVAL.
