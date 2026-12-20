@@ -89,8 +89,9 @@ granted authority**. That is the price of this convenience, and it is where the 
 
 1. ~~Is Google the only way in?~~ **Decided 2026-12-20: no.** Wallet login stays, signing every transaction;
    Google login is optional.
-2. ~~The app account's name.~~ **The owner creates the app's Hive account** and chooses its name. Its posting
+2. ~~The app account's name.~~ **`hivebrapp`** (owner, 2026-12-20). The owner creates and holds it. Its posting
    key goes into the server environment by the owner's hand; its active and owner keys never touch the server.
+   The name lives in `src/config` only, so changing it is a one-file edit.
 3. ~~One Hive account per Google account, or several?~~ **Decided 2026-12-20: strictly one to one** (see §7).
 4. ~~Which operations the server may sign.~~ **Decided 2026-12-20:** once a user grants posting authority, **all**
    posting-level actions in the app are signed by the server, votes included; the wallet is used only for
