@@ -3,26 +3,38 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { ActionBar } from "@/components/content/action-bar";
+import { ContentImage } from "@/components/content/content-image";
 import { CheckboxField, SwitchField } from "@/components/form/choice-field";
 import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
+import { PostCard } from "@/components/post/post-card";
+import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
+import { ErrorState } from "@/components/ui/error-state";
 import * as Icons from "@/components/ui/icons";
+import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 import { Pagination } from "@/components/ui/pagination";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { SearchBox } from "@/components/ui/search-box";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VoteBadge } from "@/components/vote/vote-badge";
+import { routes } from "@/config/routes";
+import { toCommunityRef } from "@/domain/community/community";
+import { proxiedImageUrl } from "@/domain/media/media";
+import type { PostSummary } from "@/domain/post/post";
+import { toUserRef } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 
 import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastDemo, TooltipDemo } from "./demos";
@@ -31,6 +43,11 @@ import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastD
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
+
+/** Fixed clock for the samples, so the page renders the same every time (labels go live after hydration). */
+const SAMPLE_NOW = "2026-12-19T12:00:00.000Z";
+const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
+const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
 
 const ICON_NAMES = Object.keys(Icons).filter((name) => name.endsWith("Icon")) as (keyof typeof Icons)[];
 
@@ -52,6 +69,22 @@ const TOKENS = [
 export default function DevUiPage() {
   const t = useTranslations("DevUi");
   const s = useTranslations("DevUi.sample");
+  const samplePost: PostSummary = {
+    id: 1,
+    author: toUserRef(s("postAuthor")),
+    permlink: "almost-winter",
+    url: routes.post(s("postAuthor"), "almost-winter"),
+    title: s("postTitle"),
+    excerpt: s("postExcerpt"),
+    thumbnailUrl: proxiedImageUrl(SAMPLE_IMAGE),
+    community: toCommunityRef("hive-194913", s("community")),
+    topic: null,
+    createdAt: SAMPLE_CREATED,
+    replyCount: 22,
+    likeCount: 86,
+    payout: { amount: s("postPayout"), paidOut: false },
+    mobileMedia: "image",
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-col gap-10 px-4 py-8 sm:px-6">
@@ -62,24 +95,8 @@ export default function DevUiPage() {
       </header>
 
       <Section title={t("sections.composed")} description={t("descriptions.composed")}>
-        <Card as="article">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-            <Avatar name={s("community")} size="xs" decorative />
-            <a href="#composed" className="focus-ring rounded-sm font-semibold text-foreground hover:underline">
-              {s("community")}
-            </a>
-            <span aria-hidden>{s("dot")}</span>
-            <span>{s("author", { name: s("postAuthor") })}</span>
-            <span aria-hidden>{s("dot")}</span>
-            <span>{s("postAge")}</span>
-          </div>
-          <a href="#composed" className="focus-ring rounded-sm text-[19px] leading-snug font-semibold hover:underline">
-            {s("postTitle")}
-          </a>
-          <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{s("postExcerpt")}</p>
-          <ImagePlaceholder label={s("postImage")} />
-          <ActionBarDemo variant="card" likes={86} replies={22} amount={s("postPayout")} />
-        </Card>
+        <PostCard post={samplePost} reference={SAMPLE_NOW} />
+        <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true } }} reference={SAMPLE_NOW} />
 
         <Card as="article" className="flex-row gap-3">
           <Avatar name={s("snapAuthor")} size="lg" decorative />
@@ -266,17 +283,39 @@ export default function DevUiPage() {
         </Card>
       </Section>
 
+      <Section title={t("sections.navigation")} description={t("descriptions.navigation")}>
+        <Row label={t("labels.navPills")}>
+          <NavPills label={t("labels.navPills")}>
+            <NavPill href="/dev/ui" active>{t("labels.posts")}</NavPill>
+            <NavPill href={routes.snaps()}>{t("labels.snaps")}</NavPill>
+          </NavPills>
+          <ThemeToggle />
+        </Row>
+        <Stack label={t("labels.navList")}>
+          <div className="w-57">
+            <NavList label={t("labels.navList")}>
+              <NavListGroup heading={t("labels.feeds")}>
+                <NavListItem href="/dev/ui" icon={Icons.PopularIcon} active>{t("labels.popular")}</NavListItem>
+                <NavListItem href={routes.forYou()} icon={Icons.ForYouIcon}>{t("labels.forYou")}</NavListItem>
+              </NavListGroup>
+            </NavList>
+          </div>
+        </Stack>
+        <Stack label={t("labels.tabBar")}>
+          <div className="max-w-97.5">
+            <TabBar label={t("labels.tabBar")}>
+              <TabBarItem href="/dev/ui" icon={Icons.HomeIcon} active>{t("labels.home")}</TabBarItem>
+              <TabBarItem href={routes.communities()} icon={Icons.CommunitiesIcon}>{t("labels.communities")}</TabBarItem>
+              <TabBarItem href={routes.alerts()} icon={Icons.AlertsIcon}>{t("labels.alerts")}</TabBarItem>
+            </TabBar>
+          </div>
+        </Stack>
+      </Section>
+
       <Section title={t("sections.feedback")} description={t("descriptions.feedback")}>
         <Stack label={t("labels.skeleton")}>
-          <Card>
-            <div className="flex items-center gap-2">
-              <Skeleton className="size-[22px] rounded-full" />
-              <Skeleton className="h-3.5 w-40" />
-            </div>
-            <Skeleton className="h-5 w-3/4" />
-            <Skeleton className="h-3.5 w-full" />
-            <Skeleton className="h-3.5 w-5/6" />
-          </Card>
+          <PostCardSkeleton />
+          <Skeleton className="h-3.5 w-40" />
         </Stack>
         <Row label={t("labels.spinner")}>
           <Spinner />
@@ -287,6 +326,19 @@ export default function DevUiPage() {
             description={t("empty.description")}
             action={<Button variant="secondary">{t("empty.action")}</Button>}
           />
+        </Stack>
+        <Stack label={t("labels.error")}>
+          <ErrorState
+            title={t("error.title")}
+            description={t("error.description")}
+            action={<Button variant="secondary">{t("error.action")}</Button>}
+          />
+        </Stack>
+        <Row label={t("labels.relativeTime")}>
+          <RelativeTime date={SAMPLE_CREATED} reference={SAMPLE_NOW} />
+        </Row>
+        <Stack label={t("labels.contentImage")}>
+          <ContentImage src={proxiedImageUrl(SAMPLE_IMAGE) ?? ""} alt={s("postImage")} />
         </Stack>
         <Stack label={t("labels.toast")}>
           <ToastDemo />
@@ -368,15 +420,6 @@ function Stack({ label, children }: { label: string; children: ReactNode }) {
     <div className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{label}</h3>
       {children}
-    </div>
-  );
-}
-
-function ImagePlaceholder({ label }: { label: string }) {
-  return (
-    <div className="flex h-65 items-center justify-center gap-2 rounded-lg bg-muted text-[13px] text-muted-foreground">
-      <Icons.ImageIcon aria-hidden className="size-5" />
-      {label}
     </div>
   );
 }

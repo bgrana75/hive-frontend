@@ -143,16 +143,114 @@ export function contentImages(metadata: unknown, body: string): string[] {
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 
 /**
- * Words of readable text, the reading-time input (RECOMMENDER.md §3). Markup, images and URLs are
- * not words. Scripts without spaces (Chinese, Japanese) count one word per run, so they undercount.
+ * Words of readable text, the reading-time input (RECOMMENDER.md §3): the words of `toPlainText`,
+ * so markup, images, code blocks and URLs are not words. Scripts without spaces (Chinese,
+ * Japanese) count one word per run, so they undercount.
  */
 export function wordCount(body: string): number {
-  const text = body
-    .replace(MARKDOWN_IMAGE, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\]\([^)]*\)/g, "] ")
-    .replace(/https?:\/\/\S+/gi, " ");
-  return text.match(WORD)?.length ?? 0;
+  return toPlainText(body).match(WORD)?.length ?? 0;
+}
+
+/** Characters kept in a stored excerpt: enough for three lines on a phone, two on a desktop card. */
+export const EXCERPT_MAX_LENGTH = 280;
+
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  hellip: "…",
+  mdash: "—",
+  ndash: "–",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  laquo: "«",
+  raquo: "»",
+  middot: "·",
+  bull: "•",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  deg: "°",
+  euro: "€",
+};
+
+/** Decodes HTML character references. Unknown names and invalid code points stay as written. */
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (match, ref: string) => {
+    if (ref[0] !== "#") return NAMED_ENTITIES[ref.toLowerCase()] ?? match;
+    const code = ref[1] === "x" || ref[1] === "X" ? Number.parseInt(ref.slice(2), 16) : Number(ref.slice(1));
+    const valid = Number.isInteger(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+    return valid ? String.fromCodePoint(code) : match;
+  });
+}
+
+/** Line-level markdown markers: headings, block quotes, list bullets and numbers. */
+const LINE_MARKER = /^[ \t]*(?:#{1,6}(?=[ \t]|$)|>|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))[ \t]*/gm;
+/** Horizontal rules and table separator rows (`---`, `***`, `| :--- | ---: |`). */
+const RULE_LINE = /^[ \t]*(?:(?:[-*_][ \t]*){3,}|\|?(?:[ \t]*:?-{2,}:?[ \t]*\|)+[ \t]*:?-{0,}:?[ \t]*)$/gm;
+/** A run of hashtags at the very end of a text ("… #travel #photo"). */
+const TRAILING_HASHTAGS = /(?:^|\s)(?:#[\p{L}\p{N}_-]+\s*)+$/u;
+
+/**
+ * The readable text of a Hive body (markdown with HTML mixed in), on one line: no images, code
+ * blocks, URLs, tags or markdown markers; link text kept, entities decoded, whitespace collapsed.
+ * The one place markup becomes plain text: excerpts and word counts both use it. The result is
+ * text, not HTML: render it as a React text node, never as markup.
+ */
+export function toPlainText(body: string): string {
+  let text = body
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    // Fenced code blocks: a run of code says nothing in an excerpt.
+    .replace(/^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[ \t]*$|(?![\s\S]))/gm, " ")
+    .replace(/<pre\b[\s\S]*?<\/pre\s*>/gi, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
+    // Links keep their text; footnote markers ("[[1]](#ref-1)") and reference definitions go.
+    .replace(/\[\[\d+\]\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^[ \t]*\[[^\]]+\]:[ \t]*\S+.*$/gm, " ")
+    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, "$1")
+    .replace(/`+([^`]*)`+/g, "$1")
+    // Escaped characters are text: park them so the marker rules below leave them alone.
+    .replace(/\\([\\`*_{}[\]()#+\-.!|>~])/g, (_, char: string) => `\uE000${char.codePointAt(0)}\uE001`)
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi, " ")
+    .replace(RULE_LINE, " ");
+  // Markers can nest ("> - item"); strip until none is left.
+  for (let previous = ""; previous !== text; ) {
+    previous = text;
+    text = text.replace(LINE_MARKER, "");
+  }
+  text = text
+    .replace(/\|/g, " ")
+    // Emphasis: * and ~~ anywhere; _ only at word edges, so snake_case survives.
+    .replace(/\*+|~~/g, "")
+    .replace(/(^|[\s(])_+|_+(?=[\s).,!?;:]|$)/g, "$1")
+    .replace(/\uE000(\d+)\uE001/g, (_, code: string) => String.fromCodePoint(Number(code)));
+  return decodeEntities(text).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A short plain-text preview of a body: `toPlainText` without a trailing run of hashtags, cut at
+ * a word boundary near `maxLength` characters (code points, so emoji are never split) with "…".
+ * A single very long word is cut hard. Display clamps it further to two or three lines.
+ */
+export function excerptOf(body: string, maxLength: number = EXCERPT_MAX_LENGTH): string {
+  const text = toPlainText(body).replace(TRAILING_HASHTAGS, "").trim();
+  const chars = Array.from(text);
+  if (chars.length <= maxLength) return text;
+  let cut = chars.slice(0, maxLength).join("");
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace > maxLength * 0.6) cut = cut.slice(0, lastSpace);
+  return `${cut.replace(/[\s.,;:!?…–—-]+$/u, "")}…`;
 }
 
 /**
@@ -191,6 +289,52 @@ function fnv1a64(text: string): string {
 export function toMilliHbd(value: string | null): bigint {
   if (value === null) return BigInt(0);
   return BigInt(parseAsset(`${value} HBD`).units);
+}
+
+/** Hive pays a post or comment out once, this long after it was created. */
+export const PAYOUT_WINDOW_DAYS = 7;
+
+/** Whether the payout window of content created at `createdAt` has closed at `asOf`. */
+export function isPaidOut(createdAt: Date, asOf: Date): boolean {
+  return asOf.getTime() - createdAt.getTime() >= PAYOUT_WINDOW_DAYS * 86_400_000;
+}
+
+const payoutFormatters = new Map<string, Intl.NumberFormat>();
+
+/**
+ * The one payout display: milli-HBD as dollars ("$14.99"), as Hive front-ends show it. Two
+ * decimals; amounts under one cent keep three ("$0.003") so a small payout does not read as zero.
+ */
+export function formatPayout(milliHbd: bigint, locale: string): string {
+  const tiny = milliHbd > BigInt(0) && milliHbd < BigInt(10);
+  const key = `${locale}:${tiny ? 3 : 2}`;
+  let formatter = payoutFormatters.get(key);
+  if (!formatter) {
+    const digits = tiny ? 3 : 2;
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    payoutFormatters.set(key, formatter);
+  }
+  return formatter.format(Number(milliHbd) / 1000);
+}
+
+/** What the vote badge shows: the pending payout, or the final amount once paid out. */
+export interface PayoutDisplay {
+  amount: string;
+  paidOut: boolean;
+}
+
+export function payoutDisplay(
+  content: { createdAt: Date; pendingPayoutHbd: bigint; payoutHbd: bigint },
+  asOf: Date,
+  locale: string,
+): PayoutDisplay {
+  const paidOut = isPaidOut(content.createdAt, asOf);
+  return { amount: formatPayout(paidOut ? content.payoutHbd : content.pendingPayoutHbd, locale), paidOut };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

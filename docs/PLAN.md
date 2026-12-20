@@ -21,7 +21,7 @@
 | 0.1 | Scaffold: Next.js, TypeScript strict, pnpm, Tailwind + shadcn, folder layout from CLAUDE.md §3, `src/config` with zod env, Vitest. **Done 2026-12-19.** | 1 |
 | 0.2 | ESLint boundary rules from CLAUDE.md §3, as errors that fail `pnpm lint` and `pnpm check` (Next.js no longer lints during `next build`). **Done 2026-12-19.** | 0.5 |
 | 0.3 | Shared UI set: every control in CLAUDE.md §5, form field wrappers, `/dev/ui` page, `docs/UI_COMPONENTS.md`. Theme tokens with light and dark. **Done 2026-12-19** (branch `feature/ui-kit`): Night (default) and Light themes as CSS variables with a pre-paint theme script, Base UI primitives, field wrappers, LikeButton / VoteBadge / TipButton / ActionBar, `/dev/ui` (noindex), lint rules for raw colours, icons and `cn`. | 2 |
-| 0.4 | Messages file and the text helper. App shell: layout, navigation, the Posts / Snaps switch. | 1 |
+| 0.4 | Messages file and the text helper. App shell: layout, navigation, the Posts / Snaps switch. **Done 2026-12-20** (branch `feature/shell-feed`): responsive shell (top bar, left nav, right sidebar, phone tab bar), route builders (`src/config/routes.ts`), one "not built yet" page for every planned route. | 1 |
 | 0.5 | Gateways: Prisma + our DB, HafSQL pool (timeouts, retry, circuit breaker per the skill), Hive RPC client. **Done 2026-12-19** (plus `/api/health` and the shared asset parser). Database, first models and migrations: **done 2026-12-19** with 2.4 (`prisma/migrations`, `pnpm db:migrate`; Prisma's blocked build scripts turned out not to be needed, see `pnpm-workspace.yaml`). | 1 |
 
 ## Phase 1 — Login and session (2–3 days)
@@ -38,7 +38,7 @@
 | 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. | 2 |
 | 2.2 | The content renderer: markdown, sanitising, embeds, images. Ported from mycommunity, one home. | 1.5 |
 | 2.3 | Entities `post` and `comment`: post page rendered on the server with link-preview metadata, whole comment tree in one query, collapsible threads. | 2.5 |
-| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. Remaining: schedule it on the server (systemd timer), and the feeds that read the mirror (blocked on UI design). | 2 |
+| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. The Posts home feed (Hot, New) reads the mirror: **done 2026-12-20** (`feature/shell-feed`, `src/domain/post`). Remaining: community and topic feeds. | 2 |
 
 ## Phase 3 — Writing to Hive (about 1 week)
 

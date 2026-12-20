@@ -17,12 +17,21 @@ const inter = Inter({
   subsets: ["latin", "latin-ext"],
 });
 
+/**
+ * Site-wide <title> and description, from the messages file and the site name. Pages set only
+ * their own title; the template adds the site name. Indexing is left on: the web server sends the
+ * not-to-index header until launch (CLAUDE.md §10).
+ */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
 
   return {
-    title: SITE.name,
+    title: {
+      default: t("title", { siteName: SITE.name }),
+      template: t("titleTemplate", { siteName: SITE.name }),
+    },
     description: t("description"),
+    applicationName: SITE.name,
   };
 }
 

@@ -19,7 +19,7 @@ export const COMMUNITY_SYNC_INTERVAL_HOURS = 6;
  */
 export const PAGE_PAUSE_MS = 250;
 
-export type IngestStream = "communities" | "content" | "likes" | "refresh" | "retention";
+export type IngestStream = "communities" | "content" | "likes" | "refresh" | "excerpts" | "retention";
 
 /** What one stream did in one pass. Counts only: no bodies, no settings. */
 export interface StreamResult {

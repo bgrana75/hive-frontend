@@ -1,10 +1,153 @@
 {
   "Metadata": {
-    "description": "A Hive blockchain frontend for posts and snaps."
+    "title": "{siteName}: posts and snaps from Hive",
+    "titleTemplate": "%s · {siteName}",
+    "description": "A Hive blockchain frontend for posts and snaps. A feed ranked by what people like, never by payout."
   },
-  "HomePage": {
-    "heading": "Welcome to {siteName}",
-    "status": "This site is under construction."
+  "Shell": {
+    "skipToContent": "Skip to content",
+    "home": "{siteName} home",
+    "sections": {
+      "label": "Section",
+      "posts": "Posts",
+      "snaps": "Snaps"
+    },
+    "search": {
+      "label": "Search",
+      "placeholder": "Search posts, communities, people",
+      "open": "Search"
+    },
+    "createPost": "Create post",
+    "logIn": "Log in",
+    "nav": {
+      "label": "Browse",
+      "feeds": "Feeds",
+      "popular": "Popular",
+      "forYou": "For you",
+      "following": "Following",
+      "explore": "Explore",
+      "communities": "Communities",
+      "snaps": "Snaps"
+    },
+    "tabs": {
+      "label": "Main",
+      "home": "Home",
+      "communities": "Communities",
+      "create": "Create",
+      "alerts": "Alerts",
+      "profile": "Profile"
+    }
+  },
+  "Feed": {
+    "heading": "Posts",
+    "sortLabel": "Sort posts",
+    "sorts": {
+      "hot": "Hot",
+      "new": "New"
+    },
+    "loading": "Loading posts",
+    "empty": {
+      "title": "No posts yet",
+      "description": "New posts from Hive appear here within a few minutes."
+    },
+    "error": {
+      "title": "The feed could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "loadMoreError": "More posts could not load. Try again in a moment."
+  },
+  "Post": {
+    "separator": "·",
+    "author": "@{name}",
+    "topic": "#{tag}",
+    "imageAlt": "Image from the post “{title}”",
+    "community": "Community: {title}"
+  },
+  "Sidebar": {
+    "label": "About this page",
+    "popularCommunities": "Popular communities",
+    "subscribers": "{count, plural, one {# subscriber} other {# subscribers}}",
+    "communitiesEmpty": "No communities to show yet.",
+    "communitiesError": "Communities could not load.",
+    "likesTitle": "Likes and votes",
+    "likesText": "The heart is a like: free, unlimited, and it shapes your feed. The arrows are the Hive vote: they use your stake and change the payout. Tip sends the author HIVE or HBD at any time."
+  },
+  "Time": {
+    "now": "just now",
+    "minute": "{count}m ago",
+    "hour": "{count}h ago",
+    "day": "{count}d ago",
+    "week": "{count}w ago",
+    "month": "{count}mo ago",
+    "year": "{count}y ago"
+  },
+  "Auth": {
+    "loginRequired": "Log in to {action}. Login is coming soon.",
+    "actions": {
+      "like": "like posts",
+      "vote": "vote",
+      "tip": "send tips",
+      "save": "save posts"
+    }
+  },
+  "Share": {
+    "copied": "Link copied",
+    "failed": "The link could not be copied."
+  },
+  "NotBuilt": {
+    "back": "Back to the feed",
+    "login": {
+      "title": "Log in",
+      "description": "Logging in with your Hive account is coming soon. Until then you can read everything without an account."
+    },
+    "createPost": {
+      "title": "Create a post",
+      "description": "Writing posts from here is coming soon."
+    },
+    "search": {
+      "title": "Search",
+      "description": "Search across posts, communities and people is coming soon."
+    },
+    "community": {
+      "title": "Community",
+      "description": "Community pages are coming soon."
+    },
+    "communities": {
+      "title": "Communities",
+      "description": "A directory of Hive communities is coming soon."
+    },
+    "topic": {
+      "title": "Topic",
+      "description": "Topic pages for posts outside communities are coming soon."
+    },
+    "post": {
+      "title": "Post",
+      "description": "Reading a post and its comments here is coming soon."
+    },
+    "profile": {
+      "title": "Profile",
+      "description": "Profiles are coming soon."
+    },
+    "snaps": {
+      "title": "Snaps",
+      "description": "The Snaps timeline, short posts from every Hive microblog app, is coming soon."
+    },
+    "alerts": {
+      "title": "Alerts",
+      "description": "Notifications are coming soon. They need you to log in first."
+    },
+    "forYou": {
+      "title": "For you",
+      "description": "A feed built from what you like is coming soon. It needs you to log in first."
+    },
+    "following": {
+      "title": "Following",
+      "description": "Posts from people you follow are coming soon. They need you to log in first."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "description": "There is nothing at this address. It may have moved, or the link may be mistyped."
+    }
   },
   "UI": {
     "loading": "Loading",
@@ -25,12 +168,17 @@
     "toast": {
       "region": "Notifications",
       "close": "Dismiss"
+    },
+    "error": {
+      "retry": "Try again"
     }
   },
   "Theme": {
     "label": "Theme",
     "night": "Night",
-    "light": "Light"
+    "light": "Light",
+    "switchToLight": "Switch to the light theme",
+    "switchToNight": "Switch to the night theme"
   },
   "Like": {
     "label": "Like"
@@ -66,10 +214,11 @@
       "overlays": "Dialog, menu and tooltip",
       "paging": "Pagination and load more",
       "icons": "Icons",
-      "tokens": "Colour tokens"
+      "tokens": "Colour tokens",
+      "navigation": "Navigation"
     },
     "descriptions": {
-      "composed": "A post card and a snap, built only from the shared components. Text from the approved mock-ups.",
+      "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -79,7 +228,8 @@
       "overlays": "Floating content. Escape closes, focus returns to the trigger.",
       "paging": "Previous and next links for URL-based lists; load more for feeds.",
       "icons": "The whole icon set, from src/components/ui/icons.tsx.",
-      "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css."
+      "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css.",
+      "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech."
     },
     "labels": {
       "variants": "Variants",
@@ -118,7 +268,21 @@
       "overlays": "Dialog, dropdown menu, tooltip",
       "pagination": "Pagination",
       "page": "Page {page}",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "navPills": "Section switch and theme toggle",
+      "navList": "Left navigation",
+      "tabBar": "Phone tab bar",
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "feeds": "Feeds",
+      "popular": "Popular",
+      "forYou": "For you",
+      "home": "Home",
+      "communities": "Communities",
+      "alerts": "Alerts",
+      "error": "Error state",
+      "relativeTime": "Relative time",
+      "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -206,7 +370,6 @@
       "author": "@{name}",
       "community": "Photography Lovers",
       "postAuthor": "erikah",
-      "postAge": "1d ago",
       "postTitle": "Almost Winter",
       "postExcerpt": "Oh, wait, I mean it's winter as December the 1st was the 1st winter day in the calendar, but for most people where I live winter means snow as well. Snow, a nice word and an even nicer phenomenon if you know how to appreciate it.",
       "postImage": "Post image",
@@ -222,6 +385,11 @@
       "snapPayout": "$0.03",
       "tag": "#photography",
       "brokenImage": "Hive Gaming"
+    },
+    "error": {
+      "title": "The feed could not load",
+      "description": "Something went wrong on our side. Try again in a moment.",
+      "action": "Try again"
     }
   }
 }

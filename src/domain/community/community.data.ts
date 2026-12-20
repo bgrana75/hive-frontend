@@ -1,5 +1,8 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+
 import {
   bulkUpsert,
   commitPage,
@@ -14,6 +17,9 @@ import {
   emptyQueryStats,
   type StreamResult,
 } from "@/domain/ingest/ingest";
+import { getDb } from "@/server/db";
+
+import { POPULAR_COMMUNITIES_LIMIT, toCommunityRef, type CommunitySummary } from "./community";
 
 /**
  * The community mirror: hivemind_app.hive_communities copied into our `community` table. There
@@ -141,4 +147,36 @@ export async function syncCommunities(): Promise<StreamResult> {
   const durationMs = Math.round(performance.now() - started);
   await finishRun("communities", { completed: true, count: written, durationMs });
   return { stream: "communities", read, written, hafsql: stats };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reads for the UI.
+
+/** The ONE place a stored community becomes a CommunitySummary. */
+export function toCommunitySummary(row: { name: string; title: string; subscribers: number }): CommunitySummary {
+  return { ...toCommunityRef(row.name, row.title), subscribers: row.subscribers };
+}
+
+/**
+ * The most subscribed communities, NSFW ones left out (the public-feed rule). Cached across
+ * requests for an hour (`cacheLife("hours")`): the mirror re-syncs communities every 6 hours and
+ * subscriber counts move slowly. `connection()` keeps it out of the build-time prerender, so
+ * `next build` never needs the database; the cached result is still shared by every request.
+ */
+export async function getPopularCommunities(): Promise<CommunitySummary[]> {
+  await connection();
+  return cachedPopularCommunities();
+}
+
+async function cachedPopularCommunities(): Promise<CommunitySummary[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("communities");
+  const rows = await getDb().community.findMany({
+    where: { isNsfw: false },
+    orderBy: [{ subscribers: "desc" }, { name: "asc" }],
+    take: POPULAR_COMMUNITIES_LIMIT,
+    select: { name: true, title: true, subscribers: true },
+  });
+  return rows.map(toCommunitySummary);
 }

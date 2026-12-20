@@ -91,8 +91,9 @@ unchanged.
 | `Switch` | `switch.tsx` | Base UI props | Settings that apply at once | Choices submitted with a form (use a checkbox) |
 | `Label` | `label.tsx` | label props | Field wrappers | Forms (wrappers render it) |
 | `Badge` | `badge.tsx` | `variant`: `muted` · `outline` · `primary`; `size`: `sm` (via-app) · `md` (tags); `render` for links | Small pill labels: "via Waves", tags, counts | Actions (use `Button`) |
-| `Tabs`, `TabsList`, `TabsTrigger` (`size` md/sm), `TabsContent` | `tabs.tsx` | Base UI Tabs; panels optional | The pill sort/feed bar (Best/Hot/New/Top); the theme switch | Site navigation between pages (app shell, task 0.4) |
-| `Card`, `CardTitle`, `CardDescription` | `card.tsx` | `as`: div · article · section · aside; `padding`: `md` (16/18px) · `lg` (22/24px, post page) · `none` | Feed items, sidebar boxes, form panels | Popups (they have their own surface) |
+| `Tabs`, `TabsList`, `TabsTrigger` (`size` md/sm), `TabsContent` | `tabs.tsx` | Base UI Tabs; panels optional | The pill sort/feed bar (Hot/New, `PostSortTabs`); the theme switch | Site navigation between pages (use `nav.tsx`) |
+| `NavPills` + `NavPill`, `NavList` + `NavListGroup` (`heading`) + `NavListItem` (`icon`), `TabBar` + `TabBarItem` (`icon`) | `nav.tsx` | Next.js `Link` props plus `active` (sets `aria-current="page"`); containers take the `nav` `label` | Links between pages: the Posts / Snaps switch, the left navigation, the phone bottom tab bar | In-page view switches (use Tabs) |
+| `Card`, `CardTitle`, `CardDescription` | `card.tsx` | `as`: div · article · section · aside; `padding`: `md` (16/18px) · `lg` (22/24px, post page) · `none`; `flushOnPhone` (below `sm`: edge to edge, no radius or side borders, 12px padding: the approved phone feed) | Feed items, sidebar boxes, form panels | Popups (they have their own surface) |
 | `Avatar` | `avatar.tsx` | `name` (required: alt text and initials), `src`, `size`: `xs` 22 · `sm` 32 · `md` 40 · `lg` 44, `decorative` | Any picture of an account or community | — (entity components such as `UserAvatar` will wrap it) |
 | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | `dialog.tsx` | Base UI Dialog; close button built in | Short tasks that need focus (tip, confirm) | Long forms or pages |
 | `Toaster`, `toast` | `toast.tsx` | Sonner; `toast()`, `toast.success()`, `toast.error()` from client code | Brief confirmation after an action | Errors the user must act on (show them in place) |
@@ -100,7 +101,9 @@ unchanged.
 | `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`destructive`), `DropdownMenuGroup` (`label`), `DropdownMenuCheckboxItem`, `DropdownMenuSeparator` | `dropdown-menu.tsx` | Base UI Menu | "More" menus, account menu | Choosing a form value (use Select) |
 | `Skeleton` | `skeleton.tsx` | `className` for its size | Loading placeholders shaped like the content | Spinners for whole pages |
 | `Spinner` | `spinner.tsx` | — (announces "Loading") | Small in-place waits | Button loading (use `loading`) |
-| `EmptyState` | `empty.tsx` | `title`, `description`, `icon`, `action` | Every list or view with nothing to show | Errors |
+| `EmptyState` | `empty.tsx` | `title`, `description`, `icon`, `action` | Every list or view with nothing to show; the "not built yet" page (`NotBuiltPage`) | Errors |
+| `ErrorState`, `ErrorBoundary` | `error-state.tsx` | `ErrorState`: `title`, `description`, `action` (`role="alert"`). `ErrorBoundary` (Next.js `catchError`): `title`, `description`; shows ErrorState with "Try again" when a child throws | Every data view's failure state: wrap the Suspense of a data view in `ErrorBoundary` | Empty results (EmptyState); errors after an action (toast) |
+| `RelativeTime` | `relative-time.tsx` | `date` (ISO), `reference` (ISO "now" from the data, e.g. a feed page's `asOf`) | "5m ago" labels. Renders against `reference` on the server and while hydrating (no mismatch, cache-safe), then a shared browser clock ticking each minute. Words from `Time` messages; units from `relativeTime` in `src/lib` | Absolute dates |
 | `Pagination` | `pagination.tsx` | `previousHref`, `nextHref`, `status` | URL-based lists (search, profile tabs) | Feeds |
 | `LoadMore` | `load-more.tsx` | `onLoadMore`, `loading`, `done` | The end of a feed | URL-based paging |
 | `Separator` | `separator.tsx` | `orientation` | Dividing content inside a card | Card edges (cards have borders) |
@@ -130,7 +133,28 @@ mean the parent is a Client Component.
 | `LikeButton` | `src/components/like/like-button.tsx` | `liked`, `count` (number, shown compact: 1.2K), `onToggle`, `pending` (ignores clicks, stays focusable, `aria-busy`), `size` md (tinted pill) / sm (comments). `aria-pressed`; name "Like 86". | The heart only. Never next to or inside the vote badge |
 | `VoteBadge` | `src/components/vote/vote-badge.tsx` | `amount` (formatted by the domain), `paidOut` (only the final amount), `vote` up/down/null (pressed arrow: payout / destructive colour), `onUpvote`, `onDownvote`, `pending`, `size` md/sm | The Hive vote. Its own bordered group, "Hive vote" |
 | `TipButton` | `src/components/wallet/tip-button.tsx` | `onTip`, `size` md (icon + label) / sm (label) | Always shown, before and after payout |
+| `ContentImage` | `src/components/content/content-image.tsx` | `src` (a proxied URL from the DTO), `alt`, `sizes`, `eager` | A user-content picture in a fixed-height frame (200px phones, 260px from `sm`), cropped, lazy, srcset through the Hive image proxy (`images.loaderFile`) | Avatars (Avatar) |
+| `PostCard`, `PostCardSkeleton`, `PostFeed`, `PostFeedSkeleton`, `PostSortTabs` | `src/components/post/` | `PostCard`: `post` (PostSummary), `reference`, `eagerImage`. `PostFeed`: `sort`, `initialPage` (Load more through the `loadMorePosts` action). `PostSortTabs`: `sort` or null | The feed card (desktop: title, 2-line excerpt, image; phones: image OR 3-line excerpt) and the feed | — |
+| `UserAvatar`, `UserLink` | `src/components/user/` | `user` (UserRef) | Every user picture and "@name" link | — |
+| `CommunityAvatar`, `CommunityLink`, `PopularCommunities`, `PopularCommunitiesSkeleton` | `src/components/community/` | `community` (CommunityRef) / `communities` (CommunitySummary[]) | Community picture, the card header link, the sidebar box | — |
+| `TopicLink` | `src/components/topic/topic-link.tsx` | `topic` (TopicRef) | "#tag" header of a card for a post in no community | — |
+| `LikesExplainer` | `src/components/like/likes-explainer.tsx` | — | The "Likes and votes" sidebar card | — |
+| `ThemeToggle` | `src/components/theme/theme-toggle.tsx` | — | One-tap Night/Light icon button in the top bar | Settings pages (ThemeSwitcher) |
 | `ActionBar` | `src/components/content/action-bar.tsx` | `variant`: `card` (feed card and post page: like, comments, tip, save, share) · `snap` (share icon only) · `comment` (compact like, Reply, Tip, compact vote); `like`, `replies` {count, href?, onReply?}, `vote`, `onTip`, `save` {saved, onToggle}, `onShare` | The one action row for posts, snaps and comments. Vote badge always at the far end; wraps on narrow screens (on phones save/share become icon-only so the row is two lines) |
+
+## App shell — `src/components/shell`
+
+| Piece | File | Notes |
+|---|---|---|
+| `AppShell` | `app-shell.tsx` | Skip link, `TopBar`, left nav from `lg`, bottom tab bar below `lg`. Mounted once by `src/app/(site)/layout.tsx` (and the 404 page). |
+| `PageLayout` | `page-layout.tsx` | Every page's `<main id="main">` (max 760px) and optional right `aside` (from `xl`). |
+| `TopBar` | `top-bar.tsx` | Site name, Posts / Snaps, search (GET `/search` via `next/form`), Create post, theme, Log in; compact on phones. |
+| Navigation entries | `nav-items.ts` | The one list of hrefs, icons and labels for the section switch, left nav and tab bar. |
+| `NotBuiltPage`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". |
+
+Hooks: `useRequireLogin()` (`src/components/auth`) returns `requireLogin("like" | "vote" | "tip" | "save")`, the one
+"Log in to …; login is coming soon" toast. `useShare()` (`src/components/content`) opens the share sheet or copies
+the link.
 
 ## Pure helpers — `src/lib`
 
@@ -138,9 +162,12 @@ mean the parent is a Client Component.
 |---|---|---|
 | `formatCount(value, locale)` | `format-count.ts` | Exact below 1,000, compact above ("1.2K"); negatives/NaN → 0. Tested. |
 | `initials(name)` | `initials.ts` | Up to two initials for avatar fallbacks. Tested. |
+| `relativeTime(then, now)` | `relative-time.ts` | `{ unit, value }` for "5m ago" labels; the caller picks the clock. Tested. |
+| `base58(text)` | `base58.ts` | Bitcoin-alphabet base58 of UTF-8 text (the image proxy's URL encoding). Tested via `src/domain/media`. |
 
 ## Tests
 
 Vitest, `*.test.tsx` next to the component, first line `// @vitest-environment jsdom`, rendered with
 `renderWithIntl` from `src/test/render.tsx` (real English messages). Covered: LikeButton toggle/pressed/pending,
-VoteBadge open/pressed/paid-out, field error wiring, the theme head script.
+VoteBadge open/pressed/paid-out, field error wiring, the theme head script, RelativeTime (server render against the
+reference, live clock after mount), PostCard essentials.

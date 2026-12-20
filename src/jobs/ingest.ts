@@ -9,7 +9,7 @@
  * `--env-file-if-exists=.env`. Exit code 1 when any stream failed.
  */
 import { syncCommunities } from "@/domain/community/community.data";
-import { ingestContent, pruneContent, refreshContent } from "@/domain/content/content.data";
+import { backfillExcerpts, ingestContent, pruneContent, refreshContent } from "@/domain/content/content.data";
 import { describeResult, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { ingestLikes } from "@/domain/like/like.data";
@@ -20,6 +20,7 @@ const STREAMS: readonly [IngestStream, () => Promise<StreamResult>][] = [
   ["content", ingestContent],
   ["likes", ingestLikes],
   ["refresh", refreshContent],
+  ["excerpts", backfillExcerpts],
   ["retention", pruneContent],
 ];
 

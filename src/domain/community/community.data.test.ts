@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toCommunityRecord } from "./community.data";
+import { toCommunityRecord, toCommunitySummary } from "./community.data";
 
 type Row = Parameters<typeof toCommunityRecord>[0];
 
@@ -58,5 +58,17 @@ describe("toCommunityRecord", () => {
       rank: 0,
     });
     expect(toCommunityRecord({ ...row, lang: "ES" }).lang).toBe("es");
+  });
+});
+
+describe("toCommunitySummary", () => {
+  it("adds the subscriber count to the community reference", () => {
+    expect(toCommunitySummary({ name: "hive-194913", title: "Photography Lovers", subscribers: 26259 })).toEqual({
+      name: "hive-194913",
+      title: "Photography Lovers",
+      url: "/c/hive-194913",
+      avatarUrl: "https://images.hive.blog/u/hive-194913/avatar/small",
+      subscribers: 26259,
+    });
   });
 });
