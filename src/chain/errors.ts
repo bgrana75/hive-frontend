@@ -1,0 +1,40 @@
+/**
+ * The chain gateway's error codes: one small, stable list the UI maps to messages, whatever the
+ * wallet. Pure.
+ */
+export const CHAIN_ERRORS = [
+  /** The wallet extension or device is not available in this browser. */
+  "not-installed",
+  /** The user declined or closed the wallet prompt. */
+  "cancelled",
+  /** No answer from the wallet in time (HiveAuth request expired, prompt left open). */
+  "timeout",
+  /** The wallet is logged in to another account than the session, or the device holds no key for it. */
+  "wrong-account",
+  /** The wallet is not connected in this browser (e.g. after clearing site data): log in again. */
+  "not-connected",
+  /** The wallet cannot do this (e.g. a provider without message signing). */
+  "unsupported",
+  /** Anything else: the wallet or the chain refused, or the network failed. */
+  "failed",
+] as const;
+export type ChainErrorCode = (typeof CHAIN_ERRORS)[number];
+
+export type ChainResult<T> = { ok: true; value: T } | { ok: false; error: ChainErrorCode };
+
+/**
+ * Maps an Aioha failure ({ errorCode, error }) to our code. Aioha's codes: 4001 user rejected,
+ * 4002 request expired, 4200/4201 unsupported or unregistered, 4900 not logged in, 5001 extension
+ * missing, 5900 device connection failed, 5901 account not on the device. Keychain's login does
+ * not set a code, so its message is checked too ("Request was canceled by the user.").
+ */
+export function chainErrorFrom(failure: { errorCode?: number; error?: string }): ChainErrorCode {
+  const { errorCode, error = "" } = failure;
+  if (errorCode === 4001 || /cancel|reject|declin|denied/i.test(error)) return "cancelled";
+  if (errorCode === 4002 || /expired|timed? ?out/i.test(error)) return "timeout";
+  if (errorCode === 5001 || errorCode === 5900 || /not installed/i.test(error)) return "not-installed";
+  if (errorCode === 5901) return "wrong-account";
+  if (errorCode === 4900) return "not-connected";
+  if (errorCode === 4200 || errorCode === 4201) return "unsupported";
+  return "failed";
+}
