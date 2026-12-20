@@ -10,6 +10,10 @@ import { defineConfig } from "vitest/config";
 const integration = process.env.INTEGRATION === "1";
 if (integration && existsSync(".env")) process.loadEnvFile(".env");
 
+/**
+ * Tests run in node. Component tests (`*.test.tsx`) opt into jsdom with a
+ * `// @vitest-environment jsdom` first line and render through `renderWithIntl` (src/test/render.tsx).
+ */
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,

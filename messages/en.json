@@ -5,5 +5,223 @@
   "HomePage": {
     "heading": "Welcome to {siteName}",
     "status": "This site is under construction."
+  },
+  "UI": {
+    "loading": "Loading",
+    "close": "Close",
+    "field": {
+      "requiredMark": "*"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "loadMore": {
+      "label": "Load more",
+      "loading": "Loading…",
+      "done": "You're all caught up."
+    },
+    "toast": {
+      "region": "Notifications",
+      "close": "Dismiss"
+    }
+  },
+  "Theme": {
+    "label": "Theme",
+    "night": "Night",
+    "light": "Light"
+  },
+  "Like": {
+    "label": "Like"
+  },
+  "Vote": {
+    "group": "Hive vote",
+    "upvote": "Upvote with your Hive stake",
+    "downvote": "Downvote with your Hive stake",
+    "payout": "Pending payout",
+    "paidOut": "Final payout"
+  },
+  "Tip": {
+    "label": "Tip"
+  },
+  "ActionBar": {
+    "label": "Actions",
+    "replies": "{count, plural, =0 {No comments yet} one {# comment} other {# comments}}",
+    "reply": "Reply",
+    "save": "Save",
+    "share": "Share"
+  },
+  "DevUi": {
+    "title": "UI components",
+    "intro": "Every shared component in each of its states, in the current theme. Switch the theme to check both. This page is for design review and is not indexed.",
+    "sections": {
+      "composed": "Composed examples",
+      "buttons": "Buttons",
+      "fields": "Form fields",
+      "tabs": "Tabs",
+      "actions": "Like, vote and tip",
+      "display": "Badges, avatars and cards",
+      "feedback": "Loading, empty and toasts",
+      "overlays": "Dialog, menu and tooltip",
+      "paging": "Pagination and load more",
+      "icons": "Icons",
+      "tokens": "Colour tokens"
+    },
+    "descriptions": {
+      "composed": "A post card and a snap, built only from the shared components. Text from the approved mock-ups.",
+      "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
+      "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
+      "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
+      "actions": "Three separate actions: the heart (free, shapes the feed), tip (always available) and the Hive vote, which keeps to the far end.",
+      "display": "Small labels, profile pictures with initials as fallback, and the card surface.",
+      "feedback": "What a view shows while it loads, when it has nothing, and after an action.",
+      "overlays": "Floating content. Escape closes, focus returns to the trigger.",
+      "paging": "Previous and next links for URL-based lists; load more for feeds.",
+      "icons": "The whole icon set, from src/components/ui/icons.tsx.",
+      "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css."
+    },
+    "labels": {
+      "variants": "Variants",
+      "small": "Small",
+      "withIcon": "With icon and icon only",
+      "states": "Loading, disabled, pressed",
+      "primary": "Create post",
+      "secondary": "Cancel",
+      "ghost": "Save",
+      "createPost": "Create post",
+      "search": "Search",
+      "share": "Share",
+      "close": "Close",
+      "saving": "Saving",
+      "disabled": "Disabled",
+      "pressed": "Pressed",
+      "like": "Like: off, on, pending, compact",
+      "vote": "Vote: open, upvoted, pending, paid out",
+      "voteCompact": "Vote, compact (comments)",
+      "tip": "Tip",
+      "actionBarCard": "Action bar: post card and post page",
+      "actionBarPaidOut": "Action bar: after payout, no comments yet",
+      "actionBarSnap": "Action bar: snap",
+      "actionBarComment": "Action bar: comment",
+      "badges": "Badges",
+      "outline": "Outline",
+      "new": "New",
+      "avatars": "Avatars (image missing shows initials)",
+      "cardTitle": "Likes and votes",
+      "cardDescription": "The heart is a like: free, unlimited, and it shapes your feed. The arrows are the Hive vote: they use your stake and change the payout.",
+      "separatorBelow": "Tip sends the author HIVE or HBD at any time.",
+      "skeleton": "Skeleton",
+      "spinner": "Spinner",
+      "empty": "Empty state",
+      "toast": "Toasts",
+      "overlays": "Dialog, dropdown menu, tooltip",
+      "pagination": "Pagination",
+      "page": "Page {page}",
+      "loadMore": "Load more"
+    },
+    "fields": {
+      "searchLabel": "Search",
+      "searchPlaceholder": "Search posts, communities, people",
+      "name": "Display name",
+      "namePlaceholder": "How people see you",
+      "title": "Title",
+      "titleHint": "Keep it short; it is the first thing people read.",
+      "account": "Hive account",
+      "accountValue": "Not An Account",
+      "accountError": "Account names use lowercase letters, numbers, dots and dashes.",
+      "disabled": "Read-only",
+      "disabledValue": "Cannot be changed",
+      "comment": "Add a comment",
+      "commentPlaceholder": "What are your thoughts?",
+      "commentHint": "Markdown is supported.",
+      "language": "Language",
+      "languagePlaceholder": "Choose a language",
+      "languages": {
+        "en": "English",
+        "es": "Spanish",
+        "pt": "Portuguese"
+      },
+      "community": "Community",
+      "communityError": "Choose a community to post in.",
+      "feed": "Default feed",
+      "feedHint": "Shown when you open the app.",
+      "feeds": {
+        "foryou": "For you",
+        "following": "Following",
+        "latest": "Latest"
+      },
+      "nsfw": "Show sensitive content",
+      "nsfwHint": "Posts marked NSFW stay blurred until you choose to view them.",
+      "terms": "I agree to the posting rules",
+      "termsError": "You need to agree before posting.",
+      "notifications": "Notify me about replies",
+      "disabledSwitch": "Email digest (coming later)"
+    },
+    "tabs": {
+      "sortLabel": "Sort posts",
+      "commentSortLabel": "Sort comments",
+      "best": "Best",
+      "hot": "Hot",
+      "new": "New",
+      "top": "Top",
+      "old": "Old",
+      "panel": "Posts sorted by {tab} would appear here."
+    },
+    "empty": {
+      "title": "No posts yet",
+      "description": "Follow a few communities and their newest posts will show up here.",
+      "action": "Browse communities"
+    },
+    "overlays": {
+      "openDialog": "Open dialog",
+      "dialogTitle": "Send a tip",
+      "dialogDescription": "Tips go straight to the author in HIVE or HBD.",
+      "dialogField": "Amount",
+      "dialogPlaceholder": "1.000",
+      "cancel": "Cancel",
+      "confirm": "Continue",
+      "moreActions": "More actions",
+      "menuLabel": "Post",
+      "menuCopyLink": "Copy link",
+      "menuMute": "Mute author",
+      "menuReport": "Report",
+      "tooltipTrigger": "About likes",
+      "tooltipText": "Likes are free and shape your feed.",
+      "menuShowImages": "Show images"
+    },
+    "toasts": {
+      "showInfo": "Info toast",
+      "showSuccess": "Success toast",
+      "showError": "Error toast",
+      "info": "Copied link to clipboard.",
+      "success": "Your snap was published.",
+      "error": "Your wallet rejected the request.",
+      "reply": "The reply box would open here.",
+      "tip": "The tip dialog would open here.",
+      "share": "The share sheet would open here."
+    },
+    "sample": {
+      "dot": "·",
+      "author": "@{name}",
+      "community": "Photography Lovers",
+      "postAuthor": "erikah",
+      "postAge": "1d ago",
+      "postTitle": "Almost Winter",
+      "postExcerpt": "Oh, wait, I mean it's winter as December the 1st was the 1st winter day in the calendar, but for most people where I live winter means snow as well. Snow, a nice word and an even nicer phenomenon if you know how to appreciate it.",
+      "postImage": "Post image",
+      "postPayout": "$14.99",
+      "finalPayout": "$13.24",
+      "commentPayout": "$0.003",
+      "commentAuthor": "cryptocoinkb",
+      "snapAuthor": "battleground4455",
+      "snapAge": "14h",
+      "snapApp": "Waves",
+      "via": "via {app}",
+      "snapText": "The world is getting crazier and noisier by the day. I just can't even think about it! Protect what peace you have and hang on to your sanity. Smile through it all. Hope you have a great weekend!",
+      "snapPayout": "$0.03",
+      "tag": "#photography",
+      "brokenImage": "Hive Gaming"
+    }
   }
 }

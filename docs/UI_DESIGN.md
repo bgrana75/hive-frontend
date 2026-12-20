@@ -41,8 +41,19 @@ is only a set of colour tokens (CLAUDE.md §5). Starting values, from the approv
 | Payout amount | `#5BD08A` | `#166534` |
 | Primary button | text colour as background, page colour as label | same rule |
 
+Added when building the kit (task 0.3); all pass contrast, measured in `docs/UI_COMPONENTS.md` "Themes":
+
+| Token | Night | Light | Why |
+|---|---|---|---|
+| Hover / highlighted row (`accent`) | `#222834` | `#E9ECF0` | hover and menu highlight needed a surface between page and card |
+| Form-field boundary (`input`) | `#5F6878` | `#868D99` | the 1px border is 1.3:1; field edges need 3:1 (WCAG 1.4.11) |
+| Error (`destructive`) | `#FF8A80` | `#B91C1C` | error text and invalid borders |
+| Focus outline (`ring`) | `#9AA3B2` | `#555C69` | the muted text colour, ≥ 6:1 on page and card |
+
 - **Type:** Inter for everything. Card titles 19px semibold; post page title 30px; body 14–17px.
-- **Shapes:** cards 14px radius, pills and buttons fully rounded (20px), 1px borders, no shadows.
+- **Shapes:** cards 14px radius, pills and buttons fully rounded (20px), 1px borders, no shadows. Controls are
+  40px high (36px in comment rows); single-line inputs, selects and the search box are pills too, text areas and
+  menus use 10px.
 - The theme follows the user's choice and is remembered; first visit uses Night.
 - Every text/background pair must pass 4.5:1 contrast in both themes.
 

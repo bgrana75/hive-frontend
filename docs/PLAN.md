@@ -20,7 +20,7 @@
 |---|---|---|
 | 0.1 | Scaffold: Next.js, TypeScript strict, pnpm, Tailwind + shadcn, folder layout from CLAUDE.md §3, `src/config` with zod env, Vitest. **Done 2026-12-19.** | 1 |
 | 0.2 | ESLint boundary rules from CLAUDE.md §3, as errors that fail `pnpm lint` and `pnpm check` (Next.js no longer lints during `next build`). **Done 2026-12-19.** | 0.5 |
-| 0.3 | Shared UI set: every control in CLAUDE.md §5, form field wrappers, `/dev/ui` page, `docs/UI_COMPONENTS.md`. Theme tokens with light and dark. | 2 |
+| 0.3 | Shared UI set: every control in CLAUDE.md §5, form field wrappers, `/dev/ui` page, `docs/UI_COMPONENTS.md`. Theme tokens with light and dark. **Done 2026-12-19** (branch `feature/ui-kit`): Night (default) and Light themes as CSS variables with a pre-paint theme script, Base UI primitives, field wrappers, LikeButton / VoteBadge / TipButton / ActionBar, `/dev/ui` (noindex), lint rules for raw colours, icons and `cn`. | 2 |
 | 0.4 | Messages file and the text helper. App shell: layout, navigation, the Posts / Snaps switch. | 1 |
 | 0.5 | Gateways: Prisma + our DB, HafSQL pool (timeouts, retry, circuit breaker per the skill), Hive RPC client. **Done 2026-12-19** (plus `/api/health` and the shared asset parser). Database, first models and migrations: **done 2026-12-19** with 2.4 (`prisma/migrations`, `pnpm db:migrate`; Prisma's blocked build scripts turned out not to be needed, see `pnpm-workspace.yaml`). | 1 |
 

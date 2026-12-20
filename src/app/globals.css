@@ -2,43 +2,108 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * THEMES — the only place colours live (CLAUDE.md §5, docs/UI_DESIGN.md "Visual language").
+ *
+ * A theme is a set of CSS variables on <html data-theme="…">. Components use the semantic utilities
+ * (`bg-card`, `text-muted-foreground`, `text-like` …) and never know which theme is active.
+ * Changing a colour is a one-line edit below. Night is the default: it also applies when no
+ * data-theme attribute is set (before the theme script runs, or with JavaScript off).
+ * Contrast ratios for every pair are recorded in docs/UI_COMPONENTS.md "Themes".
+ */
+
+:root,
+[data-theme="night"] {
+  color-scheme: dark;
+  --background: #0e1116; /* page */
+  --foreground: #e8eaed; /* text */
+  --card: #171b22; /* card / surface */
+  --card-foreground: #e8eaed;
+  --popover: #171b22;
+  --popover-foreground: #e8eaed;
+  --primary: #e8eaed; /* primary button: text colour as background … */
+  --primary-foreground: #0e1116; /* … page colour as label */
+  --secondary: #171b22;
+  --secondary-foreground: #e8eaed;
+  --muted: #0e1116; /* chips and wells on a card */
+  --muted-foreground: #9aa3b2;
+  --accent: #222834; /* hover and highlighted menu items */
+  --accent-foreground: #e8eaed;
+  --destructive: #ff8a80;
+  --border: #2a303b; /* decorative 1px borders */
+  --input: #5f6878; /* form-field boundaries, 3:1 against card and page */
+  --ring: #9aa3b2; /* focus outline */
+  --overlay: rgb(0 0 0 / 0.6); /* dialog backdrop */
+  --like: #ff7a96; /* heart and count */
+  --like-surface: #2a1620; /* like pill background */
+  --like-border: #5a2636;
+  --like-foreground: #0e1116; /* label on a pressed (filled) like */
+  --payout: #5bd08a;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #f3f4f6;
+  --foreground: #14171c;
+  --card: #ffffff;
+  --card-foreground: #14171c;
+  --popover: #ffffff;
+  --popover-foreground: #14171c;
+  --primary: #14171c;
+  --primary-foreground: #f3f4f6;
+  --secondary: #ffffff;
+  --secondary-foreground: #14171c;
+  --muted: #f3f4f6;
+  --muted-foreground: #555c69;
+  --accent: #e9ecf0;
+  --accent-foreground: #14171c;
+  --destructive: #b91c1c;
+  --border: #e2e5ea;
+  --input: #868d99;
+  --ring: #555c69;
+  --overlay: rgb(20 23 28 / 0.4);
+  --like: #be123c;
+  --like-surface: #fff1f3;
+  --like-border: #f9c6d0;
+  --like-foreground: #ffffff;
+  --payout: #166534;
+}
+
+/* Shapes and type, shared by both themes. --radius drives the shadcn scale: lg = 10px (fields,
+ * menus), xl = 14px (cards). Pills and buttons use rounded-full. */
+:root {
+  --radius: 0.625rem;
+}
 
 @theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --color-like: var(--like);
+  --color-like-surface: var(--like-surface);
+  --color-like-border: var(--like-border);
+  --color-like-foreground: var(--like-foreground);
+  --color-payout: var(--payout);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,78 +113,18 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* The one focus style, visible in both themes (ring is ≥ 3:1 against page and card). */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
