@@ -15,7 +15,15 @@
 - **The feed is the product's differentiator**: ranked by interest (likes, reading time and the other signals in
   `docs/RECOMMENDER.md`), never by payout. No "why am I seeing this" explanation on cards for now.
 - **Posts that are not in a community get topic pages** built from tags, so they still have a subreddit-like home.
-- Open: Snaps section, mobile layout, visual language (colours, type), post composer, profile, wallet, notifications.
+- **Snaps section follows X's layout** (owner approved the first mock-up 2026-12-19): left navigation, composer
+  and one timeline in the centre, right sidebar. Snaps from every microblog app share the timeline, each with a
+  "via" badge. Same actions as posts (heart, replies, tip, share, separate vote badge).
+  - Auto-generated threads (e.g. Sportsbites match threads) are grouped in the sidebar, not in the timeline.
+  - Trailing runs of hashtags are stripped from the displayed text.
+  - Composer limit of 280 characters is provisional.
+- The mock-ups (design canvas, private to the owner) are the reference for layout until this file has the full
+  spec. Colours and type in them are placeholders.
+- Open: mobile layout, visual language (colours, type), post composer, profile, wallet, notifications, topic page.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
