@@ -115,15 +115,16 @@ must be worth exactly one Hive account, so it cannot be farmed.
   - for Gmail (`gmail.com` and `googlemail.com`): dots in the name removed and the domain unified, because
     Gmail delivers all those spellings to the same mailbox.
   The rule is one pure, tested function. Only Google-verified emails are accepted (`email_verified`).
-- **The pairing is permanent** (owner, 2026-12-20). The first Hive account a Google account links to, or later
-  creates, is the only one it will ever have. The user can unlink, which stops Google login and server-side
-  signing for that account, and can later link the **same** Hive account again. Linking or creating a different
-  one is refused, forever. The record of the pairing is kept after unlinking and is never deleted by the user.
-  (Why: if unlinking freed the Google account, one email could mint any number of Hive accounts once account
-  creation exists.)
+- **Linking can change; creation is once, ever** (owner, 2026-12-20).
+  - A Google account has at most one Hive account linked **at a time**. After unlinking, it may link a
+    **different existing** Hive account.
+  - We keep a permanent record of every Google identity that has ever been paired with a Hive account (its
+    `sub` and normalised email), even after unlinking. The user cannot delete it.
+  - **Account creation** (future) is allowed only for a Google identity with **no** record, and it writes one.
+    So an identity that has ever linked or created an account can never create one, and unlinking never
+    mints a second account.
 - A user who loses access to their Google account is not locked out of Hive: wallet login always works.
-  Moving a Hive account to a different Google account is not offered in the app; it is a manual decision by the
-  owner, case by case.
+  A Hive account that was unlinked may be linked by another Google account, subject to the same proof (§3).
 
 What this does **not** stop, to be solved before account creation is switched on: someone who owns a domain with
 a catch-all mailbox, or who simply registers several real Google accounts. Likely answers then: limit creation to
