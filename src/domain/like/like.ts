@@ -1,4 +1,7 @@
+import { z } from "zod";
+
 import { contentKey } from "@/domain/content/content";
+import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 
 /**
  * The on-chain like (docs/LIKES_SPEC.md): parsing and state rules. Pure; the ingest
@@ -144,4 +147,99 @@ export function compareOpIds(a: string, b: string): number {
   const x = BigInt(a);
   const y = BigInt(b);
   return x < y ? -1 : x > y ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Likes from this app (LIKES_SPEC §6): building the operation, pending likes, the viewer's state.
+
+export type LikeAction = LikeOperation["action"];
+
+/** A Hive comment (post, snap or reply) that can be liked. */
+export interface LikeTarget {
+  author: string;
+  permlink: string;
+}
+
+/** A like target from outside (an action or request body), validated by the chain's identifier rules. */
+export const likeTargetSchema = z.object({
+  author: z.string().refine(isAccountName),
+  permlink: z.string().refine(isPermlink),
+});
+
+/** Most items one viewer-state request may ask about (a feed page, or a comment page with replies). */
+export const MAX_LIKE_STATE_TARGETS = 200;
+
+/** One like or unlike the user asked for. */
+export interface LikeIntent extends LikeTarget {
+  action: LikeAction;
+}
+
+/**
+ * The `json` of a like operation (LIKES_SPEC §2), exactly as the indexer above parses it. `app` is
+ * this app's name (SITE.likeApp); the spec makes it optional and untrusted.
+ */
+export function likeOperationJson(account: string, { author, permlink, action }: LikeIntent, app: string): string {
+  return JSON.stringify([action, { account, author, permlink, app }]);
+}
+
+/**
+ * At most this many like operations go into one transaction (one wallet approval). Hive accepts
+ * several custom_json operations per transaction; the cap keeps a batch small and well inside the
+ * chain's per-block limits on custom operations per account.
+ */
+export const MAX_LIKES_PER_TRANSACTION = 5;
+
+/** A pending like no ingest has confirmed after this long is dropped (it never reached the chain). */
+export const PENDING_LIKE_TTL_MS = 15 * 60_000;
+/** Clock slack between our server's time and block time when matching a pending like to its operation. */
+export const PENDING_LIKE_SKEW_MS = 2 * 60_000;
+
+export interface PendingLikeRecord extends LikeIntent {
+  account: string;
+  createdAt: Date;
+}
+
+/**
+ * Whether an operation seen on chain settles a pending like for the same (account, author,
+ * permlink): the same action from around the time we recorded it or later, or any operation
+ * clearly after it (the chain's latest operation wins, LIKES_SPEC §3). An older operation for the
+ * same key (a like from last week, before today's pending unlike) does not.
+ */
+export function settlesPending(pending: PendingLikeRecord, operation: LikeOperation): boolean {
+  const created = pending.createdAt.getTime();
+  const at = operation.timestamp.getTime();
+  if (operation.action === pending.action) return at >= created - PENDING_LIKE_SKEW_MS;
+  return at > created + PENDING_LIKE_SKEW_MS;
+}
+
+/** The pending likes a page of operations settles (operations shape-valid; target existence not needed). */
+export function pendingSettledBy(
+  pending: readonly PendingLikeRecord[],
+  operations: readonly LikeOperation[],
+): PendingLikeRecord[] {
+  const byKey = new Map<string, LikeOperation[]>();
+  for (const operation of operations) {
+    const key = likeKey(operation.account, operation.author, operation.permlink);
+    byKey.set(key, [...(byKey.get(key) ?? []), operation]);
+  }
+  return pending.filter((entry) =>
+    (byKey.get(likeKey(entry.account, entry.author, entry.permlink)) ?? []).some((operation) => settlesPending(entry, operation)),
+  );
+}
+
+/** What the logged-in viewer sees for one item: whether they like it, and its count. */
+export interface LikeViewerState {
+  liked: boolean;
+  count: number;
+}
+
+/**
+ * The viewer's state for one item from the indexed count, whether the index holds the viewer's
+ * like, and the viewer's own pending action (if any). A pending action changes only this viewer's
+ * view: their heart, and the count by one, until the ingest confirms it or it expires.
+ */
+export function viewerLikeState(indexedCount: number, indexedLiked: boolean, pending: LikeAction | null): LikeViewerState {
+  const liked = pending === null ? indexedLiked : pending === "like";
+  const delta = liked === indexedLiked ? 0 : liked ? 1 : -1;
+  return { liked, count: Math.max(0, indexedCount + delta) };
 }
