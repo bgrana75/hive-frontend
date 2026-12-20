@@ -1,0 +1,91 @@
+# Login and signing — design
+
+> **Status: DRAFT (2026-12-20). Direction set by the owner; details below are proposals. Nothing is built.**
+> This replaces the earlier "wallet-only" assumption. `CLAUDE.md` §2, §7 and §8 are updated when the login task starts.
+
+## 1. What the owner decided
+
+- **Google login** is the way into the app. A Hive username is **linked** to the Google account.
+- The user is **offered** the option to grant **posting authority** to the app's own Hive account. With it, the app
+  signs posting-level operations for them, so they do not approve every action in a wallet.
+- This must make the app usable **on a phone in a normal browser, without Keychain**.
+- The app gets its own Hive account for this.
+
+## 2. How it works
+
+| Step | What happens | Key needed |
+|---|---|---|
+| Sign in | Google OAuth. Creates our session. No Hive involved. | none |
+| Link a Hive account | The user proves they control the account (§3). We store Google id ↔ Hive username. | posting |
+| Grant posting authority (optional) | The user adds the app account to their posting authority, on chain. | **active**, once |
+| Everyday actions | Like, vote, comment, post, follow, reblog, community subscribe: our **server** signs with the app account's posting key, naming the user as the acting account. | none from the user |
+| Money | Tips, transfers, power up/down, changing authorities. Always signed by the user's own wallet. | active, every time |
+
+Facts that shape the design:
+
+- **Granting authority needs the active key, once.** It is an account update, which Hive only accepts with active
+  authority. On a phone without Keychain the realistic routes are a HiveSigner authorise link (opens in the normal
+  browser; the key is typed on hivesigner.com, never on our site), the Keychain mobile app, or HiveAuth.
+- **Posting authority cannot move funds.** It can vote, post, comment, follow and send posting-level custom JSON.
+- **Resource Credits are still the user's.** The acting account pays, not the app account.
+- **Tips can never go through the app account.** A transfer needs the active key, so a tip always opens a wallet
+  step. On a phone that is a HiveSigner or Keychain-mobile hand-off.
+- A user who does not grant authority can still use the app: every action is then signed in their wallet, as in
+  the original plan.
+
+## 3. Proving the link (do not skip)
+
+Claiming a username must require proof that is **bound to this Google session**. Otherwise anyone could type
+`alice`, and if `alice` had already granted authority to the app for her own login, they could act as her.
+
+- The server issues a one-time challenge tied to the session. The user signs it with the account's posting key
+  (Keychain, HiveAuth, HiveSigner, or another Aioha provider). The server verifies the signature against the
+  account's on-chain posting keys, then stores the link.
+- The on-chain grant alone is **not** proof of who is at the keyboard and is never accepted as such.
+- Before signing anything for a user, the server checks that the link exists **and** that the app account is
+  currently in that account's posting authority (cached briefly; a revoke on chain must take effect quickly).
+
+## 4. The app account's key is the crown jewel
+
+Whoever holds the app account's posting key can post, vote and send posting-level custom JSON **as every user who
+granted authority**. That is the price of this convenience, and it is where the effort goes:
+
+- **One server-side signer module** (a new gateway, server-only). Nothing else can reach the key. It is a secret in
+  the server environment, never in the database, never in the repo, never logged.
+- **Allow-list of operations.** The signer builds operations itself from validated inputs; it never signs
+  operations supplied by the browser. Allowed: `vote`, `comment` (post, reply, edit), `delete_comment`, and
+  `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions).
+  Everything else is refused. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
+  posting-key custom JSON for things of value.
+- **Rate limits** per user and globally, and an **audit log** of every operation signed (who, what, when, tx id).
+- **Session hardening**, because a session can now act on chain: secure, http-only, same-site cookies; Server
+  Actions verify the session and origin; re-authentication for linking, unlinking and granting.
+- **Kill switch and rotation.** A config flag stops all server-side signing at once. Rotating the app account's
+  posting key invalidates a leaked key without users doing anything, since they authorised the *account*.
+- The app account holds no funds and its active and owner keys are kept offline by the owner.
+- **Users can revoke at any time** on chain, from any wallet; the app shows the status and offers a revoke link.
+
+## 5. What this changes elsewhere
+
+- **Likes** (`docs/LIKES_SPEC.md` §5): server-side signing becomes the default route; no wallet prompt at all.
+  Batching in one transaction still applies.
+- **Aioha stays, with a smaller job:** the one-time link proof, the authority grant, and every active-key action
+  (tips, wallet). It also serves users who prefer to sign everything themselves.
+- **`CLAUDE.md` §8** currently says signing happens in the user's wallet. It becomes: *a user's keys never reach
+  our server; the server signs only allow-listed posting operations, with the app account's key, for users who
+  granted it authority.*
+- **Privacy:** the Google email ↔ Hive username link is personal data. It is stored only in our database and
+  never shown publicly or to other users.
+- **Stack:** an auth library for Google sign-in and sessions (to be chosen from the current Next.js guidance when
+  the task starts), and a Hive transaction signing library on the server for the signer gateway.
+
+## 6. Open choices for the owner
+
+1. **Is Google the only way in**, or can someone also log in with a wallet alone (no Google account, signs
+   everything)? (Proposal: offer both; the wallet-only path is nearly free once linking is built.)
+2. **The app account's name.** It appears on chain in every user's authority list.
+3. **One Hive account per Google account, or several?** (Proposal: several, with one active at a time.)
+4. **Which operations the server may sign.** §4 lists a proposed allow-list. Should **votes** (which move
+   rewards) be included, or stay a wallet action?
+5. **People without a Hive account.** Google login makes it possible to create one for them later (the app
+   account can claim account-creation tokens). It raises key-custody questions and is out of scope for now.
