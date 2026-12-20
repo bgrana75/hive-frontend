@@ -14,3 +14,8 @@ allowBuilds:
   '@prisma/engines': false
   prisma: false
   esbuild: false
+  # Pulled in by @hiveio/dhive, a dependency of @aioha/aioha (browser only). core-js's script is a
+  # funding banner; secp256k1@3 builds an optional native addon and falls back to its bundled JS
+  # implementation (elliptic) without it. Neither is needed.
+  core-js: false
+  secp256k1: false

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { localPathOfHiveUrl, routes } from "./routes";
+import { localPathOfHiveUrl, routes, safeNextPath } from "./routes";
 
 describe("routes", () => {
   it("builds Hive-style post and profile URLs", () => {
@@ -59,5 +59,15 @@ describe("localPathOfHiveUrl", () => {
     expect(localPathOfHiveUrl("/@x/post")).toBeNull();
     expect(localPathOfHiveUrl("/@erikah/a/b")).toBeNull();
     expect(localPathOfHiveUrl("/trending/<script>")).toBeNull();
+  });
+
+  it("sends to login with a way back, only to a local page", () => {
+    expect(routes.login()).toBe("/login");
+    expect(routes.login("/@bob/post?x=1")).toBe("/login?next=%2F%40bob%2Fpost%3Fx%3D1");
+    expect(routes.login("https://evil.example")).toBe("/login");
+    expect(safeNextPath("/c/hive-1")).toBe("/c/hive-1");
+    for (const bad of [null, "", "//evil.example", "/\\evil.example", "https://evil.example/x", "/login?next=/x", "javascript:alert(1)"]) {
+      expect(safeNextPath(bad)).toBe("/");
+    }
   });
 });

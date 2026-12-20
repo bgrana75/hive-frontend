@@ -91,6 +91,13 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 - **Likes** follow `docs/LIKES_SPEC.md` §3 exactly: `parseLikeOperation` (rules 1, 2, 4, 5), target existence and
   ordering in `planLikeChanges` (rule 3, latest operation wins, repeats change nothing). The target check reads
   `hafsql.comments_table` (posts, snaps and replies can all be liked). `like_count` is kept in the same transaction.
+- **Pending likes** (`pending_like`, written by the app when a user's wallet has broadcast a like) never change
+  `like` or `like_count`: they only colour the liker's own heart until ingest sees the operation. In the same
+  transaction as each likes page, a pending row is deleted when an operation of the same account and target
+  settles it (`pendingSettledBy` in `like.ts`: the same action within 2 minutes of skew, or the opposite action
+  clearly later). Each likes pass then deletes pending rows past their 15-minute expiry
+  (`details.pendingExpired`). A like that never reaches the chain thus disappears from the user's view after
+  15 minutes at most, and an indexed like is never counted twice.
 - **Moderation** (light): rows not checked yet get `content.moderation` (MODERATION bits, docs/HAFSQL_NOTES.md §11)
   from the same state query the refresh uses plus one author lookup. Hivemind trails the chain by a few blocks; a
   post it has not indexed yet gets its author's standing now and its post flags at the next refresh.

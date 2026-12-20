@@ -223,3 +223,85 @@ model IngestState {
 
   @@map("ingest_state")
 }
+
+/// A logged-in browser (docs/AUTH.md). Server-side and revocable: the cookie holds a random token,
+/// this table only its SHA-256, so a database leak yields no usable cookie. Deleting the row logs
+/// that browser out; deleting every row of an account is "log out everywhere".
+model Session {
+  /// SHA-256 (hex) of the cookie token.
+  id         String    @id
+  /// The token's hash before the last rotation, accepted for ROTATION_GRACE_MS so requests already
+  /// in flight with the old cookie do not log the user out.
+  previousId String?   @unique @map("previous_id")
+  /// The Hive account this session acts for.
+  account    String
+  /// How the user proved who they are: "wallet" (signed login challenge). Later also "google".
+  method     String
+  /// How on-chain actions are signed: "wallet" (the user's wallet, every time). Later also "server".
+  signing    String
+  /// The wallet used to log in (keychain, hiveauth, peakvault, ledger); null for non-wallet logins.
+  provider   String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When the token was last replaced (login counts as the first).
+  rotatedAt  DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  @@index([account])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+/// One-time challenges a wallet signs to prove control of a Hive account (docs/AUTH.md §3): wallet
+/// login now, the Google link proof later. Bound to the browser that asked for it (the row id is the
+/// SHA-256 of a short-lived http-only cookie), used at most once, expiring after minutes.
+model AuthChallenge {
+  /// SHA-256 (hex) of the binding cookie token.
+  id        String    @id
+  /// What a signature over it may be used for: "login" (later "link").
+  purpose   String
+  account   String
+  /// Random, base64url. Part of the signed text.
+  nonce     String
+  /// Host the challenge was issued for. Part of the signed text.
+  domain    String
+  /// Optional extra binding checked at use (e.g. the session hash for a link proof).
+  subject   String?
+  issuedAt  DateTime  @map("issued_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("auth_challenge")
+}
+
+/// A like or unlike this app broadcast for a user that the likes ingest has not seen on chain yet
+/// (docs/LIKES_SPEC.md §6). It only changes what THAT user sees (their heart and +/-1 on the count);
+/// it never touches `like` or `like_count`. The ingest deletes it when the operation appears; one
+/// that never appears expires.
+model PendingLike {
+  account   String
+  author    String
+  permlink  String
+  /// "like" or "unlike".
+  action    String
+  /// The broadcast transaction id the browser reported; informational, not trusted.
+  txId      String?  @map("tx_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@id([account, author, permlink])
+  @@index([expiresAt])
+  @@map("pending_like")
+}
+
+/// Fixed-window counters for the one rate limiter (src/domain/rate-limit). Rows are tiny and
+/// short-lived; stale windows are deleted opportunistically.
+model RateLimit {
+  /// "<bucket>:<subject>", e.g. "login-challenge:ip:203.0.113.7".
+  key         String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int
+
+  @@index([windowStart])
+  @@map("rate_limit")
+}

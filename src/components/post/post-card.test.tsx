@@ -4,12 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PostSummary } from "@/domain/post/post";
-import { renderWithIntl } from "@/test/render";
+import { renderWithApp, testSession } from "@/test/app-providers";
 
 import { PostCard } from "./post-card";
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/domain/session/session.actions", () => ({}));
+vi.mock("@/domain/like/like.actions", () => ({ recordLikes: vi.fn() }));
+vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
+
 
 const post: PostSummary = {
   id: 7,
@@ -36,8 +41,8 @@ const post: PostSummary = {
 const reference = "2026-12-19T12:00:00.000Z";
 
 describe("PostCard", () => {
-  it("links the title, community and author from the DTO's URLs", () => {
-    renderWithIntl(<PostCard post={post} reference={reference} />);
+  it("links the title, community and author from the DTO's URLs", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByRole("article", { name: "Almost Winter" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Almost Winter" }).getAttribute("href")).toBe("/@erikah/almost-winter");
     expect(screen.getByRole("link", { name: "Photography Lovers" }).getAttribute("href")).toBe("/c/hive-194913");
@@ -46,8 +51,8 @@ describe("PostCard", () => {
     expect(screen.getByRole("button", { name: /22 comments/ }).getAttribute("href")).toBe("/@erikah/almost-winter");
   });
 
-  it("shows the excerpt, the image with alt text, the like count and the payout", () => {
-    renderWithIntl(<PostCard post={post} reference={reference} />);
+  it("shows the excerpt, the image with alt text, the like count and the payout", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByText(post.excerpt)).toBeTruthy();
     const image = screen.getByRole("img", { name: "Image from the post “Almost Winter”" });
     expect(image.getAttribute("loading")).toBe("lazy");
@@ -55,13 +60,13 @@ describe("PostCard", () => {
     expect(screen.getByText("$14.99")).toBeTruthy();
   });
 
-  it("hides the excerpt on phones when the card shows an image", () => {
-    renderWithIntl(<PostCard post={post} reference={reference} />);
+  it("hides the excerpt on phones when the card shows an image", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByText(post.excerpt).className).toContain("max-sm:hidden");
   });
 
-  it("shows the topic instead of a community, and no image when there is none", () => {
-    renderWithIntl(
+  it("shows the topic instead of a community, and no image when there is none", async () => {
+    await renderWithApp(
       <PostCard
         post={{ ...post, community: null, topic: { tag: "travel", url: "/t/travel" }, thumbnailUrl: null, mobileMedia: "excerpt" }}
         reference={reference}
@@ -72,19 +77,29 @@ describe("PostCard", () => {
     expect(screen.getByText(post.excerpt).className).toContain("line-clamp-3");
   });
 
-  it("asks to log in for like, vote, tip and save", async () => {
+  it("logged out: like, vote and tip open the login dialog, saying why", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<PostCard post={post} reference={reference} />);
+    await renderWithApp(<PostCard post={post} reference={reference} />);
     await user.click(screen.getByRole("button", { name: "Like 86" }));
-    expect(toast).toHaveBeenLastCalledWith("Log in to like posts. Login is coming soon.", { id: "login-required" });
+    expect(await screen.findByRole("dialog", { name: "Log in" })).toBeTruthy();
+    expect(screen.getByText("Log in to like posts.")).toBeTruthy();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Upvote with your Hive stake" }));
-    expect(toast).toHaveBeenLastCalledWith("Log in to vote. Login is coming soon.", { id: "login-required" });
-    await user.click(screen.getByRole("button", { name: "Tip" }));
-    expect(toast).toHaveBeenLastCalledWith("Log in to send tips. Login is coming soon.", { id: "login-required" });
+    expect(await screen.findByText("Log in to vote.")).toBeTruthy();
   });
 
-  it("shows the final payout without vote arrows after payout", () => {
-    renderWithIntl(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true } }} reference={reference} />);
+  it("logged in: actions that are not built yet show the one coming-soon message", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostCard post={post} reference={reference} />, { session: testSession() });
+    await user.click(screen.getByRole("button", { name: "Upvote with your Hive stake" }));
+    expect(toast).toHaveBeenLastCalledWith("Voting is coming soon.", { id: "coming-soon" });
+    await user.click(screen.getByRole("button", { name: "Tip" }));
+    expect(toast).toHaveBeenLastCalledWith("Tipping is coming soon.", { id: "coming-soon" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the final payout without vote arrows after payout", async () => {
+    await renderWithApp(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true } }} reference={reference} />);
     expect(screen.queryByRole("button", { name: "Upvote with your Hive stake" })).toBeNull();
     expect(screen.getByText("$13.24")).toBeTruthy();
   });

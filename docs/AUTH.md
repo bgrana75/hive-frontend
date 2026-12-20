@@ -1,7 +1,7 @@
 # Login and signing — design
 
-> **Status: DRAFT (2026-12-20). Direction set by the owner; details below are proposals. Nothing is built.**
-> This replaces the earlier "wallet-only" assumption. `CLAUDE.md` §2, §7 and §8 are updated when the login task starts.
+> **Status (2026-12-20): wallet login, sessions and the browser broadcast gateway are BUILT (§8). Google login,
+> the server-side signer and anything using the app account are NOT built; §1–§7 remain the agreed design for them.**
 
 ## 1. What the owner decided
 
@@ -130,3 +130,108 @@ must be worth exactly one Hive account, so it cannot be farmed.
 What this does **not** stop, to be solved before account creation is switched on: someone who owns a domain with
 a catch-all mailbox, or who simply registers several real Google accounts. Likely answers then: limit creation to
 Gmail addresses, a daily cap, and a cost or delay per created account. Not needed for linking existing accounts.
+
+## 8. What is built (wallet login) and why
+
+Built on `feature/wallet-login`. Everything below is designed so Google login and the server signer slot in
+without rework.
+
+### Providers
+
+| Wallet | Where it works | Notes |
+|---|---|---|
+| Hive Keychain | Desktop browser extension; on phones, inside the Keychain Mobile app's own browser | `requestSignBuffer` for login, `requestBroadcast` for likes |
+| HiveAuth | Any browser, desktop or phone; approval in Keychain Mobile or another HiveAuth wallet | Desktop shows a QR code; on a phone, an "Open the wallet app" deep link (`has://auth_req/…`) |
+| Peak Vault | Desktop browser extension | |
+| Ledger | Chromium browsers with WebUSB (not Safari or Firefox, not iOS) | Posting key path SLIP-48 role 4 |
+
+Not offered: **HiveSigner** (its login returns an OAuth token, not a signature over our challenge, and it needs a
+registered HiveSigner app, which would be the app account), and **MetaMask Hive Snap** (niche; can be added in
+`src/chain/aioha.ts` later). **On a phone in a normal browser (Safari, Chrome) the one working route today is
+HiveAuth** with Keychain Mobile installed; Keychain Mobile users can also open the site inside the app's browser.
+Google login (§1) is what will make the phone browser work without any wallet app.
+
+### Challenge
+
+`src/domain/session/challenge.ts` (format, pure) and `challenge.data.ts` (issue and verify, server). Built once and
+used for every proof: `issueChallenge(purpose, account, { subject })` / `verifyChallenge(purpose, signature,
+{ subject })`. `purpose` is `login` today; the Google link proof (§3) adds `link` and passes the Google session as
+`subject`, so a proof for one session cannot be used in another.
+
+```
+hivebr.app asks you to log in as @alice.
+
+Signing this proves you control the account. It does not give access to your keys or funds.
+
+Domain: hivebr.app
+Account: alice
+Purpose: login
+Nonce: <32 random bytes, base64url>
+Issued: <ISO time>
+Expires: <ISO time, +5 minutes>
+```
+
+- The challenge id is a random token in a short-lived (5 min) http-only, same-site-strict cookie
+  (`__Host-challenge` in production); the database stores only its SHA-256. One pending challenge per browser.
+- Verification rebuilds the exact text from the stored row (the browser never sends it back), consumes the
+  challenge atomically (a replay or a second attempt finds it used), checks purpose, subject and expiry, recovers
+  the public key from the signature (SHA-256 of the UTF-8 text, as Keychain's `requestSignBuffer` signs), then
+  **re-reads the account's posting authority from the chain** (`condenser_api.get_accounts` through the Hive RPC
+  gateway, validated with zod).
+- **Authority rule:** the recovered key must be one of the account's posting `key_auths` and its weight alone must
+  meet the posting threshold. Accounts whose posting authority needs several keys or other accounts
+  (multi-signature, `account_auths` only) are refused with a clear message (`unsupported-authority`,
+  `insufficient-weight`): one wallet signature cannot prove control of them. Posting keys only; active and owner
+  keys are never asked for.
+- **Crypto library: `hive-tx`** (MIT, no runtime dependencies, bundles the audited `@noble/secp256k1` and
+  `@noble/hashes`, maintained). Used only in `src/server/hive-crypto` (lint boundary) for signature recovery and,
+  in tests, key generation. `@hiveio/dhive` (pulled in by Aioha) is heavier and Node-crypto bound; `@hiveio/wax`
+  is a large WASM bundle for one function.
+
+### Sessions
+
+`src/domain/session/session.data.ts`. **No auth library**: Auth.js's credentials provider forces JWT sessions
+(not revocable server-side) and Better Auth's user model requires an email, which wallet users do not have. The
+Next.js authentication guide's database-session pattern is a few dozen lines, so we own it:
+
+- Cookie: a random 256-bit token, http-only, `Secure` and `__Host-` prefixed in production, `SameSite=Lax`. The
+  `session` table stores only its SHA-256, so a database leak gives no usable cookies.
+- Expiry: 30 days after the last rotation, at most 90 days after login. The token rotates after a day of use;
+  the previous token stays valid for 60 seconds so parallel requests do not log the user out.
+- Revocable at once: logout deletes the row; "log out on all devices" deletes every row of the account. A new
+  login in the same browser replaces its old session.
+- Each row records **`method`** (`wallet` now; `google` later), **`signing`** (`wallet` now; `server` when the
+  user grants the app account authority) and the wallet **`provider`**. Google adds a nullable identity column
+  and its own `method` on the same table, through a small OAuth library (Arctic or openid-client), no rework.
+- `getSession()` (React `cache`) and `verifySession()` for pages; `authorizeAction()` for Server Actions (checks
+  the Origin header against the host, then the session, and rotates). The Session DTO is
+  `{ account, user, method, signing, provider }`; the account always comes from it, never from the client.
+- The root layout passes the **un-awaited** session promise to a client `SessionProvider` (Next.js guide
+  "authentication with Cache Components"): every page keeps its static shell and public data cache, and the
+  session streams in behind a Suspense boundary.
+- `proxy.ts` only redirects pages that need login (`/submit`, `/notifications`) to `/login?next=…` when no
+  session cookie is present. It never touches the database.
+
+### Rate limits
+
+One helper, `hitRateLimit(bucket, subject)` (`src/domain/rate-limit`), a fixed-window counter in the `rate_limit`
+table (atomic upsert, so it holds across server processes). Limits in `rate-limit.ts`: challenge issue per IP
+(20/10 min) and per account (10/10 min), login attempts per IP (30/10 min), like recording per account (120/min),
+viewer like-state reads per account (240/min). The client IP is `CF-Connecting-IP`, then `X-Real-IP`, then the
+last `X-Forwarded-For` hop (production runs behind Cloudflare and Caddy).
+
+### The browser gateway (`src/chain`)
+
+The only module that imports `@aioha/*` (lint boundary), loaded lazily on first use. Entry points:
+`walletLogin(provider, account, message)`, `signMessage(account, message)`, `broadcast(account, operations)`,
+`walletLogout()`, `providerAvailability(provider)`. Results are `{ ok, value } | { ok: false, error }` with typed
+errors: `not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `failed`. While a
+wallet is asked, it sets the shared "approve in your wallet" state (`WalletApproval` in the root layout; the login
+panel shows its own, with the HiveAuth QR code). A future server signer becomes a second path inside the same
+`broadcast`, chosen by the session's `signing`; components do not change.
+
+### Key rule (§5)
+
+Unchanged and enforced: a user's keys never reach our server. The server only ever sees a signature over a text
+it issued, and public keys from the chain.
+

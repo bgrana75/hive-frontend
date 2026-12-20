@@ -18,6 +18,7 @@ import {
   LIKE_CUSTOM_ID,
   likeKey,
   parseLikeOperation,
+  pendingSettledBy,
   planLikeChanges,
   type LikeChanges,
   type LikeOperation,
@@ -67,7 +68,11 @@ async function applyLikeChanges(tx: Tx, { inserts, deletes, countDeltas }: LikeC
   return written;
 }
 
-/** Plans and applies a page of parsed operations against the likes stored now. Call inside a transaction. */
+/**
+ * Plans and applies a page of parsed operations against the likes stored now, and settles the
+ * pending likes (our own broadcasts) the page confirms: same key, so the like is counted once, by
+ * the index, and the pending row only ever adjusted its owner's view. Call inside a transaction.
+ */
 export async function writeLikePage(
   tx: Tx,
   operations: readonly LikeOperation[],
@@ -80,12 +85,30 @@ export async function writeLikePage(
     ]),
   );
   if (keys.size === 0) return 0;
-  const stored = await tx.like.findMany({
-    where: { OR: [...keys.values()] },
-    select: { account: true, author: true, permlink: true },
-  });
+  const [stored, pending] = await Promise.all([
+    tx.like.findMany({ where: { OR: [...keys.values()] }, select: { account: true, author: true, permlink: true } }),
+    tx.pendingLike.findMany({ where: { OR: [...keys.values()] } }),
+  ]);
   const current = new Set(stored.map(({ account, author, permlink }) => likeKey(account, author, permlink)));
-  return applyLikeChanges(tx, planLikeChanges(operations, targetCreatedAt, current));
+  let written = await applyLikeChanges(tx, planLikeChanges(operations, targetCreatedAt, current));
+
+  const settled = pendingSettledBy(
+    pending.flatMap((row) => (row.action === "like" || row.action === "unlike" ? [{ ...row, action: row.action }] : [])),
+    operations,
+  );
+  if (settled.length > 0) {
+    const { count } = await tx.pendingLike.deleteMany({
+      where: { OR: settled.map(({ account, author, permlink }) => ({ account, author, permlink })) },
+    });
+    written += count;
+  }
+  return written;
+}
+
+/** Deletes pending likes that no ingest pass confirmed in time: they never reached the chain. */
+async function expirePendingLikes(now = new Date()): Promise<number> {
+  const { count } = await getDb().pendingLike.deleteMany({ where: { expiresAt: { lte: now } } });
+  return count;
 }
 
 /** Where the first run starts: the first operation of BACKFILL_DAYS ago. */
@@ -150,13 +173,15 @@ export async function ingestLikes(): Promise<StreamResult> {
     await pauseBetweenPages();
   }
 
+  const expired = await expirePendingLikes();
+  written += expired;
   const durationMs = Math.round(performance.now() - started);
   await finishRun("likes", { completed: true, count: written, durationMs });
   return {
     stream: "likes",
     read,
     written,
-    details: { ignored: read - valid },
+    details: { ignored: read - valid, pendingExpired: expired },
     hafsql: stats,
   };
 }

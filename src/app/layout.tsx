@@ -3,12 +3,17 @@ import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
+import { LoginDialogProvider } from "@/components/auth/login-dialog";
+import { SessionProvider } from "@/components/auth/session-provider";
+import { LikeStoreProvider } from "@/components/like/like-provider";
 import { DEFAULT_THEME } from "@/components/theme/theme";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WalletApproval } from "@/components/wallet/wallet-approval";
 import { SITE } from "@/config/site";
+import { getSessionForClient } from "@/domain/session/session.data";
 
 import "./globals.css";
 
@@ -53,7 +58,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NextIntlClientProvider>
           <TooltipProvider>
             <ThemeSync />
-            {children}
+            {/* The session is passed as a promise and never awaited here, so every page keeps its
+                static shell; it resolves in the stream (SessionProvider). */}
+            <SessionProvider sessionPromise={getSessionForClient()}>
+              <LoginDialogProvider>
+                <LikeStoreProvider>{children}</LikeStoreProvider>
+              </LoginDialogProvider>
+              <WalletApproval />
+            </SessionProvider>
             <Toaster />
           </TooltipProvider>
         </NextIntlClientProvider>
