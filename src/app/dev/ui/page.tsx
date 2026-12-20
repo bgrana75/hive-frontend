@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { AccountMenu } from "@/components/auth/account-menu";
+import { LoginPanelDemo } from "@/components/auth/login-panel-demo";
+import { LoginProgress } from "@/components/auth/login-panel";
 import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
 import { CommentList } from "@/components/comment/comment-thread";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
@@ -45,6 +48,8 @@ import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
 import { toUserRef } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
+import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
+import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
 import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastDemo, TooltipDemo } from "./demos";
@@ -404,6 +409,32 @@ export default function DevUiPage() {
           <DialogDemo />
           <DropdownDemo />
           <TooltipDemo />
+        </Row>
+      </Section>
+
+      <Section title={t("sections.account")} description={t("descriptions.account")}>
+        <Row label={t("labels.accountMenu")}>
+          <AccountMenu />
+        </Row>
+        <Stack label={t("labels.loginPanel")}>
+          <div className="max-w-md">
+            <LoginPanelDemo />
+          </div>
+        </Stack>
+        <Stack label={t("labels.loginProgress")}>
+          <div className="flex max-w-md flex-col gap-3">
+            <LoginProgress step="challenge" provider="keychain" hiveAuthLink={undefined} />
+            <LoginProgress step="wallet" provider="keychain" hiveAuthLink={undefined} />
+            <LoginProgress step="verifying" provider="keychain" hiveAuthLink={undefined} />
+            <LoginProgress step="wallet" provider="hiveauth" hiveAuthLink="has://auth_req/ZGV2LXVp" />
+          </div>
+        </Stack>
+        <Row label={t("labels.walletApproval")}>
+          <WalletApprovalCard provider="keychain" />
+          <WalletApprovalCard provider="hiveauth" />
+        </Row>
+        <Row label={t("labels.qrCode")}>
+          <QrCode value="has://auth_req/ZGV2LXVp" label={t("labels.qrCode")} />
         </Row>
       </Section>
 

@@ -27,8 +27,7 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 
 /**
  * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): community or topic, author and age;
- * title; excerpt; image; the shared action row. Like, vote, tip and save need login, which is
- * not built yet: they show the shared "log in" toast.
+ * title; excerpt; image; the shared action row (PostActions).
  */
 export function PostCard({ post, reference, eagerImage = false }: PostCardProps) {
   const t = useTranslations("Post");

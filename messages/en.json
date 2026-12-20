@@ -98,7 +98,8 @@
     "year": "{count}y ago"
   },
   "Auth": {
-    "loginRequired": "Log in to {action}. Login is coming soon.",
+    "loginTo": "Log in to {action}.",
+    "comingSoon": "{action} is coming soon.",
     "actions": {
       "like": "like posts",
       "vote": "vote",
@@ -107,6 +108,15 @@
       "reply": "reply",
       "follow": "follow people",
       "join": "join communities"
+    },
+    "actionNames": {
+      "like": "Liking",
+      "vote": "Voting",
+      "tip": "Tipping",
+      "save": "Saving posts",
+      "reply": "Replying",
+      "follow": "Following people",
+      "join": "Joining communities"
     }
   },
   "Share": {
@@ -115,10 +125,6 @@
   },
   "NotBuilt": {
     "back": "Back to the feed",
-    "login": {
-      "title": "Log in",
-      "description": "Logging in with your Hive account is coming soon. Until then you can read everything without an account."
-    },
     "createPost": {
       "title": "Create a post",
       "description": "Writing posts from here is coming soon."
@@ -204,7 +210,17 @@
     "switchToNight": "Switch to the night theme"
   },
   "Like": {
-    "label": "Like"
+    "label": "Like",
+    "reconnect": "Log in",
+    "errors": {
+      "cancelled": "Like cancelled in your wallet.",
+      "timeout": "Your wallet did not answer. The like was not sent.",
+      "not-installed": "Your wallet is not available in this browser. The like was not sent.",
+      "wrong-account": "Your wallet is logged in to another account. Log in again to like.",
+      "not-connected": "Your wallet is not connected in this browser. Log in again to like.",
+      "unsupported": "Your wallet cannot send likes.",
+      "failed": "The like could not be sent. Try again."
+    }
   },
   "Vote": {
     "group": "Hive vote",
@@ -239,7 +255,8 @@
       "icons": "Icons",
       "tokens": "Colour tokens",
       "navigation": "Navigation",
-      "post": "Post page"
+      "post": "Post page",
+      "account": "Account and wallet"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -254,7 +271,8 @@
       "icons": "The whole icon set, from src/components/ui/icons.tsx.",
       "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css.",
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
-      "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons."
+      "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
+      "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed."
     },
     "labels": {
       "variants": "Variants",
@@ -313,7 +331,12 @@
       "hiddenComment": "Hidden comment notice",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
       "sidebarBoxes": "Sidebar: community and author",
-      "postSkeletons": "Loading: post and comments"
+      "postSkeletons": "Loading: post and comments",
+      "accountMenu": "Account menu",
+      "loginPanel": "Login panel",
+      "loginProgress": "Login progress: preparing, waiting for the wallet, checking, HiveAuth QR",
+      "walletApproval": "Approve in your wallet (shown while a like or other transaction waits)",
+      "qrCode": "QR code"
     },
     "fields": {
       "searchLabel": "Search",
@@ -485,5 +508,84 @@
     "parentComment": "Show the parent comment",
     "truncated": "Showing {loaded, number} of {total, number} comments. The rest are not loaded here; open a comment to see more of its thread.",
     "permalink": "Link to this comment"
+  },
+  "Login": {
+    "title": "Log in",
+    "description": "Log in with your Hive account. Your wallet signs a one-time message to prove the account is yours.",
+    "account": {
+      "label": "Hive account",
+      "placeholder": "username",
+      "hint": "Your Hive username, without the @."
+    },
+    "wallets": {
+      "heading": "Choose your wallet",
+      "checking": "Checking…",
+      "notInstalled": "Not installed in this browser",
+      "unsupportedBrowser": "Not available in this browser",
+      "logIn": "Log in",
+      "use": "Log in with {wallet}",
+      "get": "Get it",
+      "ready": {
+        "keychain": "Browser extension, or the Keychain app's browser",
+        "hiveauth": "Approve on your phone: Keychain Mobile or another HiveAuth wallet",
+        "peakvault": "PeakD's browser extension",
+        "ledger": "Hardware wallet over USB"
+      }
+    },
+    "progress": {
+      "challenge": "Preparing the login…",
+      "approve": "Approve the request in {wallet}.",
+      "verifying": "Checking the signature…",
+      "hiveAuthScan": "Scan with your HiveAuth wallet",
+      "hiveAuthQrLabel": "QR code to approve this login in a HiveAuth wallet",
+      "hiveAuthPhone": "On this phone? Open the wallet app instead, approve, then come back here.",
+      "hiveAuthOpen": "Open the wallet app"
+    },
+    "errors": {
+      "invalid-account": "That is not a valid Hive username.",
+      "account-not-found": "There is no Hive account with that name.",
+      "unsupported-authority": "This account's posting key is shared between several keys or accounts (multi-signature), so it cannot log in with a single wallet signature.",
+      "rate-limited": "Too many attempts. Wait a few minutes and try again.",
+      "unavailable": "The login service is not responding. Try again in a moment.",
+      "forbidden-origin": "This request did not come from this site.",
+      "no-challenge": "The login request was lost. Try again.",
+      "wrong-purpose": "That signature is not a login. Try again.",
+      "wrong-subject": "That signature belongs to another session. Try again.",
+      "expired": "The login request expired. Try again.",
+      "used": "That login request was already used. Try again.",
+      "bad-signature": "The signature is not from this account's posting key. Check the username and the key in {wallet}.",
+      "insufficient-weight": "This key alone cannot sign for the account (multi-signature).",
+      "not-installed": "{wallet} is not available in this browser.",
+      "cancelled": "You cancelled the request in {wallet}.",
+      "timeout": "{wallet} did not answer in time. Try again.",
+      "wrong-account": "{wallet} answered for a different account.",
+      "not-connected": "{wallet} is not connected. Try again.",
+      "unsupported": "{wallet} cannot sign login messages.",
+      "failed": "Logging in with {wallet} failed. Try again."
+    },
+    "keysNote": "Your keys stay in your wallet. This site never sees them.",
+    "already": "You are logged in as @{name}.",
+    "continue": "Continue"
+  },
+  "Account": {
+    "menu": "Account menu for @{name}",
+    "signedInAs": "@{name}",
+    "profile": "Your profile",
+    "logOut": "Log out",
+    "logOutEverywhere": "Log out on all devices",
+    "loggedOut": "You are logged out.",
+    "loggedOutEverywhere": "You are logged out on all devices.",
+    "logoutFailed": "Logging out failed. Try again."
+  },
+  "Wallet": {
+    "names": {
+      "keychain": "Hive Keychain",
+      "hiveauth": "HiveAuth",
+      "peakvault": "Peak Vault",
+      "ledger": "Ledger"
+    },
+    "approve": "Approve in {wallet}",
+    "hint": "Waiting for your wallet…",
+    "hiveAuthHint": "Open your wallet app on your phone to approve."
   }
 }

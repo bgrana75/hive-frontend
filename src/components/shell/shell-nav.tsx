@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { useSession } from "@/components/auth/session-provider";
+import { routes } from "@/config/routes";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
 import { EXPLORE_ITEMS, FEED_ITEMS, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
@@ -41,11 +43,11 @@ export function SideNavView({ pathname }: { pathname: string | null }) {
   );
 }
 
-export function TabBarView({ pathname }: { pathname: string | null }) {
+export function TabBarView({ pathname, account = null }: { pathname: string | null; account?: string | null }) {
   const t = useTranslations("Shell");
   return (
     <TabBar label={t("tabs.label")}>
-      {TAB_ITEMS.map((item) => (
+      {tabItems(account, pathname).map((item) => (
         <TabBarItem key={item.label} href={item.href} icon={item.icon} active={pathname !== null && item.matches(pathname)}>
           {t(item.label)}
         </TabBarItem>
@@ -62,6 +64,22 @@ export function SideNav() {
   return <SideNavView pathname={usePathname()} />;
 }
 
+/**
+ * The phone tab bar. "Profile" follows the session: the user's profile when logged in, the login
+ * page (back to this page afterwards) when not.
+ */
 export function MobileTabBar() {
-  return <TabBarView pathname={usePathname()} />;
+  const session = useSession();
+  return <TabBarView pathname={usePathname()} account={session?.account ?? null} />;
+}
+
+function tabItems(account: string | null, pathname: string | null) {
+  return TAB_ITEMS.map((item) => {
+    if (item.label !== "tabs.profile") return item;
+    if (account) {
+      const href = routes.user(account);
+      return { ...item, href, matches: (path: string) => path === href };
+    }
+    return { ...item, href: routes.login(pathname ?? undefined) };
+  });
 }

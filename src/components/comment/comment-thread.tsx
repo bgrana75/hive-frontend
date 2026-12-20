@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { useRequireLogin } from "@/components/auth/use-require-login";
 import { ActionBar } from "@/components/content/action-bar";
+import { useContentActions } from "@/components/content/use-content-actions";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,7 @@ function CommentItem({
 }) {
   const t = useTranslations("Comments");
   const p = useTranslations("Post");
-  const requireLogin = useRequireLogin();
+  const actions = useContentActions({ author: comment.author.name, permlink: comment.permlink }, comment.likeCount);
   const [collapsed, setCollapsed] = useState(false);
   const headingId = `comment-${comment.key.replace(/[^a-z0-9-]/gi, "-")}`;
   const focused = comment.key === focusKey;
@@ -128,15 +128,15 @@ function CommentItem({
             </HiddenContent>
             <ActionBar
               variant="comment"
-              like={{ liked: false, count: comment.likeCount, onToggle: requireLogin("like") }}
-              replies={{ count: comment.replyCount, onReply: requireLogin("reply") }}
+              like={actions.like}
+              replies={{ count: comment.replyCount, onReply: actions.onReply }}
               vote={{
                 amount: comment.payout.amount,
                 paidOut: comment.payout.paidOut,
-                onUpvote: requireLogin("vote"),
-                onDownvote: requireLogin("vote"),
+                onUpvote: actions.onVote,
+                onDownvote: actions.onVote,
               }}
-              onTip={requireLogin("tip")}
+              onTip={actions.onTip}
             />
             {comment.children.length > 0 ? (
               <div className="pt-1">

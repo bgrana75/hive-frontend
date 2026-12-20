@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 
+import { AccountMenu } from "@/components/auth/account-menu";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { PlusIcon, SearchIcon } from "@/components/ui/icons";
@@ -13,7 +14,8 @@ import { SITE } from "@/config/site";
 import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 
 /**
- * The top bar. From `md` up: site name, Posts / Snaps switch, search, Create post, theme, Log in.
+ * The top bar. From `md` up: site name, Posts / Snaps switch, search, Create post, theme, and the
+ * account corner (Log in, or the user's avatar menu).
  * On phones (approved mobile layout): site name, the switch, a search button and the theme toggle;
  * creating and the account live in the bottom tab bar.
  */
@@ -50,10 +52,8 @@ export function TopBar() {
             </Button>
           </span>
           <ThemeToggle />
-          <span className="max-md:hidden">
-            <Button variant="secondary" nativeButton={false} render={<Link href={routes.login()} />}>
-              {t("logIn")}
-            </Button>
+          <span className="flex max-md:hidden">
+            <AccountMenu />
           </span>
         </div>
       </div>
