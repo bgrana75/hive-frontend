@@ -1,6 +1,6 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema, the ingest job and the shared UI kit with both themes, the app shell and the Posts home feed in place (tasks 0.1–0.5, 2.4).**
+> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema, the ingest job and the shared UI kit with both themes, the app shell, the Posts home feed, wallet login with sessions and the Like button in place (tasks 0.1–0.5, 1.1, 1.2, 2.4, 4.1).**
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
@@ -55,7 +55,8 @@ read and formatted inline everywhere.)
 | Framework | Next.js (current stable), App Router, TypeScript strict |
 | Our database | PostgreSQL on the owner's server, accessed with Prisma |
 | Hive reads | HafSQL (PostgreSQL) through `pg`, raw SQL, server-side only |
-| Hive writes | Aioha core (`@aioha/aioha`), signed in the browser. No `@aioha/react-ui` |
+| Hive writes | Aioha core (`@aioha/aioha`), signed in the browser, only through `src/chain`. No `@aioha/react-ui` |
+| Login | Wallet login: a one-time challenge signed with the posting key, verified on the server with `hive-tx` (`src/server/hive-crypto`); our own database sessions, no auth library. `docs/AUTH.md` §8 |
 | UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
 | Validation | zod (env, action inputs, external API responses) |
 | Text | All UI strings in a messages file (next-intl), English first |
@@ -72,7 +73,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm build` / `pnpm start` | Production build / serve it on 3400 |
 | `pnpm lint` | ESLint, including the §3 boundary rules (`boundaries/*` in `eslint.config.mjs`) |
 | `pnpm typecheck` | `next typegen` then `tsc --noEmit` |
-| `pnpm test` | Vitest, once (`*.test.ts(x)` next to the code). Unit tests only, no network. Component tests start with `// @vitest-environment jsdom` and render with `renderWithIntl` from `src/test/render.tsx`. |
+| `pnpm test` | Vitest, once (`*.test.ts(x)` next to the code). Unit tests only, no network. Component tests start with `// @vitest-environment jsdom` and render with `renderWithIntl` from `src/test/render.tsx`, or `renderWithApp` from `src/test/app-providers.tsx` when they need the session, login dialog or like store (mock `@/chain` with `src/test/chain-mock.ts`). |
 | `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One full ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
@@ -109,7 +110,7 @@ src/
 ├── chain/          The single browser gateway for signing and broadcasting (wraps Aioha).
 ├── lib/            Pure helpers with no business meaning (date and number formatters). `cn` comes from the
 │                   `cn` package, not from here.
-├── test/           Test helpers only (renderWithIntl).
+├── test/           Test helpers only (renderWithIntl, renderWithApp, the fake DB and chain).
 └── config/         Env parsed once with zod. Nothing else reads process.env.
 ```
 
@@ -135,6 +136,19 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
+| Hive crypto | `recoverSigningKey(message, signature)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs; `testing.ts` makes throwaway keys for tests. |
+| Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
+
+Sessions and rate limits (server, `src/domain`): `getSession()` / `verifySession(next?)` for pages and
+`authorizeAction()` for Server Actions (origin, session, rotation) in `session/session.data.ts`; challenges in
+`session/challenge.data.ts` (`issueChallenge` / `verifyChallenge`, with a `purpose`); `hitRateLimit(bucket,
+subject)` in `rate-limit/rate-limit.data.ts` with the limits in `rate-limit.ts`.
+
+The browser gateway `src/chain` (`import { … } from "@/chain"`, browser only): `walletLogin(provider, account,
+message)`, `signMessage(account, message)`, `broadcast(account, operations)`, `walletLogout()`,
+`providerAvailability(provider)`. Results are `{ ok: true, value } | { ok: false, error }` with typed errors
+(`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `failed`); it never
+throws. Operations are built in each entity's `*.chain.ts` (`postingCustomJson` helper).
 
 Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
 `--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
@@ -269,7 +283,12 @@ Rules:
 - Server Actions return `{ success: boolean; error?: string; data?: T }` and never throw.
 - No `any`. Validate everything that comes from outside (chain JSON, API responses) with zod at the gateway.
 - Sanitise all Hive content before rendering, in the one content renderer.
-- Every chain broadcast goes through `src/chain`, which shows the shared "approve in your wallet" state.
+- Every chain broadcast goes through `src/chain`, which shows the shared "approve in your wallet" state
+  (`WalletApproval`, mounted once in the root layout).
+- Every Server Action starts with `authorizeAction()` (origin and session) or, before login, `isSameOrigin()`
+  plus a rate limit; the acting account always comes from the session, never from the input.
+- A feature that needs login calls `requireLogin(action, run)` (`useRequireLogin`); logged out it opens the login
+  dialog and continues after login. Actions not built yet show the shared "coming soon" message.
 - Domain mappers, pure functions and ranking code get Vitest tests. Money and reward maths always do.
 - **Stop every server or background process you start** (dev server, watcher, test runner) before reporting a
   task done, and check the port is free. This applies to agents and to the main session. Never leave one running.
@@ -282,7 +301,12 @@ Rules:
 
 - Secrets are never printed, committed or pasted. Refer to keys by name. `.env` files are never committed.
 - Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly.
-- A user's keys never reach our server. Signing happens in their wallet.
+- A user's keys never reach our server. Signing happens in their wallet; the server only verifies signatures over
+  texts it issued, against public keys read from the chain (`docs/AUTH.md` §8). When the server signer is built
+  (AUTH.md §4), this becomes: the server signs only allow-listed posting operations, with the app account's key,
+  for users who granted it authority.
+- Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,
+  signatures, challenge texts or IPs.
 
 ---
 
@@ -295,6 +319,7 @@ Rules:
 | `docs/UI_COMPONENTS.md` | Shared component catalogue. |
 | `docs/HAFSQL_NOTES.md` | Tables and query shapes we use beyond the skill. |
 | `docs/LIKES_SPEC.md` | The on-chain like operation. |
+| `docs/AUTH.md` | Login and signing: the agreed design (Google, server signer) and what is built (wallet login, §8). |
 | `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
 

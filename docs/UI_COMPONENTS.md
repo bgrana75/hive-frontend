@@ -106,6 +106,7 @@ unchanged.
 | `RelativeTime` | `relative-time.tsx` | `date` (ISO), `reference` (ISO "now" from the data, e.g. a feed page's `asOf`) | "5m ago" labels. Renders against `reference` on the server and while hydrating (no mismatch, cache-safe), then a shared browser clock ticking each minute. Words from `Time` messages; units from `relativeTime` in `src/lib` | Absolute dates |
 | `Pagination` | `pagination.tsx` | `previousHref`, `nextHref`, `status` | URL-based lists (search, profile tabs) | Feeds |
 | `LoadMore` | `load-more.tsx` | `onLoadMore`, `loading`, `done` | The end of a feed | URL-based paging |
+| `QrCode` | `qr-code.tsx` | `value`, `label` (alt text); 220px, dark on white with a quiet zone in both themes | The HiveAuth login request (scannable by a phone) | Decoration |
 | `Separator` | `separator.tsx` | `orientation` | Dividing content inside a card | Card edges (cards have borders) |
 | Icons | `icons.tsx` | named by meaning; `IconComponent` type | Every icon | — |
 
@@ -136,12 +137,17 @@ mean the parent is a Client Component.
 | `ContentImage` | `src/components/content/content-image.tsx` | `src` (a proxied URL from the DTO), `alt`, `sizes`, `eager` | A user-content picture in a fixed-height frame (200px phones, 260px from `sm`), cropped, lazy, srcset through the Hive image proxy (`images.loaderFile`) | Avatars (Avatar) |
 | `PostCard`, `PostCardSkeleton`, `PostFeed`, `PostFeedSkeleton`, `PostSortTabs` | `src/components/post/` | `PostCard`: `post` (PostSummary), `reference`, `eagerImage`. `PostFeed`: `sort`, `initialPage` (Load more through the `loadMorePosts` action). `PostSortTabs`: `sort` or null | The feed card (desktop: title, 2-line excerpt, image; phones: image OR 3-line excerpt) and the feed | — |
 | `PostMeta` | `src/components/post/post-meta.tsx` | `post` (community/topic, author, createdAt), `reference`, `editedAt?` | The line above a post title (community or #topic · @author · age · edited). Cards and the post page | Comments (CommentList has its own header) |
-| `PostActions` | `src/components/post/post-actions.tsx` | `post` (PostSummary fields), `repliesHref?` (default the post; the post page passes `#comments`) | A post's ActionBar wired once: like/vote/tip/save → `useRequireLogin`, share → `useShare` | Snaps, comments |
+| `PostActions` | `src/components/post/post-actions.tsx` | `post` (PostSummary fields), `repliesHref?` (default the post; the post page passes `#comments`) | A post's ActionBar wired once through `useContentActions`; share → `useShare` | Snaps, comments |
 | `PostDetail`, `PostDetailSkeleton`, `PostPhoneHeader` | `src/components/post/` | `PostDetail`: `post` (PostDetail DTO). `PostPhoneHeader`: `community` or null | The post on its page: meta, h1 title, tags, body (behind `HiddenContent` when hidden), action row, payout note ("Rewards pay out in N days…" while open). `PostPhoneHeader`: phones only, back · community · Join. `COMMENTS_ID` is the comment section's id | Feeds (PostCard) |
 | `RenderedBody` | `src/components/content/rendered-body.tsx` | `html` (sanitised, from the DTO's `bodyHtml`), `variant` post (17px long-form) / comment (15px) | The ONLY way user content HTML reaches the page. Styled by `.hive-content` in `globals.css` (headings, lists, quotes, code, tables in a scrolling `.hc-table` box, `hc-center`/`pull-left`/`pull-right`, images). Turns a video facade (`a[data-embed]`) into its player on click; the player URL is rebuilt from provider + id (`embedPlayerUrl`), never read from the HTML | Text you have as a string (render it as text) |
 | `HiddenContent` | `src/components/content/hidden-content.tsx` | `visibility` (ContentVisibility from the DTO), `kind` post / comment, `children` | Muted, grey or NSFW content: a dashed notice with the factual reasons (`Content.hidden.reasons.*`) and a "Show" button; not hidden → renders children | Deciding visibility (that is `visibilityOf`, in the mapper) |
 | `CommentThreadView`, `CommentList`, `CommentSortTabs`, `CommentThreadSkeleton` | `src/components/comment/` | `CommentThreadView`: `anchor` {author, permlink}, `sort`, `initialPage` (CommentPage), `focus?` {key, postUrl}. `CommentList`: `comments` (CommentNode[]), `reference`, `level`, `focusKey`. `CommentSortTabs`: `sort` or null (`?sort=`; Top has the bare URL) | The thread: Reddit-style nesting with a thread line, a labelled collapse button per comment ("Collapse the comment by @name"), "N more replies" / "Continue this thread" links to the comment's own page, automated accounts folded behind "N automated comments hidden · Show", a focused comment highlighted on its permalink with "View the full discussion" / "Show the parent comment", Load more through `loadMoreComments` | — |
 | `LoginRequiredButton` | `src/components/auth/login-required-button.tsx` | `action` (LoginAction), `variant` primary/secondary, `size` md/sm, `children` | A text button for something that needs login, from server-rendered places (Join, Follow, Add a comment) | Icon buttons in action rows (ActionBar takes `requireLogin(...)` callbacks) |
+| `LoginPanel` | `src/components/auth/login-panel.tsx` | `onSuccess(session)` | The one login UI: account field (remembers the last account on this device), one row per wallet with its state here (ready → "Log in"; not installed → "Get it" link; not available in this browser), progress in place (preparing, approve in wallet, checking; HiveAuth: QR code plus "Open the wallet app" deep link), errors in place. Used by the login dialog, `/login` and `/dev/ui` | — |
+| `LoginDialogProvider`, `useLoginDialog()` | `src/components/auth/login-dialog.tsx` | `open({ action?, onSuccess? })` | The login dialog, mounted once in the root layout. `action` adds "Log in to like posts."; `onSuccess` continues what the user was doing | Pages (use `/login`) |
+| `LoginPageView` | `src/components/auth/login-page-view.tsx` | — | The `/login` card: LoginPanel, then back to `?next=` (local paths only); logged in: "You are logged in", Continue, Log out | — |
+| `AccountMenu` | `src/components/auth/account-menu.tsx` | — | Top bar corner: "Log in" (opens the dialog), or the avatar menu (@name, Your profile, Theme, Log out, Log out on all devices). Skeleton while the session streams in | — |
+| `WalletApproval`, `WalletApprovalCard` | `src/components/wallet/wallet-approval.tsx` | Card: `provider`, `floating` | The shared "approve in your wallet" state (CLAUDE.md §7). `WalletApproval` is mounted once in the root layout and follows `src/chain`; the card alone is for /dev/ui | Login (LoginPanel shows its own progress) |
 | `UserAvatar`, `UserLink`, `UserCard` | `src/components/user/` | `user` (UserRef); `UserCard` also `title` | Every user picture and "@name" link; `UserCard` is the sidebar box (avatar, @name, Follow) | — |
 | `CommunityAvatar`, `CommunityLink`, `PopularCommunities`, `PopularCommunitiesSkeleton`, `CommunityAboutCard` | `src/components/community/` | `community` (CommunityRef / CommunityDetail) / `communities` (CommunitySummary[]) | Community picture, the card header link, the sidebar boxes (popular list; a post's community: title, about, subscribers, active authors, Join) | — |
 | `TopicLink`, `TopicTags` | `src/components/topic/` | `topic` (TopicRef) / `tags` (TopicRef[]) | "#tag" header of a card for a post in no community; a post's tag pills (`Badge` links) | — |
@@ -155,14 +161,29 @@ mean the parent is a Client Component.
 |---|---|---|
 | `AppShell` | `app-shell.tsx` | Skip link, `TopBar`, left nav from `lg`, bottom tab bar below `lg`. Mounted once by `src/app/(site)/layout.tsx` (and the 404 page). |
 | `PageLayout` | `page-layout.tsx` | Every page's `<main id="main">` (max 760px) and optional right `aside` (from `xl`). |
-| `TopBar` | `top-bar.tsx` | Site name, Posts / Snaps, search (GET `/search` via `next/form`), Create post, theme, Log in; compact on phones. |
+| `TopBar` | `top-bar.tsx` | Site name, Posts / Snaps, search (GET `/search` via `next/form`), Create post, theme, `AccountMenu`; compact on phones. |
+| `MobileTabBar` | `shell-nav.tsx` | Phone tab bar; "Profile" goes to the user's profile when logged in, else to `/login?next=<this page>`. |
 | Navigation entries | `nav-items.ts` | The one list of hrefs, icons and labels for the section switch, left nav and tab bar. |
 | `NotBuiltPage`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". |
 
-Hooks: `useRequireLogin()` (`src/components/auth`) returns `requireLogin("like" | "vote" | "tip" | "save" | "reply" |
-"follow" | "join")`, the one
-"Log in to …; login is coming soon" toast. `useShare()` (`src/components/content`) opens the share sheet or copies
-the link.
+Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the session promise, never awaited on the
+server), `LoginDialogProvider`, `LikeStoreProvider`, then `WalletApproval`.
+
+Hooks:
+
+- `useSession()` (`src/components/auth/session-provider.tsx`): `undefined` while the session streams in, `null`
+  logged out, else the Session DTO. `useSetSession()` for login and logout.
+- `useRequireLogin()` (`src/components/auth`) returns `requireLogin(action, run?)` for `"like" | "vote" | "tip" |
+  "save" | "reply" | "follow" | "join"`: logged out it opens the login dialog ("Log in to vote.") and runs `run`
+  after login; logged in it runs `run`, or, for an action that is not built yet, shows the one "Voting is coming
+  soon." toast. An action becomes real by passing `run` (and adding it to `BUILT_ACTIONS`).
+- `useContentActions(target, likeCount)` (`src/components/content`): the like, vote, tip, save and reply handlers
+  for one post, snap or comment. PostActions and the comment thread use it; wire a new action here.
+- `useLike(target, count)` (`src/components/like/like-provider.tsx`): the heart's shown state from the one like
+  store: optimistic, batched into one wallet transaction (up to 5 likes, 1.2 s window), rolled back with a toast on
+  failure, and the viewer's real state for every heart on the page in one `/api/likes/state` request.
+- `useWalletLogin()`, `useLogout()` (`src/components/auth`): the login and logout flows.
+- `useShare()` (`src/components/content`) opens the share sheet or copies the link.
 
 ## Pure helpers — `src/lib`
 
@@ -178,6 +199,8 @@ the link.
 Vitest, `*.test.tsx` next to the component, first line `// @vitest-environment jsdom`, rendered with
 `renderWithIntl` from `src/test/render.tsx` (real English messages). Covered: LikeButton toggle/pressed/pending,
 VoteBadge open/pressed/paid-out, field error wiring, the theme head script, RelativeTime (server render against the
-reference, live clock after mount), PostCard essentials. The content renderer (`src/domain/content/content-renderer.test.ts`,
+reference, live clock after mount), PostCard essentials, the login panel and account menu, and the like flow
+(optimistic, batched, rollback, viewer state). Components that need the app's providers render with
+`renderWithApp` (`src/test/app-providers.tsx`; `session` option) and mock `@/chain` with `src/test/chain-mock.ts`. The content renderer (`src/domain/content/content-renderer.test.ts`,
 XSS vectors included) and the comment tree (`src/domain/comment/comment.test.ts`) are tested as domain code; the
 renderer's torture test is the "Post page" section of `/dev/ui`.
