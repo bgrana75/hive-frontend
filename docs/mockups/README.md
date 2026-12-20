@@ -13,3 +13,5 @@ composition**, not code to copy: they are static design files with inline styles
 The markup inside `<x-dc>` is plain HTML with inline styles; `{{ … }}` holes and `<sc-for>` / `<sc-if>` are the
 design tool's template syntax, and the data is in the script at the end of each file. Colours for both themes are
 in `docs/UI_DESIGN.md`, which wins over anything in these files. Like counts are illustrative.
+
+`dev-ui/` holds small screenshots of `/dev/ui` (the built component kit, task 0.3) in both themes, desktop and 390px.

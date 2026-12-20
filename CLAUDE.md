@@ -1,6 +1,6 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema and the ingest job in place (tasks 0.1, 0.2, 0.5, 2.4 ingest); no UI features yet.**
+> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema, the ingest job and the shared UI kit with both themes in place (tasks 0.1, 0.2, 0.3, 0.5, 2.4 ingest); no app shell or pages yet.**
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
@@ -59,7 +59,7 @@ read and formatted inline everywhere.)
 | UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
 | Validation | zod (env, action inputs, external API responses) |
 | Text | All UI strings in a messages file (next-intl), English first |
-| Tests | Vitest, for domain and ranking logic |
+| Tests | Vitest, for domain and ranking logic, pure helpers and component behaviour |
 | Package manager | pnpm |
 
 ### Commands
@@ -72,7 +72,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm build` / `pnpm start` | Production build / serve it on 3400 |
 | `pnpm lint` | ESLint, including the §3 boundary rules (`boundaries/*` in `eslint.config.mjs`) |
 | `pnpm typecheck` | `next typegen` then `tsc --noEmit` |
-| `pnpm test` | Vitest, once (`*.test.ts` next to the code). Unit tests only, no network. |
+| `pnpm test` | Vitest, once (`*.test.ts(x)` next to the code). Unit tests only, no network. Component tests start with `// @vitest-environment jsdom` and render with `renderWithIntl` from `src/test/render.tsx`. |
 | `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
@@ -93,16 +93,21 @@ src/
 ├── proxy.ts        Optimistic auth redirects only (the Next.js request proxy).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 ├── components/
-│   ├── ui/         Primitives (shadcn). The only place a raw <input>, <select>, <button> may appear.
-│   ├── form/       Field wrappers built on ui/ (label + control + error). What forms actually use.
-│   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/ …
+│   ├── ui/         Primitives (shadcn base-nova on Base UI). The only place a raw <input>, <select>, <button>
+│   │               may appear. icons.tsx is the one icon module.
+│   ├── form/       Field wrappers built on ui/ (label + control + hint + error). What forms actually use.
+│   ├── theme/      Theme names, the pre-paint head script, useTheme, the switcher.
+│   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/, like/, vote/ …;
+│                   content/ holds what post, snap and comment share (ActionBar).
 ├── domain/         One folder per business object: its DTO type, data access layer, actions. See §4.
 ├── server/         Gateways to the outside world, server-only: db (Prisma), hafsql, hive-rpc, label providers;
 │                   and logger.ts, the one logger for processes outside a request.
 ├── jobs/           Entry points of processes run outside Next.js (`ingest.ts` = `pnpm ingest`). They only call
 │                   `*.data.ts` functions and the logger; no SQL, no gateways. Nothing imports a job.
 ├── chain/          The single browser gateway for signing and broadcasting (wraps Aioha).
-├── lib/            Pure helpers with no business meaning (cn, date and number formatters).
+├── lib/            Pure helpers with no business meaning (date and number formatters). `cn` comes from the
+│                   `cn` package, not from here.
+├── test/           Test helpers only (renderWithIntl).
 └── config/         Env parsed once with zod. Nothing else reads process.env.
 ```
 
@@ -116,6 +121,9 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | Hive RPC calls | `src/server/hive-rpc` |
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
+| Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
+| Raw colours (palette classes, hex, `rgb()`/`oklch()`, `[#…]`) and the `dark:` variant | nowhere in `src`; values live in `src/app/globals.css` |
+| Class merging | `import { cn } from "cn"` only; `@/lib/utils`, `clsx`, `tailwind-merge` are banned |
 | Label providers (CombFlow etc.) | `src/server/labels` |
 
 Gateway entry points (each module starts with `import "server-only"`; only `*.data.ts` files call them):
@@ -215,8 +223,12 @@ Rules:
   badge, tabs, modal, toast, empty state, skeleton, pagination. Pages only compose them.
 - **Shared components agree with each other** (height, radius, font size, border). A style change happens in the
   component, never on a page. Never override a shared component's size from outside.
-- **No raw colours.** Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-primary`). Themes are sets
-  of CSS variables, so a theme change is one file.
+- **No raw colours.** Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-primary`, `text-like`,
+  `text-payout`). Themes are sets of CSS variables on `<html data-theme>` in `src/app/globals.css`, so a theme
+  change is one file. Night is the default; the choice is remembered in `localStorage` and applied by a head script
+  before the first paint (`src/components/theme`). Enforced by `boundaries/raw-colours`.
+- **Sizes live in the component.** Control heights and type sizes are in `src/components/ui/control.ts`; a
+  component's `className` is for placement only (margin, flex, width).
 - **`docs/UI_COMPONENTS.md` is the catalogue.** Read it before any UI work. Update it in the same change that adds
   or alters a shared component.
 - **`/dev/ui` shows every shared component** in all its states, so a change can be checked in one place.
