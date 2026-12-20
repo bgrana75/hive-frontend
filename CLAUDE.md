@@ -216,9 +216,11 @@ Rules:
 
 ## 5. UI rules
 
-- **No UI is built before its design is agreed.** `docs/UI_DESIGN.md` is the approved design for layout, navigation,
-  feed cards, post and snap views, and the visual language. A screen or shared component that is not covered there
-  gets designed and approved first. The UI is a core part of this product, not a finishing step.
+- **New screens follow the approved design; they are not mocked up first** (owner, 2026-12-19). `docs/UI_DESIGN.md`
+  and `docs/mockups/` define the layout patterns, the visual language and the actions. A new screen (post page,
+  profile, composer, wallet, notifications …) is built in that same language from the shared components, then
+  polished with the owner on the running site. Anything that would change an approved pattern, or add a new one,
+  is raised with the owner first. The UI is a core part of this product, not a finishing step.
 - **Every control is a shared component.** Input, select, toggle, checkbox, radio, date field, search box, button,
   badge, tabs, modal, toast, empty state, skeleton, pagination. Pages only compose them.
 - **Shared components agree with each other** (height, radius, font size, border). A style change happens in the

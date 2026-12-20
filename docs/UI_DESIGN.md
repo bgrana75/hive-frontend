@@ -1,7 +1,7 @@
 # UI design
 
-> **Status: in progress. Nothing here is approved for building yet** except the decisions listed below.
-> Mock-ups are reviewed with the owner on a design canvas; this file records what was agreed.
+> **Status: the design language and the main layouts are approved.** New screens follow them and are polished on
+> the running site; this file records what was agreed.
 
 ## Decisions so far (owner, 2026-12-19)
 
@@ -32,7 +32,8 @@
     comment box pinned at the bottom. Snaps: a round "new snap" button.
   - Open detail: the phone action row. As built, it wraps to two lines with the vote badge on the second; the
     mock-up kept one line by moving Save and Share into a menu.
-- Open: post composer, profile, wallet, notifications, topic page.
+- **Remaining screens** (post composer, profile, wallet, notifications, topic page) are not mocked up: they are
+  built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
 ## Visual language (owner, 2026-12-19)
 
