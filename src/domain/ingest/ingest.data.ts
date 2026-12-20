@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getDb, isDbConfigured } from "@/server/db";
 import { hafsql, type QueryOptions } from "@/server/hafsql";
 
-import { PAGE_PAUSE_MS, type IngestStream, type QueryStats } from "./ingest";
+import { BACKFILL_DAYS, PAGE_PAUSE_MS, type IngestStream, type QueryStats } from "./ingest";
 
 /**
  * Ingest bookkeeping shared by every stream: the cursor table, metered HafSQL access, the pause
@@ -162,6 +162,28 @@ export function meteredHafsql(stats: QueryStats): MeteredQuery {
       stats.maxMs = Math.max(stats.maxMs, ms);
     }
   };
+}
+
+const BACKFILL_START_TIMEOUT_MS = 30_000;
+
+/**
+ * Where a comments_table stream (content, replies) starts on its first run: just before the first
+ * comment of BACKFILL_DAYS ago, by the (created) index.
+ */
+export async function commentsBackfillStart(query: MeteredQuery): Promise<string> {
+  const [first] = await query<{ id: number }>(
+    `SELECT id FROM hafsql.comments_table
+     WHERE created > now() - make_interval(days => $1) ORDER BY created LIMIT 1`,
+    [BACKFILL_DAYS],
+    { timeoutMs: BACKFILL_START_TIMEOUT_MS },
+  );
+  if (first) return String(first.id - 1);
+  const [last] = await query<{ id: number | null }>(
+    "SELECT max(id) AS id FROM hafsql.comments_table",
+    [],
+    { timeoutMs: BACKFILL_START_TIMEOUT_MS },
+  );
+  return String(last?.id ?? 0);
 }
 
 /** The pause between HafSQL pages. */

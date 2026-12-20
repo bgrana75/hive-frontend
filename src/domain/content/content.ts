@@ -18,22 +18,73 @@ export const SNAP_CONTAINERS: readonly string[] = [
 ];
 
 /**
- * Accounts that reply automatically (badges, tips, curation notices, game recaps). They do not
- * count as human repliers. Observed in replies on 2026-12-19; extend here when another shows up.
+ * Accounts whose mute lists Hive front-ends treat as shared blacklists: `hive.blog` (the condenser
+ * team's list, followed by 761 accounts) and `plentyofphish` (phishing accounts, followed by 630).
+ * Together about 1,100 accounts on 2026-12-20 (docs/HAFSQL_NOTES.md §11). A post by an account on
+ * one of these lists carries MODERATION.muteList. The only list of them; empty it to stop using
+ * shared lists.
  */
-export const REPLY_BOT_ACCOUNTS: readonly string[] = [
-  "actifit",
-  "discovery-it",
-  "hivebits",
-  "hivebuzz",
-  "hscr-isrc",
-  "kylekatarn",
-  "mshbd-bot",
-  "pizzabot",
-  "splinterboost",
-  "tippybot",
-  "worldmappin",
-];
+export const SHARED_MUTE_LISTS: readonly string[] = ["hive.blog", "plentyofphish"];
+
+/**
+ * Why a Hive front-end would hide or grey an item: a bitmask stored as `content.moderation`.
+ * Bits 1–16 are hivemind's own muted reasons, with the same numbering the bridge API reports in
+ * `stats.muted_reasons` (reason id n = bit 1 << n; checked against hivemind's SQL on 2026-12-20).
+ * Bits 32 and 64 are ours. See docs/HAFSQL_NOTES.md §11.
+ */
+export const MODERATION = {
+  /** 0: muted by a community moderator (`mutePost`). */
+  communityMute: 1,
+  /** 1: posted in a restricted (journal / council) community by a non-member. */
+  communityType: 2,
+  /** 2: replies under a muted parent. Never set on a root post. */
+  mutedParent: 4,
+  /** 3: the author's reputation is at or below hivemind's grey line (display reputation ≈ 1). */
+  lowReputation: 8,
+  /** 4: the author has the "muted" role (-2) in the item's community. */
+  mutedRole: 16,
+  /** hivemind's `is_hidden` (bridge `stats.hide`). */
+  hidden: 32,
+  /** The author is on one of the SHARED_MUTE_LISTS. */
+  muteList: 64,
+} as const;
+
+/** Every reason a logged-out, public feed leaves an item out for: all of them. */
+export const PUBLIC_FEED_MODERATION_MASK = Object.values(MODERATION).reduce((mask, bit) => mask | bit, 0);
+
+/** What the ingest reads about an item's moderation; null fields were not found in hivemind. */
+export interface ModerationFacts {
+  /** hive_posts.is_muted */
+  isMuted: boolean | null;
+  /** hive_posts.muted_reasons: hivemind stores bits 0–2 only. */
+  mutedReasons: number | null;
+  /** hive_posts.is_hidden */
+  isHidden: boolean | null;
+  /** hive_accounts_view.is_grayed for the author. */
+  authorGrayed: boolean | null;
+  /** hive_roles.role_id of the author in the item's community. */
+  authorRole: number | null;
+  /** The author is muted by a SHARED_MUTE_LISTS account. */
+  authorOnMuteList: boolean;
+}
+
+/** hivemind's role id for a muted community member. */
+const MUTED_ROLE_ID = -2;
+const HIVEMIND_STORED_REASONS = MODERATION.communityMute | MODERATION.communityType | MODERATION.mutedParent;
+
+/**
+ * The MODERATION mask for an item, as the bridge API would describe it plus our two bits. A muted
+ * post without a stored reason (older hivemind rows) counts as a moderator mute.
+ */
+export function moderationOf(facts: ModerationFacts): number {
+  let mask = (facts.mutedReasons ?? 0) & HIVEMIND_STORED_REASONS;
+  if (facts.isMuted && mask === 0) mask |= MODERATION.communityMute;
+  if (facts.authorGrayed) mask |= MODERATION.lowReputation;
+  if (facts.authorRole === MUTED_ROLE_ID) mask |= MODERATION.mutedRole;
+  if (facts.isHidden) mask |= MODERATION.hidden;
+  if (facts.authorOnMuteList) mask |= MODERATION.muteList;
+  return mask;
+}
 
 /** Tag aliases merged when normalising (RECOMMENDER.md §4): alias → canonical tag. */
 export const TAG_ALIASES: Readonly<Record<string, string>> = {};
@@ -254,19 +305,85 @@ export function excerptOf(body: string, maxLength: number = EXCERPT_MAX_LENGTH):
 }
 
 /**
- * A fingerprint of a body's template: lower case, URLs, mentions and numbers blanked, whitespace
- * collapsed, then FNV-1a 64-bit as hex. Step reports and templated game posts from one app share
- * it, which is an input to app-generated detection (RECOMMENDER.md §6).
+ * A body's template: lower case, URLs, mentions and numbers blanked, whitespace collapsed. Two
+ * bodies written from one template (a step report, a bot's reply) have the same skeleton. The one
+ * normalisation behind `bodyFingerprint` and `replyFingerprint`.
  */
-export function bodyFingerprint(body: string): string {
-  const skeleton = body
+function templateSkeleton(body: string): string {
+  return body
     .toLowerCase()
     .replace(/https?:\/\/\S+/g, "u")
     .replace(/@[a-z0-9.-]+/g, "@")
     .replace(/\d+([.,]\d+)*/g, "0")
     .replace(/\s+/g, " ")
     .trim();
-  return fnv1a64(skeleton);
+}
+
+/**
+ * A fingerprint of a body's template (`templateSkeleton`, then FNV-1a 64-bit as hex). Step reports
+ * and templated game posts from one app share it, which is an input to app-generated detection
+ * (RECOMMENDER.md §6).
+ */
+export function bodyFingerprint(body: string): string {
+  return fnv1a64(templateSkeleton(body));
+}
+
+/**
+ * Characters of the skeleton a reply fingerprint covers. Bots open every reply the same way and
+ * vary the rest (amounts, badge names, a stats table), so the opening is what repeats; measured
+ * on a week of replies (2026-12-20): 60 characters separates templated accounts from people.
+ */
+export const REPLY_TEMPLATE_PREFIX = 60;
+
+/** A fingerprint of how a reply opens: the first REPLY_TEMPLATE_PREFIX characters of its skeleton. */
+export function replyFingerprint(body: string): string {
+  return fnv1a64(Array.from(templateSkeleton(body)).slice(0, REPLY_TEMPLATE_PREFIX).join(""));
+}
+
+/**
+ * Month and weekday names (en, es, pt, de, fr, it) blanked in a title fingerprint, so
+ * "Campfire — Dec 20" and "Campfire — Dec 21" match. Lower case, accents as written.
+ */
+const DATE_WORDS = new Set(
+  [
+    "january february march april may june july august september october november december",
+    "jan feb mar apr jun jul aug sep sept oct nov dec",
+    "enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre",
+    "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro",
+    "januar februar märz mai juni juli oktober dezember",
+    "janvier février mars avril juin juillet août septembre octobre novembre décembre",
+    "gennaio febbraio aprile maggio giugno luglio settembre ottobre dicembre",
+    "monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun",
+    "lunes martes miércoles jueves viernes sábado domingo",
+    "segunda terça quarta quinta sexta",
+    "montag dienstag mittwoch donnerstag freitag samstag sonntag",
+    "lundi mardi mercredi jeudi vendredi samedi dimanche",
+  ]
+    .join(" ")
+    .split(" "),
+);
+/** A title fingerprint needs this many letters left after blanking, else it says nothing. */
+const TITLE_FINGERPRINT_MIN_LETTERS = 5;
+const TITLE_FINGERPRINT_MAX_LENGTH = 100;
+
+/**
+ * A post title with dates and numbers blanked: lower case, words of letters only, each number or
+ * month / weekday name replaced by `#` (runs of them by one `#`). "HiveGrove Campfire — Dec 20,
+ * 2026" → "hivegrove campfire #". Recurring series share it (RECOMMENDER.md §6). Null when fewer
+ * than TITLE_FINGERPRINT_MIN_LETTERS letters remain (empty, numeric or emoji-only titles), so such
+ * titles never form a series. Stored readable, at most TITLE_FINGERPRINT_MAX_LENGTH characters.
+ */
+export function titleFingerprint(title: string): string | null {
+  const words: string[] = [];
+  for (const token of title.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (token === "") continue;
+    const blank = /\p{N}/u.test(token) || DATE_WORDS.has(token);
+    const word = blank ? "#" : token;
+    if (!(word === "#" && words.at(-1) === "#")) words.push(word);
+  }
+  const letters = words.join("").replace(/#/g, "").length;
+  if (letters < TITLE_FINGERPRINT_MIN_LETTERS) return null;
+  return Array.from(words.join(" ")).slice(0, TITLE_FINGERPRINT_MAX_LENGTH).join("");
 }
 
 const FNV_OFFSET = BigInt("0xcbf29ce484222325");

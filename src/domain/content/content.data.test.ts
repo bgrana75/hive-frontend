@@ -44,6 +44,7 @@ describe("toContentRecord", () => {
       imageCount: 1,
       wordCount: 3,
       bodyFingerprint: expect.stringMatching(/^[0-9a-f]{16}$/),
+      titleFingerprint: "not all that comes will stay",
       createdAt: post.created,
       editedAt: null,
       deleted: false,
