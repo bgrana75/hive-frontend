@@ -1,0 +1,42 @@
+import { useTranslations } from "next-intl";
+import { Suspense, type ReactNode } from "react";
+
+import { MobileTabBar, SideNav, SideNavView, TabBarView } from "./shell-nav";
+import { TopBar } from "./top-bar";
+
+/** The id of every page's <main>, the skip link's target. */
+export const MAIN_ID = "main";
+
+/**
+ * The one app shell (docs/UI_DESIGN.md, approved desktop and phone layouts), responsive rather
+ * than two apps: top bar; left navigation from `lg`; the page (PageLayout: main column and right
+ * sidebar); the bottom tab bar below `lg`. Keyboard order follows the visual order, starting with
+ * a skip link to the main column.
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  const t = useTranslations("Shell");
+  return (
+    <>
+      <a
+        href={`#${MAIN_ID}`}
+        className="focus-ring sr-only z-50 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        {t("skipToContent")}
+      </a>
+      <TopBar />
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-20 sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
+        <div className="sticky top-21 hidden w-57 shrink-0 lg:block">
+          <Suspense fallback={<SideNavView pathname={null} />}>
+            <SideNav />
+          </Suspense>
+        </div>
+        <div className="flex min-w-0 flex-1 items-start gap-6">{children}</div>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
+        <Suspense fallback={<TabBarView pathname={null} />}>
+          <MobileTabBar />
+        </Suspense>
+      </div>
+    </>
+  );
+}

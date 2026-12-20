@@ -1,6 +1,6 @@
 # Hive frontend (working name) — CLAUDE.md
 
-> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema, the ingest job and the shared UI kit with both themes in place (tasks 0.1, 0.2, 0.3, 0.5, 2.4 ingest); no app shell or pages yet.**
+> **Status: agreed with the owner 2026-12-19. Scaffold, lint boundaries, server gateways, first schema, the ingest job and the shared UI kit with both themes, the app shell and the Posts home feed in place (tasks 0.1–0.5, 2.4).**
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
@@ -210,7 +210,9 @@ Rules:
   tags, images, word count, payout parsing, `SNAP_CONTAINERS`) and `content.data.ts` (the mirror table `content`,
   one row per post or snap, `kind` tells them apart). Ingest bookkeeping lives in `src/domain/ingest/`.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
-  rendering and sanitising each exist exactly once.
+  rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
+  (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
+  own host), site URLs (`src/config/routes.ts`; no component builds a path).
 
 ---
 

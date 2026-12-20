@@ -16,3 +16,6 @@ design tool's template syntax, and the data is in the script at the end of each 
 in `docs/UI_DESIGN.md`, which wins over anything in these files. Like counts are illustrative.
 
 `dev-ui/` holds small screenshots of `/dev/ui` (the built component kit, task 0.3) in both themes, desktop and 390px.
+
+`built/` holds screenshots of the built Posts home feed (production build, real data from the mirror,
+2026-12-20): Night and Light at 1280px and 390px, and a "not built yet" page. Compare them with the mock-ups above.

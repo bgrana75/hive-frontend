@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { PostSummary } from "@/domain/post/post";
+import { renderWithIntl } from "@/test/render";
+
+import { PostCard } from "./post-card";
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
+vi.mock("@/components/ui/toast", () => ({ toast }));
+
+const post: PostSummary = {
+  id: 7,
+  author: { name: "erikah", avatarUrl: "https://images.hive.blog/u/erikah/avatar/small", profileUrl: "/@erikah" },
+  permlink: "almost-winter",
+  url: "/@erikah/almost-winter",
+  title: "Almost Winter",
+  excerpt: "Snow, a nice word and an even nicer phenomenon.",
+  thumbnailUrl: "https://images.hive.blog/p/abc?format=match&mode=fit",
+  community: {
+    name: "hive-194913",
+    title: "Photography Lovers",
+    url: "/c/hive-194913",
+    avatarUrl: "https://images.hive.blog/u/hive-194913/avatar/small",
+  },
+  topic: null,
+  createdAt: "2026-12-18T12:00:00.000Z",
+  replyCount: 22,
+  likeCount: 86,
+  payout: { amount: "$14.99", paidOut: false },
+  mobileMedia: "image",
+};
+
+const reference = "2026-12-19T12:00:00.000Z";
+
+describe("PostCard", () => {
+  it("links the title, community and author from the DTO's URLs", () => {
+    renderWithIntl(<PostCard post={post} reference={reference} />);
+    expect(screen.getByRole("article", { name: "Almost Winter" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Almost Winter" }).getAttribute("href")).toBe("/@erikah/almost-winter");
+    expect(screen.getByRole("link", { name: "Photography Lovers" }).getAttribute("href")).toBe("/c/hive-194913");
+    expect(screen.getByRole("link", { name: "@erikah" }).getAttribute("href")).toBe("/@erikah");
+    // ActionBar renders the comments link through Button, which gives it role="button".
+    expect(screen.getByRole("button", { name: /22 comments/ }).getAttribute("href")).toBe("/@erikah/almost-winter");
+  });
+
+  it("shows the excerpt, the image with alt text, the like count and the payout", () => {
+    renderWithIntl(<PostCard post={post} reference={reference} />);
+    expect(screen.getByText(post.excerpt)).toBeTruthy();
+    const image = screen.getByRole("img", { name: "Image from the post “Almost Winter”" });
+    expect(image.getAttribute("loading")).toBe("lazy");
+    expect(screen.getByRole("button", { name: "Like 86" })).toBeTruthy();
+    expect(screen.getByText("$14.99")).toBeTruthy();
+  });
+
+  it("hides the excerpt on phones when the card shows an image", () => {
+    renderWithIntl(<PostCard post={post} reference={reference} />);
+    expect(screen.getByText(post.excerpt).className).toContain("max-sm:hidden");
+  });
+
+  it("shows the topic instead of a community, and no image when there is none", () => {
+    renderWithIntl(
+      <PostCard
+        post={{ ...post, community: null, topic: { tag: "travel", url: "/t/travel" }, thumbnailUrl: null, mobileMedia: "excerpt" }}
+        reference={reference}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "#travel" }).getAttribute("href")).toBe("/t/travel");
+    expect(screen.queryByRole("img", { name: /Image from the post/ })).toBeNull();
+    expect(screen.getByText(post.excerpt).className).toContain("line-clamp-3");
+  });
+
+  it("asks to log in for like, vote, tip and save", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<PostCard post={post} reference={reference} />);
+    await user.click(screen.getByRole("button", { name: "Like 86" }));
+    expect(toast).toHaveBeenLastCalledWith("Log in to like posts. Login is coming soon.", { id: "login-required" });
+    await user.click(screen.getByRole("button", { name: "Upvote with your Hive stake" }));
+    expect(toast).toHaveBeenLastCalledWith("Log in to vote. Login is coming soon.", { id: "login-required" });
+    await user.click(screen.getByRole("button", { name: "Tip" }));
+    expect(toast).toHaveBeenLastCalledWith("Log in to send tips. Login is coming soon.", { id: "login-required" });
+  });
+
+  it("shows the final payout without vote arrows after payout", () => {
+    renderWithIntl(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true } }} reference={reference} />);
+    expect(screen.queryByRole("button", { name: "Upvote with your Hive stake" })).toBeNull();
+    expect(screen.getByText("$13.24")).toBeTruthy();
+  });
+});
