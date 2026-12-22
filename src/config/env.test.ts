@@ -26,6 +26,7 @@ describe("parseServerEnv", () => {
       HAFSQL_PASSWORD: "reader-pw",
       HAFSQL_SSL: false,
       HIVE_RPC_NODES: ["https://rpc.one.example", "https://rpc.two.example"],
+      SERVER_SIGNING_ENABLED: false,
     });
   });
 
@@ -35,6 +36,7 @@ describe("parseServerEnv", () => {
       HAFSQL_PORT: 5432,
       HAFSQL_SSL: true,
       HIVE_RPC_NODES: DEFAULT_HIVE_RPC_NODES,
+      SERVER_SIGNING_ENABLED: false,
     });
   });
 
@@ -57,6 +59,20 @@ describe("parseServerEnv", () => {
     ["HIVE_RPC_NODES", " , "],
   ])("rejects %s=%s and names the variable", (name, value) => {
     expect(() => parseServerEnv({ [name]: value })).toThrow(name);
+  });
+
+  it("parses the Google client and the server-signing kill switch, which is off unless set", () => {
+    expect(parseServerEnv({ GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret", SERVER_SIGNING_ENABLED: "true" })).toMatchObject({
+      GOOGLE_CLIENT_ID: "id",
+      GOOGLE_CLIENT_SECRET: "secret",
+      SERVER_SIGNING_ENABLED: true,
+    });
+    expect(parseServerEnv({ SERVER_SIGNING_ENABLED: "" }).SERVER_SIGNING_ENABLED).toBe(false);
+    expect(() => parseServerEnv({ SERVER_SIGNING_ENABLED: "maybe" })).toThrow("SERVER_SIGNING_ENABLED");
+  });
+
+  it("never carries the app account's posting key", () => {
+    expect(parseServerEnv({ HIVEBRAPP_POSTING_KEY: "5K-not-a-real-key" })).not.toHaveProperty("HIVEBRAPP_POSTING_KEY");
   });
 
   it("reports every bad variable at once", () => {

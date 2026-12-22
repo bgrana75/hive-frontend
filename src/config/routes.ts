@@ -31,10 +31,19 @@ export const routes = {
   alerts: () => "/notifications",
   forYou: () => "/for-you",
   following: () => "/following",
+  /** Account settings: the Google link, the app account's authority, how actions are signed. */
+  settings: () => "/settings",
+  /** Starts Google sign-in (a Route Handler that redirects to Google); `next` as for `login`. */
+  googleSignIn: (next?: string) =>
+    next && safeNextPath(next) !== "/" ? `/api/auth/google/start?next=${encodeURIComponent(next)}` : "/api/auth/google/start",
+  /** The login page saying why a Google sign-in did not complete (`Login.google.errors.<code>`). */
+  googleSignInFailed: (code: string) => `/login?google=${encodeURIComponent(code)}`,
+  /** Where Google sends the browser back (the OAuth redirect URI, registered with Google). */
+  googleCallback: () => "/api/auth/google/callback",
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.

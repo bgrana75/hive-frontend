@@ -64,5 +64,31 @@ export async function authDomain(): Promise<string> {
   return requestHostFrom((name) => list.get(name)) ?? new URL(SITE.url).host;
 }
 
+/**
+ * The site's origin for absolute URLs we hand to others (the Google redirect URI): the public site
+ * in production (fixed, never from the request), the request's host over http in development.
+ */
+export async function siteOrigin(): Promise<string> {
+  if (env.NODE_ENV === "production") return new URL(SITE.url).origin;
+  const list = await headers();
+  const host = requestHostFrom((name) => list.get(name));
+  return host ? `http://${host}` : new URL(SITE.url).origin;
+}
+
+/**
+ * Whether a GET that starts something (a Google sign-in) was opened from this site or typed in,
+ * not triggered by another site (Fetch Metadata: `Sec-Fetch-Site`). Browsers without the header
+ * are let through; the flow's `state` check still protects the callback.
+ */
+export function isNotCrossSiteFrom(get: (name: string) => string | null): boolean {
+  const site = get("sec-fetch-site");
+  return site === null || site === "same-origin" || site === "none";
+}
+
+export async function isNotCrossSite(): Promise<boolean> {
+  const list = await headers();
+  return isNotCrossSiteFrom((name) => list.get(name));
+}
+
 /** Whether cookies get the Secure flag (and the __Host- prefix): always in production. */
 export const SECURE_COOKIES = env.NODE_ENV === "production";
