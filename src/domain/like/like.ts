@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { contentKey } from "@/domain/content/content";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
 
 /**
  * The on-chain like (docs/LIKES_SPEC.md): parsing and state rules. Pure; the ingest
@@ -183,11 +184,26 @@ export function likeOperationJson(account: string, { author, permlink, action }:
 }
 
 /**
+ * The `like` custom_json operations for a batch of intents, one per intent, for ONE transaction.
+ * The one builder: the wallet path (like.chain.ts) and the server signer (signing builders) both
+ * use it, so both send exactly the same operations.
+ */
+export function likeOperations(account: string, intents: readonly LikeIntent[], app: string): CustomJsonOperation[] {
+  return intents.map((intent) => postingCustomJson(account, LIKE_CUSTOM_ID, likeOperationJson(account, intent, app)));
+}
+
+/**
  * At most this many like operations go into one transaction (one wallet approval). Hive accepts
  * several custom_json operations per transaction; the cap keeps a batch small and well inside the
  * chain's per-block limits on custom operations per account.
  */
 export const MAX_LIKES_PER_TRANSACTION = 5;
+
+/** A batch of like intents from outside (an action input), at most one transaction's worth. */
+export const likeIntentsSchema = z
+  .array(likeTargetSchema.extend({ action: z.enum(["like", "unlike"]) }))
+  .min(1)
+  .max(MAX_LIKES_PER_TRANSACTION);
 
 /** A pending like no ingest has confirmed after this long is dropped (it never reached the chain). */
 export const PENDING_LIKE_TTL_MS = 15 * 60_000;

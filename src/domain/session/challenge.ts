@@ -1,11 +1,12 @@
 /**
  * The one-time challenge a wallet signs to prove control of a Hive account (docs/AUTH.md §3). Built
- * once and used for every proof: wallet login now, the Google link proof later (a new purpose).
+ * once and used for every proof: wallet login, and the proof that links a Hive account to a Google
+ * sign-in (purpose "link", bound to that Google account as the challenge's subject).
  * Pure; the DAL (`challenge.data.ts`) stores, consumes and verifies challenges.
  */
 
 /** What a signed challenge may be used for. A signature for one purpose is refused for another. */
-export const AUTH_PURPOSES = ["login"] as const;
+export const AUTH_PURPOSES = ["login", "link"] as const;
 export type AuthPurpose = (typeof AUTH_PURPOSES)[number];
 
 /** A challenge must be signed within this time. */
@@ -21,8 +22,10 @@ export interface ChallengeFields {
   expiresAt: Date;
 }
 
-const PURPOSE_LINE: Record<AuthPurpose, string> = {
-  login: "log in",
+/** The first line, saying in plain words what signing does. */
+const PURPOSE_LINE: Record<AuthPurpose, (domain: string, account: string) => string> = {
+  login: (domain, account) => `${domain} asks you to log in as @${account}.`,
+  link: (domain, account) => `${domain} asks you to link @${account} to your Google sign-in.`,
 };
 
 /**
@@ -33,7 +36,7 @@ const PURPOSE_LINE: Record<AuthPurpose, string> = {
  */
 export function challengeMessage({ purpose, account, domain, nonce, issuedAt, expiresAt }: ChallengeFields): string {
   return [
-    `${domain} asks you to ${PURPOSE_LINE[purpose]} as @${account}.`,
+    PURPOSE_LINE[purpose](domain, account),
     "",
     "Signing this proves you control the account. It does not give access to your keys or funds.",
     "",

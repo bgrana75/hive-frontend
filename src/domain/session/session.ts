@@ -13,13 +13,26 @@ export type WalletProvider = (typeof WALLET_PROVIDERS)[number];
 export const isWalletProvider = (value: unknown): value is WalletProvider =>
   typeof value === "string" && (WALLET_PROVIDERS as readonly string[]).includes(value);
 
-/** How the user proved who they are. "google" joins with Google sign-in (docs/AUTH.md §2). */
-export type SessionMethod = "wallet";
+/** How the user proved who they are: a signed wallet challenge, or Google sign-in (docs/AUTH.md §2). */
+export const SESSION_METHODS = ["wallet", "google"] as const;
+export type SessionMethod = (typeof SESSION_METHODS)[number];
 /**
- * How on-chain actions are signed: in the user's wallet every time, or (later, for users who granted
- * the app account posting authority) by our server. The broadcast gateway hides the difference.
+ * How on-chain actions are signed: in the user's wallet every time, or by our server (Google-linked
+ * users who granted the app account posting authority). The broadcast switch in src/chain
+ * (`submitPosting`) hides the difference from every component.
  */
 export type SigningMode = "wallet" | "server";
+
+/**
+ * Why a session signs the way it does, in words the settings page shows:
+ * - `server`: our server signs posting-level actions;
+ * - `wallet-login`: logged in with a wallet, which signs everything (server signing is offered to
+ *   Google-linked users only);
+ * - `no-authority`: Google-linked, but the app account has no posting authority over the account;
+ * - `switched-off`: server signing is switched off or not configured on this site right now;
+ * - `unknown`: the chain could not be asked just now; the wallet signs until it can.
+ */
+export type SigningState = "server" | "wallet-login" | "no-authority" | "switched-off" | "unknown";
 
 /** What every component and action receives about the logged-in user. Plain, serialisable, minimal. */
 export interface Session {
@@ -27,31 +40,83 @@ export interface Session {
   user: UserRef;
   method: SessionMethod;
   signing: SigningMode;
-  /** The wallet used to log in; null for logins without one (Google, later). */
+  signingState: SigningState;
+  /** The wallet used to log in; null for Google sessions. */
   provider: WalletProvider | null;
 }
 
-/** The fields of a stored session the mapper needs. */
+/**
+ * The Google side of a signed-in browser, for its own user only (the email is personal data: never
+ * rendered for anyone else, never public). A Google sign-in without a linked Hive account is a
+ * valid but limited state: `Viewer.session` is null and nothing can be done on chain.
+ */
+export interface GoogleSignIn {
+  email: string;
+  /** The linked Hive account, or null ("link your Hive account to continue"). */
+  account: string | null;
+}
+
+/** Who is using this browser: the Hive session (null when none), and the Google sign-in if any. */
+export interface Viewer {
+  session: Session | null;
+  google: GoogleSignIn | null;
+  /** Whether this site offers Google sign-in (configured), so the login panel shows the button. */
+  googleOffered: boolean;
+}
+
+export const NO_VIEWER: Viewer = { session: null, google: null, googleOffered: false };
+
+/** The fields of a stored session the mapper needs, with the account already resolved. */
 export interface SessionRecord {
   account: string;
   method: string;
-  signing: string;
   provider: string | null;
 }
 
 /**
- * The ONE place a stored session becomes a Session DTO. Unknown method or signing values (a row
- * written by newer code) are read conservatively: wallet login, wallet signing.
+ * The ONE place a stored session becomes a Session DTO. `signing` is decided per request
+ * (`decideSigning`), not stored. Unknown method values (a row written by newer code) are read
+ * conservatively as wallet login.
  */
-export function toSession(record: SessionRecord): Session {
+export function toSession(record: SessionRecord, signing: { signing: SigningMode; signingState: SigningState }): Session {
+  const method: SessionMethod = record.method === "google" ? "google" : "wallet";
   return {
     account: record.account,
     user: toUserRef(record.account),
-    method: "wallet",
-    signing: record.signing === "server" ? "server" : "wallet",
-    provider: isWalletProvider(record.provider) ? record.provider : null,
+    method,
+    ...signing,
+    provider: method === "wallet" && isWalletProvider(record.provider) ? record.provider : null,
   };
 }
+
+/** The facts that decide how a session signs. */
+export interface SigningFacts {
+  method: SessionMethod;
+  /** A Google session with a linked Hive account. */
+  linked: boolean;
+  /** Whether the app account signs alone for the account; "unknown" when the chain could not be asked. */
+  authority: "granted" | "missing" | "unknown";
+  /** Kill switch off AND the app account's key configured and valid. */
+  signerReady: boolean;
+}
+
+/**
+ * The ONE rule for a session's signing mode (docs/AUTH.md §9): the server signs only for a
+ * Google-linked session, with the app account's authority on chain now, the kill switch off and the
+ * key configured. Anything else signs in the wallet, with the reason the user is shown.
+ */
+export function decideSigning({ method, linked, authority, signerReady }: SigningFacts): { signing: SigningMode; signingState: SigningState } {
+  if (method !== "google" || !linked) return { signing: "wallet", signingState: "wallet-login" };
+  if (!signerReady) return { signing: "wallet", signingState: "switched-off" };
+  if (authority === "unknown") return { signing: "wallet", signingState: "unknown" };
+  if (authority === "missing") return { signing: "wallet", signingState: "no-authority" };
+  return { signing: "server", signingState: "server" };
+}
+
+/** Linking, unlinking and granting need a Google sign-in at most this old (re-authentication). */
+export const GOOGLE_REAUTH_WINDOW_MS = 10 * 60_000;
+
+export const isRecentSignIn = (signedInAt: Date, now: Date) => now.getTime() - signedInAt.getTime() <= GOOGLE_REAUTH_WINDOW_MS;
 
 /** A session lives this long after its last rotation, up to SESSION_MAX_AGE_MS after login. */
 export const SESSION_TTL_MS = 30 * 86_400_000;

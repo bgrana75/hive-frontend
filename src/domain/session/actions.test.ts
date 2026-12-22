@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   authorizeAction: vi.fn(),
   endSession: vi.fn(),
   endAllSessions: vi.fn(),
+  currentSessionOwner: vi.fn(),
   recordPendingLikes: vi.fn(),
   hits: [] as string[],
 }));
@@ -34,6 +35,8 @@ vi.mock("./session.data", () => ({
   authorizeAction: m.authorizeAction,
   endSession: m.endSession,
   endAllSessions: m.endAllSessions,
+  currentSessionOwner: m.currentSessionOwner,
+  getViewerForClient: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.recordPendingLikes }));
 
@@ -98,12 +101,15 @@ describe("completeWalletLogin", () => {
 });
 
 describe("logoutEverywhere", () => {
-  it("needs a session and ends the session's own account only", async () => {
+  it("needs a session and ends the session's own account (and its Google sign-in) only", async () => {
     m.endAllSessions.mockResolvedValue(3);
+    m.currentSessionOwner.mockResolvedValue({ account: "alice", googleSub: "g-1" });
     expect(await logoutEverywhere()).toEqual({ success: true, data: { ended: 3 } });
-    expect(m.endAllSessions).toHaveBeenCalledWith("alice");
-    m.authorizeAction.mockResolvedValue({ ok: false, error: "not-logged-in" });
+    expect(m.endAllSessions).toHaveBeenCalledWith({ account: "alice", googleSub: "g-1" });
+    m.currentSessionOwner.mockResolvedValue(null);
     expect(await logoutEverywhere()).toEqual({ success: false, error: "not-logged-in" });
+    m.sameOrigin = false;
+    expect(await logoutEverywhere()).toEqual({ success: false, error: "forbidden-origin" });
   });
 });
 

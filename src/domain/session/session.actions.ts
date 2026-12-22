@@ -7,8 +7,8 @@ import { createLogger } from "@/server/logger";
 import { clientIp, isSameOrigin } from "@/server/request";
 
 import { issueChallenge, verifyChallenge } from "./challenge.data";
-import { normaliseAccountInput, WALLET_PROVIDERS, type ActionResult, type Session } from "./session";
-import { authorizeAction, createWalletSession, endAllSessions, endSession } from "./session.data";
+import { normaliseAccountInput, WALLET_PROVIDERS, type ActionResult, type Session, type Viewer } from "./session";
+import { createWalletSession, currentSessionOwner, endAllSessions, endSession, getViewerForClient } from "./session.data";
 
 /**
  * Login and logout (docs/AUTH.md §2, wallet path). Two steps:
@@ -81,14 +81,24 @@ export async function logout(): Promise<ActionResult> {
   }
 }
 
-/** Logs the current account out on every device. */
+/**
+ * Logs the person out on every device: every session of the Hive account and of the Google account
+ * linked to it (or, for a Google sign-in without a link, every session of that Google account).
+ */
 export async function logoutEverywhere(): Promise<ActionResult<{ ended: number }>> {
-  const auth = await authorizeAction();
-  if (!auth.ok) return { success: false, error: auth.error };
+  if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
   try {
-    return { success: true, data: { ended: await endAllSessions(auth.session.account) } };
+    const owner = await currentSessionOwner();
+    if (!owner) return { success: false, error: "not-logged-in" };
+    return { success: true, data: { ended: await endAllSessions(owner) } };
   } catch (error) {
     log.error(`logoutEverywhere failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };
   }
+}
+
+/** The browser's viewer again, after something changed it (a link, an unlink, a granted authority). */
+export async function refreshViewer(): Promise<ActionResult<Viewer>> {
+  if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
+  return { success: true, data: await getViewerForClient() };
 }

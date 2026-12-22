@@ -21,6 +21,14 @@ export const RATE_LIMITS = {
   likeRecord: { limit: 120, windowMs: 60_000 },
   /** Viewer like-state reads per logged-in account (one per feed page or thread). */
   likeState: { limit: 240, windowMs: 60_000 },
+  /** Transactions the server signs per account (a like batch is one). A real user taps far fewer. */
+  serverSignAccount: { limit: 30, windowMs: 60_000 },
+  /** Transactions the server signs for everyone together: a ceiling on what a leaked session or a bug can do. */
+  serverSignGlobal: { limit: 600, windowMs: 60_000 },
+  /** Google sign-ins started per IP address. */
+  googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
+  /** Link challenges per Google account. */
+  linkChallengeGoogle: { limit: 10, windowMs: 10 * 60_000 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;

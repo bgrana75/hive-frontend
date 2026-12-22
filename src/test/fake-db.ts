@@ -1,7 +1,9 @@
 /**
  * A tiny in-memory stand-in for the Prisma client, for unit tests of DAL code that uses plain model
- * methods (create, findFirst, findUnique, findMany, updateMany, deleteMany). Supports the `where`
- * shapes the DAL uses: equality (null included), `{ gt | gte | lt | lte }` on dates, and `OR`.
+ * methods (create, upsert, findFirst, findUnique, findMany, update, updateMany, deleteMany). Supports
+ * the `where` shapes the DAL uses: equality (null included), `{ gt | gte | lt | lte }` on dates, and
+ * `OR`. Unique columns (`unique`) refuse a duplicate with Prisma's P2002, as the database does;
+ * `autoId` numbers rows as an identity column does.
  * Raw SQL is not supported; DAL functions built on `$queryRaw` are covered by integration tests.
  */
 
@@ -32,13 +34,41 @@ function matches(row: Row, where: Where | undefined): boolean {
   });
 }
 
-function fakeModel(defaults: () => Row = () => ({})) {
+/** The error Prisma throws for a unique-constraint violation. */
+export class FakeUniqueViolation extends Error {
+  readonly code = "P2002";
+}
+
+function fakeModel(defaults: () => Row = () => ({}), { unique = [], autoId = false }: { unique?: string[]; autoId?: boolean } = {}) {
   const rows: Row[] = [];
+  let nextId = BigInt(1);
+  const checkUnique = (row: Row, except?: Row) => {
+    for (const field of unique) {
+      const value = row[field];
+      if (value === null || value === undefined) continue;
+      if (rows.some((other) => other !== except && other[field] === value)) throw new FakeUniqueViolation(`unique ${field}`);
+    }
+  };
+  const create = async ({ data }: { data: Row }) => {
+    const row = { ...defaults(), ...(autoId ? { id: nextId++ } : {}), ...data };
+    checkUnique(row);
+    rows.push(row);
+    return { ...row };
+  };
   return {
     rows,
-    async create({ data }: { data: Row }) {
-      const row = { ...defaults(), ...data };
-      rows.push(row);
+    create,
+    async upsert({ where, create: createData, update }: { where: Where; create: Row; update: Row }) {
+      const row = rows.find((candidate) => matches(candidate, where));
+      if (!row) return create({ data: createData });
+      checkUnique({ ...row, ...update }, row);
+      Object.assign(row, update);
+      return { ...row };
+    },
+    async update({ where, data }: { where: Where; data: Row }) {
+      const row = rows.find((candidate) => matches(candidate, where));
+      if (!row) throw new Error("fake-db: record to update not found");
+      Object.assign(row, data);
       return { ...row };
     },
     async findFirst({ where }: { where?: Where } = {}) {
@@ -68,7 +98,10 @@ function fakeModel(defaults: () => Row = () => ({})) {
 
 export function createFakeDb() {
   return {
-    session: fakeModel(() => ({ previousId: null, provider: null })),
+    session: fakeModel(() => ({ previousId: null, provider: null, account: null, googleSub: null })),
+    googleIdentity: fakeModel(() => ({}), { unique: ["sub"] }),
+    accountLink: fakeModel(() => ({}), { unique: ["googleSub", "account", "emailNormalised"] }),
+    signingAudit: fakeModel(() => ({ reason: null, txId: null }), { autoId: true }),
     authChallenge: fakeModel(() => ({ subject: null, usedAt: null })),
     pendingLike: fakeModel(),
     like: fakeModel(),

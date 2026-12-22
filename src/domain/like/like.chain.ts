@@ -1,19 +1,21 @@
-import { broadcast, postingCustomJson, type ChainResult } from "@/chain";
+import { submitPosting, type ChainResult, type SentTransaction } from "@/chain";
 import { SITE } from "@/config/site";
+import type { Session } from "@/domain/session/session";
 
-import { LIKE_CUSTOM_ID, likeOperationJson, MAX_LIKES_PER_TRANSACTION, type LikeIntent } from "./like";
+import { likeOperations, MAX_LIKES_PER_TRANSACTION, type LikeIntent } from "./like";
+import { sendLikesSignedByServer } from "./like.actions";
 
 /**
- * Likes on chain (browser): builds the `like` custom_json operations (LIKES_SPEC §2) for a batch of
- * intents and sends them in ONE transaction through src/chain, so the user approves a batch once.
+ * Likes on chain (browser): one batch of intents in ONE transaction, through the one switch in
+ * src/chain (`submitPosting`): signed in the user's wallet (the user approves a batch once), or by
+ * our server when the session signs by server. The caller does not know which.
  */
-export function likeOperations(account: string, intents: readonly LikeIntent[]) {
-  return intents.map((intent) => postingCustomJson(account, LIKE_CUSTOM_ID, likeOperationJson(account, intent, SITE.hiveApp)));
-}
-
-export function broadcastLikes(account: string, intents: readonly LikeIntent[]): Promise<ChainResult<{ txId: string | null }>> {
+export function sendLikes(session: Pick<Session, "account" | "signing">, intents: readonly LikeIntent[]): Promise<ChainResult<SentTransaction>> {
   if (intents.length === 0 || intents.length > MAX_LIKES_PER_TRANSACTION) {
     return Promise.resolve({ ok: false, error: "failed" });
   }
-  return broadcast(account, likeOperations(account, intents));
+  return submitPosting(session, {
+    operations: likeOperations(session.account, intents, SITE.hiveApp),
+    viaServer: () => sendLikesSignedByServer({ intents: [...intents] }),
+  });
 }
