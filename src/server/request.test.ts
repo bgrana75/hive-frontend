@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-const { clientIpFrom, isSameOriginFrom } = await import("./request");
+const { clientIpFrom, isNotCrossSiteFrom, isSameOriginFrom } = await import("./request");
 
 const from = (values: Record<string, string>) => (name: string) => values[name] ?? null;
 
@@ -19,5 +19,13 @@ describe("request facts", () => {
     expect(isSameOriginFrom(from({ origin: "https://evil.example", host: "hivebr.app" }))).toBe(false);
     expect(isSameOriginFrom(from({ host: "hivebr.app" }))).toBe(false);
     expect(isSameOriginFrom(from({ origin: "null", host: "hivebr.app" }))).toBe(false);
+  });
+
+  it("fetch metadata: same-origin and typed-in requests pass, other sites do not", () => {
+    expect(isNotCrossSiteFrom(from({ "sec-fetch-site": "same-origin" }))).toBe(true);
+    expect(isNotCrossSiteFrom(from({ "sec-fetch-site": "none" }))).toBe(true);
+    expect(isNotCrossSiteFrom(from({}))).toBe(true);
+    expect(isNotCrossSiteFrom(from({ "sec-fetch-site": "cross-site" }))).toBe(false);
+    expect(isNotCrossSiteFrom(from({ "sec-fetch-site": "same-site" }))).toBe(false);
   });
 });

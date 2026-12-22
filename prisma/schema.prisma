@@ -233,20 +233,26 @@ model Session {
   /// The token's hash before the last rotation, accepted for ROTATION_GRACE_MS so requests already
   /// in flight with the old cookie do not log the user out.
   previousId String?   @unique @map("previous_id")
-  /// The Hive account this session acts for.
-  account    String
-  /// How the user proved who they are: "wallet" (signed login challenge). Later also "google".
+  /// The Hive account a wallet session acts for. Null for Google sessions: their account is the
+  /// CURRENT link of `googleSub` (account_link), read on every request, so an unlink applies at once.
+  account    String?
+  /// How the user proved who they are: "wallet" (signed login challenge) or "google".
   method     String
-  /// How on-chain actions are signed: "wallet" (the user's wallet, every time). Later also "server".
+  /// Stored as "wallet". The signing mode a session gets is decided per request
+  /// (docs/AUTH.md §9: Google-linked, authority on chain, kill switch off, key configured).
   signing    String
   /// The wallet used to log in (keychain, hiveauth, peakvault, ledger); null for non-wallet logins.
   provider   String?
+  /// Google sessions: the Google account (`sub`) that signed in.
+  googleSub  String?   @map("google_sub")
+  google     GoogleIdentity? @relation(fields: [googleSub], references: [sub], onDelete: Cascade)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When the token was last replaced (login counts as the first).
   rotatedAt  DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(3)
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
 
   @@index([account])
+  @@index([googleSub])
   @@index([expiresAt])
   @@map("session")
 }
@@ -257,7 +263,7 @@ model Session {
 model AuthChallenge {
   /// SHA-256 (hex) of the binding cookie token.
   id        String    @id
-  /// What a signature over it may be used for: "login" (later "link").
+  /// What a signature over it may be used for: "login" or "link".
   purpose   String
   account   String
   /// Random, base64url. Part of the signed text.
@@ -304,4 +310,58 @@ model RateLimit {
 
   @@index([windowStart])
   @@map("rate_limit")
+}
+
+/// A Google account that signed in here (docs/AUTH.md §7, §9). Personal data: the email is shown
+/// only to its owner, never publicly or to other users. Google tokens are never stored.
+model GoogleIdentity {
+  /// Google's stable account id (`sub`). The identity; never the email text.
+  sub             String       @id
+  /// The verified email as Google reported it at the last sign-in.
+  email           String
+  /// `normaliseEmail(email)` (src/domain/account-link/email.ts). Unique among LINKS, not here.
+  emailNormalised String       @map("email_normalised")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSignInAt    DateTime     @default(now()) @map("last_sign_in_at") @db.Timestamptz(3)
+  link            AccountLink?
+  sessions        Session[]
+
+  @@map("google_identity")
+}
+
+/// Google account ↔ Hive account, one to one at a time (docs/AUTH.md §7), enforced here: the
+/// primary key (one Hive account per Google account), the unique account (one Google account per
+/// Hive account) and the unique normalised email (aliases of one mailbox count as one person).
+/// Unlinking deletes the row. Account CREATION (future) gets its own permanent table keyed by
+/// `sub` and normalised email, which unlinking never touches.
+model AccountLink {
+  googleSub       String         @id @map("google_sub")
+  account         String         @unique
+  emailNormalised String         @unique @map("email_normalised")
+  linkedAt        DateTime       @default(now()) @map("linked_at") @db.Timestamptz(3)
+  identity        GoogleIdentity @relation(fields: [googleSub], references: [sub], onDelete: Cascade)
+
+  @@map("account_link")
+}
+
+/// Every attempt of the server signer (docs/AUTH.md §4): who, what, when, the outcome and the
+/// transaction id. Written for refusals too. Never holds keys, signatures, tokens or IPs.
+model SigningAudit {
+  id        BigInt   @id @default(autoincrement())
+  /// The Hive account the operation acts for (always the session's).
+  account   String
+  /// The allow-listed builder ("like").
+  action    String
+  /// The validated input the operations were built from.
+  detail    Json
+  /// "broadcast", "refused" (a check failed before signing) or "failed" (the chain or node refused).
+  outcome   String
+  /// Why it was refused or failed (a stable code).
+  reason    String?
+  txId      String?  @map("tx_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([account, createdAt])
+  @@index([createdAt])
+  @@map("signing_audit")
 }

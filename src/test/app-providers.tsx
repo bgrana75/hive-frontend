@@ -5,7 +5,7 @@ import { LoginDialogProvider } from "@/components/auth/login-dialog";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import type { LikeStoreDeps } from "@/components/like/like-store";
-import type { Session } from "@/domain/session/session";
+import type { Session, Viewer } from "@/domain/session/session";
 import { toUserRef } from "@/domain/user/user";
 
 import { renderWithIntl } from "./render";
@@ -17,12 +17,17 @@ import { renderWithIntl } from "./render";
  */
 export async function renderWithApp(
   ui: ReactElement,
-  { session = null, likeDeps }: { session?: Session | null; likeDeps?: Partial<LikeStoreDeps> } = {},
+  {
+    session = null,
+    google = null,
+    googleOffered = false,
+    likeDeps,
+  }: { session?: Session | null; google?: Viewer["google"]; googleOffered?: boolean; likeDeps?: Partial<LikeStoreDeps> } = {},
 ) {
-  const sessionPromise = Promise.resolve(session);
+  const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered });
   function Providers({ children }: { children: ReactNode }) {
     return (
-      <SessionProvider sessionPromise={sessionPromise}>
+      <SessionProvider viewerPromise={sessionPromise}>
         <LoginDialogProvider>
           <LikeStoreProvider deps={likeDeps}>{children}</LikeStoreProvider>
         </LoginDialogProvider>
@@ -41,5 +46,10 @@ export async function renderWithApp(
 
 /** A logged-in wallet session for tests. */
 export function testSession(account = "alice"): Session {
-  return { account, user: toUserRef(account), method: "wallet", signing: "wallet", provider: "keychain" };
+  return { account, user: toUserRef(account), method: "wallet", signing: "wallet", signingState: "wallet-login", provider: "keychain" };
+}
+
+/** A Google-linked session whose actions the server signs (the app account has posting authority). */
+export function testServerSession(account = "alice"): Session {
+  return { account, user: toUserRef(account), method: "google", signing: "server", signingState: "server", provider: null };
 }

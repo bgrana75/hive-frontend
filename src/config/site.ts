@@ -12,6 +12,12 @@ export const SITE = {
    * later json_metadata.app): `name/version`, at most 64 characters.
    */
   hiveApp: "hivebr.app/0.1",
+  /**
+   * The app's own Hive account (docs/AUTH.md §4, owner decision 2026-12-20). Users who grant it
+   * posting authority have their posting-level actions signed by our server with its posting key.
+   * The name lives here only.
+   */
+  appAccount: "hivebrapp",
 } as const;
 
 export type Locale = typeof SITE.defaultLocale;

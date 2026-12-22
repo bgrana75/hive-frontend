@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ChainErrorCode } from "@/chain";
@@ -10,10 +11,11 @@ import { toast } from "@/components/ui/toast";
 import { contentKey } from "@/domain/content/content";
 import type { LikeTarget, LikeViewerState } from "@/domain/like/like";
 import { recordLikes } from "@/domain/like/like.actions";
-import { broadcastLikes } from "@/domain/like/like.chain";
+import { routes } from "@/config/routes";
+import { sendLikes } from "@/domain/like/like.chain";
 import { displayedLike } from "@/domain/like/like-queue";
 
-import { createLikeStore, type LikeStore, type LikeStoreDeps } from "./like-store";
+import { createLikeStore, type LikeSender, type LikeStore, type LikeStoreDeps } from "./like-store";
 
 const LikeStoreContext = createContext<LikeStore | null>(null);
 
@@ -32,33 +34,42 @@ async function fetchViewerStates(targets: LikeTarget[]): Promise<Record<string, 
 
 /** Errors after which the wallet must be connected again: the toast offers to log in. */
 const RECONNECT: ReadonlySet<ChainErrorCode> = new Set(["not-connected", "wrong-account"]);
+/** Server-signing errors the settings page explains and fixes (grant again, see the status). */
+const SETTINGS: ReadonlySet<ChainErrorCode> = new Set(["authority-missing", "server-signing-off"]);
 
 /**
  * One like store for the page (src/components/like/like-store.ts), wired to the real gateway: the
- * wallet broadcast (src/domain/like/like.chain.ts), the pending-like Server Action and the viewer
- * state endpoint. Follows the session: a new viewer reloads the hearts. `deps` replaces the wiring
- * in tests.
+ * one switch that sends likes (src/domain/like/like.chain.ts: the wallet, or our server for
+ * sessions it signs for), the pending-like Server Action and the viewer state endpoint. Follows the
+ * session: a new viewer reloads the hearts. `deps` replaces the wiring in tests.
  */
 export function LikeStoreProvider({ children, deps }: { children: ReactNode; deps?: Partial<LikeStoreDeps> }) {
   const t = useTranslations("Like");
   const session = useSession();
   const openLogin = useLoginDialog();
+  const router = useRouter();
   const [store] = useState(() =>
     createLikeStore({
       fetchStates: fetchViewerStates,
-      broadcast: broadcastLikes,
+      broadcast: sendLikes,
       record: (intents, txId) => recordLikes({ intents, txId }),
       onError: (error) => {
         if (error === "cancelled") toast(t("errors.cancelled"), { id: "like-error" });
         else if (RECONNECT.has(error)) {
           toast.error(t(`errors.${error}`), { id: "like-error", action: { label: t("reconnect"), onClick: () => openLogin() } });
+        } else if (SETTINGS.has(error)) {
+          toast.error(t(`errors.${error}`), {
+            id: "like-error",
+            action: { label: t("openSettings"), onClick: () => router.push(routes.settings()) },
+          });
         } else toast.error(t(`errors.${error}`), { id: "like-error" });
       },
       ...deps,
     }),
   );
   useEffect(() => {
-    if (session !== undefined) store.setAccount(session?.account ?? null);
+    // The store sends with the session of the moment (its signing mode can change after a grant).
+    if (session !== undefined) store.setSender(session ? { account: session.account, signing: session.signing } : null);
   }, [session, store]);
   return <LikeStoreContext value={store}>{children}</LikeStoreContext>;
 }
@@ -83,6 +94,6 @@ export function useLike(target: LikeTarget, renderedCount: number) {
     liked: shown.liked,
     count: shown.count,
     pending: item?.phase === "sending",
-    toggle: (account: string) => store.toggle(key, account),
+    toggle: (sender: LikeSender) => store.toggle(key, sender),
   };
 }

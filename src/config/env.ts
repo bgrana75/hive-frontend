@@ -39,6 +39,20 @@ const serverEnvSchema = z.object({
   HAFSQL_SSL: z.stringbool().default(true),
 
   HIVE_RPC_NODES: urlList.default(DEFAULT_HIVE_RPC_NODES),
+
+  /**
+   * Google sign-in (docs/AUTH.md §9), an OAuth client of type "Web application". Both or neither:
+   * without them the Google button is not offered and everything else works.
+   */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+
+  /**
+   * The kill switch for server-side signing (docs/AUTH.md §4). Off unless set to true: with it off,
+   * the server signs nothing and every user signs in their own wallet. The app account's posting
+   * key is NOT part of this schema; only src/server/signer reads it (src/config/signer-key.ts).
+   */
+  SERVER_SIGNING_ENABLED: z.stringbool().default(false),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -59,3 +73,6 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
 }
 
 export const env = parseServerEnv(process.env);
+
+/** Google sign-in is offered only when both its client id and secret are set. */
+export const isGoogleConfigured = () => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);

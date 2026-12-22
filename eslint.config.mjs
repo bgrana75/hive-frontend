@@ -19,6 +19,9 @@ const BOUNDARY_RULES = {
   hafsql: "no-restricted-imports",
   "hive-rpc": "no-restricted-imports",
   "hive-crypto": "no-restricted-imports",
+  signer: "no-restricted-imports",
+  "signer-key": "no-restricted-imports",
+  google: "no-restricted-imports",
   aioha: "no-restricted-imports",
   "label-providers": "no-restricted-imports",
   "server-from-ui": "no-restricted-imports",
@@ -142,6 +145,35 @@ export default defineConfig([
     restrictImports(
       [{ group: ["hive-tx", "hive-tx/*"] }],
       "hive-tx is only used in src/server/hive-crypto.",
+    ),
+  ),
+
+  // The server signer (docs/AUTH.md §4): only the signing DAL may call it, and only the signer may
+  // read the app account's key. Nothing else can reach the key or sign.
+  boundary(
+    "signer",
+    ["src/server/signer/**", "src/domain/signing/**"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?server/signer(/|$)" }],
+      "The signer gateway is only called by src/domain/signing/signing.data.ts.",
+    ),
+  ),
+  boundary(
+    "signer-key",
+    ["src/server/signer/**", "src/config/signer-key.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?signer-key$" }],
+      "The app account's key is only read by the signer gateway (src/server/signer).",
+    ),
+  ),
+
+  // OpenID Connect (jose: ID token verification): only the Google gateway.
+  boundary(
+    "google",
+    ["src/server/google/**"],
+    restrictImports(
+      [{ group: ["jose", "jose/*"] }, { regex: "^(@/|(\\.\\.?/)+)(.*/)?server/google/oidc$" }],
+      "jose and the OIDC steps are only used in src/server/google; call its index.",
     ),
   ),
 

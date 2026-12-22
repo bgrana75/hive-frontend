@@ -207,6 +207,7 @@ describe("session lifecycle", () => {
       user: expect.objectContaining({ name: "alice", profileUrl: "/@alice" }),
       method: "wallet",
       signing: "wallet",
+      signingState: "wallet-login",
       provider: "keychain",
     });
     const cookie = state.request.jar.get("session")!;
@@ -266,7 +267,7 @@ describe("session lifecycle", () => {
     expect(state.db.session.rows.map((row) => row.id)).toEqual(["other-device"]);
 
     await createWalletSession("alice", "keychain");
-    expect(await endAllSessions("alice")).toBe(2);
+    expect(await endAllSessions({ account: "alice" })).toBe(2);
     expect(state.db.session.rows).toHaveLength(0);
   });
 });

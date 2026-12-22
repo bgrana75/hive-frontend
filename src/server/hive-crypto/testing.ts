@@ -6,11 +6,13 @@ import { PrivateKey, utils } from "hive-tx";
  */
 export interface TestKey {
   publicKey: string;
+  /** The private key as WIF, for tests that hand a key to the signer gateway. */
+  wif: string;
   /** Signs the SHA-256 of `message` like Keychain's `requestSignBuffer`: 130 hex characters. */
   sign(message: string): string;
 }
 
 export function generateTestKey(): TestKey {
   const key = PrivateKey.randomKey();
-  return { publicKey: key.createPublic().toString(), sign: (message) => utils.signMessage(message, key) };
+  return { publicKey: key.createPublic().toString(), wif: key.toString(), sign: (message) => utils.signMessage(message, key) };
 }

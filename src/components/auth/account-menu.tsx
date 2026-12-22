@@ -15,33 +15,36 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AllDevicesIcon, LogOutIcon, ProfileIcon } from "@/components/ui/icons";
+import { AllDevicesIcon, LogOutIcon, ProfileIcon, SettingsIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { routes } from "@/config/routes";
 
 import { useLoginDialog } from "./login-dialog";
 import { useLogout } from "./use-logout";
-import { useSession } from "./session-provider";
+import { useViewer } from "./session-provider";
 
 /**
- * The account corner of the top bar: "Log in" (opens the login dialog) when logged out, the user's
- * avatar with a menu (profile, theme, log out, log out everywhere) when logged in, and a neutral
- * placeholder while the session is still on its way (so neither flashes).
+ * The account corner of the top bar: "Log in" (opens the login dialog) when logged out, "Finish
+ * signing in" (the Google steps) after a Google sign-in without a linked Hive account, the user's
+ * avatar with a menu (profile, settings, theme, log out, log out everywhere) when logged in, and a
+ * neutral placeholder while the session is still on its way (so neither flashes).
  */
 export function AccountMenu() {
   const t = useTranslations("Account");
   const shell = useTranslations("Shell");
   const theme = useTranslations("Theme");
-  const session = useSession();
+  const viewer = useViewer();
+  const session = viewer?.session;
   const openLogin = useLoginDialog();
   const logOut = useLogout();
   const { theme: current, setTheme } = useTheme();
 
-  if (session === undefined) return <Skeleton className="size-10 rounded-full" />;
-  if (session === null) {
+  if (viewer === undefined) return <Skeleton className="size-10 rounded-full" />;
+  if (!session) {
     return (
       <Button variant="secondary" onClick={() => openLogin()}>
-        {shell("logIn")}
+        {viewer.google ? t("finishSignIn") : shell("logIn")}
       </Button>
     );
   }
@@ -58,6 +61,10 @@ export function AccountMenu() {
           <DropdownMenuItem render={<Link href={session.user.profileUrl} />}>
             <ProfileIcon aria-hidden />
             {t("profile")}
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={routes.settings()} />}>
+            <SettingsIcon aria-hidden />
+            {t("settings")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

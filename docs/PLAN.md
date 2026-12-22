@@ -30,7 +30,7 @@
 |---|---|---|
 | 1.1 | `src/chain` gateway around Aioha core, our own login modal, the shared "approve in your wallet" state. **Built 2026-12-20** (`feature/wallet-login`): Keychain, HiveAuth (QR and phone deep link), Peak Vault, Ledger; login dialog and `/login`, account menu, typed wallet errors. | 1.5 |
 | 1.2 | Signed-message login, session cookie, `verifySession()`, `proxy.ts`. **Built 2026-12-20** (`feature/wallet-login`): one-time challenges with a purpose (reused by the Google link proof), revocable database sessions with rotation, log out everywhere, shared DB rate limiter, origin checks. `docs/AUTH.md` §8. Migration `20261221000000_wallet_login` applied to the live DB. | 1 |
-| 1.3 | Google login, linking a Hive account (challenge purpose `link`), the server signer with the app account. Design in `docs/AUTH.md` §1–§7. Not started. | 3 |
+| 1.3 | Google login, linking a Hive account (challenge purpose `link`), the server signer with the app account. **Built 2026-12-22** (`feature/google-login`, not merged): OIDC with PKCE/state/nonce and `jose` ID-token checks, one-to-one links with refusals, grant/revoke of `hivebrapp` posting authority (`account_update2`, signed with the active key in the wallet), signer gateway with kill switch (off), allow-list (likes only), rate limits and audit; `/settings`, guided steps. `docs/AUTH.md` §9. Migration `20261222000000_google_login`. Owner setup (Google OAuth client, key, switch) still to do. | 3 |
 
 ## Phase 2 — Reading Hive (about 1.5 weeks)
 
@@ -54,7 +54,7 @@
 | # | Task | Days |
 |---|---|---|
 | 4.1 | Like and unlike on-chain per the spec, instant UI, ingest of like operations into our index, counts on posts and comments. (The ingest side is done with 2.4: `like` and `like_count` tables, spec §3 rules with test vectors.) **Built 2026-12-20** (`feature/wallet-login`): optimistic heart, batched wallet broadcast (up to 5 per transaction), pending likes recorded by a Server Action and reconciled or expired by ingest, the viewer's state loaded in one request per page. | 3 |
-| 4.2 | Optional: posting-authority route so likes need no wallet prompt. Owner decides. | 1.5 |
+| 4.2 | Optional: posting-authority route so likes need no wallet prompt. **Built with 1.3** for Google-linked users who grant authority; live once the owner sets up the key and turns on `SERVER_SIGNING_ENABLED`. Next: one signing builder per posting action as each is built (vote, comment, follow, community). | 1.5 |
 
 ## Phase 5 — Snaps (about 1.5 weeks)
 

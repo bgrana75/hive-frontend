@@ -219,8 +219,13 @@
       "wrong-account": "Your wallet is logged in to another account. Log in again to like.",
       "not-connected": "Your wallet is not connected in this browser. Log in again to like.",
       "unsupported": "Your wallet cannot send likes.",
-      "failed": "The like could not be sent. Try again."
-    }
+      "failed": "The like could not be sent. Try again.",
+      "rate-limited": "Too many likes in a short time. Wait a minute and try again.",
+      "rc-exhausted": "Your account is out of Resource Credits, so the like was not sent. They recharge over a few days; powering up HIVE adds more.",
+      "authority-missing": "This site can no longer sign for your account (its posting authority was removed). Grant it again in Settings, or connect your wallet.",
+      "server-signing-off": "Signing by this site is paused right now. Connect your wallet to like."
+    },
+    "openSettings": "Settings"
   },
   "Vote": {
     "group": "Hive vote",
@@ -336,7 +341,10 @@
       "loginPanel": "Login panel",
       "loginProgress": "Login progress: preparing, waiting for the wallet, checking, HiveAuth QR",
       "walletApproval": "Approve in your wallet (shown while a like or other transaction waits)",
-      "qrCode": "QR code"
+      "qrCode": "QR code",
+      "googleButton": "Continue with Google / Confirm with Google",
+      "googleSteps": "Google steps: not linked; linked",
+      "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in"
     },
     "fields": {
       "searchLabel": "Search",
@@ -522,18 +530,29 @@
       "checking": "Checking…",
       "notInstalled": "Not installed in this browser",
       "unsupportedBrowser": "Not available in this browser",
-      "logIn": "Log in",
-      "use": "Log in with {wallet}",
+      "use": {
+        "login": "Log in with {wallet}",
+        "link": "Link with {wallet}",
+        "connect": "Connect {wallet}"
+      },
       "get": "Get it",
       "ready": {
         "keychain": "Browser extension, or the Keychain app's browser",
         "hiveauth": "Approve on your phone: Keychain Mobile or another HiveAuth wallet",
         "peakvault": "PeakD's browser extension",
         "ledger": "Hardware wallet over USB"
+      },
+      "action": {
+        "login": "Log in",
+        "link": "Link",
+        "connect": "Connect"
       }
     },
     "progress": {
-      "challenge": "Preparing the login…",
+      "challenge": {
+        "login": "Preparing the login…",
+        "link": "Preparing the link…"
+      },
       "approve": "Approve the request in {wallet}.",
       "verifying": "Checking the signature…",
       "hiveAuthScan": "Scan with your HiveAuth wallet",
@@ -561,11 +580,36 @@
       "wrong-account": "{wallet} answered for a different account.",
       "not-connected": "{wallet} is not connected. Try again.",
       "unsupported": "{wallet} cannot sign login messages.",
-      "failed": "Logging in with {wallet} failed. Try again."
+      "failed": "Logging in with {wallet} failed. Try again.",
+      "google-already-linked": "Your Google account already has a Hive account linked. Unlink it in Settings first.",
+      "account-linked-elsewhere": "This Hive account is already linked to another Google account. Unlink it there first, or log in with your wallet.",
+      "email-alias-in-use": "Another Google account with this email address (or an alias of it) already has a Hive account linked.",
+      "reauth-required": "For your security, confirm with Google again first. It takes a moment.",
+      "not-google": "Sign in with Google first.",
+      "not-logged-in": "Your sign-in has ended. Sign in again."
     },
     "keysNote": "Your keys stay in your wallet. This site never sees them.",
     "already": "You are logged in as @{name}.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "confirm": "Confirm with Google",
+      "hint": "Use the site on any phone or browser without a wallet app. You link your Hive account once, with your wallet.",
+      "errors": {
+        "unavailable": "Google sign-in is not available on this site right now.",
+        "forbidden-origin": "That sign-in was not started on this site. Try again from here.",
+        "rate-limited": "Too many sign-in attempts. Wait a few minutes and try again.",
+        "cancelled": "Google sign-in was cancelled.",
+        "state-mismatch": "That Google sign-in expired or was already used. Try again.",
+        "failed": "Google sign-in did not work. Try again.",
+        "email-unverified": "Google has not verified this account's email address, so it cannot be used here."
+      }
+    },
+    "finish": {
+      "title": "Finish signing in",
+      "description": "You are signed in with Google. Link your Hive account to like, vote and post."
+    }
   },
   "Account": {
     "menu": "Account menu for @{name}",
@@ -575,7 +619,9 @@
     "logOutEverywhere": "Log out on all devices",
     "loggedOut": "You are logged out.",
     "loggedOutEverywhere": "You are logged out on all devices.",
-    "logoutFailed": "Logging out failed. Try again."
+    "logoutFailed": "Logging out failed. Try again.",
+    "settings": "Settings",
+    "finishSignIn": "Finish signing in"
   },
   "Wallet": {
     "names": {
@@ -586,6 +632,116 @@
     },
     "approve": "Approve in {wallet}",
     "hint": "Waiting for your wallet…",
-    "hiveAuthHint": "Open your wallet app on your phone to approve."
+    "hiveAuthHint": "Open your wallet app on your phone to approve.",
+    "generic": "your wallet"
+  },
+  "Authority": {
+    "title": "{app} posting authority",
+    "state": {
+      "granted": "Granted",
+      "missing": "Not granted",
+      "unknown": "Unknown"
+    },
+    "can": "With it, {app} signs your likes on this site for you (and, as they are added here, votes, comments and posts), so your wallet is not asked every time.",
+    "cannot": "It can never move funds, change your keys or act with your active or owner key: tips and transfers always open your wallet.",
+    "revocable": "You can revoke it at any time, here or from any Hive wallet.",
+    "activeKey": "Granting or revoking is an account change: your wallet asks for your active key once.",
+    "connect": "Choose the wallet that holds the active key of @{account}.",
+    "progress": {
+      "preparing": "Reading your account…",
+      "wallet": "Approve the change in your wallet (active key).",
+      "confirming": "Waiting for the next block…"
+    },
+    "done": {
+      "grant": "Done. {app} now signs your posting actions; no more wallet prompts for them.",
+      "revoke": "Done. {app} can no longer sign for your account."
+    },
+    "errors": {
+      "not-linked": "Link your Hive account first.",
+      "reauth-required": "For your security, confirm with Google again first.",
+      "account-not-found": "There is no Hive account with that name.",
+      "too-many-entries": "Your posting authority already lists the most keys and accounts the chain allows.",
+      "threshold-too-high": "Your posting authority's threshold is too high for one account to meet.",
+      "would-lock-account": "Removing {app} would leave your posting authority unable to sign, so it was not sent.",
+      "invalid-authority": "Your account's posting authority looks unusual, so nothing was sent.",
+      "unavailable": "The Hive network is not responding. Try again in a moment.",
+      "forbidden-origin": "This request did not come from this site.",
+      "not-logged-in": "Your sign-in has ended. Sign in again.",
+      "invalid-input": "That request was not valid.",
+      "not-confirmed": "The change was sent but is not on the chain yet. Reload this page in a minute.",
+      "cancelled": "You cancelled the change in {wallet}.",
+      "timeout": "Your wallet did not answer in time. Try again.",
+      "not-installed": "That wallet is not available in this browser.",
+      "wrong-account": "Your wallet answered for a different account.",
+      "not-connected": "Your wallet is not connected. Try again.",
+      "unsupported": "This wallet cannot make account changes. Try another one.",
+      "rc-exhausted": "Your account is out of Resource Credits. Try again later.",
+      "failed": "The change did not go through. Try again."
+    },
+    "grant": "Grant to {app}",
+    "revoke": "Revoke {app}",
+    "cancel": "Cancel",
+    "finish": "Done",
+    "skip": "Not now",
+    "reauth": "Granting needs a recent Google sign-in."
+  },
+  "GoogleSteps": {
+    "step": "Step {number}:",
+    "stepDone": "Step {number}, done:",
+    "signedIn": {
+      "title": "Signed in with Google",
+      "body": "As {email}. Only you can see this address."
+    },
+    "link": {
+      "title": "Link your Hive account",
+      "body": "Prove the account is yours once: your wallet signs a one-time message with the posting key. Keychain on a computer, or HiveAuth with the Keychain Mobile app on a phone.",
+      "done": "Linked to @{account}."
+    },
+    "authority": {
+      "title": "Optional: stop the wallet prompts",
+      "later": "After linking, you can let this site sign likes and votes for you."
+    }
+  },
+  "Settings": {
+    "title": "Settings",
+    "signIn": {
+      "title": "Sign-in",
+      "google": "Signed in with Google as {email}.",
+      "private": "Only you can see this address. It is never shown on your profile or to anyone else.",
+      "linked": "Linked Hive account: @{account}",
+      "wallet": "Logged in with your wallet as @{account}."
+    },
+    "signing": {
+      "title": "How your actions are signed",
+      "state": {
+        "server": "This site signs your likes and other posting actions with {app}. Your wallet is only asked for tips, transfers and account changes.",
+        "wallet-login": "Your wallet signs every action.",
+        "no-authority": "Your wallet signs every action. Grant {app} posting authority below to stop the prompts.",
+        "switched-off": "Signing by this site is paused right now, so your wallet signs every action.",
+        "unknown": "The Hive network could not be asked just now, so your wallet signs for the moment."
+      },
+      "walletOnly": "You logged in with a wallet, so it signs everything. Signing by this site is offered to accounts linked to a Google sign-in."
+    },
+    "unlinked": {
+      "title": "@{account} still trusts {app}",
+      "body": "Unlinking does not change your account on chain: {app} keeps its posting authority over @{account} until you revoke it. This site no longer signs for @{account}. Revoke it here or from any Hive wallet."
+    },
+    "unlink": {
+      "button": "Unlink",
+      "reauth": "Unlinking needs a recent Google sign-in.",
+      "confirmTitle": "Unlink @{account}?",
+      "confirmBody": "Google sign-in will no longer log you in as @{account}, and this site stops signing for it at once, on every device. {app} keeps its posting authority on chain until you revoke it; you can do that next, or later from any Hive wallet. Wallet login keeps working.",
+      "cancel": "Cancel",
+      "confirm": "Unlink",
+      "done": "@{account} is unlinked.",
+      "errors": {
+        "reauth-required": "For your security, confirm with Google again first.",
+        "failed": "Unlinking did not work. Try again."
+      }
+    },
+    "devices": {
+      "title": "Devices",
+      "body": "Log out on this device, or everywhere you are signed in (with Google or a wallet)."
+    }
   }
 }

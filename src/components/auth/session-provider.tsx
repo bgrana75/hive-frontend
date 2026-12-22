@@ -1,49 +1,66 @@
 "use client";
 
-import { createContext, Suspense, use, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Suspense, use, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { Session } from "@/domain/session/session";
+import { NO_VIEWER, type Session, type Viewer } from "@/domain/session/session";
 
 /**
- * The logged-in user, for Client Components. The root layout passes the session as a promise it
+ * Who is using the site, for Client Components. The root layout passes the viewer as a promise it
  * does not await (Next.js "Authentication with Cache Components", step 3), so every page keeps its
  * static shell: the promise resolves in the streamed response, inside this provider's own
  * <Suspense>, and children never suspend on it.
  *
- * `session` is `undefined` until the promise resolves (show a neutral placeholder), then the
- * Session or null. Login and logout update it at once with `setSession`.
+ * The viewer is `undefined` until the promise resolves (show a neutral placeholder), then the
+ * Viewer: the Hive session (or null), the Google sign-in (its owner's email; or null) and whether
+ * Google sign-in is offered. Login, linking and logout update it at once.
  */
 interface SessionContextValue {
-  session: Session | null | undefined;
-  setSession: (session: Session | null) => void;
+  viewer: Viewer | undefined;
+  setViewer: (viewer: Viewer) => void;
 }
 
-const SessionContext = createContext<SessionContextValue>({ session: undefined, setSession: () => {} });
+const SessionContext = createContext<SessionContextValue>({ viewer: undefined, setViewer: () => {} });
 
-export function SessionProvider({ sessionPromise, children }: { sessionPromise: Promise<Session | null>; children: ReactNode }) {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const value = useMemo(() => ({ session, setSession }), [session]);
+export function SessionProvider({ viewerPromise, children }: { viewerPromise: Promise<Viewer>; children: ReactNode }) {
+  const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
+  const value = useMemo(() => ({ viewer, setViewer }), [viewer]);
   return (
     <SessionContext value={value}>
       <Suspense fallback={null}>
-        <ResolveSession promise={sessionPromise} onResolve={setSession} />
+        <ResolveViewer promise={viewerPromise} onResolve={setViewer} />
       </Suspense>
       {children}
     </SessionContext>
   );
 }
 
-function ResolveSession({ promise, onResolve }: { promise: Promise<Session | null>; onResolve: (session: Session | null) => void }) {
+function ResolveViewer({ promise, onResolve }: { promise: Promise<Viewer>; onResolve: (viewer: Viewer) => void }) {
   const resolved = use(promise);
   useEffect(() => onResolve(resolved), [resolved, onResolve]);
   return null;
 }
 
-/** The current session: undefined while loading, null when logged out. */
+/** The current Hive session: undefined while loading, null when there is none (also a Google sign-in without a link). */
 export function useSession(): Session | null | undefined {
-  return useContext(SessionContext).session;
+  const { viewer } = useContext(SessionContext);
+  return viewer === undefined ? undefined : viewer.session;
 }
 
+/** The whole viewer (session, Google sign-in, whether Google is offered): undefined while loading. */
+export function useViewer(): Viewer | undefined {
+  return useContext(SessionContext).viewer;
+}
+
+export function useSetViewer(): (viewer: Viewer) => void {
+  return useContext(SessionContext).setViewer;
+}
+
+/**
+ * Sets the Hive session after a wallet login (a wallet login replaces a Google sign-in in this
+ * browser) or clears everything after logout. Whether Google is offered is kept.
+ */
 export function useSetSession(): (session: Session | null) => void {
-  return useContext(SessionContext).setSession;
+  const { viewer, setViewer } = useContext(SessionContext);
+  const googleOffered = viewer?.googleOffered ?? false;
+  return useCallback((session: Session | null) => setViewer({ ...NO_VIEWER, session, googleOffered }), [setViewer, googleOffered]);
 }

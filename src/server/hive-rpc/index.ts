@@ -3,14 +3,18 @@ import "server-only";
 import { env } from "@/config/env";
 import { singleton } from "@/server/singleton";
 
+import { fetchHeadBlock, sendTransaction, type HeadBlock } from "./chain";
 import { createHiveRpcClient, type HiveRpcClient } from "./client";
 
 export type { CallOptions, HiveRpcClient, HiveRpcErrorKind, RpcParams } from "./client";
 export { HiveRpcError } from "./client";
+export type { HeadBlock } from "./chain";
 
 /**
- * The Hive RPC gateway: the only place Hive API nodes are called from the server. Reads only;
- * broadcasting happens in the browser through `src/chain`. Nodes come from HIVE_RPC_NODES.
+ * The Hive RPC gateway: the only place Hive API nodes are called from the server. Reads, plus the
+ * head block and broadcast for the server signer (src/server/signer, the only caller of those two);
+ * users' own transactions are broadcast in the browser through `src/chain`. Nodes come from
+ * HIVE_RPC_NODES.
  *
  * ```ts
  * const props = await hiveRpc.call(
@@ -21,3 +25,9 @@ export { HiveRpcError } from "./client";
 export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () =>
   createHiveRpcClient({ nodes: env.HIVE_RPC_NODES }),
 );
+
+/** The head block's reference fields and time, for a new transaction (signer gateway only). */
+export const getHeadBlock = (): Promise<HeadBlock> => fetchHeadBlock(hiveRpc);
+
+/** Broadcasts a signed transaction (signer gateway only). Throws HiveRpcError when refused. */
+export const broadcastTransaction = (transaction: unknown): Promise<void> => sendTransaction(hiveRpc, transaction);
