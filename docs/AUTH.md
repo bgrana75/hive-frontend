@@ -1,7 +1,9 @@
 # Login and signing — design
 
-> **Status (2026-12-20): wallet login, sessions and the browser broadcast gateway are BUILT (§8). Google login,
-> the server-side signer and anything using the app account are NOT built; §1–§7 remain the agreed design for them.**
+> **Status (2026-12-22): wallet login, sessions and the browser broadcast gateway are BUILT (§8). Google login,
+> linking, the posting-authority grant/revoke and the server-side signer (likes only) are BUILT on branch
+> `feature/google-login` (§9); server signing ships switched OFF. §1–§7 remain the agreed design; where §9 differs,
+> §9 records the decision.**
 
 ## 1. What the owner decided
 
@@ -82,8 +84,9 @@ granted authority**. That is the price of this convenience, and it is where the 
   granted it authority.*
 - **Privacy:** the Google email ↔ Hive username link is personal data. It is stored only in our database and
   never shown publicly or to other users.
-- **Stack:** an auth library for Google sign-in and sessions (to be chosen from the current Next.js guidance when
-  the task starts), and a Hive transaction signing library on the server for the signer gateway.
+- **Stack:** ~~an auth library for Google sign-in~~ **decided 2026-12-22:** no auth library. The OIDC steps are
+  written out in `src/server/google` (about 150 lines) on our own sessions; only ID-token verification uses `jose`
+  (signature, JWKS, claims). Transactions are signed with `hive-tx`, already used for login proofs (§9).
 
 ## 6. Open choices for the owner
 
@@ -235,3 +238,135 @@ panel shows its own, with the HiveAuth QR code). A future server signer becomes 
 Unchanged and enforced: a user's keys never reach our server. The server only ever sees a signature over a text
 it issued, and public keys from the chain.
 
+
+## 9. What is built (Google login, linking, server signer) and why
+
+### Google sign-in (`src/server/google`, `src/domain/session/google-sign-in.data.ts`)
+
+OpenID Connect authorization-code flow, server side only, scopes `openid email`.
+
+1. `GET /api/auth/google/start?next=` — refused when Google is not configured (`GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`), when `Sec-Fetch-Site` says cross-site, or over the per-IP limit (`googleSignInIp`,
+   30 / 10 min). Makes `state`, `nonce` and a PKCE verifier (32 random bytes each), stores them with `next` in a
+   short-lived cookie (`__Host-google-oauth` in production; httpOnly, SameSite=Lax, 10 minutes) and redirects to
+   Google with `code_challenge_method=S256` and `prompt=select_account`.
+2. `GET /api/auth/google/callback` — takes (and deletes) that cookie, compares `state` in constant time,
+   exchanges the code with the verifier and the client secret, and verifies the ID token with `jose`:
+   RS256 signature against Google's JWKS (cached by `jose`), `iss` (`https://accounts.google.com` or
+   `accounts.google.com`), `aud` = our client id, `exp`/`iat` (60 s tolerance), `nonce`, `azp` when present,
+   `email_verified` true. Google's access and ID tokens are never stored or logged.
+3. The identity is recorded (`google_identity`: `sub`, email, normalised email) and a new session is created
+   (`method = "google"`, `google_sub`, `account` NULL). Linked users go to `next`; unlinked ones to /settings,
+   where the guided steps continue. Failures go to `/login?google=<reason>`.
+
+A Google sign-in without a linked Hive account is a limited state: the viewer has `google` but `session` is null,
+so every action that needs login opens the guided steps instead.
+
+### One session system
+
+A Google session stores the Google `sub`, never a Hive account. Its Hive account is the **current** link, read
+on every request: unlinking ends the pairing on every device at once, with no session rows to chase. A wallet
+session of the same account and a linked Google session are the same user everywhere (likes, profile, "log out
+on all devices" ends both kinds).
+
+Hardening added: the session token rotates on every privilege change (link, unlink) as well as daily;
+linking, unlinking and granting need a **recent Google sign-in** (the session was created within 10 minutes;
+otherwise the UI offers "Confirm with Google", which signs in again); every Server Action checks the origin;
+cookies stay httpOnly, Secure and `__Host-` in production.
+
+### Linking (`src/domain/account-link`)
+
+Same challenge as wallet login (§3), purpose `link`, with the subject `google:<sub>`: the text says "asks you to
+link @alice to your Google sign-in", is bound to this browser (cookie) and to this Google account, and is spent
+on first use. A login challenge cannot be used to link, nor a link challenge to log in.
+
+Rules are unique constraints in `account_link` (primary key `google_sub`, unique `account`, unique
+`email_normalised`); the code checks first only to give each refusal its own message, and explains a
+constraint violation in a race with the same checks:
+
+| Refusal | When | Shown |
+|---|---|---|
+| `google-already-linked` | this Google account already has a link | before the proof |
+| `email-alias-in-use` | another Google account with an alias of this email has a link | before the proof |
+| `account-linked-elsewhere` | the Hive account is linked to another Google account | **only after** a valid signature, so it reveals nothing to strangers |
+| `reauth-required` | the Google sign-in is older than 10 minutes | before the proof |
+
+Unlinking removes the row, rotates the session and stops server signing at once. It does **not** touch the
+chain: the app account keeps its posting authority until the user revokes it. The settings page says so and
+offers the revoke right there (a revoke is allowed for the unlinked account by name, because it only builds an
+unsigned operation that the account's own active key must sign).
+
+Routes that work for the link proof (posting key) and the grant (active key):
+
+| Route | Desktop | Phone (normal browser) |
+|---|---|---|
+| Keychain extension | link and grant | — |
+| HiveAuth with Keychain Mobile (QR on desktop, deep link on the phone) | link and grant | link and grant |
+| Keychain Mobile in-app browser | link and grant | link and grant |
+| PeakVault extension | link and grant | — |
+| Ledger | link (posting key); grant not verified (active-key path untested) | — |
+
+HiveSigner is **not** built. It could add one phone route for the one-time grant (its authorise page, where the
+active key is typed on hivesigner.com, not on our site) but cannot sign our link challenge in the way §3 needs, so
+it would only ever be a grant helper. Owner decision.
+
+### Posting authority for the app account (`src/domain/app-authority`)
+
+`planAuthorityChange(account, posting, app, "grant" | "revoke")` builds `account_update2` with **only** `posting`
+set (owner, active and memo omitted; empty `json_metadata` and `posting_json_metadata` mean "unchanged" in hived):
+
+- the existing posting authority is copied exactly: the threshold, every key with its weight, every other
+  account with its weight;
+- grant adds `[hivebrapp, threshold]` so the app account signs alone; revoke removes it;
+- `account_auths` are sorted by byte order, as the chain requires;
+- nothing is sent when the change is already in place (`unchanged`);
+- refused when it would exceed 40 entries, when the threshold is above 65535, when a revoke would leave the
+  posting authority unable to reach its threshold, or when the authority is malformed.
+
+It is built on the server from a fresh (uncached) read and signed in the user's own wallet with the **active**
+key (`broadcastWithActiveKey`). The page then polls the chain until the change is visible. Grant is offered only
+to Google-linked sessions (owner question: wallet-only users); revoke to anyone signed in.
+
+The status (`getAppAuthorityStatus`) is cached for 30 s (tag `app-authority:<account>`), invalidated on link,
+unlink, grant, revoke, and whenever the chain refuses a server signature for missing authority.
+
+### The signer (`src/server/signer`, `src/domain/signing`)
+
+- **Gateway** `src/server/signer`: the only reader of `HIVEBRAPP_POSTING_KEY` (via `src/config/signer-key.ts`,
+  outside the zod env so the key never sits in the parsed config). The key is parsed once into a frozen object
+  that holds it in a closure and serialises as its public key only. Lint boundaries: `boundaries/signer-key`
+  (only the signer imports the key module) and `boundaries/signer` (only `src/domain/signing` calls the signer).
+- **Kill switch** `SERVER_SIGNING_ENABLED`, default **off**, checked before signing and again before broadcast.
+- **Allow-list, twice:** the signing DAL has one typed builder per action (`SIGNING_BUILDERS`: only `like` today,
+  covering like and unlike), and the gateway refuses anything that is not `custom_json` id `like` with exactly
+  one posting account, no active auths, JSON ≤ 8 KB, ≤ 5 operations. Adding vote, comment, follow and the rest is
+  one builder plus one allow-list entry each.
+- **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
+  `condenser_api.broadcast_transaction`. A duplicate-transaction answer counts as success.
+- **Checks before signing,** in order: valid input → a Google session whose account is linked **now** → signer
+  ready → app account in the posting authority (cached 30 s) → per-account (30 / min) and global (600 / min)
+  limits. Then the builder builds the operations for the session's account.
+- **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
+  `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
+  unaudited. No IPs, tokens or signatures.
+- **Errors** reach the user as one clear message each: `rc-exhausted`, `authority-missing` (with a link to
+  Settings), `server-signing-off`, `rate-limited`, `failed`, `unavailable`.
+
+### The one switch
+
+A session carries `signing` (`wallet` | `server`) and `signingState` (`server`, `wallet-login`, `no-authority`,
+`switched-off`, `unknown`), decided per request by `decideSigning`: **server only when the session is
+Google-linked AND the app account is in the posting authority AND the kill switch is off AND the key is
+configured.** Everything else signs in the wallet, and Settings says why in plain words.
+
+Components never choose: `submitPosting(session, { operations, viaServer })` in `src/chain` does. For a server
+session it calls the action's Server Action, which rebuilds the operations itself from the same validated input
+(the browser's operations are never sent). If the server refuses with `authority-missing` or
+`server-signing-off` and the wallet is connected to the account, the wallet signs instead; otherwise the error
+is shown. Likes signed by the server are recorded as pending on the server in the same action.
+
+### Privacy
+
+The Google email and the link are personal data: stored only in our database, shown only to their owner (Settings
+and the guided steps), never on a profile, in an API or a log. Google tokens are not stored at all. The audit
+table holds account names and the actions' public inputs, which are on chain anyway.

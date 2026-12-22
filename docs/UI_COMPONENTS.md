@@ -143,10 +143,16 @@ mean the parent is a Client Component.
 | `HiddenContent` | `src/components/content/hidden-content.tsx` | `visibility` (ContentVisibility from the DTO), `kind` post / comment, `children` | Muted, grey or NSFW content: a dashed notice with the factual reasons (`Content.hidden.reasons.*`) and a "Show" button; not hidden → renders children | Deciding visibility (that is `visibilityOf`, in the mapper) |
 | `CommentThreadView`, `CommentList`, `CommentSortTabs`, `CommentThreadSkeleton` | `src/components/comment/` | `CommentThreadView`: `anchor` {author, permlink}, `sort`, `initialPage` (CommentPage), `focus?` {key, postUrl}. `CommentList`: `comments` (CommentNode[]), `reference`, `level`, `focusKey`. `CommentSortTabs`: `sort` or null (`?sort=`; Top has the bare URL) | The thread: Reddit-style nesting with a thread line, a labelled collapse button per comment ("Collapse the comment by @name"), "N more replies" / "Continue this thread" links to the comment's own page, automated accounts folded behind "N automated comments hidden · Show", a focused comment highlighted on its permalink with "View the full discussion" / "Show the parent comment", Load more through `loadMoreComments` | — |
 | `LoginRequiredButton` | `src/components/auth/login-required-button.tsx` | `action` (LoginAction), `variant` primary/secondary, `size` md/sm, `children` | A text button for something that needs login, from server-rendered places (Join, Follow, Add a comment) | Icon buttons in action rows (ActionBar takes `requireLogin(...)` callbacks) |
-| `LoginPanel` | `src/components/auth/login-panel.tsx` | `onSuccess(session)` | The one login UI: account field (remembers the last account on this device), one row per wallet with its state here (ready → "Log in"; not installed → "Get it" link; not available in this browser), progress in place (preparing, approve in wallet, checking; HiveAuth: QR code plus "Open the wallet app" deep link), errors in place. Used by the login dialog, `/login` and `/dev/ui` | — |
-| `LoginDialogProvider`, `useLoginDialog()` | `src/components/auth/login-dialog.tsx` | `open({ action?, onSuccess? })` | The login dialog, mounted once in the root layout. `action` adds "Log in to like posts."; `onSuccess` continues what the user was doing | Pages (use `/login`) |
-| `LoginPageView` | `src/components/auth/login-page-view.tsx` | — | The `/login` card: LoginPanel, then back to `?next=` (local paths only); logged in: "You are logged in", Continue, Log out | — |
-| `AccountMenu` | `src/components/auth/account-menu.tsx` | — | Top bar corner: "Log in" (opens the dialog), or the avatar menu (@name, Your profile, Theme, Log out, Log out on all devices). Skeleton while the session streams in | — |
+| `LoginPanel` | `src/components/auth/login-panel.tsx` | `onSuccess(session)`, `next?` | The one login UI: account field (remembers the last account on this device), one row per wallet with its state here (ready → "Log in"; not installed → "Get it" link; not available in this browser), progress in place (preparing, approve in wallet, checking; HiveAuth: QR code plus "Open the wallet app" deep link), errors in place; below, "or Continue with Google" when the site offers it. Used by the login dialog, `/login` and `/dev/ui` | — |
+| `LinkAccountPanel` | `src/components/auth/login-panel.tsx` | `onSuccess(account)` | The same form with "Link" buttons: the wallet signs a `link` challenge bound to the Google sign-in. Refusals in place; "reauth-required" shows "Confirm with Google" | — |
+| `ProviderRow`, `useWalletAvailability()` | `src/components/auth/login-panel.tsx` | `purpose` login/link/connect, `provider`, `availability`, `active`, `disabled`, `onUse` | One wallet row (shared by log in, link and "connect the wallet with the active key" in the authority panel) | — |
+| `GoogleSignInButton` | `src/components/auth/google-sign-in-button.tsx` | `next?`, `intent` sign-in ("Continue with Google") / confirm ("Confirm with Google") | The secondary Button as a link to the Google start route, with Google's unaltered "G" (`GoogleLogoIcon`, brand colours `--brand-google-*` in globals.css). Render it only when `viewer.googleOffered` | — |
+| `GoogleSteps` | `src/components/auth/google-steps.tsx` | `google` {email, account}, `session`, `onDone?` | The three guided steps after a Google sign-in: 1 signed in (email, its owner only), 2 link your Hive account (LinkAccountPanel), 3 optional: stop the wallet prompts (AppAuthorityPanel). Done steps show a check | — |
+| `AppAuthorityPanel` | `src/components/auth/app-authority-panel.tsx` | `account`, `state` granted/missing/unknown, `canGrant`, `reauthRequired`, `onDone?` | The app account's posting authority in plain words (can / cannot / revocable / active key once), its status badge, Grant or Revoke (signed in the user's wallet with the active key; asks which wallet when none is connected), progress and errors in place | — |
+| `AccountSettings`, `AccountSettingsSkeleton` | `src/components/auth/account-settings.tsx` | `settings` (LinkSettings) | `/settings`: sign-in (Google email for its owner, linked account, Unlink behind a dialog that explains the authority stays on chain, then offers Revoke), how actions are signed (`signingState` in plain words) with the authority panel, devices (log out, log out on all devices) | — |
+| `LoginDialogProvider`, `useLoginDialog()` | `src/components/auth/login-dialog.tsx` | `open({ action?, onSuccess? })` | The login dialog, mounted once in the root layout. `action` adds "Log in to like posts."; `onSuccess` continues what the user was doing. For a Google sign-in without a link it shows `GoogleSteps` instead | Pages (use `/login`) |
+| `LoginPageView` | `src/components/auth/login-page-view.tsx` | — | The `/login` card: LoginPanel, then back to `?next=` (local paths only); a failed Google sign-in's reason (`?google=`); Google without a link: the Google steps; logged in: "You are logged in", Continue, Log out | — |
+| `AccountMenu` | `src/components/auth/account-menu.tsx` | — | Top bar corner: "Log in" (opens the dialog), "Finish signing in" after a Google sign-in without a link (opens the Google steps), or the avatar menu (@name, Your profile, Settings, Theme, Log out, Log out on all devices). Skeleton while the session streams in | — |
 | `WalletApproval`, `WalletApprovalCard` | `src/components/wallet/wallet-approval.tsx` | Card: `provider`, `floating` | The shared "approve in your wallet" state (CLAUDE.md §7). `WalletApproval` is mounted once in the root layout and follows `src/chain`; the card alone is for /dev/ui | Login (LoginPanel shows its own progress) |
 | `UserAvatar`, `UserLink`, `UserCard` | `src/components/user/` | `user` (UserRef); `UserCard` also `title` | Every user picture and "@name" link; `UserCard` is the sidebar box (avatar, @name, Follow) | — |
 | `CommunityAvatar`, `CommunityLink`, `PopularCommunities`, `PopularCommunitiesSkeleton`, `CommunityAboutCard` | `src/components/community/` | `community` (CommunityRef / CommunityDetail) / `communities` (CommunitySummary[]) | Community picture, the card header link, the sidebar boxes (popular list; a post's community: title, about, subscribers, active authors, Join) | — |
@@ -166,13 +172,15 @@ mean the parent is a Client Component.
 | Navigation entries | `nav-items.ts` | The one list of hrefs, icons and labels for the section switch, left nav and tab bar. |
 | `NotBuiltPage`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". |
 
-Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the session promise, never awaited on the
+Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the viewer promise, never awaited on the
 server), `LoginDialogProvider`, `LikeStoreProvider`, then `WalletApproval`.
 
 Hooks:
 
 - `useSession()` (`src/components/auth/session-provider.tsx`): `undefined` while the session streams in, `null`
-  logged out, else the Session DTO. `useSetSession()` for login and logout.
+  logged out (or a Google sign-in without a link), else the Session DTO. `useViewer()` adds the Google sign-in
+  (`google` {email, account}) and `googleOffered`. `useSetSession()` for wallet login and logout, `useSetViewer()`
+  after linking, unlinking or a grant (with `refreshViewer()`).
 - `useRequireLogin()` (`src/components/auth`) returns `requireLogin(action, run?)` for `"like" | "vote" | "tip" |
   "save" | "reply" | "follow" | "join"`: logged out it opens the login dialog ("Log in to vote.") and runs `run`
   after login; logged in it runs `run`, or, for an action that is not built yet, shows the one "Voting is coming
@@ -180,9 +188,11 @@ Hooks:
 - `useContentActions(target, likeCount)` (`src/components/content`): the like, vote, tip, save and reply handlers
   for one post, snap or comment. PostActions and the comment thread use it; wire a new action here.
 - `useLike(target, count)` (`src/components/like/like-provider.tsx`): the heart's shown state from the one like
-  store: optimistic, batched into one wallet transaction (up to 5 likes, 1.2 s window), rolled back with a toast on
-  failure, and the viewer's real state for every heart on the page in one `/api/likes/state` request.
-- `useWalletLogin()`, `useLogout()` (`src/components/auth`): the login and logout flows.
+  store: optimistic, batched into one transaction (up to 5 likes, 1.2 s window) sent through the one switch
+  (wallet, or our server for a server-signing session), rolled back with a toast on failure (Settings link for
+  authority problems), and the viewer's real state for every heart on the page in one `/api/likes/state` request.
+- `useWalletLogin()`, `useLinkAccount()`, `useLogout()` (`src/components/auth`): the login, link and logout flows
+  (one signed-challenge flow underneath). `useAppAuthority(account)`: grant / revoke the app account's authority.
 - `useShare()` (`src/components/content`) opens the share sheet or copies the link.
 
 ## Pure helpers — `src/lib`
@@ -200,7 +210,7 @@ Vitest, `*.test.tsx` next to the component, first line `// @vitest-environment j
 `renderWithIntl` from `src/test/render.tsx` (real English messages). Covered: LikeButton toggle/pressed/pending,
 VoteBadge open/pressed/paid-out, field error wiring, the theme head script, RelativeTime (server render against the
 reference, live clock after mount), PostCard essentials, the login panel and account menu, and the like flow
-(optimistic, batched, rollback, viewer state). Components that need the app's providers render with
+(optimistic, batched, rollback, viewer state) and the same like in both signing modes (`like-signing.test.tsx`). Components that need the app's providers render with
 `renderWithApp` (`src/test/app-providers.tsx`; `session` option) and mock `@/chain` with `src/test/chain-mock.ts`. The content renderer (`src/domain/content/content-renderer.test.ts`,
 XSS vectors included) and the comment tree (`src/domain/comment/comment.test.ts`) are tested as domain code; the
 renderer's torture test is the "Post page" section of `/dev/ui`.

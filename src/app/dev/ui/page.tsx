@@ -3,6 +3,9 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { AccountMenu } from "@/components/auth/account-menu";
+import { AppAuthorityPanel } from "@/components/auth/app-authority-panel";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { GoogleSteps } from "@/components/auth/google-steps";
 import { LoginPanelDemo } from "@/components/auth/login-panel-demo";
 import { LoginProgress } from "@/components/auth/login-panel";
 import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
@@ -63,6 +66,9 @@ export const metadata: Metadata = {
 const SAMPLE_NOW = "2026-12-19T12:00:00.000Z";
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
+
+/** A Google-linked session the app account does not sign for yet (the steps' third step). */
+const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null } as const;
 
 const ICON_NAMES = Object.keys(Icons).filter((name) => name.endsWith("Icon")) as (keyof typeof Icons)[];
 
@@ -427,6 +433,36 @@ export default function DevUiPage() {
             <LoginProgress step="wallet" provider="keychain" hiveAuthLink={undefined} />
             <LoginProgress step="verifying" provider="keychain" hiveAuthLink={undefined} />
             <LoginProgress step="wallet" provider="hiveauth" hiveAuthLink="has://auth_req/ZGV2LXVp" />
+          </div>
+        </Stack>
+        <Row label={t("labels.googleButton")}>
+          <GoogleSignInButton />
+          <GoogleSignInButton intent="confirm" />
+        </Row>
+        <Stack label={t("labels.googleSteps")}>
+          <div className="grid max-w-3xl gap-4 md:grid-cols-2">
+            <Card>
+              <GoogleSteps google={{ email: "you@example.com", account: null }} session={null} />
+            </Card>
+            <Card>
+              <GoogleSteps
+                google={{ email: "you@example.com", account: s("postAuthor") }}
+                session={{ ...DEMO_SESSION, account: s("postAuthor"), user: toUserRef(s("postAuthor")) }}
+              />
+            </Card>
+          </div>
+        </Stack>
+        <Stack label={t("labels.appAuthority")}>
+          <div className="grid max-w-3xl gap-4 md:grid-cols-2">
+            <Card>
+              <AppAuthorityPanel account={s("postAuthor")} state="missing" canGrant reauthRequired={false} />
+            </Card>
+            <Card>
+              <AppAuthorityPanel account={s("postAuthor")} state="granted" canGrant reauthRequired={false} />
+            </Card>
+            <Card>
+              <AppAuthorityPanel account={s("postAuthor")} state="missing" canGrant reauthRequired />
+            </Card>
           </div>
         </Stack>
         <Row label={t("labels.walletApproval")}>

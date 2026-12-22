@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { Session } from "@/domain/session/session";
 
 import { GoogleSteps } from "./google-steps";
-import { currentPath, LoginPanel } from "./login-panel";
+import { LoginPanel } from "./login-panel";
 import type { LoginAction } from "./login-actions";
 import { useViewer } from "./session-provider";
 
@@ -74,7 +74,7 @@ export function LoginDialogProvider({ children }: { children: ReactNode }) {
               onDone={() => (viewer.session ? handleSuccess(viewer.session) : setOpen(false))}
             />
           ) : open ? (
-            <LoginPanel onSuccess={handleSuccess} next={currentPath()} />
+            <LoginPanel onSuccess={handleSuccess} />
           ) : null}
         </DialogContent>
       </Dialog>

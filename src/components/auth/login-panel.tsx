@@ -23,8 +23,6 @@ const LAST_ACCOUNT_KEY = "last-login-account";
 const RECHECK_AFTER_MS = 800;
 
 const noSubscription = () => () => {};
-/** The page the user is on, to come back to after a Google sign-in. */
-export const currentPath = () => (typeof window === "undefined" ? undefined : `${window.location.pathname}${window.location.search}`);
 const readLastAccount = () => window.localStorage.getItem(LAST_ACCOUNT_KEY) ?? "";
 
 /** Errors about the account name, shown under the field rather than under the wallets. */
@@ -176,7 +174,7 @@ function WalletProofForm({
             {t(`errors.${status.error}`, { wallet: w(`names.${status.provider}`) })}
           </p>
         ) : null}
-        {status.step === "error" && status.error === "reauth-required" ? <GoogleSignInButton intent="confirm" next={currentPath()} /> : null}
+        {status.step === "error" && status.error === "reauth-required" ? <GoogleSignInButton intent="confirm" /> : null}
       </div>
 
       <p className="text-xs text-muted-foreground">{t("keysNote")}</p>

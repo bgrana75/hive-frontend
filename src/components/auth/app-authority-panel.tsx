@@ -9,7 +9,7 @@ import { SITE } from "@/config/site";
 import { WALLET_PROVIDERS } from "@/domain/session/session";
 
 import { GoogleSignInButton } from "./google-sign-in-button";
-import { currentPath, ProviderRow, useWalletAvailability } from "./login-panel";
+import { ProviderRow, useWalletAvailability } from "./login-panel";
 import { useAppAuthority } from "./use-app-authority";
 
 export type AuthorityState = "granted" | "missing" | "unknown";
@@ -88,7 +88,7 @@ export function AppAuthorityPanel({
             {t(`errors.${status.error}`, { app, wallet: w("generic") })}
           </p>
         ) : null}
-        {status.step === "error" && status.error === "reauth-required" ? <GoogleSignInButton intent="confirm" next={currentPath()} /> : null}
+        {status.step === "error" && status.error === "reauth-required" ? <GoogleSignInButton intent="confirm" /> : null}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -96,7 +96,7 @@ export function AppAuthorityPanel({
           reauthRequired ? (
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">{t("reauth")}</p>
-              <GoogleSignInButton intent="confirm" next={currentPath()} />
+              <GoogleSignInButton intent="confirm" />
             </div>
           ) : (
             <Button variant="primary" loading={busy && status.change === "grant"} disabled={busy} onClick={() => void run("grant")}>

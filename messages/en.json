@@ -341,7 +341,10 @@
       "loginPanel": "Login panel",
       "loginProgress": "Login progress: preparing, waiting for the wallet, checking, HiveAuth QR",
       "walletApproval": "Approve in your wallet (shown while a like or other transaction waits)",
-      "qrCode": "QR code"
+      "qrCode": "QR code",
+      "googleButton": "Continue with Google / Confirm with Google",
+      "googleSteps": "Google steps: not linked; linked",
+      "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in"
     },
     "fields": {
       "searchLabel": "Search",
@@ -639,7 +642,7 @@
       "missing": "Not granted",
       "unknown": "Unknown"
     },
-    "can": "With it, {app} likes, votes, comments and posts for you through this site, so your wallet is not asked every time.",
+    "can": "With it, {app} signs your likes on this site for you (and, as they are added here, votes, comments and posts), so your wallet is not asked every time.",
     "cannot": "It can never move funds, change your keys or act with your active or owner key: tips and transfers always open your wallet.",
     "revocable": "You can revoke it at any time, here or from any Hive wallet.",
     "activeKey": "Granting or revoking is an account change: your wallet asks for your active key once.",

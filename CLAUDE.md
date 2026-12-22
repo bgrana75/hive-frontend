@@ -55,8 +55,8 @@ read and formatted inline everywhere.)
 | Framework | Next.js (current stable), App Router, TypeScript strict |
 | Our database | PostgreSQL on the owner's server, accessed with Prisma |
 | Hive reads | HafSQL (PostgreSQL) through `pg`, raw SQL, server-side only |
-| Hive writes | Aioha core (`@aioha/aioha`), signed in the browser, only through `src/chain`. No `@aioha/react-ui` |
-| Login | Wallet login: a one-time challenge signed with the posting key, verified on the server with `hive-tx` (`src/server/hive-crypto`); our own database sessions, no auth library. `docs/AUTH.md` §8 |
+| Hive writes | Aioha core (`@aioha/aioha`), signed in the browser, only through `src/chain`. No `@aioha/react-ui`. For Google-linked users who granted `hivebrapp` posting authority, allow-listed posting operations are signed by the server signer (`src/server/signer`, `hive-tx`); `submitPosting` in `src/chain` is the one switch |
+| Login | Wallet login: a one-time challenge signed with the posting key, verified on the server with `hive-tx` (`src/server/hive-crypto`). Optional Google login: OpenID Connect written out in `src/server/google`, ID tokens verified with `jose`; a Hive account is linked by the same signed challenge (purpose `link`). Our own database sessions, no auth library. `docs/AUTH.md` §8, §9 |
 | UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
 | Validation | zod (env, action inputs, external API responses) |
 | Text | All UI strings in a messages file (next-intl), English first |
@@ -122,6 +122,9 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | Prisma client | `src/server/db` and `*.data.ts` files |
 | HafSQL (`pg`) and any SQL string | `src/server/hafsql` and `*.data.ts` files |
 | Hive RPC calls | `src/server/hive-rpc` |
+| The signer gateway (`@/server/signer`) | `src/domain/signing` |
+| The app account's key (`src/config/signer-key.ts`) | `src/server/signer` |
+| `jose` (OpenID Connect) | `src/server/google` |
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
@@ -136,19 +139,28 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
-| Hive crypto | `recoverSigningKey(message, signature)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs; `testing.ts` makes throwaway keys for tests. |
+| Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
+| Signer | `signer.status()`, `signer.signAndBroadcast(operations)` from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
+| Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
-Sessions and rate limits (server, `src/domain`): `getSession()` / `verifySession(next?)` for pages and
-`authorizeAction()` for Server Actions (origin, session, rotation) in `session/session.data.ts`; challenges in
-`session/challenge.data.ts` (`issueChallenge` / `verifyChallenge`, with a `purpose`); `hitRateLimit(bucket,
-subject)` in `rate-limit/rate-limit.data.ts` with the limits in `rate-limit.ts`.
+Sessions and rate limits (server, `src/domain`): `getSession()` / `verifySession(next?)` for pages,
+`getViewer()` (session plus Google sign-in) for the browser, `authorizeAction()` for Server Actions (origin,
+session, rotation) and `authorizeGoogleAction()` for linking, in `session/session.data.ts`; challenges in
+`session/challenge.data.ts` (`issueChallenge` / `verifyChallenge`, purposes `login` and `link`); `hitRateLimit(bucket,
+subject)` in `rate-limit/rate-limit.data.ts` with the limits in `rate-limit.ts`. A session's `signing` (`wallet` |
+`server`) is decided once, by `decideSigning` in `session/session.ts`.
 
 The browser gateway `src/chain` (`import { … } from "@/chain"`, browser only): `walletLogin(provider, account,
 message)`, `signMessage(account, message)`, `broadcast(account, operations)`, `walletLogout()`,
-`providerAvailability(provider)`. Results are `{ ok: true, value } | { ok: false, error }` with typed errors
-(`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `failed`); it never
-throws. Operations are built in each entity's `*.chain.ts` (`postingCustomJson` helper).
+`providerAvailability(provider)`, `broadcastWithActiveKey(account, operations)` (authority changes, later
+money), and **`submitPosting(session, { operations, viaServer })`, the one switch for posting-level actions**:
+the wallet signs `operations`, or, for a server-signing session, `viaServer` (the action's Server Action, which
+rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: false, error }` with typed errors
+(`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
+`authority-missing`, `server-signing-off`, `rate-limited`, `failed`); it never throws. Operations are built in
+each entity's pure module (`likeOperations` in `like.ts`, `postingCustomJson` helper in `src/lib/hive-operations.ts`)
+and sent from its `*.chain.ts`.
 
 Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
 `--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
@@ -301,10 +313,13 @@ Rules:
 
 - Secrets are never printed, committed or pasted. Refer to keys by name. `.env` files are never committed.
 - Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly.
-- A user's keys never reach our server. Signing happens in their wallet; the server only verifies signatures over
-  texts it issued, against public keys read from the chain (`docs/AUTH.md` §8). When the server signer is built
-  (AUTH.md §4), this becomes: the server signs only allow-listed posting operations, with the app account's key,
-  for users who granted it authority.
+- A user's keys never reach our server; the server signs only allow-listed posting operations with the app
+  account's key for users who granted it authority. Everything else is signed in the user's own wallet, and the
+  server only verifies signatures over texts it issued, against public keys read from the chain
+  (`docs/AUTH.md` §8, §9). The app account's key lives only in the server environment (`HIVEBRAPP_POSTING_KEY`),
+  is read only by `src/server/signer`, and server signing is behind the kill switch `SERVER_SIGNING_ENABLED`.
+- A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
+  Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,
   signatures, challenge texts or IPs.
 
@@ -319,7 +334,7 @@ Rules:
 | `docs/UI_COMPONENTS.md` | Shared component catalogue. |
 | `docs/HAFSQL_NOTES.md` | Tables and query shapes we use beyond the skill. |
 | `docs/LIKES_SPEC.md` | The on-chain like operation. |
-| `docs/AUTH.md` | Login and signing: the agreed design (Google, server signer) and what is built (wallet login, §8). |
+| `docs/AUTH.md` | Login and signing: the agreed design and what is built (wallet login §8; Google, linking, signer §9). |
 | `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
 
