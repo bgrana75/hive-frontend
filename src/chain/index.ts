@@ -1,12 +1,13 @@
 import type { KeyTypes, Providers } from "@aioha/aioha";
 
 import { isWalletProvider, type WalletProvider } from "@/domain/session/session";
+import type { ActiveOperation, PostingOperation } from "@/lib/hive-operations";
 
 import { loadAioha } from "./aioha";
 import { clearWalletPrompt, setWalletPrompt } from "./approval";
 import { chainErrorFrom, type ChainResult } from "./errors";
-import type { ChainOperation } from "./operations";
 import { providerAvailability } from "./providers";
+import { createSubmitPosting, type SentTransaction, type SubmitPosting } from "./submit-posting";
 
 /**
  * The single browser gateway for signing and broadcasting (CLAUDE.md §3, §7). Components and
@@ -14,12 +15,15 @@ import { providerAvailability } from "./providers";
  * "approve in your wallet" state (`approval.ts`) while the wallet prompt is open, and returns a
  * ChainResult with one of the codes in `errors.ts`, never throws.
  *
- * Only posting-level operations exist so far; `broadcast` signs with the posting key.
+ * `submitPosting` is the ONE switch between the two ways a posting-level action is signed
+ * (docs/AUTH.md §2): in the user's wallet, or by our server for users who granted the app account
+ * posting authority. Components and entity `*.chain.ts` modules never choose themselves.
  */
 
 export type { ChainErrorCode, ChainResult } from "./errors";
-export type { ChainOperation } from "./operations";
-export { postingCustomJson } from "./operations";
+export type { SentTransaction, ServerSignResult } from "./submit-posting";
+export type { ActiveOperation, PostingOperation } from "@/lib/hive-operations";
+export { postingCustomJson } from "@/lib/hive-operations";
 export { providerAvailability, PROVIDER_INSTALL_URL, type ProviderAvailability } from "./providers";
 export { getIdleWalletPrompt, getWalletPrompt, subscribeWalletPrompt, type WalletPrompt } from "./approval";
 
@@ -38,6 +42,7 @@ const PROVIDER_ID: Record<WalletProvider, `${Providers}`> = {
 };
 
 const POSTING: `${KeyTypes}` = "posting";
+const ACTIVE: `${KeyTypes}` = "active";
 
 const TIMEOUT = Symbol("timeout");
 
@@ -64,6 +69,7 @@ export interface WalletLoginProof {
 /**
  * Logs the wallet in to `account` by signing `message` (the server's challenge) with the posting key.
  * Any earlier wallet login in this browser is ended first, so the wallet and the new session agree.
+ * Also the proof for linking a Hive account to a Google sign-in (same challenge, purpose "link").
  */
 export async function walletLogin(
   provider: WalletProvider,
@@ -105,6 +111,25 @@ export async function walletLogin(
 }
 
 /**
+ * Connects the wallet to `account` without a server challenge (the signature is not used), so a
+ * later `broadcastWithActiveKey` can ask it. For a Google user granting or revoking authority in a
+ * browser where the wallet is not connected yet.
+ */
+export function connectWallet(provider: WalletProvider, account: string): Promise<ChainResult<WalletLoginProof>> {
+  return walletLogin(provider, account, `Connect @${account} to ${window.location.host}`);
+}
+
+/** Whether the wallet in this browser is connected to `account` (no prompt; loads Aioha). */
+export async function isWalletConnected(account: string): Promise<boolean> {
+  try {
+    const { aioha } = await loadAioha();
+    return aioha.isLoggedIn() && aioha.getCurrentUser() === account;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Signs an arbitrary message with the logged-in wallet's posting key (the Google link proof will
  * use it). The wallet must be logged in to `account`.
  */
@@ -121,9 +146,28 @@ const TX_ID = /^[0-9a-f]{40}$/i;
  * Signs and broadcasts `operations` in one transaction with `account`'s posting key, in the wallet.
  * Returns the transaction id when the wallet reports one (null otherwise).
  */
-export async function broadcast(account: string, operations: ChainOperation[]): Promise<ChainResult<{ txId: string | null }>> {
+export async function broadcast(account: string, operations: PostingOperation[]): Promise<ChainResult<SentTransaction>> {
+  return signAndBroadcastInWallet(account, operations, POSTING);
+}
+
+/**
+ * Signs and broadcasts `operations` with `account`'s ACTIVE key, always in the user's own wallet
+ * (granting or revoking the app account's posting authority; later tips and transfers).
+ */
+export async function broadcastWithActiveKey(account: string, operations: ActiveOperation[]): Promise<ChainResult<SentTransaction>> {
+  return signAndBroadcastInWallet(account, operations, ACTIVE);
+}
+
+/** The ONE switch between wallet and server signing for posting-level actions (submit-posting.ts). */
+export const submitPosting: SubmitPosting = createSubmitPosting({ broadcast, isWalletConnected });
+
+async function signAndBroadcastInWallet(
+  account: string,
+  operations: (PostingOperation | ActiveOperation)[],
+  keyType: `${KeyTypes}`,
+): Promise<ChainResult<SentTransaction>> {
   return withConnectedWallet(account, "broadcast", async (aioha) => {
-    const result = await aioha.signAndBroadcastTx(operations, POSTING as KeyTypes);
+    const result = await aioha.signAndBroadcastTx(operations, keyType as KeyTypes);
     if (!result.success) return { ok: false, error: chainErrorFrom(result) };
     const txId = typeof result.result === "string" && TX_ID.test(result.result) ? result.result.toLowerCase() : null;
     return { ok: true, value: { txId } };

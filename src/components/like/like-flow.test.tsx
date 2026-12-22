@@ -56,7 +56,7 @@ describe("liking", () => {
     await user.click(likeButton("Like 5"));
     expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(deps.record).toHaveBeenCalled());
-    expect(deps.broadcast).toHaveBeenCalledWith("alice", [{ author: "bob", permlink: "p1", action: "like" }]);
+    expect(deps.broadcast).toHaveBeenCalledWith({ account: "alice", signing: "wallet" }, [{ author: "bob", permlink: "p1", action: "like" }]);
     expect(deps.record).toHaveBeenCalledWith([{ author: "bob", permlink: "p1", action: "like" }], "a".repeat(40));
     expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
   });
@@ -94,7 +94,7 @@ describe("liking", () => {
     expect(likeButton("Like 30").getAttribute("aria-pressed")).toBe("false");
     await act(async () => send?.());
     expect(deps.broadcast).toHaveBeenCalledTimes(1);
-    expect(deps.broadcast).toHaveBeenCalledWith("alice", [
+    expect(deps.broadcast).toHaveBeenCalledWith({ account: "alice", signing: "wallet" }, [
       { author: "bob", permlink: "p1", action: "like" },
       { author: "bob", permlink: "p2", action: "like" },
     ]);

@@ -13,7 +13,9 @@ import { useWalletPrompt } from "@/components/wallet/use-wallet-prompt";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { normaliseAccountInput, WALLET_PROVIDERS, type Session, type WalletProvider } from "@/domain/session/session";
 
-import { useWalletLogin, type LoginError } from "./use-wallet-login";
+import { GoogleSignInButton } from "./google-sign-in-button";
+import { useViewer } from "./session-provider";
+import { useLinkAccount, useWalletLogin, type LoginError, type LoginStatus, type ProofPurpose } from "./use-wallet-login";
 
 /** Where the last account name typed is remembered on this device, to prefill the field. */
 const LAST_ACCOUNT_KEY = "last-login-account";
@@ -21,12 +23,15 @@ const LAST_ACCOUNT_KEY = "last-login-account";
 const RECHECK_AFTER_MS = 800;
 
 const noSubscription = () => () => {};
+/** The page the user is on, to come back to after a Google sign-in. */
+export const currentPath = () => (typeof window === "undefined" ? undefined : `${window.location.pathname}${window.location.search}`);
 const readLastAccount = () => window.localStorage.getItem(LAST_ACCOUNT_KEY) ?? "";
 
 /** Errors about the account name, shown under the field rather than under the wallets. */
 const ACCOUNT_ERRORS: ReadonlySet<LoginError> = new Set(["invalid-account", "account-not-found", "unsupported-authority"]);
 
-function useAvailability(): Record<WalletProvider, ProviderAvailability> | null {
+/** Which wallets can be used in this browser, checked after mount and once more a moment later. */
+export function useWalletAvailability(): Record<WalletProvider, ProviderAvailability> | null {
   const [availability, setAvailability] = useState<Record<WalletProvider, ProviderAvailability> | null>(null);
   useEffect(() => {
     const check = () =>
@@ -48,20 +53,60 @@ function useAvailability(): Record<WalletProvider, ProviderAvailability> | null 
  * Log in with a Hive wallet (docs/AUTH.md §2): the account name, then a wallet. Each wallet row
  * says whether it can be used in this browser (ready, not installed with a link to get it, not
  * supported here). While the wallet is asked, the row shows it is waiting; HiveAuth shows a QR code
- * for a phone and, on a phone, a button that opens the wallet app. Used by the login dialog and
- * the /login page.
+ * for a phone and, on a phone, a button that opens the wallet app. Below the wallets, "Continue
+ * with Google" when this site offers it (`next`: where to come back to). Used by the login dialog
+ * and the /login page.
  */
-export function LoginPanel({ onSuccess }: { onSuccess: (session: Session) => void }) {
+export function LoginPanel({ onSuccess, next }: { onSuccess: (session: Session) => void; next?: string }) {
+  const t = useTranslations("Login");
+  const viewer = useViewer();
+  const { status, login, reset } = useWalletLogin(onSuccess);
+  return (
+    <WalletProofForm purpose="login" status={status} prove={login} reset={reset}>
+      {viewer?.googleOffered ? (
+        <div className="flex flex-col gap-2" data-slot="google-sign-in">
+          <p className="text-center text-xs text-muted-foreground">{t("google.or")}</p>
+          <GoogleSignInButton next={next} />
+          <p className="text-xs text-muted-foreground">{t("google.hint")}</p>
+        </div>
+      ) : null}
+    </WalletProofForm>
+  );
+}
+
+/**
+ * Link a Hive account to the signed-in Google account (docs/AUTH.md §3): the same form as wallet
+ * login, but the wallet signs a "link" challenge bound to this Google account. Step 2 of the
+ * Google steps, and the settings page.
+ */
+export function LinkAccountPanel({ onSuccess }: { onSuccess: (account: string) => void }) {
+  const { status, login, reset } = useLinkAccount(onSuccess);
+  return <WalletProofForm purpose="link" status={status} prove={login} reset={reset} />;
+}
+
+/** The account field, the wallet rows, progress and errors: shared by login and linking. */
+function WalletProofForm({
+  purpose,
+  status,
+  prove,
+  reset,
+  children,
+}: {
+  purpose: ProofPurpose;
+  status: LoginStatus;
+  prove: (account: string, provider: WalletProvider) => Promise<void>;
+  reset: () => void;
+  children?: React.ReactNode;
+}) {
   const t = useTranslations("Login");
   const w = useTranslations("Wallet");
-  const availability = useAvailability();
+  const availability = useWalletAvailability();
   // Until the user types, the field shows the account used last on this device (read after
   // hydration: the server cannot know it).
   const lastAccount = useSyncExternalStore(noSubscription, readLastAccount, () => "");
   const [typed, setAccount] = useState<string | null>(null);
   const account = typed ?? lastAccount;
   const [touched, setTouched] = useState(false);
-  const { status, login, reset } = useWalletLogin(onSuccess);
   const prompt = useWalletPrompt();
 
   const name = normaliseAccountInput(account);
@@ -75,7 +120,7 @@ export function LoginPanel({ onSuccess }: { onSuccess: (session: Session) => voi
     setTouched(true);
     if (!validName || busy) return;
     window.localStorage.setItem(LAST_ACCOUNT_KEY, name);
-    void login(name, provider);
+    void prove(name, provider);
   };
 
   const onSubmit = (event: FormEvent) => {
@@ -87,7 +132,7 @@ export function LoginPanel({ onSuccess }: { onSuccess: (session: Session) => voi
   const hiveAuthLink = prompt.kind === "waiting" && prompt.purpose === "login" ? prompt.hiveAuthLink : undefined;
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" data-slot="login-panel" noValidate>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4" data-slot={purpose === "link" ? "link-panel" : "login-panel"} noValidate>
       <TextField
         label={t("account.label")}
         hint={t("account.hint")}
@@ -113,6 +158,7 @@ export function LoginPanel({ onSuccess }: { onSuccess: (session: Session) => voi
           {WALLET_PROVIDERS.map((provider) => (
             <ProviderRow
               key={provider}
+              purpose={purpose}
               provider={provider}
               availability={availability?.[provider] ?? null}
               active={busy && status.provider === provider}
@@ -124,26 +170,31 @@ export function LoginPanel({ onSuccess }: { onSuccess: (session: Session) => voi
       </div>
 
       <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
-        {busy ? <LoginProgress step={status.step} provider={status.provider} hiveAuthLink={hiveAuthLink} /> : null}
+        {busy ? <LoginProgress purpose={purpose} step={status.step} provider={status.provider} hiveAuthLink={hiveAuthLink} /> : null}
         {status.step === "error" && !ACCOUNT_ERRORS.has(status.error) ? (
           <p role="alert" className="text-sm text-destructive">
             {t(`errors.${status.error}`, { wallet: w(`names.${status.provider}`) })}
           </p>
         ) : null}
+        {status.step === "error" && status.error === "reauth-required" ? <GoogleSignInButton intent="confirm" next={currentPath()} /> : null}
       </div>
 
       <p className="text-xs text-muted-foreground">{t("keysNote")}</p>
+      {children}
     </form>
   );
 }
 
-function ProviderRow({
+/** One wallet: its state in this browser and its action (log in / link / connect, or "Get it"). */
+export function ProviderRow({
+  purpose,
   provider,
   availability,
   active,
   disabled,
   onUse,
 }: {
+  purpose: ProofPurpose | "connect";
   provider: WalletProvider;
   availability: ProviderAvailability | null;
   active: boolean;
@@ -180,9 +231,9 @@ function ProviderRow({
           loading={active}
           disabled={disabled && !active}
           onClick={onUse}
-          aria-label={t("wallets.use", { wallet: w(`names.${provider}`) })}
+          aria-label={t(`wallets.use.${purpose}`, { wallet: w(`names.${provider}`) })}
         >
-          {t("wallets.logIn")}
+          {t(`wallets.action.${purpose}`)}
         </Button>
       ) : availability === "not-installed" && installUrl ? (
         <Button size="sm" variant="ghost" nativeButton={false} render={<a href={installUrl} target="_blank" rel="noopener noreferrer" />}>
@@ -196,10 +247,12 @@ function ProviderRow({
 
 /** What the panel shows while a login runs; exported for /dev/ui. */
 export function LoginProgress({
+  purpose = "login",
   step,
   provider,
   hiveAuthLink,
 }: {
+  purpose?: ProofPurpose;
   step: "challenge" | "wallet" | "verifying";
   provider: WalletProvider;
   hiveAuthLink: string | undefined;
@@ -220,7 +273,7 @@ export function LoginProgress({
     );
   }
   const text =
-    step === "challenge" ? t("progress.challenge") : step === "verifying" ? t("progress.verifying") : t("progress.approve", { wallet });
+    step === "challenge" ? t(`progress.challenge.${purpose}`) : step === "verifying" ? t("progress.verifying") : t("progress.approve", { wallet });
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <Spinner />

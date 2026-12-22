@@ -75,6 +75,15 @@
   --radius: 0.625rem;
 }
 
+/* Brand constants, the same in every theme: Google's "G" mark on the "Continue with Google" button
+ * (Google sign-in branding guidelines: the standard colours, unaltered). Used only by GoogleLogoIcon. */
+:root {
+  --brand-google-blue: #4285f4;
+  --brand-google-red: #ea4335;
+  --brand-google-yellow: #fbbc05;
+  --brand-google-green: #34a853;
+}
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);

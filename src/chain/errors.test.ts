@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { chainErrorFrom } from "./errors";
+import { isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError } from "@/lib/hive-errors";
+
+import { chainErrorFrom, chainErrorFromServer } from "./errors";
 
 describe("chainErrorFrom", () => {
   it("maps Aioha's codes", () => {
@@ -20,5 +22,36 @@ describe("chainErrorFrom", () => {
     expect(chainErrorFrom({ error: "HiveAuth authentication request expired" })).toBe("timeout");
     expect(chainErrorFrom({ error: "Keychain extension is not installed" })).toBe("not-installed");
     expect(chainErrorFrom({})).toBe("failed");
+  });
+});
+
+describe("chain refusals", () => {
+  it("recognises the chain's RC refusals, from a wallet or a node", () => {
+    for (const message of [
+      "Account: alice has 1234 RC, needs 5678 RC. Please wait to transact, or power up HIVE.",
+      "rc_plugin_exception: not enough RC mana",
+      "Not enough Resource Credits",
+      "not enough RC",
+    ]) {
+      expect(isResourceCreditError(message), message).toBe(true);
+      expect(chainErrorFrom({ errorCode: 5000, error: message })).toBe("rc-exhausted");
+    }
+    expect(isResourceCreditError("Missing Posting Authority alice")).toBe(false);
+    expect(isResourceCreditError("ARC welding")).toBe(false);
+    expect(isMissingAuthorityError("Missing Posting Authority alice")).toBe(true);
+    expect(isMissingAuthorityError("missing required active authority: Missing Active Authority alice")).toBe(true);
+    expect(isDuplicateTransactionError("Duplicate transaction check failed")).toBe(true);
+    expect(isDuplicateTransactionError("Missing Posting Authority")).toBe(false);
+  });
+});
+
+describe("chainErrorFromServer", () => {
+  it("keeps the codes the UI explains and folds the rest", () => {
+    expect(chainErrorFromServer("rc-exhausted")).toBe("rc-exhausted");
+    expect(chainErrorFromServer("authority-missing")).toBe("authority-missing");
+    expect(chainErrorFromServer("rate-limited")).toBe("rate-limited");
+    expect(chainErrorFromServer("server-signing-off")).toBe("server-signing-off");
+    expect(chainErrorFromServer("not-linked")).toBe("server-signing-off");
+    expect(chainErrorFromServer("unavailable")).toBe("failed");
   });
 });

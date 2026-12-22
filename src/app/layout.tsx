@@ -13,7 +13,7 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletApproval } from "@/components/wallet/wallet-approval";
 import { SITE } from "@/config/site";
-import { getSessionForClient } from "@/domain/session/session.data";
+import { getViewerForClient } from "@/domain/session/session.data";
 
 import "./globals.css";
 
@@ -58,9 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NextIntlClientProvider>
           <TooltipProvider>
             <ThemeSync />
-            {/* The session is passed as a promise and never awaited here, so every page keeps its
-                static shell; it resolves in the stream (SessionProvider). */}
-            <SessionProvider sessionPromise={getSessionForClient()}>
+            {/* The viewer (session, Google sign-in) is passed as a promise and never awaited here, so
+                every page keeps its static shell; it resolves in the stream (SessionProvider). */}
+            <SessionProvider viewerPromise={getViewerForClient()}>
               <LoginDialogProvider>
                 <LikeStoreProvider>{children}</LikeStoreProvider>
               </LoginDialogProvider>
