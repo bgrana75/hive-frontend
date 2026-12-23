@@ -46,7 +46,7 @@
 
 | # | Task | Days |
 |---|---|---|
-| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge with the weight control (approved, owner 2026-12-23), estimates and default weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: the builder is ready (3.2). | 2 |
+| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge whose arrows always open the weight control (approved, owner 2026-12-23: no one-click votes), estimates and starting weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: the builder is ready (3.2). | 2 |
 | 3.2 | Post composer with image upload, tags, community picker. | 2.5 |
 
 ## Phase 4 — Likes (3–5 days)

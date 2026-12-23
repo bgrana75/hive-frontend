@@ -71,19 +71,28 @@ Added when building the kit (task 0.3); all pass contrast, measured in `docs/UI_
 
 Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide).
 
-**Approved (owner, 2026-12-23): the vote weight control.** It is a first-class part of the vote badge, not a
-hidden gesture. The payout amount in an open badge is a button with a small chevron; pressing it (click, tap,
-Enter or Space) opens a popover with: Upvote / Downvote tabs (separate weights for each), the weight in large
-type, the estimated value of this vote in HBD ("≈ $1.00 to the author"; "removes ≈ …" for a downvote), a
-1–100 % slider (arrows 1 %, Page Up/Down 10 %, Home/End), presets 10 / 25 / 50 / 75 / 100 %, the voting or
-downvote mana left, and one button ("Upvote 50 %"; "Remove vote" when the viewer already voted). The choice is
-remembered as the user's one-click weight for that direction; the same two weights are on /settings ("Voting",
-default 100 %). One click on an arrow votes with the remembered weight; a click on the pressed arrow removes the
-vote. While a vote is pending the amount shows "≈" with the estimate added.
+**Approved (owner, 2026-12-23): the weight control opens for every vote.** Nothing is voted in one click.
+- The up arrow opens the vote weight control on the Upvote tab, the down arrow on the Downvote tab (after the
+  first-downvote explainer). Only the control's button ("Upvote 50 %", "Downvote 100 %") votes.
+- An arrow that is already pressed opens the same control showing the current vote ("You upvoted at 50 %.") with
+  "Remove vote" next to the vote button. Removing is never one click either.
+- The control: Upvote / Downvote tabs (separate weights), the weight in large type, the estimated value of this
+  vote in HBD ("≈ $1.00 to the author", "≈ −$2.30 from the reward"), a 1–100 % slider, presets 10 / 25 / 50 / 75
+  / 100 % (full-width row, the chosen one filled), the voting or downvote power left, the buttons, and a hint.
+- It starts at the user's remembered weight for that direction: the weight they last voted with, or what they
+  set on /settings ("Voting", starting weights, 100 % until changed). The setting only preselects the weight.
+- Desktop: a popover under the badge, aligned to its end. Phones (below 640px): a bottom sheet with full-width
+  40px buttons, in thumb reach (`PopoverSheet`).
+- Keyboard: Enter or Space on an arrow opens it with focus on the slider (arrows 1 %, Page Up/Down 10 %,
+  Home/End); Tab reaches the presets and buttons; Enter on the button votes; Escape closes without voting and
+  focus returns to the arrow.
+- The amount is plain text (no chevron any more: the arrows are the way in). While a vote is pending the
+  amount shows "≈" with the estimate added.
 
 **Built, not yet approved** (raise with the owner):
 - Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
-  mana); "Downvote" or "Cancel". Remembered per device.
+  mana) before the weight control; "Continue" or "Cancel" ("Downvote" when the downvote was chosen on the
+  control's tab). Remembered per device.
 - Comment composer: Write / Preview tabs, a ghost-button toolbar (bold, italic, link, quote, image), a byte
   counter from 80 % of the limit, Ctrl/Cmd+Enter to post, the draft kept per target on the device for 7 days.
   The post page has an "Add a comment" button that opens it above the thread; Reply opens it inline under the
