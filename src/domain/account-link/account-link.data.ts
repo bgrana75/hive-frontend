@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
 import { getAppAuthorityStatus } from "@/domain/app-authority/app-authority.data";
 import { getDb } from "@/server/db";
 
@@ -93,7 +94,11 @@ export async function unlinkAccount(sub: string): Promise<string | null> {
   return link.account;
 }
 
-/** The app account's authority over `account` for the settings page; "unknown" when no node answers. */
-export async function authorityForSettings(account: string): Promise<"granted" | "missing" | "unknown"> {
+/**
+ * The app account's authority over `account` as the UI shows it (settings, the Google steps,
+ * Remove): read from the chain (briefly cached) whether or not server signing is on; "unknown" when
+ * no node answers.
+ */
+export async function authorityForSettings(account: string): Promise<AuthorityState> {
   return getAppAuthorityStatus(account).catch(() => "unknown" as const);
 }

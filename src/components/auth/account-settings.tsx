@@ -15,7 +15,9 @@ import type { LinkSettings } from "@/domain/account-link/account-link";
 import { unlink } from "@/domain/account-link/account-link.actions";
 import { refreshViewer } from "@/domain/session/session.actions";
 
-import { AppAuthorityPanel, type AuthorityState } from "./app-authority-panel";
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
+
+import { AppAuthorityPanel } from "./app-authority-panel";
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { GoogleSteps } from "./google-steps";
 import { useSetViewer, useViewer } from "./session-provider";
@@ -32,7 +34,7 @@ export function AccountSettings({ settings }: { settings: LinkSettings }) {
   const session = viewer?.session ?? null;
   // An account unlinked on this page: its on-chain authority may remain, so its revoke is offered.
   const [unlinked, setUnlinked] = useState<{ account: string; authority: AuthorityState } | null>(null);
-  const google = settings.email ? { email: settings.email, account: settings.account } : null;
+  const google = settings.email ? { email: settings.email, account: settings.account, authority: settings.authority } : null;
 
   return (
     <div className="flex flex-col gap-3.5" data-slot="account-settings">
@@ -63,26 +65,27 @@ export function AccountSettings({ settings }: { settings: LinkSettings }) {
             <span id="settings-signing">{t("signing.title")}</span>
           </CardTitle>
           <CardDescription>{t(`signing.state.${session?.signingState ?? "wallet-login"}`, { app: `@${SITE.appAccount}` })}</CardDescription>
-          {google && settings.authority ? (
+          {/* Remove is offered to every session whose account has granted, Google or wallet; Grant
+              only to Google-linked sessions (wallet-only users sign in their wallet). */}
+          {settings.authority && (google || settings.authority !== "missing") ? (
             <AppAuthorityPanel
               account={settings.account}
               state={settings.authority}
-              canGrant
+              canGrant={Boolean(google)}
               reauthRequired={!settings.recentSignIn}
             />
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("signing.walletOnly")}</p>
-          )}
+          ) : null}
+          {!google ? <p className="text-sm text-muted-foreground">{t("signing.walletOnly")}</p> : null}
         </Card>
       ) : null}
 
       {unlinked && unlinked.authority !== "missing" ? (
         <Card as="section" aria-labelledby="settings-unlinked">
           <CardTitle>
-            <span id="settings-unlinked">{t("unlinked.title", { account: unlinked.account })}</span>
+            <span id="settings-unlinked">{t("unlinked.title", { account: unlinked.account, app: `@${SITE.appAccount}` })}</span>
           </CardTitle>
           <CardDescription>{t("unlinked.body", { account: unlinked.account, app: `@${SITE.appAccount}` })}</CardDescription>
-          <AppAuthorityPanel account={unlinked.account} state={unlinked.authority === "unknown" ? "granted" : unlinked.authority} canGrant={false} reauthRequired={false} />
+          <AppAuthorityPanel account={unlinked.account} state={unlinked.authority} canGrant={false} reauthRequired={false} />
         </Card>
       ) : null}
 

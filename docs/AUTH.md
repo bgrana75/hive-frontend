@@ -324,8 +324,12 @@ set (owner, active and memo omitted; empty `json_metadata` and `posting_json_met
   posting authority unable to reach its threshold, or when the authority is malformed.
 
 It is built on the server from a fresh (uncached) read and signed in the user's own wallet with the **active**
-key (`broadcastWithActiveKey`). The page then polls the chain until the change is visible. Grant is offered only
-to Google-linked sessions (owner question: wallet-only users); revoke to anyone signed in.
+key (`broadcastWithActiveKey`). The page then polls the chain until the change is visible and shows the new state
+without a reload. Grant is offered only to Google-linked sessions (owner question: wallet-only users). **"Remove
+authority"** is shown on /settings whenever the app account is in the account's posting authority (or the status
+is unknown), for Google and wallet sessions, whether or not server signing is on, and after unlinking; the status
+it reads (`authorityForSettings`) never depends on the signer. Without a wallet in this browser it offers to
+connect one (HiveAuth for a phone) and says any Hive wallet can remove it.
 
 The status (`getAppAuthorityStatus`) is cached for 30 s (tag `app-authority:<account>`), invalidated on link,
 unlink, grant, revoke, and whenever the chain refuses a server signature for missing authority.

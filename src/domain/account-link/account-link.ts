@@ -1,3 +1,5 @@
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
+
 /**
  * Linking a Hive account to a Google sign-in (docs/AUTH.md §3, §7). Pure: the refusal codes and
  * the rules both sides need. The DAL is `account-link.data.ts`; the database enforces the one-to-one
@@ -23,6 +25,6 @@ export interface LinkSettings {
   account: string | null;
   /** Whether the Google sign-in is recent enough to link, unlink or grant without signing in again. */
   recentSignIn: boolean;
-  /** The app account's posting authority over `account`: null when not asked (no account, wallet login). */
-  authority: "granted" | "missing" | "unknown" | null;
+  /** The app account's posting authority over `account` on chain, whatever the session kind; null without an account. */
+  authority: AuthorityState | null;
 }

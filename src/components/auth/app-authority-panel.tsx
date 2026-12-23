@@ -6,19 +6,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { SITE } from "@/config/site";
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
 import { WALLET_PROVIDERS } from "@/domain/session/session";
 
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { ProviderRow, useWalletAvailability } from "./login-panel";
 import { useAppAuthority } from "./use-app-authority";
 
-export type AuthorityState = "granted" | "missing" | "unknown";
-
 /**
  * The app account's posting authority over the user's account (docs/AUTH.md §4, §9): what it can and
  * cannot do, in plain words; whether it is granted now; Grant (Google-linked users, after a recent
- * Google sign-in) or Revoke (always). Both are signed in the user's own wallet with the active key.
- * Used by step 3 of the Google steps and by the settings page.
+ * Google sign-in) and "Remove authority". Both are signed in the user's own wallet with the active key.
+ *
+ * "Remove authority" is offered whenever the authority is (or may be: no node answered) on chain,
+ * for every kind of session and whether or not server signing is on; it never needs a recent Google
+ * sign-in (it only takes power away, and only the account's active key can sign it). Without a
+ * wallet in this browser it asks which one to connect (HiveAuth works on a phone) and says that any
+ * Hive wallet can remove it too. Used by step 3 of the Google steps and by the settings page.
  */
 export function AppAuthorityPanel({
   account,
@@ -29,7 +33,7 @@ export function AppAuthorityPanel({
 }: {
   account: string;
   state: AuthorityState;
-  /** Grant is offered (a Google-linked session). Revoke is always offered when granted. */
+  /** Grant is offered (a Google-linked session). Remove is always offered when granted or unknown. */
   canGrant: boolean;
   /** Granting needs a fresh Google sign-in first. */
   reauthRequired: boolean;
@@ -104,9 +108,15 @@ export function AppAuthorityPanel({
             </Button>
           )
         ) : null}
-        {shown === "granted" ? (
-          <Button variant="secondary" loading={busy && status.change === "revoke"} disabled={busy} onClick={() => void run("revoke")}>
-            {t("revoke", { app })}
+        {shown !== "missing" ? (
+          <Button
+            variant="secondary"
+            loading={busy && status.change === "revoke"}
+            disabled={busy}
+            onClick={() => void run("revoke")}
+            data-slot="remove-authority"
+          >
+            {t("remove")}
           </Button>
         ) : null}
         {status.step === "error" || status.step === "connect" ? (
@@ -120,6 +130,7 @@ export function AppAuthorityPanel({
           </Button>
         ) : null}
       </div>
+      {shown !== "missing" ? <p className="text-xs text-muted-foreground">{t("removeHint", { app })}</p> : null}
     </div>
   );
 }

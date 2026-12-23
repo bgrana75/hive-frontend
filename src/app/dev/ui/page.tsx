@@ -442,11 +442,11 @@ export default function DevUiPage() {
         <Stack label={t("labels.googleSteps")}>
           <div className="grid max-w-3xl gap-4 md:grid-cols-2">
             <Card>
-              <GoogleSteps google={{ email: "you@example.com", account: null }} session={null} />
+              <GoogleSteps google={{ email: "you@example.com", account: null, authority: null }} session={null} />
             </Card>
             <Card>
               <GoogleSteps
-                google={{ email: "you@example.com", account: s("postAuthor") }}
+                google={{ email: "you@example.com", account: s("postAuthor"), authority: "missing" }}
                 session={{ ...DEMO_SESSION, account: s("postAuthor"), user: toUserRef(s("postAuthor")) }}
               />
             </Card>

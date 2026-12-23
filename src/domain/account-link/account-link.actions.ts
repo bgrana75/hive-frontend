@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
 import { invalidateAppAuthority } from "@/domain/app-authority/app-authority.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { issueChallenge, verifyChallenge } from "@/domain/session/challenge.data";
@@ -85,7 +86,7 @@ export async function completeLink(input: { signature: string }): Promise<Action
  * it at once (every device). The app account's on-chain authority stays until the user revokes it
  * in their wallet; the settings page says so and offers the revoke.
  */
-export async function unlink(): Promise<ActionResult<{ account: string | null; authority: "granted" | "missing" | "unknown" }>> {
+export async function unlink(): Promise<ActionResult<{ account: string | null; authority: AuthorityState }>> {
   const auth = await authorizeGoogleAction();
   if (!auth.ok) return { success: false, error: auth.error };
   if (!auth.google.recentSignIn) return { success: false, error: "reauth-required" };

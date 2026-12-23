@@ -644,8 +644,8 @@
     },
     "can": "With it, {app} signs your likes on this site for you (and, as they are added here, votes, comments and posts), so your wallet is not asked every time.",
     "cannot": "It can never move funds, change your keys or act with your active or owner key: tips and transfers always open your wallet.",
-    "revocable": "You can revoke it at any time, here or from any Hive wallet.",
-    "activeKey": "Granting or revoking is an account change: your wallet asks for your active key once.",
+    "revocable": "You can remove it at any time, here or from any Hive wallet.",
+    "activeKey": "Granting or removing is an account change: your wallet asks for your active key once.",
     "connect": "Choose the wallet that holds the active key of @{account}.",
     "progress": {
       "preparing": "Reading your account…",
@@ -654,7 +654,7 @@
     },
     "done": {
       "grant": "Done. {app} now signs your posting actions; no more wallet prompts for them.",
-      "revoke": "Done. {app} can no longer sign for your account."
+      "revoke": "Done. {app} no longer has posting authority over your account."
     },
     "errors": {
       "not-linked": "Link your Hive account first.",
@@ -679,11 +679,12 @@
       "failed": "The change did not go through. Try again."
     },
     "grant": "Grant to {app}",
-    "revoke": "Revoke {app}",
     "cancel": "Cancel",
     "finish": "Done",
     "skip": "Not now",
-    "reauth": "Granting needs a recent Google sign-in."
+    "reauth": "Granting needs a recent Google sign-in.",
+    "remove": "Remove authority",
+    "removeHint": "Removing is an account change: your wallet asks for your active key. No wallet in this browser? Choose HiveAuth and approve with Keychain Mobile on your phone, or remove {app} from your account's posting authority in any Hive wallet."
   },
   "GoogleSteps": {
     "step": "Step {number}:",
@@ -724,13 +725,13 @@
     },
     "unlinked": {
       "title": "@{account} still trusts {app}",
-      "body": "Unlinking does not change your account on chain: {app} keeps its posting authority over @{account} until you revoke it. This site no longer signs for @{account}. Revoke it here or from any Hive wallet."
+      "body": "Unlinking does not change your account on chain: {app} keeps its posting authority over @{account} until you remove it. This site no longer signs for @{account}. Remove it here or from any Hive wallet."
     },
     "unlink": {
       "button": "Unlink",
       "reauth": "Unlinking needs a recent Google sign-in.",
       "confirmTitle": "Unlink @{account}?",
-      "confirmBody": "Google sign-in will no longer log you in as @{account}, and this site stops signing for it at once, on every device. {app} keeps its posting authority on chain until you revoke it; you can do that next, or later from any Hive wallet. Wallet login keeps working.",
+      "confirmBody": "Google sign-in will no longer log you in as @{account}, and this site stops signing for it at once, on every device. {app} keeps its posting authority on chain until you remove it; you can do that next, or later from any Hive wallet. Wallet login keeps working.",
       "cancel": "Cancel",
       "confirm": "Unlink",
       "done": "@{account} is unlinked.",

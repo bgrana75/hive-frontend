@@ -47,7 +47,7 @@ export function GoogleSteps({
         {linked && session ? (
           <AppAuthorityPanel
             account={linked}
-            state={session.signingState === "server" ? "granted" : session.signingState === "no-authority" ? "missing" : "unknown"}
+            state={google.authority ?? "unknown"}
             canGrant
             reauthRequired={false}
             onDone={onDone}

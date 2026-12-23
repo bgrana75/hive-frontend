@@ -87,3 +87,5 @@ function update(account: string, authority: PostingAuthority, accountAuths: read
 
 /** Whether a signing session may use the server signer: the app account's status on an account. */
 export type AppAuthorityStatus = "granted" | "missing";
+/** What the UI knows about it: "unknown" when no Hive node answered (Remove is still offered). */
+export type AuthorityState = AppAuthorityStatus | "unknown";

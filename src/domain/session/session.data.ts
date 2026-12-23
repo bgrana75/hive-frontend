@@ -142,11 +142,12 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const resolved = await resolveSession();
   const googleOffered = isGoogleConfigured();
   if (!resolved) return { ...NO_VIEWER, googleOffered };
-  return {
-    session: await toSessionDto(resolved),
-    google: resolved.google ? { email: resolved.google.email, account: resolved.account } : null,
-    googleOffered,
-  };
+  const { google, account } = resolved;
+  const [session, authority] = await Promise.all([
+    toSessionDto(resolved),
+    google && account ? authorityForSettings(account) : null,
+  ]);
+  return { session, google: google ? { email: google.email, account, authority } : null, googleOffered };
 });
 
 /**
@@ -157,7 +158,8 @@ export async function verifyLinkSettings(next: string): Promise<LinkSettings> {
   const resolved = await resolveSession();
   if (!resolved) redirect(routes.login(next));
   const { row, account, google } = resolved;
-  const authority = account && google ? await authorityForSettings(account) : null;
+  // Asked for every session with an account (wallet ones too): Remove is offered whenever granted.
+  const authority = account ? await authorityForSettings(account) : null;
   return {
     email: google?.email ?? null,
     account,

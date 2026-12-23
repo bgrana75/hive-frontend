@@ -1,3 +1,4 @@
+import type { AuthorityState } from "@/domain/app-authority/app-authority";
 import { toUserRef, type UserRef } from "@/domain/user/user";
 
 /**
@@ -54,6 +55,11 @@ export interface GoogleSignIn {
   email: string;
   /** The linked Hive account, or null ("link your Hive account to continue"). */
   account: string | null;
+  /**
+   * Whether the app account is in the linked account's posting authority on chain (null when not
+   * linked). Read whether or not server signing is on: it decides whether Remove is offered.
+   */
+  authority: AuthorityState | null;
 }
 
 /** Who is using this browser: the Hive session (null when none), and the Google sign-in if any. */
