@@ -151,6 +151,11 @@ that does not fit waits and is shown as soon as it fits; when nothing fits, the 
 so every candidate appears exactly once. The cap state travels in the cursor, so "load more" gives the same
 sequence as one long page.
 
+**Scopes (2026-12-23):** the same Hot and New, filter and caps serve the home feed, a community's page and a
+topic's page (`PostScope`, `scopeFilter` in `post.data.ts`). Inside one community the per-community cap is off
+(every post shares it, so it would cap the whole feed); the per-author cap stays. A topic keeps both caps. A
+community's Hot starts with its pinned posts (from hivemind), which pass the same public-post rule.
+
 **New stays purely chronological** (with the same filter, no caps, no penalties): it is the tab for seeing
 everything as it arrives (§7 "simple and predictable"); caps would reorder it, and a penalty would hide a
 series post that a reader of New expects to see in its place.

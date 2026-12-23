@@ -10,7 +10,11 @@ import { LoginPanelDemo } from "@/components/auth/login-panel-demo";
 import { LoginProgress } from "@/components/auth/login-panel";
 import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
 import { CommentList } from "@/components/comment/comment-thread";
+import { CommunityAboutCards, CommunityAboutPanel } from "@/components/community/community-about";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
+import { CommunityHeader } from "@/components/community/community-header";
+import { CommunityRows } from "@/components/community/community-row";
+import { JoinedCommunitiesNavView, YourCommunitiesCardView } from "@/components/community/joined-communities";
 import { ActionBar } from "@/components/content/action-bar";
 import { ContentImage } from "@/components/content/content-image";
 import { HiddenContent } from "@/components/content/hidden-content";
@@ -25,6 +29,7 @@ import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { TopicHeader } from "@/components/topic/topic-header";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +51,7 @@ import { VoteBadge } from "@/components/vote/vote-badge";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
 import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
-import { toCommunityRef } from "@/domain/community/community";
+import { communityRules, toCommunityRef, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
@@ -123,6 +128,26 @@ export default function DevUiPage() {
     mobileMedia: "image",
   };
 
+  const sampleCommunity: CommunityProfile = {
+    ...toCommunityRef("hive-194913", s("community")),
+    subscribers: 26_267,
+    activeAuthors: 175,
+    about: s("communityAbout"),
+    descriptionHtml: renderBody(s("communityDescription"), { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) }),
+    rules: communityRules(s("communityRules")),
+    lang: "en",
+    createdAt: "2020-02-12T10:00:00.000Z",
+    team: [
+      { user: toUserRef("hive-194913"), role: "owner", title: null },
+      { user: toUserRef(s("postAuthor")), role: "admin", title: null },
+      { user: toUserRef(s("commentAuthor")), role: "mod", title: s("flair") },
+    ],
+  };
+  const joinedSample = [
+    { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
+    { ...toCommunityRef("hive-140217", s("secondCommunity")), subscribers: 16_619 },
+  ];
+
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-col gap-10 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-4">
@@ -191,6 +216,48 @@ export default function DevUiPage() {
         <Stack label={t("labels.postSkeletons")}>
           <PostDetailSkeleton />
           <CommentThreadSkeleton />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.communities")} description={t("descriptions.communities")}>
+        <Stack label={t("labels.communityHeader")}>
+          <CommunityHeader community={sampleCommunity} />
+        </Stack>
+        <Stack label={t("labels.communityAboutCards")}>
+          <div className="flex max-w-80 flex-col gap-4">
+            <CommunityAboutCards community={sampleCommunity} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.communityAboutPanel")}>
+          <div className="max-w-97.5">
+            <CommunityAboutPanel community={sampleCommunity} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.communityRows")}>
+          <Card>
+            <CommunityRows
+              communities={[
+                { ...joinedSample[0], about: s("communityAbout"), activeAuthors: 175 },
+                { ...joinedSample[1], about: s("secondAbout"), activeAuthors: 154 },
+              ]}
+            />
+          </Card>
+        </Stack>
+        <Stack label={t("labels.yourCommunities")}>
+          <YourCommunitiesCardView communities={joinedSample} />
+        </Stack>
+        <Stack label={t("labels.joinedNav")}>
+          <div className="w-57">
+            <NavList label={t("labels.joinedNav")}>
+              <JoinedCommunitiesNavView communities={joinedSample} pathname={joinedSample[0].url} />
+            </NavList>
+          </div>
+        </Stack>
+        <Stack label={t("labels.topicHeader")}>
+          <TopicHeader tag={s("topicTag")} />
+        </Stack>
+        <Stack label={t("labels.pinnedPost")}>
+          <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} hideCommunity pinned />
         </Stack>
       </Section>
 

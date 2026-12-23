@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { useSession } from "@/components/auth/session-provider";
+import { JoinedCommunitiesNav } from "@/components/community/joined-communities";
 import { routes } from "@/config/routes";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
@@ -39,6 +40,7 @@ export function SideNavView({ pathname }: { pathname: string | null }) {
     <NavList label={t("nav.label")}>
       <NavListGroup heading={t("nav.feeds")}>{FEED_ITEMS.map(item)}</NavListGroup>
       <NavListGroup heading={t("nav.explore")}>{EXPLORE_ITEMS.map(item)}</NavListGroup>
+      <JoinedCommunitiesNav pathname={pathname} />
     </NavList>
   );
 }

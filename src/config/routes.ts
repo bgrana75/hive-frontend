@@ -10,20 +10,33 @@
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isPermlink } from "../domain/content/hive-identifiers";
-import { POST_SORTS, type PostSort } from "../domain/post/post";
+import { POST_SORTS, type PostScope, type PostSort } from "../domain/post/post";
 
 const segment = (value: string) => encodeURIComponent(value);
+
+/** A feed path in a sort order: the default sort has the bare path. */
+const sorted = (path: string, sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? path : `${path}?sort=${sort}`);
 
 export const routes = {
   home: () => "/",
   /** The Posts home feed in a sort order. The default sort has the bare URL. */
-  postsFeed: (sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? "/" : `/?sort=${sort}`),
+  postsFeed: (sort?: PostSort) => sorted("/", sort),
+  /** Any posts feed (home, a community, a topic) in a sort order: what the sort tabs link to. */
+  scopedFeed: (scope: PostScope, sort?: PostSort): string =>
+    scope.kind === "community" ? routes.community(scope.name, sort) : scope.kind === "topic" ? routes.topic(scope.tag, sort) : routes.postsFeed(sort),
   snaps: () => "/snaps",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
-  community: (name: string) => `/c/${segment(name)}`,
-  communities: () => "/communities",
-  topic: (tag: string) => `/t/${segment(tag)}`,
+  community: (name: string, sort?: PostSort) => sorted(`/c/${segment(name)}`, sort),
+  /** The communities directory; `query` filters by name, `page` counts from 1 (the first has none). */
+  communities: ({ query, page }: { query?: string; page?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (page && page > 1) params.set("page", String(page));
+    const search = params.toString();
+    return search ? `/communities?${search}` : "/communities";
+  },
+  topic: (tag: string, sort?: PostSort) => sorted(`/t/${segment(tag)}`, sort),
   search: (query?: string) => (query ? `/search?q=${encodeURIComponent(query)}` : "/search"),
   /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
   login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
@@ -111,7 +124,8 @@ const LISTING_PREFIXES = new Set(["trending", "created", "hot", "new", "promoted
 
 const COMMUNITY_NAME = /^hive-\d+$/;
 
-const decodeSegment = (segment: string) => {
+/** A URL path segment decoded (dynamic route params arrive still percent-encoded); as given when malformed. */
+export const decodeSegment = (segment: string) => {
   try {
     return decodeURIComponent(segment);
   } catch {

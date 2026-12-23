@@ -38,6 +38,7 @@ import {
   Italic,
   Link,
   Pencil,
+  Pin,
   Quote,
   Trash2,
   LoaderCircle,
@@ -111,6 +112,7 @@ export {
   Quote as QuoteIcon,
   Pencil as EditIcon,
   Trash2 as DeleteIcon,
+  Pin as PinnedIcon,
 };
 
 /**

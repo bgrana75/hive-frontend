@@ -27,7 +27,9 @@
       "following": "Following",
       "explore": "Explore",
       "communities": "Communities",
-      "snaps": "Snaps"
+      "snaps": "Snaps",
+      "yourCommunities": "Your communities",
+      "allYourCommunities": "See all {count}"
     },
     "tabs": {
       "label": "Main",
@@ -48,13 +50,70 @@
     "loading": "Loading posts",
     "empty": {
       "title": "No posts yet",
-      "description": "New posts from Hive appear here within a few minutes."
+      "description": "New posts from Hive appear here within a few minutes.",
+      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published."
     },
     "error": {
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment."
     },
     "loadMoreError": "More posts could not load. Try again in a moment."
+  },
+  "Community": {
+    "separator": "·",
+    "subscribers": "{formatted} {count, plural, one {subscriber} other {subscribers}}",
+    "activeAuthors": "{formatted} active {count, plural, one {author} other {authors}}",
+    "error": {
+      "title": "This community could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "about": {
+      "title": "About community",
+      "panel": "About community",
+      "created": "Created",
+      "language": "Language",
+      "name": "Name",
+      "description": "Description"
+    },
+    "rules": {
+      "title": "Rules"
+    },
+    "team": {
+      "title": "Team",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "mod": "Moderator"
+      }
+    },
+    "directory": {
+      "title": "Communities",
+      "description": "Hive communities, most active first. Find one by name and join it.",
+      "searchLabel": "Find a community",
+      "searchPlaceholder": "Find a community by name",
+      "yours": "{count, plural, one {Your community} other {Your communities}}",
+      "all": "All communities",
+      "results": "Communities matching “{query}”",
+      "sortNote": "Most active first",
+      "page": "Page {page}",
+      "loading": "Loading communities",
+      "empty": {
+        "title": "No communities match",
+        "description": "Try a shorter or different name.",
+        "action": "Show all communities"
+      },
+      "emptyPage": {
+        "title": "No more communities"
+      },
+      "error": {
+        "title": "Communities could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      }
+    }
+  },
+  "Topic": {
+    "title": "#{tag}",
+    "description": "Posts tagged #{tag}, from every community."
   },
   "Post": {
     "separator": "·",
@@ -72,7 +131,8 @@
     "error": {
       "title": "This post could not load",
       "description": "Something went wrong on our side. Try again in a moment."
-    }
+    },
+    "pinned": "Pinned"
   },
   "Sidebar": {
     "label": "About this page",
@@ -136,18 +196,6 @@
       "title": "Search",
       "description": "Search across posts, communities and people is coming soon."
     },
-    "community": {
-      "title": "Community",
-      "description": "Community pages are coming soon."
-    },
-    "communities": {
-      "title": "Communities",
-      "description": "A directory of Hive communities is coming soon."
-    },
-    "topic": {
-      "title": "Topic",
-      "description": "Topic pages for posts outside communities are coming soon."
-    },
     "post": {
       "title": "Post",
       "description": "Reading a post and its comments here is coming soon."
@@ -179,6 +227,14 @@
     "postNotFound": {
       "title": "Post not found",
       "description": "There is no post at this address. It may have been deleted, or the link may be mistyped."
+    },
+    "communityNotFound": {
+      "title": "Community not found",
+      "description": "There is no Hive community at this address. Community names look like hive-123456."
+    },
+    "topicNotFound": {
+      "title": "Topic not found",
+      "description": "This address is not a topic. Topics are single tags made of letters, digits and hyphens."
     }
   },
   "UI": {
@@ -284,7 +340,8 @@
       "tokens": "Colour tokens",
       "navigation": "Navigation",
       "post": "Post page",
-      "account": "Account and wallet"
+      "account": "Account and wallet",
+      "communities": "Communities and topics"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -300,7 +357,8 @@
       "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css.",
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
-      "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed."
+      "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
     },
     "labels": {
       "variants": "Variants",
@@ -377,7 +435,15 @@
       "composerError": "Composer, error",
       "inlineReply": "Inline reply (under a comment)",
       "inlineEdit": "Editing your comment",
-      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)"
+      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)",
+      "communityHeader": "Community header",
+      "communityAboutCards": "About community (sidebar)",
+      "communityAboutPanel": "About community (phones, collapsed)",
+      "communityRows": "Directory rows",
+      "yourCommunities": "Your communities (logged in)",
+      "joinedNav": "Left navigation with joined communities (logged in)",
+      "topicHeader": "Topic header",
+      "pinnedPost": "Pinned post in a community feed"
     },
     "fields": {
       "searchLabel": "Search",
@@ -487,7 +553,13 @@
       "commentC": "Woahhh you got skills buddy",
       "commentBot": "This post was curated by an automated account.",
       "estimatedPayout": "$15.99",
-      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography"
+      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography",
+      "communityDescription": "A place for photography lovers to share their work and photography tips. Original photos only; tell us the story behind the picture.",
+      "communityRules": "1. Post your own photos only\n2. Tell us about the picture: where, when, which camera\n3. No AI-generated images",
+      "flair": "Curator",
+      "secondCommunity": "Hive Gaming",
+      "secondAbout": "Games, gamers and everything in between.",
+      "topicTag": "photography"
     },
     "error": {
       "title": "The feed could not load",

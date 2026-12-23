@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   limited: false,
   query: vi.fn(),
   pending: [] as { kind: string; target: string; value: number }[],
+  summaries: vi.fn(async (names: readonly string[]) => names.map((name) => ({ name }))),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -19,8 +20,9 @@ vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.sess
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: async () => ({ allowed: !m.limited }) }));
 vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.query } }));
 vi.mock("@/server/db", () => ({ getDb: () => ({ pendingAction: { findMany: async () => m.pending } }) }));
+vi.mock("@/domain/community/community.data", () => ({ getCommunitySummaries: m.summaries }));
 
-const { getViewerState } = await import("./viewer.data");
+const { getViewerCommunities, getViewerState } = await import("./viewer.data");
 
 const request = {
   votes: [
@@ -93,5 +95,30 @@ describe("getViewerState", () => {
     m.limited = true;
     expect(await getViewerState(request)).toEqual({ status: "rate-limited" });
     expect(m.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("getViewerCommunities", () => {
+  it("reads the session account's subscriptions once, with pending joins and leaves on top", async () => {
+    m.query.mockResolvedValue([{ community_name: "hive-1" }, { community_name: "hive-2" }]);
+    m.pending = [
+      { kind: "community", target: "hive-3", value: 1 },
+      { kind: "community", target: "hive-2", value: 0 },
+      { kind: "follow", target: "bob", value: 1 },
+    ];
+    expect(await getViewerCommunities()).toEqual({ status: "ok", communities: [{ name: "hive-1" }, { name: "hive-3" }] });
+    expect(m.query).toHaveBeenCalledTimes(1);
+    expect(m.query.mock.calls[0][1][0]).toBe("alice");
+  });
+
+  it("answers not-logged-in, rate-limited and unavailable without guessing", async () => {
+    m.session = null;
+    expect(await getViewerCommunities()).toEqual({ status: "not-logged-in" });
+    m.session = testSession("alice");
+    m.limited = true;
+    expect(await getViewerCommunities()).toEqual({ status: "rate-limited" });
+    m.limited = false;
+    m.query.mockRejectedValue(new Error("timeout"));
+    expect(await getViewerCommunities()).toEqual({ status: "unavailable" });
   });
 });

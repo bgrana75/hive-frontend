@@ -2,6 +2,8 @@ import { useTranslations } from "next-intl";
 
 import { CommunityLink } from "@/components/community/community-link";
 import { TopicLink } from "@/components/topic/topic-link";
+import { Badge } from "@/components/ui/badge";
+import { PinnedIcon } from "@/components/ui/icons";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
 import type { PostSummary } from "@/domain/post/post";
@@ -14,6 +16,8 @@ export type PostMetaProps = {
   editedAt?: string | null;
   /** Leave out "in <community>": on the community's own page, whose header already says it. */
   hideCommunity?: boolean;
+  /** Pinned by the community's moderators: a "Pinned" badge ends the line. */
+  pinned?: boolean;
 };
 
 /**
@@ -21,7 +25,7 @@ export type PostMetaProps = {
  * the strong style, then "in <community>" (or "in #topic") quietly, the age and "edited". One line
  * that never wraps: a long community name is truncated, the author never is. Cards and the post page.
  */
-export function PostMeta({ post, reference, editedAt = null, hideCommunity = false }: PostMetaProps) {
+export function PostMeta({ post, reference, editedAt = null, hideCommunity = false, pinned = false }: PostMetaProps) {
   const t = useTranslations("Post");
   const place = hideCommunity ? null : post.community ? (
     <CommunityLink community={post.community} variant="quiet" />
@@ -52,6 +56,12 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
           </span>
           <span className="shrink-0">{t("edited")}</span>
         </>
+      ) : null}
+      {pinned ? (
+        <Badge>
+          <PinnedIcon aria-hidden />
+          {t("pinned")}
+        </Badge>
       ) : null}
     </div>
   );

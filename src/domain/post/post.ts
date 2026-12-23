@@ -23,6 +23,19 @@ export const isPostSort = (value: unknown): value is PostSort =>
 /** A sort from an untrusted value (a search param); anything unknown is the default. */
 export const parsePostSort = (value: unknown): PostSort => (isPostSort(value) ? value : POST_SORTS[0]);
 
+/**
+ * Which posts a feed shows: every public post (the home feed), one community's, or one topic's
+ * (posts carrying the tag, in a community or not). Every scope uses the same public-post rule,
+ * sorts, cursors and card; only the community scope drops the per-community cap (it would cap
+ * the whole feed). Plain data, so it can be a cache key and cross to the browser.
+ */
+export type PostScope = { kind: "all" } | { kind: "community"; name: string } | { kind: "topic"; tag: string };
+
+export const ALL_POSTS: PostScope = { kind: "all" };
+
+/** Whether a feed applies the per-community cap: not inside one community, where every post shares it. */
+export const capsCommunities = (scope: PostScope) => scope.kind !== "community";
+
 /** Posts per feed page. */
 export const POST_PAGE_SIZE = 20;
 /** How far back Hot looks for candidates (RECOMMENDER.md §9: the last 7 days). */

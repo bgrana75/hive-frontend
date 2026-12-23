@@ -176,6 +176,15 @@ export function normaliseTags(
   return tags;
 }
 
+/**
+ * A topic page's tag from an untrusted value (a URL segment): the tag as `normaliseTags` stores it,
+ * or null when nothing of it is a tag (empty, too long, a community name). The one normalisation
+ * for topic URLs, so `/t/Photography` and the stored `photography` agree.
+ */
+export function topicOf(value: string): string | null {
+  return normaliseTags([value])[0] ?? null;
+}
+
 export interface AppInfo {
   /** As written, trimmed ("peakd/2026.12.6"). */
   app: string | null;

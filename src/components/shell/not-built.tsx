@@ -13,9 +13,6 @@ import { PageLayout } from "./page-layout";
 export type NotBuiltFeature =
   | "createPost"
   | "search"
-  | "community"
-  | "communities"
-  | "topic"
   | "post"
   | "profile"
   | "snaps"
@@ -23,7 +20,9 @@ export type NotBuiltFeature =
   | "forYou"
   | "following"
   | "notFound"
-  | "postNotFound";
+  | "postNotFound"
+  | "communityNotFound"
+  | "topicNotFound";
 
 /**
  * The ONE "not built yet" page: the shell with an EmptyState saying the feature is coming and a

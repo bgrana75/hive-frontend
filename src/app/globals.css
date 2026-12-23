@@ -147,7 +147,8 @@
  * RENDERED HIVE CONTENT — the one style for bodies from the content renderer
  * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
  * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Long-form type
- * for posts; `data-variant="comment"` is the denser comment size.
+ * for posts; `data-variant="comment"` is the denser comment size; `data-variant="compact"` the small
+ * sidebar size (a community's description).
  */
 @layer components {
   .hive-content {
@@ -156,10 +157,13 @@
     &[data-variant="comment"] {
       @apply text-[15px] leading-[1.55];
     }
+    &[data-variant="compact"] {
+      @apply text-[13px] leading-[1.55];
+    }
     & > * + * {
       @apply mt-4;
     }
-    &[data-variant="comment"] > * + * {
+    &:is([data-variant="comment"], [data-variant="compact"]) > * + * {
       @apply mt-2.5;
     }
     &::after {
@@ -182,7 +186,7 @@
     & :where(h5, h6) {
       @apply text-base;
     }
-    &[data-variant="comment"] :where(h3, h4, h5, h6) {
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(h3, h4, h5, h6) {
       @apply mt-4 text-base;
     }
     & :where(a) {
@@ -230,7 +234,7 @@
       @apply inline-block h-auto max-w-full rounded-lg align-middle;
     }
     /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
-    &[data-variant="comment"] :where(img) {
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(img) {
       @apply max-h-96 w-auto object-contain;
     }
     & :where(mark) {

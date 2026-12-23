@@ -64,6 +64,16 @@ can be deleted when `children = 0 AND vote_rshares <= 0` and it is not paid out.
 | Same, with moderation flags | `hivemind_app.hive_posts WHERE community_id = … AND NOT is_pinned AND depth = 0 AND counter_deleted = 0 ORDER BY id DESC` | Needs joins to `hive_accounts` and `hive_permlink_data` for author and permlink. | 170 ms |
 | Pinned posts | `hivemind_app.hive_posts WHERE community_id = … AND is_pinned AND counter_deleted = 0` | Partial index exists. | 168 ms |
 
+**The community page's extras in one query** (2026-12-23, `getCommunityExtras` in `community.data.ts`): `flag_text`
+(the rules), the team (`hafsql.community_roles`, `role_id >= 4`, limit 30) and the pinned post keys
+(`hive_posts.is_pinned`, limit 5) as `json_agg` subqueries over `hive_communities WHERE name = $1`: 185 ms round
+trip on hive-167922 (6 team members, 4 pins). Cached 15 minutes per community. On LeoFinance the owner role
+belongs to the community account itself (`hive-167922`). Pinned posts are often older than our mirror; the
+page reads them by key (`chainContentByKey`).
+
+A viewer's joined communities for the "Your communities" lists: `hafsql.community_subs WHERE account_name = $1
+ORDER BY created_at DESC LIMIT 200` (one round trip, cached 30 s per viewer like the viewer state).
+
 **Joining and leaving** (custom_id `community`, real operations 2026-12-22): `["subscribe",{"community":"hive-193552"}]`
 and `["unsubscribe",{"community":"hive-130906"}]`, posting auth of the member. The same id carries moderation
 ops (`setRole`, `mutePost`, `unmutePost` …), which we never sign.

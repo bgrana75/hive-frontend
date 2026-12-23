@@ -32,7 +32,7 @@
     comment box pinned at the bottom. Snaps: a round "new snap" button.
   - Open detail: the phone action row. As built, it wraps to two lines with the vote badge on the second; the
     mock-up kept one line by moving Save and Share into a menu.
-- **Remaining screens** (post composer, profile, wallet, notifications, topic page) are not mocked up: they are
+- **Remaining screens** (post composer, profile, wallet, notifications) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
 - **Author before community on posts (owner, 2026-12-23).** A post's meta line (cards and the post page) leads
@@ -108,6 +108,32 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   removes it and keeps the text in the composer.
 - Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
   Never shown on your own profile.
+
+## Communities and topics (built 2026-12-23)
+
+Screens: `docs/mockups/built/community-*.jpg`, `communities-*.jpg`, `topic-photography-*.jpg` (Night, 1280 and 390).
+
+**Built, not yet approved** (raise with the owner):
+- Community page `/c/hive-NNN`: a header card (64px picture, title as h1, name · subscribers · active authors,
+  the about line, Join; Join on the right from `sm`, under the text on phones), then Hot / New and the same feed
+  and cards as home. Cards inside a community leave the community out of their meta line. No banner: Hive
+  communities rarely have one.
+- Pinned posts: in Hot only, all of a community's pins (up to 5) as full cards at the top with a "Pinned"
+  badge, as PeakD does. Reddit shows them as a compact "Community highlights" row instead; with four pins
+  (LeoFinance) the feed starts below the fold, so the owner may prefer the compact form or a lower limit.
+- "About community", Reddit-style: from `xl` (where the sidebar shows) three sidebar cards — About (the
+  community's description rendered small, created date, language, name), Rules (numbered, from hivemind's
+  `flag_text`, one per line), Team (owner, admins, moderators with role badges and flair). Below `xl` the same
+  sections fold into one collapsed "About community" panel under the header.
+- Communities directory `/communities`: a name filter (search box, `?q=`), "Your communities" first for a
+  logged-in viewer (no filter, page 1), then all communities most active first (active authors, then
+  subscribers; NSFW ones left out), 25 a page with Previous / Next, Join on every row.
+- Left navigation: a "Your communities" group under Explore for a logged-in viewer who joined some (first 8,
+  then "See all N" to the directory). Phones keep the Communities tab, whose page lists them first.
+- Topic page `/t/<tag>`: a header with the topic sign and "#tag", then Hot / New over every public post
+  carrying the tag (in a community or not), same caps as home, and the home sidebar.
+- Unknown community or a URL that is not a tag: the shared not-found page ("Community not found", "Topic not
+  found"), as for posts.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
