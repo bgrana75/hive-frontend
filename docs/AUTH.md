@@ -363,7 +363,8 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | Operation | Accepted shape | Refused |
      |---|---|---|
      | `custom_json` id `like` | `["like"\|"unlike", {account, author, permlink, app?}]`, `account` = the posting account | any other id, active auths, more than one posting account, JSON > 8 KB |
-     | `custom_json` id `follow` | `["follow", {follower, following, what: ["blog"] \| []}]`, follower = poster, following ≠ poster | reblog, mute (`ignore`), blacklists, any other key |
+     | `custom_json` id `follow` | `["follow", {follower, following, what: ["blog"] \| []}]`, follower = poster, following ≠ poster | mute (`ignore`), blacklists, any other key |
+     | `custom_json` id `follow`, reblog (2026-12-27) | exactly `["reblog", {account, author, permlink}]` (reblog) or `["reblog", {account, author, permlink, delete: "delete"}]` (undo): a two-element array, the body exactly those keys; `account` = the single posting account (the poster, which the signer is told and checks against the session's linked account); `author` a valid account name ≠ `account` (no reblog of one's own post); `permlink` a valid link (1–256 of `a-z0-9-.`) | the `reblog` custom_json id, any other or missing key, `delete` with any value but `"delete"`, another account's name, a reblog of one's own post, a bare object or another array length, active auths, more than one posting account |
      | `custom_json` id `community` | `["subscribe"\|"unsubscribe", {community: "hive-NNN"}]` | roles, pins, mutes, flair, any other key |
      | `vote` | exactly `voter, author, permlink, weight`, integer weight −10000…10000 | |
      | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
@@ -373,6 +374,14 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `account_update2` (profile update, 2026-12-23) | exactly `account, json_metadata, posting_json_metadata, extensions`; `account` a valid name and = the session's linked account (the signer is told it and refuses any other); `json_metadata` exactly `""` (the chain leaves it unchanged); `extensions` exactly `[]`; `posting_json_metadata` a string ≤ 16,384 B (`MAX_POSTING_JSON_METADATA_BYTES`) that parses to a JSON object whose `profile` is a JSON object | `owner`, `active`, `posting` or `memo_key` present (so no key or authority change, including the Settings grant, which the wallet signs with the active key), a non-empty or missing `json_metadata`, any extension, any missing or extra key, metadata that is not a JSON object with a `profile` object, metadata over the cap |
 
      At most 5 operations per transaction, all for the same account.
+
+     Why reblogs are signed here, and why under `follow` (2026-12-27): a reblog is posting-level, moves no
+     funds and is undoable, like a follow; the owner's rule puts every posting action of a granted user on the
+     server. Hive front-ends write it under two ids: condenser and hive.blog under `follow`, some apps under
+     `reblog` (HafSQL, 24 h to 2026-12-24: 835 and 595); hivemind indexes both into one table. We send
+     `follow`, so the set of allow-listed ids (`like`, `follow`, `community`) does not grow, and the shape
+     check for reblogs is a separate branch that the follow shape cannot reach (the first array element
+     decides, and each branch demands its exact keys). Reading accepts both ids (`REBLOG_INDEXED_IDS`).
 
      The 16 KiB metadata cap: an update must keep every key it does not edit (other apps keep token lists,
      settings and protocol keys there), so the cap must sit above real data. In a sample of 914 accounts
@@ -385,12 +394,14 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   and global (600 / min) limits. Then the builder builds the operations for the session's account.
 - **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits,
   including edits of root posts) 6 / min and 100 / day; new root posts 1 / 5 min (the chain's own interval) and
-  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day; reward claims 10 / hour
+  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day; reblogs (and undos) 10 / min
+  and 100 / day; reward claims 10 / hour
   and 50 / day; profile updates 10 / hour and 30 / day. Likes have only
   the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
   120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
   voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
-  user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, and deletions of their own comments
+  user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, 100 reblogs
+  (other people's posts pushed to the user's followers and blog under their name; each can be undone), and deletions of their own comments
   that have no replies and no votes. It cannot transfer, power down, change keys or authorities, or set
   beneficiaries or payout options. Claiming rewards only moves the account's own unclaimed rewards into its
   own balances. Profile updates (30) can rewrite the account's display name, about, location, website and

@@ -19,9 +19,10 @@ import {
  * - Interest signals from the user's posting actions (`interest_signal`): commenting on a post,
  *   following an author, joining a community, recorded after a broadcast from both signing routes.
  *   Votes are never recorded (CLAUDE.md §6).
- * - The precomputed profile (`interest_profile`): built from likes, saves, comments and reading
- *   (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is built
- *   from marks the row dirty (`markProfileDirty`); the ingest's `profiles` stream rebuilds dirty
+ * - The precomputed profile (`interest_profile`): built from likes, saves, comments, reblogs and
+ *   reading (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is
+ *   built from marks the row dirty (`markProfileDirty`; the reblog index marks it when it indexes the
+ *   account's reblog, src/domain/reblog/reblog.data.ts); the ingest's `profiles` stream rebuilds dirty
  *   rows within one light pass (30 s) and every row at least daily (decay, unlikes). The For-you
  *   feed reads the row by primary key and builds it in the request only the first time.
  *
@@ -90,7 +91,7 @@ export async function ensureInterestProfile(account: string, now: Date = new Dat
 }
 
 interface SignalRow {
-  kind: "like" | "save" | "comment";
+  kind: "like" | "save" | "comment" | "reblog";
   author: string;
   at: Date;
   community: string | null;
@@ -111,7 +112,8 @@ interface ReadingRow {
 
 /**
  * Everything the profile is built from, for one account, newer than PROFILE.lookbackDays: likes
- * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`), and
+ * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`),
+ * reblogs (our reblog index, by (account, reblogged_at): made here or on any front-end), and
  * reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
  * community, tags and length; a post the mirror no longer holds still gives its author.
  */
@@ -131,7 +133,11 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       SELECT 'comment', split_part(s.target, '/', 1), s.last_at, c.community, c.tags[1:5]
       FROM interest_signal s
       LEFT JOIN content c ON c.author = split_part(s.target, '/', 1) AND c.permlink = split_part(s.target, '/', 2)
-      WHERE s.account = ${account} AND s.kind = 'comment' AND s.last_at > ${since}`,
+      WHERE s.account = ${account} AND s.kind = 'comment' AND s.last_at > ${since}
+      UNION ALL
+      SELECT 'reblog', r.author, r.reblogged_at, c.community, c.tags[1:5]
+      FROM reblog r LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink
+      WHERE r.account = ${account} AND r.reblogged_at > ${since}`,
     db.$queryRaw<ReadingRow[]>`
       SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags
       FROM (

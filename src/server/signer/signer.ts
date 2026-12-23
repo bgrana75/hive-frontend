@@ -176,6 +176,19 @@ function isRootPostMetadata(metadata: unknown, category: string): boolean {
   return true;
 }
 
+/**
+ * A reblog's body under the `follow` id: exactly `{ account, author, permlink }` (reblog) or
+ * `{ account, author, permlink, delete: "delete" }` (undo), `account` = the posting account,
+ * `author` another valid account (reblogging one's own post is not offered), `permlink` a valid link.
+ */
+function isReblogBody(body: unknown, account: string): boolean {
+  if (!isPlainObject(body)) return false;
+  const undo = hasKeys(body, ["account", "author", "permlink", "delete"]);
+  if (!undo && !hasKeys(body, ["account", "author", "permlink"])) return false;
+  if (undo && body.delete !== "delete") return false;
+  return body.account === account && isName(body.author) && body.author !== account && isLink(body.permlink);
+}
+
 /** The exact payloads of the allow-listed custom_json ids, for the one posting account `account`. */
 const CUSTOM_JSON_SHAPES: Readonly<Record<string, (payload: unknown, account: string) => boolean>> = {
   /** `["like" | "unlike", { account, author, permlink, app? }]` (LIKES_SPEC §2). */
@@ -185,8 +198,12 @@ const CUSTOM_JSON_SHAPES: Readonly<Record<string, (payload: unknown, account: st
     if (!isPlainObject(body) || !(hasKeys(body, ["account", "author", "permlink"]) || hasKeys(body, ["account", "author", "permlink", "app"]))) return false;
     return body.account === account && isName(body.author) && isLink(body.permlink) && (body.app === undefined || typeof body.app === "string");
   },
-  /** `["follow", { follower, following, what: ["blog"] | [] }]`: follow and unfollow only (no reblog, mute or blacklist). */
+  /**
+   * `["follow", { follower, following, what: ["blog"] | [] }]`: follow and unfollow only (no mute or blacklist);
+   * or a reblog (`isReblogBody`), which hivemind reads from the same id.
+   */
   follow: (payload, account) => {
+    if (Array.isArray(payload) && payload.length === 2 && payload[0] === "reblog") return isReblogBody(payload[1], account);
     if (!Array.isArray(payload) || payload.length !== 2 || payload[0] !== "follow") return false;
     const body = payload[1];
     if (!isPlainObject(body) || !hasKeys(body, ["follower", "following", "what"])) return false;

@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { LikeControl, type LikeControlProps } from "@/components/like/like-control";
+import { ReblogControl, type ReblogControlProps } from "@/components/reblog/reblog-control";
 import { Button } from "@/components/ui/button";
 import { ReplyIcon, SaveIcon, ShareIcon } from "@/components/ui/icons";
 import { VoteBadge, type VoteBadgeProps } from "@/components/vote/vote-badge";
@@ -11,7 +12,7 @@ import { formatCount } from "@/lib/format-count";
 
 /**
  * Where the bar is used. One component for every Hive "comment" (post, snap, reply):
- * - card: feed cards and the post page. Like, comments, tip, save, share, vote.
+ * - card: feed cards and the post page. Like, comments, reblog (not on the viewer's own posts), tip, save, share, vote.
  * - snap: snaps. Like, replies, tip, share (icon only), vote. On phones tip is icon only and share
  *   is left out, so the row is one line (mobile-snaps mock-up).
  * - comment: replies in a thread. Compact like, Reply, Tip, compact vote.
@@ -25,6 +26,8 @@ export type ActionBarProps = {
   replies: { count: number; href?: string; onReply?: () => void };
   vote: Omit<VoteBadgeProps, "size">;
   onTip?: () => void;
+  /** The Reblog control; card variant only (posts: snaps and comments are not reblogged), absent on the viewer's own posts. */
+  reblog?: ReblogControlProps | null;
   /** Bookmark state; card variant only. */
   save?: { saved: boolean; onToggle?: () => void };
   onShare?: () => void;
@@ -34,7 +37,7 @@ export type ActionBarProps = {
  * The row of actions under a post, snap or comment. The three separate actions (heart, tip, Hive
  * vote) keep their places: the vote badge always sits at the far end. Wraps on narrow screens.
  */
-export function ActionBar({ variant = "card", like, replies, vote, onTip, save, onShare }: ActionBarProps) {
+export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, save, onShare }: ActionBarProps) {
   const t = useTranslations("ActionBar");
   const compact = variant === "comment";
   const size = compact ? "sm" : "md";
@@ -49,6 +52,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, save, 
     >
       <LikeControl {...like} size={size} />
       {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
+      {variant === "card" && reblog ? <ReblogControl {...reblog} /> : null}
       <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />
       {variant === "card" && save ? (
         <LabelledAction

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { contentKey } from "@/domain/content/content";
+import type { RawCustomJsonOperation } from "@/lib/hive-operations";
 
 import {
   compareOpIds,
@@ -10,7 +11,6 @@ import {
   parseLikeOperation,
   planLikeChanges,
   type LikeOperation,
-  type RawLikeOperation,
 } from "./like";
 
 /**
@@ -25,7 +25,7 @@ let sequence = 0;
 function raw(
   json: unknown,
   { auths = ["alice"], at = T0, id }: { auths?: unknown; at?: Date; id?: string } = {},
-): RawLikeOperation {
+): RawCustomJsonOperation {
   sequence += 1;
   return {
     id: id ?? (BASE_ID + BigInt(sequence)).toString(),
@@ -40,7 +40,7 @@ const like = (body: Record<string, unknown>, options?: Parameters<typeof raw>[1]
 const unlike = (body: Record<string, unknown>, options?: Parameters<typeof raw>[1]) =>
   raw(["unlike", { account: "alice", author: "bob", permlink: "post", ...body }], options);
 
-const parse = (...operations: RawLikeOperation[]) =>
+const parse = (...operations: RawCustomJsonOperation[]) =>
   operations.map(parseLikeOperation).filter((operation): operation is LikeOperation => operation !== null);
 
 /** Every target in these tests exists from an hour before T0. */

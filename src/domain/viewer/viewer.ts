@@ -7,7 +7,8 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 /**
  * The logged-in viewer's own state on a page, besides likes (which have their own endpoint and
  * store, LIKES_SPEC §6): their vote on each item, whether they follow the authors shown, whether
- * they joined the communities shown, whether they saved the posts shown (our database, not HafSQL). Public pages stay cached; the browser asks for this in ONE
+ * they joined the communities shown, whether they saved the posts shown (our database, not HafSQL),
+ * whether they reblogged the posts shown. Public pages stay cached; the browser asks for this in ONE
  * batched request per page (`/api/viewer/state`). Pure; the DAL is `viewer.data.ts`.
  *
  * Source (measured 2026-12-22, see the task report and docs/HAFSQL_NOTES.md §2–§3): HafSQL at
@@ -31,6 +32,8 @@ export const viewerStateRequestSchema = z.object({
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
   /** Posts whose Save button is shown: whether the viewer saved them (our database, src/domain/bookmark). */
   saves: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
+  /** Posts whose Reblog control is shown: whether the viewer reblogged them (hivemind, src/domain/reblog). */
+  reblogs: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
   /** The unread notification count for the Alerts badge (src/domain/notification). */
   notifications: z.boolean().optional(),
   /** The viewer's content choices (src/domain/content/content-preference.ts). */
@@ -55,6 +58,11 @@ export interface ViewerState {
   communities: Record<string, boolean> | null;
   /** Keyed `contentKey(author, permlink)`; absent when not asked for. */
   saves?: Record<string, boolean> | null;
+  /**
+   * Keyed `contentKey(author, permlink)`; absent when not asked for; null when unknown (HafSQL could
+   * not answer: there is no bounded Hive API read of "did this account reblog these posts").
+   */
+  reblogs?: Record<string, boolean> | null;
   /** Unread notifications (capped), when asked for; null when not asked or not readable. */
   notifications?: number | null;
   /** The viewer's content choices, when asked for; null when not readable (the browser then uses the defaults). */
@@ -62,7 +70,9 @@ export interface ViewerState {
 }
 
 /** What the viewer's pending actions are about. */
-export type PendingKind = "vote" | "follow" | "community";
+export const PENDING_KINDS = ["vote", "follow", "community", "reblog"] as const;
+export type PendingKind = (typeof PENDING_KINDS)[number];
+export const isPendingKind = (value: string): value is PendingKind => (PENDING_KINDS as readonly string[]).includes(value);
 
 export interface PendingActionRecord {
   kind: PendingKind;

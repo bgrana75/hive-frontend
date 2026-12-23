@@ -24,7 +24,7 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 | Read | our events | +1 to +3 | Dwell time relative to the post's length (§3). |
 | Save / bookmark | our DB | +4 | Strongest intent. |
 | Comment on the post | chain | +3 | Bot accounts excluded. |
-| Reblog | chain | +2 | |
+| Reblog | chain, indexed (`reblog`) | +5 | Built 2026-12-27 (`PROFILE.weights.reblog`). Public, under the user's name, to all their followers, and earns nothing: stronger than a private save (+4) and a like (+3); equal to a follow (+5), but for one post. |
 | Tip | chain | +4 | Deliberate, unlike a vote trail. |
 | Follow author | chain | author affinity +5 | Feeds the author term, not topics. |
 | Subscribe to community | chain | community affinity +5 | |
@@ -162,10 +162,16 @@ series post that a reader of New expects to see in its place.
 
 **Following (built 2026-12-22, `src/domain/feed/following.ts` and `following.data.ts`) is unranked:** posts by
 the accounts the logged-in user follows on Hive (their on-chain list from HafSQL, plus follows made here and not yet
-indexed), newest first with New's query and cursor. The same `IS_PUBLIC_POST` filter applies, plus the user's own
+indexed), newest first. The same `IS_PUBLIC_POST` filter applies, plus the user's own
 mutes; no Hot score, no caps and no series / templated / automated-author / chat-room penalties, because the user
-chose these accounts. Only root posts by the followed authors: reblogs are not shown in this version (a toggle may
-come later). Mute lists the user follows (`follow_muted`) are applied too (built 2026-12-23), as hivemind's own feed
+chose these accounts. **Reblogs (built 2026-12-27):** the feed is entries, as hivemind's own feed is: the followed
+authors' root posts (at their creation time) and the posts the followed accounts reblogged (at the reblog time,
+from our `reblog` index), merged by `entriesPage` (`post.data.ts`). A post with several entries appears once, at
+its earliest (it never moves down, a page never repeats it); its card says "Reblogged by @first and n others" (the
+followed rebloggers, oldest first), and nothing when its author is followed. Reblogged posts by muted or
+list-muted accounts, and the viewer's own posts, are left out (`rebloggedExcluded`). Only mirrored posts can
+appear: a reblog of a post older than the mirror's 30 days is left out (3 of 1,270 reblogs in a day, HafSQL
+2026-12-24; fetching them by key per page would cost a HafSQL read per request for almost nothing). Mute lists the user follows (`follow_muted`) are applied too (built 2026-12-23), as hivemind's own feed
 does (`muted_accounts_by_id_view` = own mutes ∪ the lists' mutes), even to accounts the user follows; blacklists
 (`follow_blacklisted`) are labels in Hive front-ends, never a filter, so they are not read. Where the same set should
 apply next (not built; owner decision): **comments** (the thread hides or collapses replies by those accounts, as
@@ -173,6 +179,16 @@ hive.blog and PeakD do for a logged-in observer; the cached thread is public, so
 the viewer batch), **snaps** (the timeline and snap threads, same shape), **For you** (`viewer.muted` in
 `for-you.data.ts` takes `graph.muted` only: adding `graph.listMuted` is one line) and **notifications** (they apply
 `graph.muted` only).
+
+**A profile's Posts tab** has two views (built 2026-12-27, `?view=blog`, `ProfilePostViewTabs`): Posts (the
+account's own root posts, the default, with the archive past the mirror) and Blog (its posts and reblogs, as Hive
+front-ends' profile blog, through the same `entriesPage`; the mirror's 30 days only). A filter on the one tab, not
+a new tab: the tab bar is approved, and Blog is the same list with reblogs added.
+
+**Reblogs in Hot (report only, not built):** a reblog count is now on every mirrored post (`reblogCount`). It is
+not a Hot input. If it becomes one, the proposal is a small quality term counting distinct rebloggers who are
+not automated accounts and not the author (289 of 1,270 daily reblogs are self-reblogs, which the index already
+drops), capped like the engaged-replier term, so a reblog ring cannot lift a post far.
 
 **Deliberate deviations from §6–7:**
 
@@ -295,6 +311,7 @@ built by `buildInterestProfile` from:
 |---|---|---|
 | Like | 3 | the like index (`like`) |
 | Save | 4 | `bookmark` |
+| Reblog | 5 | the reblog index (`reblog`; made here or on any front-end) |
 | Comment on a post | 3, once per post | `interest_signal` kind `comment` |
 | Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
 | Shown, never opened | −0.2, once per post | `reading_event` impressions |
@@ -305,7 +322,7 @@ Each signal goes to the post's author and community and is split evenly over its
 30-day half-life, and is read back 180 days at most. The viewer's own posts count for nothing. Only positive
 affinities are kept, at most 200 per map. Follows and joins are not stored, so an unfollow is reflected at once.
 
-**When the profile is rebuilt:** a like seen by the ingest, a save, a comment, a report with opens or dwell, or
+**When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a comment, a report with opens or dwell, or
 turning personalisation back on marks it dirty; the ingest stream `profiles` (light pass, docs/INGEST.md) rebuilds
 up to 50 dirty or day-old profiles per pass. A user with no row yet gets one built inside their first For-you
 request. Impressions alone do not mark it (the seen factor reads them live).

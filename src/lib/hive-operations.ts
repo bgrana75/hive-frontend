@@ -11,6 +11,15 @@ export type CustomJsonOperation = [
   { required_auths: string[]; required_posting_auths: string[]; id: string; json: string },
 ];
 
+/** A custom_json operation as an indexer reads it (HafSQL's view or a block): likes and reblogs are parsed from it. */
+export interface RawCustomJsonOperation {
+  /** Operation id, chain order (block, then position). Exceeds JS safe integers: text. */
+  id: string;
+  timestamp: Date;
+  requiredPostingAuths: unknown;
+  json: string;
+}
+
 /** An authority as the chain stores it: entries sorted, weights integers. */
 export interface AuthorityJson {
   weight_threshold: number;

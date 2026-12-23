@@ -6,7 +6,7 @@ import { z } from "zod";
 import { savedStates } from "@/domain/bookmark/bookmark.data";
 import type { CommunitySummary } from "@/domain/community/community";
 import { getCommunitySummaries, readChainSubscriptions, readSubscriptions } from "@/domain/community/community.data";
-import { PAYOUT_WINDOW_DAYS } from "@/domain/content/content";
+import { contentKey, PAYOUT_WINDOW_DAYS } from "@/domain/content/content";
 import { getContentPreferences } from "@/domain/content/content-preference.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
@@ -20,6 +20,7 @@ import { createLogger } from "@/server/logger";
 
 import { viewerTag } from "./pending-action.data";
 import {
+  isPendingKind,
   voteTargetKey,
   joinedWithPending,
   MAX_JOINED_COMMUNITIES,
@@ -180,6 +181,40 @@ async function readCommunities(account: string, names: readonly string[]): Promi
   return Object.fromEntries(names.map((name) => [name, joined.has(name)]));
 }
 
+/**
+ * Which of these posts the account reblogged: hivemind's `hive_reblogs` by its unique (blogger_id,
+ * post_id) index, each post resolved by its unique (author, permlink) key. One round trip, bounded
+ * by the page. No Hive API fallback: the only listing is the account's whole blog
+ * (`bridge.get_account_posts`, 20 a call, unbounded), so when HafSQL cannot answer the part is
+ * unknown (null) and the control shows "Reblog" (reblogging again is a no-op for hivemind).
+ */
+async function readReblogs(account: string, targets: readonly { author: string; permlink: string }[]): Promise<Record<string, boolean> | null> {
+  "use cache";
+  cacheLife(VIEWER_CACHE_LIFE);
+  cacheTag(viewerTag(account));
+  const { value: reblogged, source } = await readWithFallback<Set<string> | null>({
+    name: "viewer.reblogs",
+    budget: "viewer",
+    primary: async () => {
+      const rows = await hafsql.query<{ author: string; permlink: string }>(
+        `SELECT k.author, k.permlink
+         FROM unnest($2::text[], $3::text[]) AS k(author, permlink)
+         JOIN hivemind_app.hive_accounts ha ON ha.name = k.author
+         JOIN hivemind_app.hive_permlink_data pd ON pd.permlink = k.permlink
+         JOIN hivemind_app.hive_posts hp ON hp.author_id = ha.id AND hp.permlink_id = pd.id
+         JOIN hivemind_app.hive_reblogs r ON r.post_id = hp.id
+         WHERE r.blogger_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)`,
+        [account, targets.map(({ author }) => author), targets.map(({ permlink }) => permlink)],
+        READ_OPTIONS,
+      );
+      return new Set(rows.map((row) => contentKey(row.author, row.permlink)));
+    },
+    fallback: async () => null,
+  });
+  shortenOnFallback(source);
+  return reblogged && Object.fromEntries(targets.map(({ author, permlink }) => [contentKey(author, permlink), reblogged.has(contentKey(author, permlink))]));
+}
+
 /** A part HafSQL could not answer is null; it never fails the others. */
 async function orUnknown<T>(part: string, read: () => Promise<T>): Promise<T | null> {
   try {
@@ -190,13 +225,13 @@ async function orUnknown<T>(part: string, read: () => Promise<T>): Promise<T | n
   }
 }
 
-/** The viewer's unexpired pending actions (votes, follows, joins); also read by the Following feed. */
+/** The viewer's unexpired pending actions (votes, follows, joins, reblogs); also read by the Following feed. */
 export async function pendingActions(account: string): Promise<PendingActionRecord[]> {
   const rows = await getDb().pendingAction.findMany({
     where: { account, expiresAt: { gt: new Date() } },
     select: { kind: true, target: true, value: true },
   });
-  return rows.flatMap((row) => (row.kind === "vote" || row.kind === "follow" || row.kind === "community" ? [{ ...row, kind: row.kind }] : []));
+  return rows.flatMap((row) => (isPendingKind(row.kind) ? [{ ...row, kind: row.kind }] : []));
 }
 
 const sorted = <T>(items: readonly T[], key: (item: T) => string) => [...items].sort((a, b) => key(a).localeCompare(key(b)));
@@ -215,11 +250,13 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const votes = sorted(request.votes, ({ author, permlink }) => voteTargetKey(author, permlink));
   const follows = [...new Set(request.follows)].sort();
   const communities = [...new Set(request.communities)].sort();
-  const [voteRead, followRead, communityRead, saveRead, pending, notifications, preferences] = await Promise.all([
+  const reblogs = request.reblogs ? sorted(request.reblogs, ({ author, permlink }) => contentKey(author, permlink)) : [];
+  const [voteRead, followRead, communityRead, saveRead, reblogRead, pending, notifications, preferences] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
     request.saves?.length ? orUnknown("saves", () => savedStates(account, request.saves ?? [])) : {},
+    reblogs.length > 0 ? orUnknown("reblogs", () => readReblogs(account, reblogs)) : {},
     pendingActions(account).catch(() => []),
     // Imported here: the notification DAL reads the follow graph, whose module imports this one.
     request.notifications
@@ -234,6 +271,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       follows: followRead && withPendingFlags(followRead, pending, "follow"),
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
       ...(request.saves?.length ? { saves: saveRead } : {}),
+      ...(reblogs.length > 0 ? { reblogs: reblogRead && withPendingFlags(reblogRead, pending, "reblog") } : {}),
       ...(request.notifications ? { notifications } : {}),
       ...(request.preferences ? { preferences } : {}),
     },

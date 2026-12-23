@@ -1,0 +1,150 @@
+import "server-only";
+
+import {
+  commitPage,
+  finishRun,
+  meteredHafsql,
+  pauseBetweenPages,
+  readStreamState,
+  type MeteredQuery,
+  type Tx,
+} from "@/domain/ingest/ingest.data";
+import { emptyQueryStats, RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
+import { Prisma } from "@/generated/prisma/client";
+import { getDb } from "@/server/db";
+
+import {
+  parseReblogOperation,
+  planReblogChanges,
+  REBLOG_INDEXED_IDS,
+  REBLOG_RETENTION_DAYS,
+  reblogKey,
+  type ReblogOperation,
+} from "./reblog";
+
+/**
+ * The reblog index (`reblog`): reblogs and their undos read from HafSQL by operation id, under both
+ * ids hivemind reads (REBLOG_INDEXED_IDS), validated by `parseReblogOperation` and applied by
+ * `planReblogChanges`. Each page, its changes and its cursor are written in one transaction. On a
+ * chain pass the block source writes the same operations through `writeReblogPage`
+ * (src/domain/ingest/chain-ingest.data.ts). Also: retention, and the SQL other feeds join.
+ *
+ * Volume (HafSQL, 24 h to 2026-12-24): ~1,430 reblog operations (835 under `follow`, 595 under
+ * `reblog`), 1,270 stored by hivemind; a page of 500 costs ~15 ms on the node, ~0.24 s round trip.
+ */
+
+const REBLOG_PAGE_SIZE = 500;
+/** Pages per run: the first run backfills a month (~90 pages); later runs read one page. */
+const MAX_PAGES_PER_RUN = 40;
+const HAFSQL_TIMEOUT_MS = 30_000;
+
+interface HafsqlCustomJsonRow {
+  id: string;
+  timestamp: Date;
+  required_posting_auths: unknown;
+  json: string;
+}
+
+/**
+ * Plans and applies a page of parsed operations against the reblogs stored now, and marks the
+ * interest profiles of the accounts that reblogged for a rebuild (only rows that exist: a profile is
+ * created on its owner's first For-you visit). Call inside a transaction. Returns rows written.
+ */
+export async function writeReblogPage(tx: Tx, operations: readonly ReblogOperation[]): Promise<number> {
+  const keys = new Map(operations.map(({ account, author, permlink }) => [reblogKey(account, author, permlink), { account, author, permlink }]));
+  if (keys.size === 0) return 0;
+  const stored = await tx.reblog.findMany({ where: { OR: [...keys.values()] }, select: { account: true, author: true, permlink: true } });
+  const { inserts, deletes } = planReblogChanges(operations, new Set(stored.map(({ account, author, permlink }) => reblogKey(account, author, permlink))));
+  let written = 0;
+  if (deletes.length > 0) written += (await tx.reblog.deleteMany({ where: { OR: deletes } })).count;
+  if (inserts.length > 0) {
+    written += (await tx.reblog.createMany({ data: inserts.map(({ opId, ...reblog }) => ({ ...reblog, opId: BigInt(opId) })), skipDuplicates: true })).count;
+  }
+  const accounts = [...new Set([...inserts, ...deletes].map(({ account }) => account))];
+  if (accounts.length > 0) await tx.interestProfile.updateMany({ where: { account: { in: accounts } }, data: { dirtyAt: new Date() } });
+  return written;
+}
+
+/** Where the first run starts: the first operation of RETENTION_DAYS ago, so every mirrored post's count is complete. */
+async function backfillStart(query: MeteredQuery): Promise<string> {
+  const [start] = await query<{ id: string }>(
+    `SELECT (hafsql.id_from_timestamp((now() AT TIME ZONE 'utc') - make_interval(days => $1), true) - 1)::text AS id`,
+    [RETENTION_DAYS],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  return start.id;
+}
+
+/**
+ * Reads reblog operations after the stored cursor and applies them, page by page. The text filter
+ * (`"reblog"` anywhere in the json) only drops follows early; the parser decides.
+ */
+export async function ingestReblogs(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  const state = await readStreamState("reblogs");
+
+  let stored = state.cursor;
+  let cursor = stored ?? (await backfillStart(query));
+  let read = 0;
+  let valid = 0;
+  let written = 0;
+  let caughtUp = false;
+  for (let page = 0; page < MAX_PAGES_PER_RUN; page++) {
+    const rows: HafsqlCustomJsonRow[] = await query<HafsqlCustomJsonRow>(
+      `SELECT id, timestamp, required_posting_auths, json
+       FROM hafsql.operation_custom_json_view
+       WHERE custom_id = ANY($1::text[]) AND json LIKE '%"reblog"%' AND id > $2::bigint
+       ORDER BY id LIMIT $3`,
+      [REBLOG_INDEXED_IDS, cursor, REBLOG_PAGE_SIZE],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    const operations = rows
+      .map((row) => parseReblogOperation({ id: row.id, timestamp: row.timestamp, requiredPostingAuths: row.required_posting_auths, json: row.json }))
+      .filter((operation) => operation !== null);
+    const next: string = rows.length > 0 ? rows[rows.length - 1].id : cursor;
+    if (next !== stored) {
+      written += await commitPage("reblogs", stored, next, (tx) => writeReblogPage(tx, operations));
+      stored = next;
+    }
+    cursor = next;
+    read += rows.length;
+    valid += operations.length;
+    if (rows.length < REBLOG_PAGE_SIZE) {
+      caughtUp = true;
+      break;
+    }
+    await pauseBetweenPages();
+  }
+  await finishRun("reblogs", { completed: caughtUp, count: written, durationMs: Math.round(performance.now() - started) });
+  return { stream: "reblogs", read, written, details: { ignored: read - valid }, hafsql: stats };
+}
+
+/** Deletes reblogs older than REBLOG_RETENTION_DAYS; returns how many (the full pass's retention stream). */
+export async function pruneReblogs(now: Date = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - REBLOG_RETENTION_DAYS * 86_400_000);
+  const { count } = await getDb().reblog.deleteMany({ where: { rebloggedAt: { lt: before } } });
+  return count;
+}
+
+// ---------------------------------------------------------------------------------------------
+// SQL other DALs join (feeds, cards, the interest profile)
+
+/**
+ * A post's reblog count as a column over `c` (a mirrored post): by the (author, permlink) index.
+ * Complete for mirrored posts: the index keeps every reblog of the mirror's 30 days (backfilled that
+ * far), and a reblog never predates its post.
+ */
+export const REBLOG_COUNT_COLUMN = Prisma.sql`(SELECT count(*) FROM reblog r WHERE r.author = c.author AND r.permlink = c.permlink)::int`;
+
+/**
+ * Feed entries `(id, at, by)` for posts reblogged by `accounts`: the mirrored post's id, when it was
+ * reblogged, and by whom; posts by `excludedAuthors` (the viewer's mutes, the profile owner) are left
+ * out. For `entriesPage` (src/domain/post/post.data.ts), which applies the public-post rule.
+ */
+export function reblogEntries(accounts: readonly string[], excludedAuthors: readonly string[]): Prisma.Sql {
+  return Prisma.sql`SELECT c.id, r.reblogged_at AS at, r.account AS by
+    FROM reblog r JOIN content c ON c.author = r.author AND c.permlink = r.permlink
+    WHERE r.account = ANY(${[...accounts]}::text[]) AND c.kind = 'POST' AND NOT (c.author = ANY(${[...excludedAuthors]}::text[]))`;
+}

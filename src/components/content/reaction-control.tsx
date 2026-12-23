@@ -12,6 +12,7 @@ import { PopoverSheet } from "@/components/ui/popover";
  * - like-quiet: comments' heart, no surface;
  * - vote: the vote badge's card pill; a voted arrow is a filled circle (upvote: payout green,
  *   downvote: destructive red, icon in the matching foreground; 6.5:1 or more in both themes).
+ * - quiet: the reblog; the action row's ghost colour, the text colour once done (`active`).
  */
 const TONES = {
   like:
@@ -22,6 +23,7 @@ const TONES = {
     "rounded-full border border-border bg-card " +
     "[&_[data-direction=up][aria-pressed=true]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
     "[&_[data-direction=down][aria-pressed=true]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground",
+  quiet: "rounded-full text-muted-foreground data-active:text-foreground",
 } as const;
 
 export type ReactionTone = keyof typeof TONES;
@@ -56,7 +58,7 @@ export type ReactionControlProps = {
 
 /**
  * The ONE "action + count" control (built, not yet approved), used by the heart and the Hive vote
- * on cards, the post page, snaps and comments: two separate hit targets in one group. The action
+ * on cards, the post page, snaps and comments, and by the reblog on posts: two separate hit targets in one group. The action
  * (heart: like or unlike; arrows: open the vote weight control) and the count, a button of its own
  * that opens who did it in a `PopoverSheet` (a popover against the group; a bottom sheet on
  * phones). Focus returns to the count when the list closes. Sizes from `CONTROL_SIZE` via Button.

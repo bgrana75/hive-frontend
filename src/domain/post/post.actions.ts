@@ -8,7 +8,7 @@ import { getSession } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
 import { FEED_CURSOR_MAX_LENGTH, POST_SORTS, type PostFeedPage, type PostScope } from "./post";
-import { getAuthorPosts, getPostFeed } from "./post.data";
+import { getAuthorBlog, getAuthorPosts, getPostFeed } from "./post.data";
 
 const log = createLogger("post.actions");
 
@@ -47,6 +47,20 @@ export async function loadMorePosts(
     return { success: true, data: await getPostFeed(sort, cursor, scope) };
   } catch (error) {
     log.error(`loadMorePosts failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { success: false, error: "unavailable" };
+  }
+}
+
+const blogInputSchema = z.object({ account: z.string().refine(isAccountName), cursor: z.string().min(1).max(FEED_CURSOR_MAX_LENGTH) });
+
+/** The next page of a profile's Blog view (posts and reblogs), for "Load more". Read-only and public: the same cached pages. */
+export async function loadMoreBlogPosts(account: string, cursor: string): Promise<{ success: boolean; error?: string; data?: PostFeedPage }> {
+  const input = blogInputSchema.safeParse({ account, cursor });
+  if (!input.success) return { success: false, error: "invalid-input" };
+  try {
+    return { success: true, data: await getAuthorBlog(input.data.account, input.data.cursor) };
+  } catch (error) {
+    log.error(`loadMoreBlogPosts failed: ${error instanceof Error ? error.message : String(error)}`);
     return { success: false, error: "unavailable" };
   }
 }

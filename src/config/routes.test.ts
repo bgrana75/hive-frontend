@@ -7,6 +7,8 @@ describe("routes", () => {
     expect(routes.post("erikah", "almost-winter")).toBe("/@erikah/almost-winter");
     expect(routes.user("erikah")).toBe("/@erikah");
     expect(routes.userWallet("erikah")).toBe("/@erikah/wallet");
+    expect(routes.userPosts("erikah", "posts")).toBe("/@erikah");
+    expect(routes.userPosts("erikah", "blog")).toBe("/@erikah?view=blog");
     expect(routes.userWallet("erikah", "transfers")).toBe("/@erikah/wallet?history=transfers");
     expect(routes.wallet()).toBe("/wallet");
   });
@@ -69,12 +71,17 @@ describe("localPathOfHiveUrl", () => {
     expect(localPathOfHiveUrl("/@erikah/threads")).toBe("/@erikah/snaps");
     expect(localPathOfHiveUrl("/@erikah/followers")).toBe("/@erikah/followers");
     expect(localPathOfHiveUrl("/@erikah/replies")).toBe("/@erikah");
+    // Hive's blog (posts and reblogs) is the Posts tab's Blog view.
+    expect(localPathOfHiveUrl("/@erikah/blog")).toBe("/@erikah?view=blog");
+    expect(localPathOfHiveUrl("/@erikah/feed")).toBe("/@erikah");
   });
 
   it("builds profile tab and list URLs, and rewrites them before posts", () => {
     expect(routes.userTab("erikah", "posts")).toBe("/@erikah");
     expect(routes.userTab("erikah", "likes")).toBe("/@erikah/likes");
     expect(routes.userWallet("erikah")).toBe("/@erikah/wallet");
+    expect(routes.userPosts("erikah", "posts")).toBe("/@erikah");
+    expect(routes.userPosts("erikah", "blog")).toBe("/@erikah?view=blog");
     expect(routes.userList("erikah", "following")).toBe("/@erikah/following");
     expect(routes.scopedFeed({ kind: "author", name: "erikah" })).toBe("/@erikah");
     expect(HIVE_PATH_REWRITES[0].source).toBe("/@:account/:section(snaps|comments|likes|communities|wallet|followers|following)");

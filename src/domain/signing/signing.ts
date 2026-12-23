@@ -6,6 +6,7 @@ import { communityMembershipInputSchema, communityMembershipOperation } from "@/
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
 import { postInputSchema, postOperation } from "@/domain/post/post-operation";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
+import { reblogInputSchema, reblogOperation } from "@/domain/reblog/reblog";
 import { snapInputSchema, snapOperation } from "@/domain/snap/snap";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
 import { profileUpdateInputSchema, profileUpdateOperation } from "@/domain/user/profile-edit";
@@ -97,6 +98,17 @@ export const SIGNING_BUILDERS = {
     input: followInputSchema,
     build: (account, input) => [followOperation(account, input)],
     limits: ["socialMinute", "socialDay"],
+    recordLimit: "postingRecord",
+  }),
+  /**
+   * Reblogging a post or undoing it (custom_json `follow`, `["reblog", …]`, src/domain/reblog). Its
+   * own limits: a reblog puts the post in every follower's feed, so a stolen session's spam is capped
+   * lower than follows.
+   */
+  reblog: builder({
+    input: reblogInputSchema,
+    build: (account, input) => [reblogOperation(account, input)],
+    limits: ["reblogMinute", "reblogDay"],
     recordLimit: "postingRecord",
   }),
   /** Joining or leaving a community (custom_json `community`). */

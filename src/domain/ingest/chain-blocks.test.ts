@@ -51,6 +51,17 @@ describe("harvestBlocks", () => {
   });
 });
 
+describe("harvestBlocks reblogs", () => {
+  it("custom_json under the follow and reblog ids goes to reblogs (parsed later); likes stay apart", () => {
+    const follow: ChainOperation = { type: "custom_json", position: 1, id: "follow", requiredPostingAuths: ["bob"], json: '["reblog",{}]' };
+    const reblog: ChainOperation = { type: "custom_json", position: 2, id: "reblog", requiredPostingAuths: ["bob"], json: '["reblog",{}]' };
+    const other: ChainOperation = { type: "custom_json", position: 3, id: "community", requiredPostingAuths: ["bob"], json: "[]" };
+    const { likes, reblogs } = harvestBlocks([block(10, [like("carol", 0), follow, reblog, other])]);
+    expect(likes).toHaveLength(1);
+    expect(reblogs.map(({ id }) => id)).toEqual([chainOperationId(10, 1), chainOperationId(10, 2)]);
+  });
+});
+
 describe("chainOperationId", () => {
   it("HAF's layout: block << 32 | position << 8 | 18", () => {
     expect(chainOperationId(1, 0)).toBe(String(2 ** 32 + 18));

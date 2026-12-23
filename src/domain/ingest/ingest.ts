@@ -30,6 +30,8 @@ export type IngestStream =
   | "replies"
   | "automated"
   | "likes"
+  /** Reblogs (src/domain/reblog). */
+  | "reblogs"
   | "moderation"
   | "refresh"
   | "derived"

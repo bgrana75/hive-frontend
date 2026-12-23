@@ -143,6 +143,7 @@ describe("every posting action, both routes", () => {
     snap: { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Hello #hive" },
     deleteComment: { permlink: "re-bob-abc123", root },
     follow: { following: "bob", follow: true },
+    reblog: { author: "bob", permlink: "post", reblog: true },
     community: { community: "hive-193552", subscribe: false },
     post: { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Photos ![x](https://i.example/a.jpg)", tags: ["travel"], community: "hive-193552", category: "hive-193552" },
     editPost: { mode: "edit", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip (edited)", body: "Fixed", tags: ["travel", "photo"], community: null, category: "travel" },
