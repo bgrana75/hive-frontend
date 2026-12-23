@@ -92,6 +92,7 @@ import {
 import {
   ActionBarDemo,
   ComposerDemo,
+  ComposerToolbarDemo,
   ComposerUploadDemo,
   ProfileEditDemo,
   SnapComposerDemo,
@@ -653,6 +654,17 @@ export default function DevUiPage() {
           <RelationDemo on={false} offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
           <RelationDemo on offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
         </Row>
+        <Stack label={t("labels.composerToolbarFull")}>
+          <ComposerToolbarDemo set="full" />
+        </Stack>
+        <Stack label={t("labels.composerToolbarCompact")}>
+          <ComposerToolbarDemo set="compact" />
+        </Stack>
+        <Stack label={t("labels.composerPost")}>
+          <div data-demo="composer-post">
+            <ComposerDemo variant="post" initial={s("composerPostText")} />
+          </div>
+        </Stack>
         <Stack label={t("labels.composerEmpty")}>
           <ComposerDemo />
         </Stack>

@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default function SubmitPage({ searchParams }: Props) {
   return (
-    <PageLayout>
+    <PageLayout widensForSplit>
       <Suspense fallback={<PostComposerSkeleton />}>
         <Composer searchParams={searchParams} />
       </Suspense>
