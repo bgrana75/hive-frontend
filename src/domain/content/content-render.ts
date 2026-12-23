@@ -13,5 +13,6 @@ import { renderBody, type RenderVariant } from "./content-renderer";
  */
 export async function getContentRenderer(variant: RenderVariant): Promise<(body: string) => string> {
   const t = await getTranslations({ locale: SITE.defaultLocale, namespace: "Content" });
-  return (body) => renderBody(body, { variant, playLabel: (provider) => t("playVideo", { provider }) });
+  return (body) =>
+    renderBody(body, { variant, playLabel: (provider) => t("playVideo", { provider }), openLabel: (provider) => t("openOn", { provider }) });
 }

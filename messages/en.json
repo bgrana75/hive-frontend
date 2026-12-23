@@ -769,6 +769,7 @@
   "Content": {
     "playVideo": "Play the {provider} video",
     "videoPlayer": "{provider} video player",
+    "openOn": "Open on {provider}",
     "videoFailed": "This video could not be played here.",
     "openVideo": "Open it on {provider}",
     "hidden": {

@@ -153,6 +153,10 @@ export default function DevUiPage() {
   const t = useTranslations("DevUi");
   const s = useTranslations("DevUi.sample");
   const content = useTranslations("Content");
+  const embedLabels = {
+    playLabel: (provider: string) => content("playVideo", { provider }),
+    openLabel: (provider: string) => content("openOn", { provider }),
+  };
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
   const feed = useTranslations("Feed");
@@ -178,7 +182,7 @@ export default function DevUiPage() {
     subscribers: 26_267,
     activeAuthors: 175,
     about: s("communityAbout"),
-    descriptionHtml: renderBody(s("communityDescription"), { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) }),
+    descriptionHtml: renderBody(s("communityDescription"), { variant: "comment", ...embedLabels }),
     lang: "en",
     createdAt: "2020-02-12T10:00:00.000Z",
   };
@@ -348,7 +352,7 @@ export default function DevUiPage() {
         <Stack label={t("labels.renderedContent")}>
           <Card padding="lg">
             <RenderedBody
-              html={renderBody(CONTENT_SAMPLE, { variant: "post", playLabel: (provider) => content("playVideo", { provider }) })}
+              html={renderBody(CONTENT_SAMPLE, { variant: "post", ...embedLabels })}
             />
           </Card>
         </Stack>
@@ -357,7 +361,7 @@ export default function DevUiPage() {
             <Card padding="lg">
               <RenderedBody
                 variant="snap"
-                html={renderBody(VIDEO_SAMPLE, { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) })}
+                html={renderBody(VIDEO_SAMPLE, { variant: "comment", ...embedLabels })}
               />
             </Card>
           </div>
@@ -981,7 +985,7 @@ function sampleThread(s: (key: "commentA" | "commentB" | "commentC" | "commentBo
     author: toUserRef(author),
     permlink,
     url: routes.post(author, permlink),
-    bodyHtml: renderBody(body, { variant: "comment", playLabel: () => "" }),
+    bodyHtml: renderBody(body, { variant: "comment", playLabel: () => "", openLabel: () => "" }),
     createdAt: SAMPLE_CREATED,
     editedAt: null,
     depth: 1,
