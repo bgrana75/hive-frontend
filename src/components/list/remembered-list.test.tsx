@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSetSession } from "@/components/auth/session-provider";
@@ -121,6 +121,34 @@ describe("a remembered feed", () => {
     router.bfcacheId = "visit-2";
     act(() => rerender());
     expect(titles()).toEqual(["Post 9", "Post 8"]);
+  });
+
+  it("on a page kept alive (React Activity): the same entry keeps the list, another entry starts it over at the top", async () => {
+    let show: (visible: boolean) => void = () => {};
+    function KeptAlive() {
+      const [visible, setVisible] = useState(true);
+      show = setVisible;
+      return (
+        <Activity mode={visible ? "visible" : "hidden"}>
+          <PostFeed sort="hot" initialPage={page([1, 2], "c1")} />
+        </Activity>
+      );
+    }
+    const user = userEvent.setup();
+    await renderWithApp(<KeptAlive />);
+    await user.click(await screen.findByRole("button", { name: /load more/i }));
+    await screen.findByText("Post 4");
+    // Away and back on the same history entry (browser back): as it was.
+    await act(async () => show(false));
+    await act(async () => show(true));
+    expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4"]);
+    expect(scrollTo).not.toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    // Away, then shown again by a link (a new history entry): fresh, at the top.
+    await act(async () => show(false));
+    window.history.pushState(null, "", "/");
+    await act(async () => show(true));
+    expect(titles()).toEqual(["Post 1", "Post 2"]);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
   });
 
   it("is another list for another sort or scope", async () => {

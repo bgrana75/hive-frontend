@@ -92,6 +92,22 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   }, []);
 
 
+  // The history entry this visit belongs to. Shown again on another entry (a link to a page Next.js
+  // kept alive, which does not always get a new `bfcacheId`) is a new visit: start over at the top,
+  // before the browser paints. On the same entry (back / forward) the visit goes on.
+  const visitEntry = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const entry = historyEntryKey(true);
+    if (visitEntry.current === null || entry === null || entry === visitEntry.current) {
+      visitEntry.current = entry;
+      return;
+    }
+    visitEntry.current = entry;
+    const { visit, key, viewer: reader } = latest.current;
+    setOwn({ visit, key, viewer: reader, value: null, mounted: false });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
   // Back to where the reader was, once per remembered list, after it has rendered.
   const scrolledFor = useRef<RememberedList<T> | null>(null);
   useLayoutEffect(() => {
