@@ -34,6 +34,7 @@ export type IngestStream =
   | "refresh"
   | "derived"
   | "snap-communities"
+  | "languages"
   | "series"
   | "profiles"
   | "retention";

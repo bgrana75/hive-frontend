@@ -27,6 +27,7 @@ import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
 
+import { detectLanguage } from "./language";
 import { bridgeEditedAt, bridgeModerationFacts, bridgePayout, bridgeRoot, bridgeSourceId, bridgeTags, readBridgePosts, type BridgePost } from "./bridge.data";
 import {
   authorStandingColumns,
@@ -185,6 +186,8 @@ export interface ContentRecord {
   tags: string[];
   /** Snaps: the community their tags name, "" when none (`taggedCommunityOf`); null for posts. */
   snapCommunity: string | null;
+  /** "pt" | "en" | "es" | "und" (`detectLanguage`); display and filters only, never ranking. */
+  language: string;
   app: string | null;
   appName: string | null;
   images: string[];
@@ -230,6 +233,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     community: communityOf(category),
     tags: normaliseTags(row.tags),
     snapCommunity: kind === "SNAP" ? (taggedCommunityOf(row.tags) ?? "") : null,
+    language: detectLanguage(kind === "SNAP" ? "" : withoutNul(row.title), body),
     app,
     appName,
     images: contentImages(row.metadata, body),
@@ -263,6 +267,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "community", type: "text" },
     { name: "tags", type: "text[]" },
     { name: "snap_community", type: "text" },
+    { name: "language", type: "text" },
     { name: "app", type: "text" },
     { name: "app_name", type: "text" },
     { name: "images", type: "text[]" },
@@ -292,6 +297,7 @@ const toContentColumns = (record: ContentRecord) => ({
   community: record.community,
   tags: record.tags,
   snap_community: record.snapCommunity,
+  language: record.language,
   app: record.app,
   app_name: record.appName,
   images: record.images,
@@ -713,6 +719,58 @@ export async function backfillSnapCommunities(): Promise<StreamResult> {
   const durationMs = Math.round(performance.now() - started);
   await finishRun("snap-communities", { completed: true, count: written, durationMs });
   return { stream: "snap-communities", read, written, hafsql: stats };
+}
+
+/** Rows per `languages` batch, and batches per pass: a bounded pass (10,000 rows), the rest next pass. */
+const LANGUAGE_BATCH_SIZE = 500;
+const LANGUAGE_BATCHES_PER_PASS = 20;
+
+const LANGUAGE_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "language", type: "text" },
+  ],
+};
+
+/**
+ * Fills `content.language` for stored rows that lack it (null): rows mirrored before the mapper
+ * detected it. From the stored title and body (`detectLanguage`), no HafSQL. At most
+ * LANGUAGE_BATCHES_PER_PASS batches per pass, so the first passes after deploy stay short; new
+ * rows get it from the mapper, so this is a no-op once the backlog is done.
+ */
+export async function backfillLanguages(): Promise<StreamResult> {
+  const started = performance.now();
+  let written = 0;
+  let read = 0;
+  let done = false;
+  for (let afterId = 0, batch = 0; batch < LANGUAGE_BATCHES_PER_PASS; batch += 1) {
+    const rows = await getDb().content.findMany({
+      where: { id: { gt: afterId }, language: null },
+      select: { id: true, kind: true, author: true, permlink: true, title: true, body: true },
+      orderBy: { id: "asc" },
+      take: LANGUAGE_BATCH_SIZE,
+    });
+    read += rows.length;
+    if (rows.length > 0) {
+      afterId = rows[rows.length - 1].id;
+      const updates = rows.map(({ kind, author, permlink, title, body }) => ({
+        author,
+        permlink,
+        language: detectLanguage(kind === "SNAP" ? "" : title, body),
+      }));
+      written += await inTransaction((tx) => bulkUpdate(tx, LANGUAGE_WRITE, updates));
+    }
+    if (rows.length < LANGUAGE_BATCH_SIZE) {
+      done = true;
+      break;
+    }
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("languages", { completed: done, count: written, durationMs });
+  return { stream: "languages", read, written, hafsql: emptyQueryStats() };
 }
 
 /**

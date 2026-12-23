@@ -39,6 +39,8 @@ describe("toContentRecord", () => {
       community: "hive-170798",
       tags: ["creativenonfiction", "writing"],
       snapCommunity: null,
+      // Five words are too few to tell.
+      language: "und",
       app: "ecency/4.0.3-mobile",
       appName: "ecency",
       images: ["https://i.ecency.com/a.jpg"],
@@ -79,6 +81,13 @@ describe("toContentRecord", () => {
     expect(toContentRecord({ ...snap, tags: ["hivesuite", "hive-185924"] })?.snapCommunity).toBe("hive-185924");
     expect(toContentRecord({ ...snap, tags: ["ecency", "waves"] })?.snapCommunity).toBe("");
     expect(toContentRecord({ ...snap, tags: null })?.snapCommunity).toBe("");
+  });
+
+  it("detects the language from the title and body (a snap's body only)", () => {
+    const body =
+      "Hoje fui ao mercado com a minha mãe e compramos frutas para a semana. Não estava muito cheio, então foi rápido e ainda deu tempo de tomar um café.";
+    expect(toContentRecord({ ...post, body })?.language).toBe("pt");
+    expect(toContentRecord({ ...post, parent_author: "peak.snaps", title: "The title is ignored for a snap", body })?.language).toBe("pt");
   });
 
   it("returns null for an ordinary reply", () => {

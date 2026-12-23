@@ -66,7 +66,8 @@ model Content {
   wordCount         Int         @map("word_count")
   /// Hash of the body with digits, URLs and mentions blanked: equal for templated posts.
   bodyFingerprint   String      @map("body_fingerprint")
-  /// ISO 639-1. Not available cheaply from HafSQL; filled by language detection later (PLAN 7.1).
+  /// "pt" | "en" | "es" | "und" (detectLanguage, src/domain/content/language.ts), set by the mapper; null until
+  /// derived (the `languages` stream fills older rows). Display and filters only, never ranking.
   language          String?
   createdAt         DateTime    @map("created_at") @db.Timestamptz(3)
   editedAt          DateTime?   @map("edited_at") @db.Timestamptz(3)

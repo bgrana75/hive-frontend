@@ -81,6 +81,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
+| `languages` | | our `content` table (stored titles and bodies) | none (rows with a NULL `language`; at most 10,000 a pass) | `content.data.ts` `backfillLanguages` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
@@ -194,8 +195,8 @@ their replies are not discussion, but they are people; move one to `human` if th
 
 ## 6. Known gaps
 
-- **Language** is not available from HafSQL cheaply; `content.language` stays null until detection (PLAN 7.1).
-  Communities carry a declared `lang`, which is not the post's language.
+- **Language** is not available from HafSQL cheaply, so the mapper detects it (§10). Communities carry a declared
+  `lang`, which is not the post's language.
 - **Edits after the refresh window** are not picked up (rare; such content leaves the feed after 7 days anyway).
 - **Deeper replies to snaps** are not in a snap's reply count (direct replies only).
 - **Snaps timeline (2026-12-23):** reads the existing `content` rows with `kind = 'SNAP'` (index
@@ -281,3 +282,30 @@ So the marker mostly names the app a snap was written in (its app community), ra
 by the author. `liketu.moments` (not a container of ours, 40 snaps a week) puts its own community in
 `json_metadata.community`.
 
+## 10. Language (2026-12-23)
+
+`content.language`: `pt`, `en`, `es` or `und` (undetermined), null = not derived yet. Detected by
+`detectLanguage` (`src/domain/content/language.ts`, pure, no dependency): a vote of each language's most frequent
+function words over the plain text of the title and body (`toPlainText`), plus a few spelling marks (ã, -ção; ñ, ¿,
+-ción). Italian, French, German and Polish vote too, so their posts are `und`, not a wrong guess; other scripts,
+under 40 letters or a close call are `und`. A bilingual post with English (`[ESP/ENG]`, `[PT-BR/EN]`) gets its
+Portuguese or Spanish part's language. Display and filters only; **not used in ranking**.
+
+- New and edited rows get it from the mapper (`toContentRecord`), in the light pass. No migration: the column was
+  in the first schema.
+- Rows stored before: the `languages` stream (full pass only) detects it from the stored title and body, no HafSQL,
+  500 a batch, at most 20 batches (10,000 rows) a pass, then is a no-op. About 0.2 ms a post.
+
+Measured on 2026-12-23 (1,500 recent root posts and 400 snaps from HafSQL; 100 posts from the top Portuguese and
+Spanish communities from a Hive API node), checked by reading them:
+
+| Sample | pt | es | en | und |
+|---|---|---|---|---|
+| 1,500 recent posts | 18 (all right) | 251 (21 read, all right; most are bilingual es/en) | 1,045 (21 read, all right) | 186 (mostly Chinese, Korean, Arabic, Cyrillic, German, Italian, Polish; 2 of 21 read were English product or photo posts) |
+| 400 snaps | 0 | 5 | 122 | 273 (too short) |
+| 20 posts in `pt` communities | 20 | | | |
+| 80 posts in `es` communities | 1 | 51 | 28 (monolingual English posts in Hive Food, Writing Club, Aliento, whose declared `lang` is `es`) | |
+
+So precision is high on the read samples; the cost is recall on short text (most snaps are `und`). A
+dependency would not change that much for snaps: n-gram detectors (`franc` and its smaller builds, pure JS; `cld3` /
+`fastText` lid.176, native or WASM with a model of megabytes) are also unreliable on a sentence or two. Not added.
