@@ -809,6 +809,7 @@
   "Content": {
     "playVideo": "Reproduzir o vídeo do {provider}",
     "videoPlayer": "Player de vídeo do {provider}",
+    "openOn": "Abrir no {provider}",
     "videoFailed": "Não foi possível reproduzir este vídeo aqui.",
     "openVideo": "Abrir no {provider}",
     "hidden": {

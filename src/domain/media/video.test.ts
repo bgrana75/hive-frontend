@@ -58,3 +58,25 @@ describe("embeds of video files", () => {
     expect(embedName("youtube", "x")).toBe("YouTube");
   });
 });
+
+describe("3Speak player URLs", () => {
+  it("plays new ids and old permlinks from play.3speak.tv, bare, starting after the press", () => {
+    expect(embedPlayerUrl("3speak", "vitorinov1deos/oinu4gef")).toBe("https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef&mode=iframe&autoplay=1");
+    expect(embedPlayerUrl("3speak", "ahmadmanga/getting-good-monsters-with-642")).toBe(
+      "https://play.3speak.tv/embed?v=ahmadmanga/getting-good-monsters-with-642&mode=iframe&autoplay=1",
+    );
+    expect(embedPlayerUrl("3speak", "alice/bad id")).toBeNull();
+    expect(embedPlayerUrl("3speak", "alice/a/b")).toBeNull();
+  });
+
+  it("recognises every link form found in posts", () => {
+    for (const href of [
+      "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef",
+      "https://play.3speak.tv/watch?v=mimster/vn2qfwvc",
+      "https://3speak.tv/watch?v=ahmadmanga/getting-good-monsters-with-642",
+      "https://3speak.tv/embed?v=alice/abcd1234",
+    ]) {
+      expect(embedOf(href)?.provider, href).toBe("3speak");
+    }
+  });
+});

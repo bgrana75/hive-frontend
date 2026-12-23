@@ -45,6 +45,11 @@ export function RenderedBody({ html, variant = "post" }: RenderedBodyProps) {
       const name = isEmbedProvider(provider) ? embedName(provider, facade.dataset.embedId ?? "") : "";
       if (name) facade.setAttribute("aria-label", t("playVideo", { provider: name }));
     }
+    // The link to the video's own site holds only the provider's name in the cached HTML.
+    for (const source of body.current?.querySelectorAll<HTMLAnchorElement>("a.hc-embed-source:not([data-worded])") ?? []) {
+      source.textContent = t("openOn", { provider: source.textContent ?? "" });
+      source.dataset.worded = "";
+    }
   }, [shownHtml, t]);
 
   const loadEmbed = (event: MouseEvent<HTMLDivElement>) => {

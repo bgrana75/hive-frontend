@@ -254,6 +254,58 @@ describe("renderBody: embeds", () => {
     });
   });
 
+  describe("3Speak", () => {
+    // As 3Speak's app writes a post today (2026-12): the player URL on its own line, a footer below.
+    const POST = [
+      "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef",
+      "",
+      "Olá sejam bem vindo ao canal",
+      "",
+      "---",
+      "▶ [Watch on 3speak.tv](https://3speak.tv/@vitorinov1deos/relquia-78)",
+      "",
+      "[![](https://3speak.tv/banners/vitorinov1deos.png)](https://3speak.tv/user/vitorinov1deos)",
+    ].join("\n");
+
+    it("makes the player line a facade with an Open on 3Speak link, and drops the duplicate Watch line", () => {
+      const out = html(POST);
+      const [facade] = elements(out).filter((el) => el.attribs.class === "hc-embed");
+      expect(facade.attribs["data-embed"]).toBe("3speak");
+      expect(facade.attribs["data-embed-id"]).toBe("vitorinov1deos/oinu4gef");
+      expect(facade.attribs.href).toBe("https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef");
+      const [source] = elements(out).filter((el) => el.attribs.class === "hc-embed-source");
+      expect(source.attribs).toMatchObject({ href: "https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef", rel: EXTERNAL_REL, target: "_blank" });
+      // Only the provider's name: RenderedBody words the link in the reader's language.
+      expect(out).toContain(">3Speak</a>");
+      expect(out).not.toMatch(/Watch on 3speak/i);
+      expect(out).not.toContain("play.3speak.tv/embed");
+      expect(out).toContain("Olá sejam bem vindo ao canal");
+      // The channel banner stays.
+      expect(out).toContain('href="https://3speak.tv/user/vitorinov1deos"');
+    });
+
+    it("plays old forms too: a 3speak.tv/watch link and an iframe", () => {
+      const out = html(
+        "https://3speak.tv/watch?v=ahmadmanga/getting-good-monsters-with-642\n\n<iframe src=\"https://3speak.tv/embed?v=alice/abcd1234\"></iframe>",
+      );
+      expect(elements(out).filter((el) => el.attribs.class === "hc-embed").map((el) => el.attribs["data-embed-id"])).toEqual([
+        "ahmadmanga/getting-good-monsters-with-642",
+        "alice/abcd1234",
+      ]);
+    });
+
+    it("keeps a Watch on 3speak line when the body has no 3Speak player, and a Watch line inside other text", () => {
+      expect(html("▶ [Watch on 3speak.tv](https://3speak.tv/@a/b)")).toContain("Watch on 3speak.tv");
+      const out = html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nI said: [Watch on 3speak.tv](https://3speak.tv/@a/b) please");
+      expect(out).toContain("Watch on 3speak.tv");
+    });
+
+    it("drops the Watch line inside a paragraph without leaving a stray break", () => {
+      const out = html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nFirst line\n▶ [Watch on 3speak.tv](https://3speak.tv/@alice/x)\nLast line");
+      expect(out).toContain("<p>First line<br />\nLast line</p>");
+    });
+  });
+
   it("never keeps embed attributes an author wrote", () => {
     const out = html('<a href="https://example.com" data-embed="youtube" data-embed-id="x" class="hc-embed">x</a>');
     expect(out).not.toContain("data-embed");
