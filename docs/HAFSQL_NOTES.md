@@ -17,6 +17,7 @@
 | `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
 | `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
 | `hafsql.comments.id` vs `hivemind_app.hive_posts.id` | Different id spaces | Join on author + permlink, never on id. |
+| `hivemind_app.hive_votes_view WHERE author = $1 AND permlink = $2` | **Timed out** (2026-12-23): the view joins names in, so the filter cannot use an index | Resolve the post's id by its unique key and read `hive_votes` by `post_id` (§12b). |
 
 ## 2. Social graph
 
@@ -179,8 +180,37 @@ WHERE n.dst = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
 ORDER BY n.id DESC LIMIT 30;                                             -- 265 ms
 ```
 
-`type_id` 17 is a vote (payload is the vote value). The full type table is not mapped yet; take it from the
-hivemind source before building the notifications tab. Mentions are also in `hivemind_app.hive_mentions`.
+Mentions are also in `hivemind_app.hive_mentions`.
+
+**Types we show** (probed 2026-12-22 against acidyo, gtg, ecency, peak.snaps): 12 reply to a post, 13 reply to a
+comment (`dst_post_id` = the replied-to content, `post_id` = the reply), 14 reblog, 15 follow, 16 mention
+(`post_id` = the mentioning content), 17 vote (`post_id` = the voted content, payload the value as `"($0.19)"`).
+Community types (2 subscribe, 4 role, 9 …) are not shown. The cache holds about 90 days. `bridge.account_notifications`
+reads the same table with `score >= 25`; we use the same minimum. Columns: `id`, `block_num`, `type_id`, `dst`,
+`src`, `dst_post_id`, `post_id`, `created_at` (zone-less UTC), `score`, `community`, `community_title`, `payload`.
+
+**Our page query** (`SOCIAL_SQL` in `src/domain/notification/notification.data.ts`): a `MATERIALIZED` CTE over
+`dst = (SELECT id …)`, `type_id = ANY($2)`, `score >= 25`, `created_at < $cursor`, the vote payload parsed and
+filtered (`>= $0.02`) in SQL, `ORDER BY created_at DESC LIMIT 31`; then the actor (`hive_accounts_view`,
+`is_grayed`, listed in the shared mute lists), the source post (types 12, 13, 16: permlink, roles, parent,
+`left(body, 500)`) and the target post with the moderation columns (`HIVEMIND_POST_COLUMNS`). Bodies capped at 500
+characters: full bodies tripled the transfer time.
+Timings from the dev machine (each includes ~510 ms for the gateway's three round trips): 0.85–0.9 s warm;
+execution 4.5–16 ms, planning 117–163 ms; cold first runs 1.2–4.3 s before the body cap.
+
+**Incoming transfers and delegations** (`WALLET_SQL`): `operation_transfer_table` by `(to_account, id)` with
+`from_account <> $1` and `amount >= 0.01` (sub-cent memo spam is common), and
+`operation_delegate_vesting_shares_table` by `delegatee` with `vesting_shares > 0`, each bounded below by
+`id_from_timestamp(now() - 90 days, true)` and above by the cursor, `LIMIT 31` per part. VESTS become HP with
+the wallet's exact `vestsToHp` at the cached share price (`getVestingRatio`), not the float `vests_per_hive`.
+0.5–1.2 s wall, execution 3–34 ms.
+Traps: `hafsql.id_from_timestamp(t, true)` returns **NULL for a time after the head block** (so the first page has
+no upper bound, not `now()`), and for an upper bound use `id_from_timestamp(cursor, false)` (the first id of that
+block): rounding up returns an id inside the block, so operations at exactly the cursor's second are read twice.
+Why this stays its own query and not the wallet history's (§14): the wallet pages ALL of an account's
+financial operations by its operation sequence number; this one wants filtered incoming events in a time window,
+merged with other sources on one time cursor. The row side is shared (exact amounts, `vestsToHp`, `amountOf`,
+`memoOf`).
 
 ## 8. Search
 
@@ -329,10 +359,125 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
   fine for a one-off probe, too heavy to repeat. The ingest mirrors replies instead (`reply` table)
   and aggregates in our own database.
 
-## 13. Not yet probed
+## 12b. Who voted on an item (the voters list, probed 2026-12-23)
+
+`hivemind_app.hive_votes` has `hive_votes_post_id_voter_id_idx (post_id, voter_id)`; the post's id comes from
+`hive_posts_ux1 (author_id, permlink_id, counter_deleted)` with `hive_accounts_ux1 (name)` and
+`hive_permlink_data_permlink (permlink)`. A removed vote stays as a row with `vote_percent = 0`: leave it out.
+`vote_percent` is in basis points, signed; `rshares` is signed (bigint, read as text).
+
+```sql
+-- the item's votes (POST_ID as a scalar subquery, so it is one round trip)
+FROM hivemind_app.hive_votes hv JOIN hivemind_app.hive_accounts va ON va.id = hv.voter_id
+WHERE hv.post_id = (SELECT hp.id FROM hivemind_app.hive_posts hp
+    JOIN hivemind_app.hive_accounts a ON a.id = hp.author_id
+    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+    WHERE a.name = $1 AND pd.permlink = $2 AND hp.counter_deleted = 0)
+  AND hv.vote_percent <> 0
+-- biggest first, keyset:  ORDER BY abs(hv.rshares) DESC, va.name DESC LIMIT 21
+--                         AND (abs(hv.rshares), va.name) < ($3::bigint, $4)
+-- newest first, keyset:   ORDER BY hv.last_update DESC, va.name DESC
+--                         AND (hv.last_update, va.name) < ($3::timestamp, $4)   (zone-less, UTC)
+-- count and net rshares:  SELECT count(*)::int, coalesce(sum(hv.rshares), 0)::text …
+```
+
+Measured from the dev machine, with exactly this SQL (round trips, ~165 ms of each is the network and the
+pooler):
+
+| Item | count | biggest p1 / p2 | newest p1 / p2 | one voter | on the node (p1) |
+|---|---|---|---|---|---|
+| 1,495 votes (@monochromes, a daily contest post) | 191 ms (190 warm) | 182 / 193 ms | 175 / 175 ms | 166 ms | 5.7 ms |
+| 1,350 votes (same author, the next day) | 198 ms (177 warm) | 172 / 174 ms | 174 / 174 ms | 166 ms | 5.5 ms |
+| 689 votes (@hiveio, first probe) | 818 ms cold | 194 / 172 ms | 507 ms (cold) | 176 ms | 6 ms |
+
+Plan: three unique index lookups for the post id, an index scan of `hive_votes` on `post_id` (all the item's
+votes, 0.7 ms for 1,495), a primary-key lookup of each voter's name, then a top-N heapsort. The node's time
+grows linearly with the item's votes (about 4 µs a vote), so even 10,000 votes stay near 40 ms on the node:
+the round trip dominates, far under the 4 s timeout. Names sort with `COLLATE "C"`, matching the keyset.
+Used by `getVotersSummary`, `getVotersPage`, `getVoterOf` in `vote.data.ts`: cached 60 s per item under
+`votersTag(author, permlink)`, which our own vote's after-broadcast effect expires; read only when someone opens
+the list, through `loadVoters` (origin check, `voters` rate limit per account or IP, no session needed).
+
+## 13. Profiles (measured 2026-12-23, `src/domain/user`, `content`, `comment`, `community`)
+
+One round trip to the node is ~0.17 s; the times below are the node's execution time, then the round trip.
+
+| Need | Query | Timing |
+|---|---|---|
+| The header (name, created, reputation, followers, following, both metadata JSONs) | `hivemind_app.hive_accounts_view WHERE name = $1` (`getUserProfile`, cached 10 min). Not shown: hivemind's `post_count` (`hive_accounts_info_view_lite`), which counts comments too | 20 ms for acidyo |
+| Followers / following, newest first, keyset | `hivemind_app.follows` by `following` / `follower` id, `ORDER BY block_num DESC, other DESC`, `(block_num, id) < ($2, $3)`, 30 rows, joined to `hive_accounts_view` by id (`getUserList`, cached 5 min) | followers of acidyo (33k): 1.1 s cold, 68 ms warm; following: 10 ms |
+| An author's root posts older than the mirror | hivemind partial index `hive_posts_author_id_id_depth0_idx (author_id, id DESC) WHERE depth = 0 AND counter_deleted = 0`, `created_at < $3` (keys only), then the comment rows by key (below) | keys 2–4 ms for any author |
+| An author's snaps / comments | a MATERIALIZED window of the author's 500 newest depth > 0 comments (`AUTHOR_SCAN_BUDGET`), filtered to parent ∈ containers (snaps) or root author ∉ containers (comments, with the root title from `hive_post_data`); a summary row says where the window ended, so a window with no match still continues | 5–15 ms per page, also for a bot writing thousands a day (pizzabot) |
+| Comment rows by key (bodies, payout, counts) | `hafsql.comments_table c JOIN unnest($1::text[], $2::text[]) k(author, permlink)` (unique `hafsql_comments_table_un`), up to 100 keys (`chainContentByKeys`) | 1 ms |
+| An account's subscriptions with its role | `hafsql.community_subs s LEFT JOIN hafsql.community_roles r ON (community, account) WHERE s.account_name = $1 ORDER BY s.created_at DESC LIMIT 200` (`readSubscriptions`, shared with the viewer's "Your communities") | 35 ms for 54 subscriptions |
+
+Traps found:
+- `hafsql.accounts` computes the post count in a subplan: 3.6 s. Use the hivemind lite view.
+- Joining hivemind keys to `comments_table` in one query with a constant author makes the planner pick
+  `(author, id DESC)` and scan every comment of the author (2–11 s, timeouts for bots); LATERAL, `OFFSET 0` and
+  array CTEs did not help. Two round trips (keys from hivemind, then the `unnest` key lookup) are fast and stable.
+- `comments_table (author, created)` for root posts reads every reply of a pure commenter (pizzabot: timeout).
+  The hivemind partial index above has only root posts.
+
+## 14. Wallet (probed 2026-12-22)
+
+Balances do **not** come from HafSQL: Hive RPC (`condenser_api.get_accounts`, `get_savings_withdraw_from`,
+`get_vesting_delegations`, `get_expiring_vesting_delegations`, `rc_api.find_rc_accounts`,
+`get_dynamic_global_properties`, `get_current_median_history_price`) returns exact asset amounts at the head
+block plus pending savings withdrawals and returning delegations, which HafSQL does not expose; HafSQL's balance
+views lag by a block or more and carry HP as floating point. Two reads use HafSQL:
+
+**Incoming delegations** (no RPC lists them by delegatee): `hafsql.delegations` (`delegator`, `delegatee`,
+`vests` numeric with 6 places, `timestamp`), index on `delegatee`.
+
+```sql
+SELECT delegator, vests::text AS vests, "timestamp" FROM hafsql.delegations
+WHERE delegatee = $1 ORDER BY vests DESC LIMIT 250;      -- 170–270 ms (ecency, leo.voter)
+```
+
+Checked: for gtg the rows sum to 108528.488851 VESTS, exactly `received_vesting_shares` from RPC.
+
+**History**: the account's operation index walked newest first (skill §12), page picked in a MATERIALIZED CTE,
+then joined to the bodies. Indexes used: `hafd.account_operations` unique (account_id, account_op_seq_no) and
+(account_id, op_type_id). Op type ids: transfer 2, transfer_to_vesting 3, withdraw_vesting 4,
+transfer_to_savings 32, transfer_from_savings 33, cancel_transfer_from_savings 34, claim_reward_balance 39,
+delegate_vesting_shares 40, author_reward 51, curation_reward 52, interest 55, fill_vesting_withdraw 56,
+fill_transfer_from_savings 59, return_vesting_delegation 62, comment_benefactor_reward 63, producer_reward 64.
+Bodies are `{type, value}` with amounts as `{nai, amount, precision}`.
+
+```sql
+WITH page AS MATERIALIZED (
+  SELECT ao.account_op_seq_no, ao.operation_id FROM hafd.account_operations ao
+  WHERE ao.account_id = (SELECT id FROM hafd.accounts WHERE name = $1)
+    AND ao.op_type_id = ANY($2::int[])
+    AND ($3::bigint IS NULL OR ao.account_op_seq_no < $3::bigint)
+  ORDER BY ao.account_op_seq_no DESC LIMIT 51)
+SELECT p.account_op_seq_no::text AS seq, o.op_type_id, o.timestamp, o.body
+FROM page p JOIN hafsql.haf_operations o ON o.id = p.operation_id
+ORDER BY p.account_op_seq_no DESC;
+```
+
+Timings (public node, ~170 ms network round trip included): typical accounts (acidyo, theycallmedan, ecency,
+starkerz, bgrana75) 170–710 ms for every filter. Accounts with millions of operations are slower for filters
+whose types are rare relative to the account's total, because the planner walks the seq index backwards:
+the transfers filter took 3.2–3.7 s on blocktrades and 2.5–3.4 s on gtg; filters on very rare types switch to
+the (account_id, op_type_id) index (~300 ms). Forcing the op_type index (`ORDER BY seq + 0`) was worse for
+frequent types (gtg rewards 5.3 s) and windowed scans did not help, so the plain query stays, with an 8 s
+timeout, one attempt and a 60 s cache per page (tag `wallet:<account>`). The page shows the history behind
+its own Suspense boundary, so a slow history never holds up the balances.
+
+**Incoming transfers and delegations for notifications** (§7) are a different query on purpose: they are
+time-windowed events filtered by minimum amount and sender, merged with other sources on one time cursor,
+read from the per-operation tables. The wallet history above pages every financial operation by the
+account's own sequence number. Both map their rows through the same exact helpers (`decimalTextToUnits`,
+`vestsToHp` at `getVestingRatio()`, the wallet's `amountOf` and `memoOf`); the notification query no longer reads
+the float `vests_per_hive`.
+
+## 15. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
+- Voters list timing on a post with 10,000+ votes (1,495 measured; the plan is the same index scan, linear).
 - Following timeline with 1,000+ authors.
 - Notification `type_id` meanings.
-- `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` for the wallet.
+- `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` (a balance chart for the wallet, if ever wanted).
 - `hivemind_app.hive_accounts_info_view` timing for profile pages.

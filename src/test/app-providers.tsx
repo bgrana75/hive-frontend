@@ -6,6 +6,7 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { PostingProvider, type PostingDeps } from "@/components/content/posting-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import type { LikeStoreDeps } from "@/components/like/like-store";
+import { WalletActionsProvider } from "@/components/wallet/wallet-actions-provider";
 import type { Session, Viewer } from "@/domain/session/session";
 import { toUserRef } from "@/domain/user/user";
 
@@ -15,7 +16,8 @@ import { renderWithIntl } from "./render";
  * Renders a component inside the app's client providers (session, login dialog, like store,
  * posting stores), as the root layout does. Test files must mock `next/navigation`,
  * `@/domain/session/session.actions`, `@/domain/signing/posting.actions` and
- * `@/domain/vote/vote.actions` (they reach the server), and usually `@/chain`. Viewer state
+ * `@/domain/vote/vote.actions` (they reach the server), plus `@/domain/wallet/wallet.actions` when a Tip or
+ * wallet dialog opens,, and usually `@/chain`. Viewer state
  * answers "unknown", the vote context and the joined communities are empty unless `postingDeps`
  * say otherwise.
  */
@@ -49,7 +51,7 @@ export async function renderWithApp(
                 joined: { ...TEST_POSTING_DEPS.joined, ...postingDeps?.joined },
               }}
             >
-              {children}
+              <WalletActionsProvider>{children}</WalletActionsProvider>
             </PostingProvider>
           </LikeStoreProvider>
         </LoginDialogProvider>

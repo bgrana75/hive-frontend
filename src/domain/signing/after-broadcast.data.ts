@@ -7,6 +7,8 @@ import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-pr
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
 import { voteTargetKey } from "@/domain/viewer/viewer";
+import { invalidateVoters } from "@/domain/vote/vote.data";
+import { invalidateWallet } from "@/domain/wallet/wallet.data";
 
 import type { SigningAction, SigningInput } from "./signing";
 
@@ -21,7 +23,11 @@ type Effect<Action extends SigningAction> = (account: string, input: SigningInpu
 
 const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   like: (account, { intents }, txId) => recordPendingLikes(account, intents, txId),
-  vote: (account, { author, permlink, weight }, txId) => recordPendingAction(account, "vote", voteTargetKey(author, permlink), weight, txId),
+  vote: async (account, { author, permlink, weight }, txId) => {
+    // The voters list re-reads on its next opening (HafSQL has the vote a few blocks later).
+    invalidateVoters(author, permlink);
+    await recordPendingAction(account, "vote", voteTargetKey(author, permlink), weight, txId);
+  },
   comment: async (account, { mode, parentAuthor, parentPermlink, root }) => {
     invalidateCommentThreads([root, { author: parentAuthor, permlink: parentPermlink }]);
     if (mode === "create") await recordInterestSignal(account, "comment", contentKey(root.author, root.permlink));
@@ -45,6 +51,8 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
     await recordPendingAction(account, "community", community, subscribe ? 1 : 0, txId);
     await (subscribe ? recordInterestSignal(account, "community", community) : removeInterestSignal(account, "community", community));
   },
+  // The wallet page re-reads the balances (the chain has them in the next block).
+  claimRewards: async (account) => invalidateWallet(account),
 };
 
 /** Runs `action`'s effects for a validated input. */

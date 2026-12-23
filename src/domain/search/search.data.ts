@@ -7,7 +7,7 @@ import { directoryQuery } from "@/domain/community/community";
 import { getCommunityDirectory } from "@/domain/community/community.data";
 import { HOT_INPUT_COLUMNS, toHotCandidate, type HotInputRow } from "@/domain/feed/hot-inputs.data";
 import { ALL_POSTS, type PostScope } from "@/domain/post/post";
-import { IS_PUBLIC_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY, postSummariesByIds, scopeFilter } from "@/domain/post/post.data";
+import { IS_PUBLIC_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY, getPostSummariesByIds, scopeFilter } from "@/domain/post/post.data";
 import { findTopics } from "@/domain/post/topic-directory.data";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
 import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
@@ -39,7 +39,7 @@ import {
  * The search DAL. It owns one query shape, "mirrored content matching a text", and leaves every
  * rule to the entity it searches: the public-post and public-snap rules (IS_PUBLIC_POST,
  * IS_PUBLIC_SNAP), the post scope (`scopeFilter`, the extension point for searching inside a
- * community or topic later), the ranking inputs (HOT_INPUT_COLUMNS), the cards (`postSummariesByIds`,
+ * community or topic later), the ranking inputs (HOT_INPUT_COLUMNS), the cards (`getPostSummariesByIds`,
  * `snapSummariesByIds`), the communities directory, people (`findPeople`) and topics (`findTopics`).
  *
  * Posts and snaps: our mirror only (the last RETENTION_DAYS), never the public HafSQL node (it is
@@ -114,7 +114,7 @@ async function cachedPostPage(text: string, sort: SearchSort, page: number, scop
   const snapshot = await postCandidates(text, scope);
   const asOf = new Date(snapshot.asOf);
   const slice = pageOfList(orderSearchResults(snapshot.candidates, sort, asOf), page, size);
-  return { items: await postSummariesByIds(slice.items, asOf), page, hasNext: slice.hasNext, asOf: snapshot.asOf };
+  return { items: await getPostSummariesByIds(slice.items, asOf), page, hasNext: slice.hasNext, asOf: snapshot.asOf };
 }
 
 async function cachedSnapPage(text: string, sort: SearchSort, page: number, size: number): Promise<SnapSearchPage> {

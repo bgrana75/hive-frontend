@@ -27,9 +27,27 @@ describe("registry builders against the gateway allow-list", () => {
     ["editPost", { ...post, mode: "edit", tags: [], community: "hive-193552", category: "hive-193552" }],
     ["comment", { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hi #x @y", root: { author: "bob", permlink: "post" } }],
     ["deleteComment", { permlink: "re-bob-abc123", root: { author: "bob", permlink: "post" } }],
+    ["claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }],
   ] as const)("%s builds an operation the signer accepts", (action, input) => {
     const operations = buildPostingOperations("alice", action, input);
     expect(operations).not.toBeNull();
     expect(isSignableBatch(operations ?? [])).toBe(true);
+  });
+});
+
+describe("claimRewards", () => {
+  it("builds exactly the account's own claim", () => {
+    expect(buildPostingOperations("alice", "claimRewards", { rewardHive: "1.000 HIVE", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS" })).toEqual([
+      ["claim_reward_balance", { account: "alice", reward_hive: "1.000 HIVE", reward_hbd: "0.000 HBD", reward_vests: "0.000000 VESTS" }],
+    ]);
+  });
+
+  it.each([
+    { rewardHive: "0.000 HIVE", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS" },
+    { rewardHive: "1 HIVE", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS" },
+    { rewardHive: "1.000 HBD", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS" },
+    { rewardHive: "1.000 HIVE", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS", account: "bob" },
+  ])("refuses a malformed or empty input %#", (input) => {
+    expect(buildPostingOperations("alice", "claimRewards", input)).toBeNull();
   });
 });

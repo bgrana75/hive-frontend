@@ -9,13 +9,10 @@ import { ALL_POSTS, feedTabsOf, isFeedTab, type FeedTab, type PostScope } from "
 
 /**
  * The tabs above a posts feed: Hot / New on every scope (home, a community, a topic), plus
- * Following on home (`feedTabsOf`). The choice lives in the URL (`?sort=new`), so it can be shared
- * and the back button works. `sort` is null while the page does not know it yet (none selected).
- * Following is shown logged out too; its panel then invites the user to log in.
- *
- * "Best / For you" is not offered: it needs login and the recommender. A tab that opens an empty
- * "coming soon" panel on the home page would look broken; "For you" lives in the left navigation
- * instead, where its coming-soon page says what it needs.
+ * Following and For you on home (`feedTabsOf`). The choice lives in the URL (`?sort=new`), so it can
+ * be shared and the back button works. `sort` is null while the page does not know it yet (none
+ * selected). Following and For you are shown logged out too; their panels then invite the user to
+ * log in. The left navigation's "For you" links to the same tab.
  */
 export function PostSortTabs({ sort, scope = ALL_POSTS }: { sort: FeedTab | null; scope?: PostScope }) {
   const t = useTranslations("Feed");

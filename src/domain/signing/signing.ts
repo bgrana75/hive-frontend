@@ -9,6 +9,7 @@ import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
 import { snapInputSchema, snapOperation } from "@/domain/snap/snap";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
 import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
+import { claimRewardsInputSchema, claimRewardsOperation } from "@/domain/wallet/wallet-operation";
 import type { ChainRule } from "@/lib/hive-errors";
 import type { PostingOperation } from "@/lib/hive-operations";
 
@@ -102,6 +103,17 @@ export const SIGNING_BUILDERS = {
     input: communityMembershipInputSchema,
     build: (account, input) => [communityMembershipOperation(account, input)],
     limits: ["socialMinute", "socialDay"],
+    recordLimit: "postingRecord",
+  }),
+  /**
+   * Claiming the account's own unclaimed rewards (claim_reward_balance). The only wallet action in
+   * the registry: posting authority suffices on chain and nothing leaves the account. Transfers,
+   * power, delegation and savings need the active key and are never here (docs/AUTH.md §9).
+   */
+  claimRewards: builder({
+    input: claimRewardsInputSchema,
+    build: (account, input) => [claimRewardsOperation(account, input)],
+    limits: ["claimRewardsHour", "claimRewardsDay"],
     recordLimit: "postingRecord",
   }),
 } as const;

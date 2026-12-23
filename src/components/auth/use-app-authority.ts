@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 
-import { broadcastWithActiveKey, connectWallet, isWalletConnected, type ChainErrorCode } from "@/chain";
+import { broadcastWithActiveKey, type ChainErrorCode } from "@/chain";
+import { ensureWalletFor } from "@/components/wallet/wallet-connection";
 import { confirmAuthorityChange, prepareAuthorityChange } from "@/domain/app-authority/app-authority.actions";
 import type { AuthorityChange } from "@/domain/app-authority/app-authority";
 import type { WalletProvider } from "@/domain/session/session";
@@ -87,11 +88,8 @@ export function useAppAuthority(account: string | null) {
         return finish();
       }
 
-      if (!(await isWalletConnected(account))) {
-        if (!provider) return setStatus({ step: "connect", change });
-        const connected = await connectWallet(provider, account);
-        if (!connected.ok) return fail(connected.error);
-      }
+      const ready = await ensureWalletFor(account, provider);
+      if (!ready.ok) return ready.error === "choose" ? setStatus({ step: "connect", change }) : fail(ready.error);
       setStatus({ step: "wallet", change });
       const sent = await broadcastWithActiveKey(account, [prepared.data.operation]);
       if (!sent.ok) return fail(sent.error);

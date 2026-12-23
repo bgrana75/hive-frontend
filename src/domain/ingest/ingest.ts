@@ -34,6 +34,7 @@ export type IngestStream =
   | "refresh"
   | "derived"
   | "series"
+  | "profiles"
   | "retention";
 
 /** What one stream did in one pass. Counts only: no bodies, no settings. */

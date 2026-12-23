@@ -5,12 +5,11 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { WalletConnectList } from "@/components/wallet/wallet-connection";
 import { SITE } from "@/config/site";
 import type { AuthorityState } from "@/domain/app-authority/app-authority";
-import { WALLET_PROVIDERS } from "@/domain/session/session";
 
 import { GoogleSignInButton } from "./google-sign-in-button";
-import { ProviderRow, useWalletAvailability } from "./login-panel";
 import { useAppAuthority } from "./use-app-authority";
 
 /**
@@ -42,7 +41,6 @@ export function AppAuthorityPanel({
   const t = useTranslations("Authority");
   const w = useTranslations("Wallet");
   const { status, run, reset } = useAppAuthority(account);
-  const availability = useWalletAvailability();
   const app = `@${SITE.appAccount}`;
   const busy = status.step === "preparing" || status.step === "wallet" || status.step === "confirming";
   const shown: AuthorityState = status.step === "done" ? (status.change === "grant" ? "granted" : "missing") : state;
@@ -61,22 +59,7 @@ export function AppAuthorityPanel({
       </ul>
 
       {status.step === "connect" ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm">{t("connect", { account })}</p>
-          <ul className="flex flex-col gap-2">
-            {WALLET_PROVIDERS.map((provider) => (
-              <ProviderRow
-                key={provider}
-                purpose="connect"
-                provider={provider}
-                availability={availability?.[provider] ?? null}
-                active={false}
-                disabled={false}
-                onUse={() => void run(status.change, provider)}
-              />
-            ))}
-          </ul>
-        </div>
+        <WalletConnectList intro={t("connect", { account })} busy={null} onConnect={(provider) => void run(status.change, provider)} />
       ) : null}
 
       <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">

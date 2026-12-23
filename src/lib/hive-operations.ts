@@ -50,11 +50,34 @@ export type CommentOperation = [
 
 /** Deletes a comment (the chain allows it only without replies and net positive votes, before payout). */
 export type DeleteCommentOperation = ["delete_comment", { author: string; permlink: string }];
+/** Moves the account's own unclaimed rewards into its balances (posting authority suffices). */
+export type ClaimRewardBalanceOperation = ["claim_reward_balance", { account: string; reward_hive: string; reward_hbd: string; reward_vests: string }];
+
+/** Money operations (src/domain/wallet/wallet-operation.ts builds them). Amounts are asset texts: "1.000 HIVE", "0.000001 VESTS". */
+export type TransferOperation = ["transfer", { from: string; to: string; amount: string; memo: string }];
+/** Power up: HIVE → Hive Power of `to`. */
+export type TransferToVestingOperation = ["transfer_to_vesting", { from: string; to: string; amount: string }];
+/** Start (or, with 0 VESTS, cancel) a power-down. */
+export type WithdrawVestingOperation = ["withdraw_vesting", { account: string; vesting_shares: string }];
+/** Set the delegation to `delegatee` to exactly `vesting_shares` (0 removes it). */
+export type DelegateVestingSharesOperation = ["delegate_vesting_shares", { delegator: string; delegatee: string; vesting_shares: string }];
+export type TransferToSavingsOperation = ["transfer_to_savings", { from: string; to: string; amount: string; memo: string }];
+export type TransferFromSavingsOperation = ["transfer_from_savings", { from: string; request_id: number; to: string; amount: string; memo: string }];
+export type CancelTransferFromSavingsOperation = ["cancel_transfer_from_savings", { from: string; request_id: number }];
+
+export type MoneyOperation =
+  | TransferOperation
+  | TransferToVestingOperation
+  | WithdrawVestingOperation
+  | DelegateVestingSharesOperation
+  | TransferToSavingsOperation
+  | TransferFromSavingsOperation
+  | CancelTransferFromSavingsOperation;
 
 /** Operations signed with the posting key (in the wallet, or by the server signer). */
-export type PostingOperation = CustomJsonOperation | VoteOperation | CommentOperation | DeleteCommentOperation;
-/** Operations that need the active key: always signed in the user's own wallet. */
-export type ActiveOperation = PostingAuthorityUpdateOperation;
+export type PostingOperation = CustomJsonOperation | VoteOperation | CommentOperation | DeleteCommentOperation | ClaimRewardBalanceOperation;
+/** Operations that need the active key: always signed in the user's own wallet, never by the server. */
+export type ActiveOperation = PostingAuthorityUpdateOperation | MoneyOperation;
 
 /** A posting-authority custom_json for one account. */
 export function postingCustomJson(account: string, id: string, json: string): CustomJsonOperation {

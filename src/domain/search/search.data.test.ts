@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   queries: [] as { sql: string; values: unknown[] }[],
   rows: [] as Record<string, unknown>[],
-  postSummariesByIds: vi.fn(async (ids: readonly number[]) => ids.map((id) => ({ id }))),
+  getPostSummariesByIds: vi.fn(async (ids: readonly number[]) => ids.map((id) => ({ id }))),
   snapSummariesByIds: vi.fn(async (ids: readonly number[]) => ids.map((id) => ({ id }))),
   getCommunityDirectory: vi.fn(),
   findPeople: vi.fn(),
@@ -39,7 +39,7 @@ vi.mock("@/domain/post/post.data", async () => {
     POSTS_WITH_COMMUNITY: P.sql`content c LEFT JOIN community m ON m.name = c.community`,
     POSTS_CACHE_TAG: "posts",
     scopeFilter: (scope: { kind: string; name?: string }) => (scope.kind === "community" ? P.sql`AND c.community = ${scope.name}` : P.empty),
-    postSummariesByIds: m.postSummariesByIds,
+    getPostSummariesByIds: m.getPostSummariesByIds,
   };
 });
 vi.mock("@/domain/snap/snap.data", async () => {
@@ -75,7 +75,7 @@ const row = (id: number, overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   m.queries.length = 0;
   m.rows = [];
-  for (const mock of [m.postSummariesByIds, m.snapSummariesByIds, m.getCommunityDirectory, m.findPeople, m.findTopics, m.hitRequesterRateLimit]) mock.mockClear();
+  for (const mock of [m.getPostSummariesByIds, m.snapSummariesByIds, m.getCommunityDirectory, m.findPeople, m.findTopics, m.hitRequesterRateLimit]) mock.mockClear();
 });
 
 describe("searchPosts", () => {
@@ -100,10 +100,10 @@ describe("searchPosts", () => {
   it("ranks the candidates (relevance × quality × freshness), then pages them, and maps them with the posts DAL", async () => {
     m.rows = [row(1, { text_rank: 0.05 }), row(2, { text_rank: 0.6 }), row(3, { text_rank: 0.05, likes: BigInt(5) })];
     const page = await searchPosts("hive", "relevant", 1, undefined, 2);
-    expect(m.postSummariesByIds.mock.calls[0][0]).toEqual([2, 3]);
+    expect(m.getPostSummariesByIds.mock.calls[0][0]).toEqual([2, 3]);
     expect(page).toMatchObject({ items: [{ id: 2 }, { id: 3 }], page: 1, hasNext: true });
     const newest = await searchPosts("hive", "newest", 1);
-    expect(m.postSummariesByIds.mock.calls[1][0]).toEqual([1, 2, 3]);
+    expect(m.getPostSummariesByIds.mock.calls[1][0]).toEqual([1, 2, 3]);
     expect(newest.hasNext).toBe(false);
   });
 });

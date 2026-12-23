@@ -34,7 +34,7 @@ describe("the follow / join store", () => {
     store.register("follow", "bob");
     await flush();
     expect(deps.fetchFlags).toHaveBeenCalledTimes(1);
-    expect(deps.fetchFlags).toHaveBeenCalledWith({ follows: ["bob"], communities: ["hive-1"] });
+    expect(deps.fetchFlags).toHaveBeenCalledWith({ follows: ["bob"], communities: ["hive-1"], saves: [] });
     expect(shownToggle(store.get("follow:bob")!)).toBe(true);
     expect(shownToggle(store.get("community:hive-1")!)).toBe(false);
   });

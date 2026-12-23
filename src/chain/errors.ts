@@ -1,4 +1,4 @@
-import { chainRuleOf, isChainRule, isResourceCreditError } from "@/lib/hive-errors";
+import { chainRuleOf, isChainRule, isInsufficientFundsError, isMissingAuthorityError, isResourceCreditError } from "@/lib/hive-errors";
 
 /**
  * The chain gateway's error codes: one small, stable list the UI maps to messages, whatever the
@@ -19,6 +19,10 @@ export const CHAIN_ERRORS = [
   "unsupported",
   /** The account has run out of Resource Credits: it must wait (they recharge) or power up. */
   "rc-exhausted",
+  /** The balance is too small for the operation (a transfer, power down, delegation). */
+  "insufficient-funds",
+  /** The wallet signed without the key the operation needs (e.g. no active key in the wallet for a transfer). */
+  "missing-authority",
   /** Server signing: the app account is not (or no longer) in the account's posting authority. */
   "authority-missing",
   /** Server signing is not available right now (switched off, not configured, or the account is not linked). */
@@ -55,6 +59,8 @@ export type ChainResult<T> = { ok: true; value: T } | { ok: false; error: ChainE
 export function chainErrorFrom(failure: { errorCode?: number; error?: string }): ChainErrorCode {
   const { errorCode, error = "" } = failure;
   if (isResourceCreditError(error)) return "rc-exhausted";
+  if (isInsufficientFundsError(error)) return "insufficient-funds";
+  if (isMissingAuthorityError(error) || /(missing|no|without) (the )?(active|posting) key/i.test(error)) return "missing-authority";
   const rule = chainRuleOf(error);
   if (rule) return rule;
   if (errorCode === 4001 || /cancel|reject|declin|denied/i.test(error)) return "cancelled";

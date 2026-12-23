@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { planAuthorityChange } from "@/domain/app-authority/app-authority";
 
-import { loadSigningKey, recoverSigningKey, transactionSigners, type HiveOperation } from "./index";
-import { generateTestKey } from "./testing";
+import { createHash } from "node:crypto";
+
+import { imageChallengeDigest, loadSigningKey, recoverSigningKey, transactionSigners, type HiveOperation } from "./index";
+import { generateTestKey, recoverFromDigest } from "./testing";
 
 describe("recoverSigningKey", () => {
   it("recovers the public key that signed the message", () => {
@@ -69,5 +71,22 @@ describe("transaction signing", () => {
     const signingKey = loadSigningKey(key.wif);
     expect(JSON.stringify(signingKey)).not.toContain(key.wif);
     expect(String(signingKey)).not.toContain(key.wif);
+  });
+});
+
+describe("image upload signatures", () => {
+  it("the challenge is sha256 of the ASCII prefix followed by the raw bytes", () => {
+    const image = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 255]);
+    const expected = createHash("sha256").update(Buffer.concat([Buffer.from("ImageSigningChallenge", "ascii"), Buffer.from(image)])).digest();
+    expect(Buffer.from(imageChallengeDigest(image)).equals(expected)).toBe(true);
+  });
+
+  it("a loaded key signs that challenge and nothing else; the key itself never serialises", () => {
+    const test = generateTestKey();
+    const key = loadSigningKey(test.wif)!;
+    const image = new Uint8Array([1, 2, 3]);
+    const signature = key.signImageUpload(image);
+    expect(recoverFromDigest(imageChallengeDigest(image), signature)).toBe(test.publicKey);
+    expect(JSON.stringify(key)).not.toContain(test.wif);
   });
 });

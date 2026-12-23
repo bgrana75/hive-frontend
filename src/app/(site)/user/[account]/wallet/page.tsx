@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+
+import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
+import { WalletHistory, WalletHistoryError } from "@/components/wallet/wallet-history";
+import { WalletHistorySkeleton } from "@/components/wallet/wallet-history-skeleton";
+import { WalletOverview, WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
+import { isHistoryFilter, type HistoryFilter } from "@/domain/wallet/wallet";
+import { getWallet, getWalletHistory } from "@/domain/wallet/wallet.data";
+
+type Props = PageProps<"/user/[account]/wallet">;
+
+/** The profile's title and card for the Wallet section, not indexed (balances change by the minute and are not content). */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return { ...(await profileMetadata(params, "wallet")), robots: { index: false } };
+}
+
+/**
+ * A profile's Wallet tab (`/@account/wallet`), public: the estimated value, balances, Hive Power,
+ * savings, rewards, delegations and the financial history. The owner also gets the money actions,
+ * each signed in their own wallet with the active key. Balances and history stream in separately,
+ * each in its own frame, so a slow or failing history never holds up the balances.
+ */
+export default async function ProfileWalletPage({ params, searchParams }: Props) {
+  const t = await getTranslations("WalletPage");
+  return (
+    <>
+      <ProfileTabFrame error={{ title: t("error.title"), description: t("error.description") }} fallback={<WalletOverviewSkeleton />}>
+        <Balances params={params} />
+      </ProfileTabFrame>
+      <ProfileTabFrame error={{ title: t("history.error.title"), description: t("history.error.description") }} fallback={<WalletHistorySkeleton />}>
+        <History params={params} searchParams={searchParams} />
+      </ProfileTabFrame>
+    </>
+  );
+}
+
+async function Balances({ params }: Pick<Props, "params">) {
+  const account = await profileAccount(params, "wallet");
+  const wallet = await getWallet(account);
+  if (!wallet) notFound();
+  return <WalletOverview wallet={wallet} />;
+}
+
+async function History({ params, searchParams }: Props) {
+  const account = await profileAccount(params, "wallet");
+  const { history } = await searchParams;
+  const filter: HistoryFilter = isHistoryFilter(history) ? history : "all";
+  const page = await getWalletHistory(account, filter, null).catch(() => null);
+  return page ? <WalletHistory key={filter} account={account} filter={filter} initialPage={page} /> : <WalletHistoryError account={account} filter={filter} />;
+}

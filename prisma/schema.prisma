@@ -103,7 +103,7 @@ model Content {
   /// Last time the ingest changed this row. Untouched when a pass finds nothing new.
   updatedAt         DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
   /// Full-text search document (title A, tags B, body D; `simple` config, accents folded). Written
-  /// ONLY by the database trigger `content_search_vector` (migration 20261224020000_content_search),
+  /// ONLY by the database trigger `content_search_vector` (migration 20261224080000_content_search),
   /// never by the ingest; read only by src/domain/search through *-search.data.ts.
   searchVector      Unsupported("tsvector")? @map("search_vector")
 
@@ -199,6 +199,8 @@ model Like {
 
   @@id([account, author, permlink])
   @@index([author, permlink])
+  /// An account's likes, newest first (the profile's Likes tab).
+  @@index([account, likedAt(sort: Desc)])
   @@map("like")
 }
 
@@ -371,6 +373,31 @@ model SigningAudit {
   @@map("signing_audit")
 }
 
+/// One image upload from the composer (docs/AUTH.md §9 "Image uploads"). The hoster stores every
+/// upload under the app account's name, so this is how one is traced back to the user who sent it.
+/// One row per attempt, written before anything is signed. No IPs, no signatures, no file names.
+/// Kept IMAGE_UPLOAD_AUDIT_RETENTION_DAYS (90) days, then deleted by the retention stream.
+model ImageUploadAudit {
+  id          BigInt   @id @default(autoincrement())
+  /// The Hive account of the session that uploaded.
+  account     String
+  /// The file's size in bytes as received (before metadata was stripped).
+  sizeBytes   Int      @map("size_bytes")
+  /// The type its bytes say ("image/jpeg"); null when it is not an accepted image.
+  contentType String?  @map("content_type")
+  /// The URL on the image hoster once uploaded.
+  url         String?
+  /// "started", "uploaded", "refused" (a check failed before signing) or "failed" (signing or the hoster).
+  outcome     String
+  /// Why it was refused or failed (a stable code).
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([account, createdAt])
+  @@index([createdAt])
+  @@map("image_upload_audit")
+}
+
 /// A posting action this app broadcast for a user (vote, follow, community join) that HafSQL may not
 /// show yet: hivemind trails the chain by a few blocks, and the viewer-state reads are cached
 /// briefly. It only changes what THAT user sees (their own arrow, Follow or Join button) until it
@@ -422,4 +449,84 @@ model VotePreference {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("vote_preference")
+}
+
+/// Reading events of a logged-in user (docs/RECOMMENDER.md §2–3, §12): a post card shown on screen
+/// (`impression`), a post page opened (`open`), focused reading time on it (`dwell`). Personal data
+/// (CLAUDE.md §8): off-chain, tied to the account, never exposed or logged; only stored while the
+/// account's personalisation is on (`reading_preference`); deleted by "Clear my reading history" and
+/// pruned after READING_EVENT_RETENTION_DAYS (90) by the ingest's retention stream. What is kept
+/// longer is the aggregate: the account's `interest_profile`.
+model ReadingEvent {
+  id        BigInt   @id @default(autoincrement())
+  account   String
+  /// "impression", "open" or "dwell".
+  kind      String
+  author    String
+  permlink  String
+  /// Dwell only: focused, visible reading time in this report, milliseconds (capped per report).
+  dwellMs   Int?     @map("dwell_ms")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([account, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@map("reading_event")
+}
+
+/// Posts a user saved (the Save button). Private and off-chain: shown only to that user (the Saved
+/// page), a strong interest signal (+4, docs/RECOMMENDER.md §2). Unsaving deletes the row.
+model Bookmark {
+  account   String
+  author    String
+  permlink  String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([account, author, permlink])
+  @@index([account, createdAt(sort: Desc)])
+  @@map("bookmark")
+}
+
+/// The precomputed interest profile of an account (docs/RECOMMENDER.md §4, §12): affinities per
+/// author, community and tag from likes, saves, comments and reading, decayed, positive values only,
+/// at most PROFILE.maxEntries each. Rebuilt by the ingest's `profiles` stream when `dirty_at` is newer
+/// than `computed_at` (a save, a reading report, a posting signal, new likes) and at least daily.
+/// Personal data: never exposed; deleted with the reading history.
+model InterestProfile {
+  account     String    @id
+  /// { name: affinity } maps.
+  authors     Json      @default("{}")
+  communities Json      @default("{}")
+  tags        Json      @default("{}")
+  /// Positive signals the profile was built from (decides how personal the feed is).
+  signals     Int       @default(0)
+  /// When the maps were last built; null = never (the row only marks the account for a build).
+  computedAt  DateTime? @map("computed_at") @db.Timestamptz(3)
+  /// Last time something the profile is built from changed.
+  dirtyAt     DateTime  @default(now()) @map("dirty_at") @db.Timestamptz(3)
+
+  @@map("interest_profile")
+}
+
+/// Per-account privacy choice for reading signals (Settings → Privacy). No row = personalisation on.
+/// Off: reading events are not stored and "For you" is not personal.
+model ReadingPreference {
+  account     String   @id
+  personalise Boolean
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("reading_preference")
+}
+
+/// A user's private notification state (docs/HAFSQL_NOTES.md §7, src/domain/notification): when they last
+/// read their notifications, and which kinds they want in "All" and the unread count. Off-chain, tied to the
+/// account, never shown to anyone else. No row = never read, default kinds (NOTIFICATION_DEFAULTS).
+model NotificationState {
+  account    String    @id
+  /// Notifications newer than this are unread; null = none read yet. Only ever moves forward.
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz(3)
+  /// Per-kind on/off ({ "vote": false, … }); a missing key takes its default.
+  settings   Json      @default("{}")
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_state")
 }

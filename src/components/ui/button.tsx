@@ -25,6 +25,8 @@ export const buttonVariants = cva(
         like: "border-like-border bg-like-surface text-like hover:border-like aria-pressed:border-like aria-pressed:bg-like aria-pressed:text-like-foreground aria-pressed:[&_svg]:fill-current",
         /** The compact like in comment rows (LikeButton only): no surface, filled heart when pressed. */
         "like-quiet": "border-transparent bg-transparent text-like hover:bg-accent aria-pressed:[&_svg]:fill-current",
+        /** The payout amount in the vote badge (VoteBadge only): text in the payout colour, a surface on hover or while its list is open. */
+        payout: "border-transparent bg-transparent font-semibold text-payout tabular-nums hover:bg-accent aria-expanded:bg-accent",
       },
       size: {
         md: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-3.5 [&_svg]:size-[18px]`,
@@ -33,6 +35,9 @@ export const buttonVariants = cva(
         "icon-sm": `${CONTROL_SIZE.sm.square} [&_svg]:size-4`,
         /** The round floating action button on phones (the "New snap" button of the approved mobile layout): 56px. */
         "icon-lg": "size-14 [&_svg]:size-6",
+        /** Text with little padding, inside a group that already has its own edge (the vote badge's amount). */
+        tight: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-2`,
+        "tight-sm": `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.text} px-1.5`,
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -40,7 +45,7 @@ export const buttonVariants = cva(
 );
 
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
-type TextSize = "md" | "sm";
+type TextSize = "md" | "sm" | "tight" | "tight-sm";
 type IconSize = "icon" | "icon-sm" | "icon-lg";
 
 type BaseProps = Omit<ButtonPrimitive.Props, "className"> & {

@@ -7,15 +7,19 @@ import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import {
+  authorPage,
   contentKey,
+  decodeAuthorCursor,
   displayedEditTime,
+  encodeAuthorCursor,
   excerptOf,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   visibilityOf,
+  type AuthorCursor,
 } from "@/domain/content/content";
-import { chainContentByKey, type ChainContent } from "@/domain/content/content.data";
+import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
@@ -69,6 +73,20 @@ const WALK_MAX_LEVELS = 50;
 const CONTAINER_POST_MAX_AGE_DAYS = 14;
 
 /**
+ * The ONE rule for which snaps anyone but their author may see in a list (a profile's Snaps tab,
+ * and the base of the timeline's rule): snaps, not deleted, not tagged nsfw, nothing a Hive
+ * front-end would hide or grey (the public Posts feed's MODERATION mask). Its pure form, for snaps
+ * read from the chain, is `isHiddenSnap`.
+ */
+const IS_VISIBLE_SNAP = Prisma.sql`c.kind = 'SNAP'
+  AND NOT c.deleted
+  AND NOT ('nsfw' = ANY(c.tags))
+  AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)`;
+
+/** What the author sees of their own snaps on their profile: every snap that is not deleted. */
+const IS_OWN_SNAP = Prisma.sql`c.kind = 'SNAP' AND NOT c.deleted`;
+
+/**
  * The ONE rule for which snaps the public timeline shows, over `content c`: snaps, not deleted,
  * not tagged nsfw, nothing a Hive front-end would hide or grey (the same MODERATION mask as the
  * public Posts feed), not written by an automated account (`automated_account`: the timeline is
@@ -76,10 +94,7 @@ const CONTAINER_POST_MAX_AGE_DAYS = 14;
  * in an auto-generated thread (AUTO_THREADS). A snap not checked for moderation yet (null; the
  * light pass checks it within seconds) is shown.
  */
-export const IS_PUBLIC_SNAP = Prisma.sql`c.kind = 'SNAP'
-  AND NOT c.deleted
-  AND NOT ('nsfw' = ANY(c.tags))
-  AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)
+export const IS_PUBLIC_SNAP = Prisma.sql`${IS_VISIBLE_SNAP}
   AND NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author)
   AND NOT EXISTS (
     SELECT 1 FROM unnest(${AUTO_THREADS.map(({ container }) => container)}::text[],
@@ -181,6 +196,101 @@ async function cachedTimeline(cursor: SnapCursor | null): Promise<SnapTimelinePa
 }
 
 // ---------------------------------------------------------------------------------------------
+// An author's snaps (their profile)
+
+/** As an author's posts (post.data.ts): recent pages like the timeline, pages past the mirror longer. */
+const AUTHOR_RECENT_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 600 } as const;
+const AUTHOR_ARCHIVE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+
+/**
+ * Snaps by key from the mirror, as cards keyed with `contentKey` (a missing key is not a mirrored
+ * snap, or not visible: IS_VISIBLE_SNAP, unless `viewer` wrote it). For lists of known keys (an
+ * account's likes).
+ */
+export async function mirroredSnapSummaries(
+  keys: readonly { author: string; permlink: string }[],
+  asOf: Date,
+  viewer: string | null = null,
+): Promise<Map<string, SnapSummary>> {
+  if (keys.length === 0) return new Map();
+  const [rows, render] = await Promise.all([
+    getDb().$queryRaw<(SnapRow & { visible: boolean })[]>`
+      SELECT ${SNAP_COLUMNS}, (${IS_VISIBLE_SNAP}) AS visible
+      FROM unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+      JOIN content c ON c.author = k.author AND c.permlink = k.permlink ${LIKE_COUNT_JOIN}
+      WHERE ${IS_OWN_SNAP}`,
+    getContentRenderer("comment"),
+  ]);
+  return new Map(
+    rows
+      .filter((row) => row.visible || row.author === viewer)
+      .map((row) => [contentKey(row.author, row.permlink), toSnapSummary(row, asOf, render)]),
+  );
+}
+
+/** Snaps read from the chain, as cards keyed with `contentKey`; hidden ones left out unless `viewer` wrote them. */
+export async function chainSnapSummaries(
+  chains: readonly ChainContent[],
+  asOf: Date,
+  viewer: string | null = null,
+): Promise<Map<string, SnapSummary>> {
+  const snaps = chains.filter((chain) => chain.record?.kind === "SNAP" && !chain.deleted);
+  if (snaps.length === 0) return new Map();
+  const [rows, render] = await Promise.all([chainSnapRows(snaps), getContentRenderer("comment")]);
+  return new Map(
+    rows
+      .filter((row) => row.author === viewer || !isHiddenSnap(row))
+      .map((row) => [contentKey(row.author, row.permlink), toSnapSummary(row, asOf, render)]),
+  );
+}
+
+/** The pure form of IS_VISIBLE_SNAP, for a snap read from the chain. */
+const isHiddenSnap = (row: SnapDetailRow) => row.deleted || visibilityOf(row.moderation, row.tags.includes("nsfw")).hidden;
+
+/**
+ * One page of `account`'s snaps in every container, newest first, after `cursor` (`AuthorCursor`;
+ * null for the first page): the mirror for the recent pages, then HafSQL by author (`authorPage`),
+ * both mapped by `toSnapSummary`. Others see the snaps IS_VISIBLE_SNAP allows (the timeline's own
+ * leaving-out of automated accounts and auto threads does not apply on a profile); with `own`
+ * every snap that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
+ */
+export async function getAuthorSnaps(account: string, cursor: string | null, own = false): Promise<SnapTimelinePage> {
+  await connection();
+  if (!isAccountName(account)) return { snaps: [], nextCursor: null, asOf: new Date().toISOString() };
+  return cachedAuthorSnaps(account, decodeAuthorCursor(cursor), own);
+}
+
+async function cachedAuthorSnaps(account: string, cursor: AuthorCursor | null, own: boolean): Promise<SnapTimelinePage> {
+  "use cache";
+  cacheLife(cursor?.phase === "chain" ? AUTHOR_ARCHIVE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG);
+  const asOf = new Date();
+  const visible = own ? IS_OWN_SNAP : IS_VISIBLE_SNAP;
+  const [render, page] = await Promise.all([
+    getContentRenderer("comment"),
+    authorPage<SnapRow, SnapDetailRow>(cursor, SNAP_PAGE_SIZE, {
+      mirror: (after, limit) => getDb().$queryRaw<SnapRow[]>`
+        SELECT ${SNAP_COLUMNS}
+        FROM content c ${LIKE_COUNT_JOIN}
+        WHERE ${visible} AND c.author = ${account}
+          ${after ? Prisma.sql`AND (c.created_at, c.id) < (${after.createdAt}, ${after.id})` : Prisma.empty}
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT ${limit}`,
+      chain: async (after, limit) => {
+        const { items, nextBeforeId } = await authorChainPage(account, "snap", after, limit);
+        const rows = await chainSnapRows(items.map(({ content }) => content));
+        return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), nextBeforeId };
+      },
+    }),
+  ]);
+  return {
+    snaps: [...page.mirror, ...page.chain].map((row) => toSnapSummary(row, asOf, render)),
+    nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
+    asOf: asOf.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // A snap's page
 
 /**
@@ -228,13 +338,25 @@ async function mirroredSnapRow(author: string, permlink: string): Promise<SnapDe
   return row ?? null;
 }
 
-/**
- * A snap read from HafSQL as the row the mirror would give (likes from our likes index). Its reply count is hivemind's (every depth; the mirror keeps direct
- * replies only, a small difference for a snap outside the mirror).
- */
+/** A snap read from HafSQL as the row the mirror would give (`chainSnapRows` for one). */
 async function chainSnapRow(chain: ChainContent): Promise<SnapDetailRow> {
+  const [row] = await chainSnapRows([chain]);
+  return row;
+}
+
+/**
+ * Snaps read from HafSQL as the rows the mirror would give, with their likes from our likes index
+ * in one query. Their reply count is hivemind's (every depth; the mirror keeps direct replies only,
+ * a small difference for a snap outside the mirror).
+ */
+async function chainSnapRows(chains: readonly ChainContent[]): Promise<SnapDetailRow[]> {
+  if (chains.length === 0) return [];
+  const likes = await likeCounts(chains);
+  return chains.map((chain) => toChainSnapRow(chain, likes));
+}
+
+function toChainSnapRow(chain: ChainContent, likes: ReadonlyMap<string, number>): SnapDetailRow {
   const record = chain.record;
-  const likes = await likeCounts([{ author: chain.author, permlink: chain.permlink }]);
   return {
     id: record?.sourceId ?? 0,
     author: chain.author,

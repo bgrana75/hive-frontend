@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 
 import { AccountMenu } from "@/components/auth/account-menu";
+import { AlertsButton } from "@/components/notification/alerts-badge";
 import { CreatePostButton } from "@/components/post/create-post-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SearchCombobox } from "@/components/search/search-combobox";
@@ -14,7 +15,8 @@ import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 
 /**
  * The top bar. From `md` up: site name, Posts / Snaps switch, search with suggestions
- * (SearchCombobox), Create post, theme, and the account corner (Log in, or the user's avatar menu).
+ * (SearchCombobox), Create post, theme, and the account corner (Log in, or the user's avatar menu);
+ * from `lg`, for a logged-in user, the notifications bell with the unread count.
  * On phones (approved mobile layout): site name, the switch, a search button (opening the search
  * sheet) and the theme toggle; creating and the account live in the bottom tab bar.
  */
@@ -45,6 +47,8 @@ export function TopBar() {
           <span className="max-md:hidden">
             <CreatePostButton />
           </span>
+          {/* From lg, where the phone tab bar (with its Alerts tab) is hidden. */}
+          <AlertsButton className="max-lg:hidden" />
           <ThemeToggle />
           <span className="flex max-md:hidden">
             <AccountMenu />

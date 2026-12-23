@@ -10,17 +10,23 @@ export interface ViewerStateQuery {
   votes?: { author: string; permlink: string }[];
   follows?: string[];
   communities?: string[];
+  saves?: { author: string; permlink: string }[];
+  /** The unread notification count (the Alerts badge). */
+  notifications?: boolean;
 }
 
+/** What one request asks the server: every list (maybe empty), and the unread count only when wanted. */
+export type ViewerStateRequestBody = Required<Omit<ViewerStateQuery, "notifications">> & { notifications?: true };
+
 export interface ViewerStateClientDeps {
-  fetchState: (query: Required<ViewerStateQuery>) => Promise<ViewerState | null>;
+  fetchState: (query: ViewerStateRequestBody) => Promise<ViewerState | null>;
   schedule?: (run: () => void, ms: number) => unknown;
 }
 
 /** Requests made within this time share one round trip. */
 const BATCH_DELAY_MS = 50;
 
-const NO_STATE: ViewerState = { votes: null, follows: null, communities: null };
+const NO_STATE: ViewerState = { votes: null, follows: null, communities: null, saves: null };
 
 export function createViewerStateClient({ fetchState, schedule = setTimeout }: ViewerStateClientDeps) {
   let queued: { query: ViewerStateQuery; resolve: (state: ViewerState) => void }[] = [];
@@ -33,30 +39,47 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     const votes = new Map<string, { author: string; permlink: string }>();
     const follows = new Set<string>();
     const communities = new Set<string>();
+    const saves = new Map<string, { author: string; permlink: string }>();
+    const notifications = batch.some(({ query }) => query.notifications);
     for (const { query } of batch) {
       for (const target of query.votes ?? []) votes.set(`${target.author}/${target.permlink}`, target);
+      for (const target of query.saves ?? []) saves.set(`${target.author}/${target.permlink}`, target);
       query.follows?.forEach((name) => follows.add(name));
       query.communities?.forEach((name) => communities.add(name));
     }
+    // Split into as many requests as the largest part needs; nothing is dropped.
     const allVotes = [...votes.values()];
-    const requests: Required<ViewerStateQuery>[] = [];
-    for (let start = 0; start < Math.max(allVotes.length, 1); start += MAX_VIEWER_VOTE_TARGETS) {
-      requests.push({
-        votes: allVotes.slice(start, start + MAX_VIEWER_VOTE_TARGETS),
-        follows: start === 0 ? [...follows].slice(0, MAX_VIEWER_ACCOUNTS) : [],
-        communities: start === 0 ? [...communities].slice(0, MAX_VIEWER_ACCOUNTS) : [],
-      });
-    }
+    const allSaves = [...saves.values()];
+    const allFollows = [...follows];
+    const allCommunities = [...communities];
+    const count = Math.max(
+      1,
+      Math.ceil(allVotes.length / MAX_VIEWER_VOTE_TARGETS),
+      Math.ceil(allSaves.length / MAX_VIEWER_VOTE_TARGETS),
+      Math.ceil(allFollows.length / MAX_VIEWER_ACCOUNTS),
+      Math.ceil(allCommunities.length / MAX_VIEWER_ACCOUNTS),
+    );
+    // The unread count is one number: it rides the first request only, never every chunk.
+    const requests: ViewerStateRequestBody[] = Array.from({ length: count }, (_, index) => ({
+      votes: allVotes.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
+      follows: allFollows.slice(index * MAX_VIEWER_ACCOUNTS, (index + 1) * MAX_VIEWER_ACCOUNTS),
+      communities: allCommunities.slice(index * MAX_VIEWER_ACCOUNTS, (index + 1) * MAX_VIEWER_ACCOUNTS),
+      saves: allSaves.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
+      ...(index === 0 && notifications ? { notifications: true as const } : {}),
+    }));
     const answers = await Promise.all(requests.map((request) => fetchState(request).catch(() => null)));
+    // A part is known when some request answered it; a request that failed leaves its own targets out.
+    const merge = <T>(current: Record<string, T> | null, next: Record<string, T> | null) => (next ? { ...(current ?? {}), ...next } : current);
     const merged: ViewerState = { ...NO_STATE };
-    answers.forEach((answer, index) => {
-      if (!answer) return;
-      if (answer.votes) merged.votes = { ...(merged.votes ?? {}), ...answer.votes };
-      if (index === 0) {
-        merged.follows = answer.follows;
-        merged.communities = answer.communities;
-      }
-    });
+    for (const answer of answers) {
+      if (!answer) continue;
+      merged.votes = merge(merged.votes, answer.votes);
+      merged.follows = merge(merged.follows, answer.follows);
+      merged.communities = merge(merged.communities, answer.communities);
+      merged.saves = merge(merged.saves ?? null, answer.saves ?? null);
+    }
+    // Asked only in the first request: its answer, or null (unknown) when that request failed.
+    if (notifications) merged.notifications = answers[0]?.notifications ?? null;
     for (const { resolve } of batch) resolve(merged);
   }
 
@@ -76,7 +99,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
 export type ViewerStateClient = ReturnType<typeof createViewerStateClient>;
 
 /** The real request. */
-export async function fetchViewerState(query: Required<ViewerStateQuery>): Promise<ViewerState | null> {
+export async function fetchViewerState(query: ViewerStateRequestBody): Promise<ViewerState | null> {
   const response = await fetch("/api/viewer/state", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

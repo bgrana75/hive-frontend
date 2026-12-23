@@ -17,6 +17,14 @@ export function isMissingAuthorityError(message: string): boolean {
   return /missing (required )?(posting|active|owner) authority/i.test(message);
 }
 
+/**
+ * Not enough money for the operation ("Account does not have sufficient funds for transfer.",
+ * "Account does not have sufficient Hive Power for withdraw.", "insufficient balance" …).
+ */
+export function isInsufficientFundsError(message: string): boolean {
+  return /does not have sufficient|insufficient (funds|balance)|not enough (funds|balance)/i.test(message);
+}
+
 /** The node already has this exact transaction (a retry after a timeout): it was accepted. */
 export function isDuplicateTransactionError(message: string): boolean {
   return /duplicate transaction check failed/i.test(message);

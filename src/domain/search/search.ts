@@ -12,7 +12,7 @@ import type { PersonResult } from "@/domain/user/user-directory";
 /**
  * Search: what a query is, the result tabs and sorts, direct jumps, and the ranking of posts and
  * snaps. Pure; runs on the server and in the browser. The DAL is `search.data.ts`; the text index
- * is the `content.search_vector` column (prisma/migrations/20261224020000_content_search).
+ * is the `content.search_vector` column (prisma/migrations/20261224080000_content_search).
  *
  * EVERY search weight and limit is a named constant here, so tuning is a one-file edit. Never
  * payout, votes, reputation or stake (CLAUDE.md §6): relevance, freshness and the Hot quality

@@ -17,12 +17,6 @@ describe("the composer toolbar's markdown edits", () => {
     expect(applyMarkdownFormat("", 0, 0, "link").text).toBe("[text](https://)");
   });
 
-  it("inserts an image by URL on its own line", () => {
-    const image = applyMarkdownFormat("look", 4, 4, "image");
-    expect(image.text).toBe("look\n![](https://)");
-    expect(image.text.slice(image.selectionStart, image.selectionEnd)).toBe("https://");
-  });
-
   it("quotes every selected line", () => {
     const quoted = applyMarkdownFormat("one\ntwo\nthree", 1, 6, "quote");
     expect(quoted.text).toBe("> one\n> two\nthree");

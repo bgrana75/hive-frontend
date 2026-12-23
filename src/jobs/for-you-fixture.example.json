@@ -1,0 +1,10 @@
+{
+  "account": "fixture-reader",
+  "profile": {
+    "authors": { "erikah": 9, "photo-lover": 4.5, "foodie": 2 },
+    "communities": { "hive-194913": 12, "hive-120586": 3 },
+    "tags": { "photography": 8, "travel": 4, "food": 2.5, "nature": 2 },
+    "signals": 14
+  },
+  "muted": []
+}

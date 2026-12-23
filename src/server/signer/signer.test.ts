@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createHash } from "node:crypto";
+
 import { transactionSigners, type HiveOperation, type SignedTransaction } from "@/server/hive-crypto";
-import { generateTestKey } from "@/server/hive-crypto/testing";
+import { generateTestKey, recoverFromDigest, referenceImageSignature } from "@/server/hive-crypto/testing";
 import { snapOperation } from "@/domain/snap/snap";
 
 import { createSigner, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
@@ -25,6 +27,8 @@ function setup(overrides: Partial<SignerDeps> = {}) {
   const sent: SignedTransaction[] = [];
   const deps: SignerDeps = {
     enabled: () => true,
+    imageUploadEnabled: () => true,
+    appAccount: "hivebrapp",
     readKey: () => key.wif,
     getHeadBlock: async () => HEAD,
     broadcast: vi.fn(async (transaction: unknown) => {
@@ -367,5 +371,94 @@ describe("root posts in the allow-list", () => {
     await expect(refuse("You may only post once every 5 minutes.")).rejects.toMatchObject({ kind: "rejected", rule: "post-interval" });
     await expect(refuse("The parent of a comment cannot change.")).rejects.toMatchObject({ kind: "rejected", rule: "permlink-taken" });
     await expect(refuse("You may only comment once every 3 seconds.")).rejects.toMatchObject({ kind: "rejected", rule: "too-soon" });
+  });
+});
+
+describe("claiming rewards in the allow-list", () => {
+  const claim = (body: Record<string, unknown> = {}): HiveOperation => [
+    "claim_reward_balance",
+    { account: "alice", reward_hive: "0.000 HIVE", reward_hbd: "1.204 HBD", reward_vests: "5811.402215 VESTS", ...body },
+  ];
+
+  it("accepts the account's own claim with exact asset texts and something to claim", () => {
+    expect(isSignableOperation(claim())).toBe(true);
+    expect(isSignableOperation(claim({ reward_hbd: "0.000 HBD", reward_vests: "0.000001 VESTS" }))).toBe(true);
+  });
+
+  it("refuses an empty claim, wrong precisions or symbols, extra keys and a bad name", () => {
+    for (const operation of [
+      claim({ reward_hbd: "0.000 HBD", reward_vests: "0.000000 VESTS" }),
+      claim({ reward_hive: "1.00 HIVE" }),
+      claim({ reward_hbd: "1.204 HIVE" }),
+      claim({ reward_vests: "5811.402 VESTS" }),
+      claim({ reward_vests: "-1.000000 VESTS" }),
+      claim({ reward_hive: 1 }),
+      claim({ to: "mallory" }),
+      claim({ account: "Mallory!" }),
+    ]) {
+      expect(isSignableOperation(operation)).toBe(false);
+    }
+  });
+
+  it("signs a claim only for the session's own account", async () => {
+    const { sent, signer } = setup();
+    await signer.signAndBroadcast([claim()], "alice");
+    expect(sent[0].operations).toEqual([claim()]);
+    await expect(signer.signAndBroadcast([claim()], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+  });
+
+  it("still refuses every operation that moves money", async () => {
+    const { deps, signer } = setup();
+    for (const operation of [
+      ["transfer", { from: "alice", to: "bob", amount: "1.000 HIVE", memo: "" }],
+      ["transfer_to_vesting", { from: "alice", to: "bob", amount: "1.000 HIVE" }],
+      ["withdraw_vesting", { account: "alice", vesting_shares: "1.000000 VESTS" }],
+      ["delegate_vesting_shares", { delegator: "alice", delegatee: "bob", vesting_shares: "1.000000 VESTS" }],
+      ["transfer_to_savings", { from: "alice", to: "alice", amount: "1.000 HBD", memo: "" }],
+      ["transfer_from_savings", { from: "alice", request_id: 1, to: "alice", amount: "1.000 HBD", memo: "" }],
+      ["cancel_transfer_from_savings", { from: "alice", request_id: 1 }],
+    ] as HiveOperation[]) {
+      expect(isSignableOperation(operation)).toBe(false);
+      await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    }
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("signImageUpload", () => {
+  const image = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
+  /** The hoster's challenge, computed here independently of the code under test. */
+  const challenge = (bytes: Uint8Array) => createHash("sha256").update("ImageSigningChallenge").update(bytes).digest();
+
+  it("signs exactly sha256('ImageSigningChallenge' + bytes) for the app account; the signature recovers to the app key", () => {
+    const { key, signer, deps } = setup();
+    const { account, signature } = signer.signImageUpload(image);
+    expect(account).toBe("hivebrapp");
+    expect(signature).toMatch(/^[0-9a-f]{130}$/);
+    expect(recoverFromDigest(challenge(image), signature)).toBe(key.publicKey);
+    // hive-tx's own image signer (the hoster's reference) signs the same digest with the same key.
+    expect(recoverFromDigest(challenge(image), referenceImageSignature(image, key.wif))).toBe(key.publicKey);
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("cannot be turned into a signature over a chosen digest: a transaction digest passed as bytes is hashed again", () => {
+    const { key, signer } = setup();
+    const digest = challenge(new Uint8Array([9, 9, 9]));
+    const { signature } = signer.signImageUpload(digest);
+    expect(recoverFromDigest(digest, signature)).not.toBe(key.publicKey);
+    expect(recoverFromDigest(challenge(digest), signature)).toBe(key.publicKey);
+  });
+
+  it("refuses when signing is switched off, when uploads are switched off, without a key, and for an empty file", () => {
+    expect(() => setup({ enabled: () => false }).signer.signImageUpload(image)).toThrow(new SignerError("switched-off"));
+    expect(() => setup({ imageUploadEnabled: () => false }).signer.signImageUpload(image)).toThrow(new SignerError("image-upload-off"));
+    expect(() => setup({ readKey: () => null }).signer.signImageUpload(image)).toThrow(new SignerError("not-configured"));
+    expect(() => setup().signer.signImageUpload(new Uint8Array())).toThrow(new SignerError("not-allowed"));
+  });
+
+  it("leaves the transaction signer as it was: posting stays on when uploads are off", async () => {
+    const { signer, sent } = setup({ imageUploadEnabled: () => false });
+    await signer.signAndBroadcast([like()], "alice");
+    expect(sent).toHaveLength(1);
   });
 });

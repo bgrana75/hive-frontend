@@ -57,10 +57,18 @@ export const FEED_ITEMS: readonly NavItem[] = [
     href: routes.home(),
     label: "nav.popular",
     icon: PopularIcon,
-    // Hot and New are the public feed; Following has its own entry.
-    matches: (pathname, sort) => homeTab(pathname, sort) !== null && homeTab(pathname, sort) !== "following",
+    // Hot and New are the public feed; Following and For you have their own entries.
+    matches: (pathname, sort) => {
+      const tab = homeTab(pathname, sort);
+      return tab !== null && tab !== "following" && tab !== "for-you";
+    },
   },
-  { href: routes.forYou(), label: "nav.forYou", icon: ForYouIcon, matches: (pathname) => pathname === routes.forYou() },
+  {
+    href: routes.postsFeed("for-you"),
+    label: "nav.forYou",
+    icon: ForYouIcon,
+    matches: (pathname, sort) => pathname === routes.forYou() || homeTab(pathname, sort) === "for-you",
+  },
   {
     href: routes.postsFeed("following"),
     label: "nav.following",

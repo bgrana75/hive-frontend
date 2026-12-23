@@ -41,10 +41,13 @@ const MAX_APP_LENGTH = 100;
  * Grows with each posting-level feature; never a catch-all: games and layer-2 apps accept
  * posting-key custom_json for things of value. `comment_options` is not on it (nothing may move
  * rewards elsewhere, e.g. beneficiaries). Root posts are, with a stricter shape than replies (a
- * title, a plain category, and only the json_metadata keys this app writes).
+ * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
+ * is the one wallet operation on it: the account's own rewards into its own balances, with exact
+ * asset texts and at least one non-zero amount. Nothing that moves money elsewhere (transfer,
+ * power, delegation, savings) is ever on it.
  */
 export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like", "follow", "community"]);
-const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment"]);
+const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment", "claim_reward_balance"]);
 
 export type SignerStatus =
   | "ready"
@@ -65,6 +68,8 @@ export type SignerErrorKind =
   | "authority-missing"
   /** The chain refused for another reason. */
   | "rejected"
+  /** IMAGE_UPLOAD_ENABLED is not true: image uploads are off (posting may still be on). */
+  | "image-upload-off"
   /** No node answered; the transaction may or may not have reached the chain. */
   | "unavailable";
 
@@ -87,6 +92,10 @@ export class SignerError extends Error {
 export interface SignerDeps {
   /** The kill switch: false stops all signing at once. Read on every call. */
   enabled: () => boolean;
+  /** Image uploads' own switch (on top of `enabled`). Read on every call. */
+  imageUploadEnabled: () => boolean;
+  /** The app account: the name image uploads are signed for (the key is its posting key). */
+  appAccount: string;
   /** The WIF key from the environment, or null. Read once, on first use. */
   readKey: () => string | null;
   getHeadBlock: () => Promise<HeadBlock>;
@@ -104,6 +113,14 @@ export interface Signer {
    * operation must act for exactly that account.
    */
   signAndBroadcast(operations: readonly HiveOperation[], account?: string): Promise<{ txId: string }>;
+  /**
+   * Signs the image hoster's upload challenge for exactly these file bytes (SHA-256 of
+   * "ImageSigningChallenge" + bytes, computed inside the key holder) for an upload under the app
+   * account's name. Nothing else can be signed through it: not a transaction, not a chosen digest.
+   * Needs both switches on. Throws SignerError. The signature is a credential for this one file:
+   * the caller sends it to the hoster and never logs or stores it.
+   */
+  signImageUpload(image: Uint8Array): { account: string; signature: string };
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -118,6 +135,9 @@ const isName = (value: unknown): value is string =>
 const isLink = (value: unknown): value is string =>
   typeof value === "string" && value.length >= 1 && value.length <= MAX_PERMLINK_LENGTH && /^[a-z0-9][a-z0-9._-]*$/.test(value);
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
+/** An asset text with exactly `precision` decimals ("1.000 HIVE", "0.000000 VESTS"). */
+const isAssetText = (value: unknown, precision: number, symbol: string): value is string =>
+  typeof value === "string" && new RegExp(`^\\d{1,15}\\.\\d{${precision}} ${symbol}$`).test(value);
 
 const parseJson = (text: string): unknown => {
   try {
@@ -218,6 +238,12 @@ export function signableAccount(operation: HiveOperation): string | null {
       if (!isName(parentAuthor) || !isLink(parentPermlink) || !isPlainObject(parsed)) return null;
       return author;
     }
+    case "claim_reward_balance": {
+      const { account, reward_hive: hive, reward_hbd: hbd, reward_vests: vests } = body;
+      if (!hasKeys(body, ["account", "reward_hive", "reward_hbd", "reward_vests"]) || !isName(account)) return null;
+      if (!isAssetText(hive, 3, "HIVE") || !isAssetText(hbd, 3, "HBD") || !isAssetText(vests, 6, "VESTS")) return null;
+      return [hive, hbd, vests].some((text) => /[1-9]/.test(text.split(" ")[0])) ? account : null;
+    }
     case "delete_comment": {
       const { author, permlink } = body;
       return hasKeys(body, ["author", "permlink"]) && isName(author) && isLink(permlink) ? author : null;
@@ -297,6 +323,14 @@ export function createSigner(deps: SignerDeps): Signer {
         throw new SignerError("rejected", txId, chainRuleOf(message));
       }
       return { txId };
+    },
+    signImageUpload(image) {
+      const current = status();
+      if (current !== "ready") throw new SignerError(current);
+      if (!deps.imageUploadEnabled()) throw new SignerError("image-upload-off");
+      if (!(image instanceof Uint8Array) || image.byteLength === 0) throw new SignerError("not-allowed");
+      const signingKey = loadKey() as SigningKey;
+      return { account: deps.appAccount, signature: signingKey.signImageUpload(image) };
     },
   };
 }

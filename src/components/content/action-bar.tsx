@@ -130,9 +130,16 @@ function RepliesCount({ count, href, onReply }: ActionBarProps["replies"]) {
   );
 }
 
-/** The text "Reply" action in comment rows. */
-function ReplyAction({ onReply }: ActionBarProps["replies"]) {
+/** The text "Reply" action in comment rows: opens the composer (`onReply`), or the thread (`href`, outside one). */
+function ReplyAction({ href, onReply }: ActionBarProps["replies"]) {
   const t = useTranslations("ActionBar");
+  if (href && !onReply) {
+    return (
+      <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={href} />}>
+        {t("reply")}
+      </Button>
+    );
+  }
   return (
     <Button variant="ghost" size="sm" onClick={onReply}>
       {t("reply")}

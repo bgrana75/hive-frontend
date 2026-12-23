@@ -10,6 +10,16 @@ import { PopoverSheet } from "@/components/ui/popover";
 
 export type VoteDirection = "up" | "down";
 
+/**
+ * The badge group. A voted arrow is a filled circle (upvote: payout green, downvote: destructive
+ * red, icon in the matching foreground; 6.5:1 or more in both themes), so "you voted" reads at a
+ * glance next to the green amount; hover does not undo it.
+ */
+const VOTED_ARROWS =
+  "inline-flex items-center rounded-full border border-border bg-card " +
+  "[&_[data-direction=up][aria-pressed=true]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
+  "[&_[data-direction=down][aria-pressed=true]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground";
+
 export type VoteBadgeProps = {
   /** The payout, already formatted by the domain (e.g. "$14.99"). */
   amount: string;
@@ -38,6 +48,17 @@ export type VoteBadgeProps = {
   onWeightOpenChange?: (open: boolean) => void;
   /** Focused when the control opens (the weight slider). */
   weightFocus?: RefObject<HTMLElement | null>;
+  /**
+   * Who voted (built, not yet approved): when given, the amount is a button that opens this list
+   * (a popover; a bottom sheet on phones), before and after payout. Loaded only when opened.
+   */
+  votersPanel?: ReactNode;
+  votersOpen?: boolean;
+  onVotersOpenChange?: (open: boolean) => void;
+  /** The list's heading ("128 votes · $2.01 pending"). */
+  votersTitle?: string;
+  /** The amount button's accessible name ("Pending payout $2.01, 128 votes. Show who voted"). */
+  votersLabel?: string;
   /** Called when the viewer shows intent (pointer or focus on the badge), to load what a vote needs. */
   onIntent?: () => void;
   /** Rendered after the badge (e.g. the downvote explanation dialog). */
@@ -64,24 +85,63 @@ export function VoteBadge({
   weightOpen = false,
   onWeightOpenChange,
   weightFocus,
+  votersPanel,
+  votersOpen = false,
+  onVotersOpenChange,
+  votersTitle = "",
+  votersLabel,
   onIntent,
   children,
 }: VoteBadgeProps) {
   const t = useTranslations("Vote");
   const control = CONTROL_SIZE[size];
   const groupRef = useRef<HTMLDivElement>(null);
+  const paidRef = useRef<HTMLSpanElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const amountRef = useRef<HTMLButtonElement>(null);
+
+  const amountText = (
+    <>
+      <span className="sr-only">{t(paidOut ? "paidOut" : estimated ? "payoutEstimated" : "payout")}</span>
+      {estimated && !paidOut ? <span aria-hidden>≈</span> : null}
+      {amount}
+    </>
+  );
+  // The amount: a quiet text button (no icon, no border) when it opens the voters list, else text.
+  const amountControl = votersPanel ? (
+    <Button
+      ref={amountRef}
+      variant="payout"
+      size={size === "md" ? "tight" : "tight-sm"}
+      aria-label={votersLabel}
+      aria-haspopup="dialog"
+      aria-expanded={votersOpen}
+      data-slot="vote-voters-trigger"
+      onClick={() => onVotersOpenChange?.(true)}
+    >
+      {amountText}
+    </Button>
+  ) : (
+    <span className={`px-0.5 font-semibold text-payout tabular-nums ${control.text}`}>{amountText}</span>
+  );
+  const votersSheet = (anchor: RefObject<Element | null>) =>
+    votersPanel ? (
+      <PopoverSheet open={votersOpen} onOpenChange={(open) => onVotersOpenChange?.(open)} anchor={anchor} title={votersTitle} finalFocus={amountRef}>
+        {votersPanel}
+      </PopoverSheet>
+    ) : null;
 
   if (paidOut) {
     return (
       <span
+        ref={paidRef}
         data-slot="vote-badge"
         data-paid-out=""
         title={t("paidOutHint")}
-        className={`inline-flex items-center rounded-full border border-border bg-card px-3.5 font-semibold text-payout ${control.height} ${control.text}`}
+        className={`inline-flex items-center rounded-full border border-border bg-card font-semibold text-payout ${votersPanel ? "px-1" : "px-3.5"} ${control.height} ${control.text}`}
       >
-        <span className="sr-only">{t("paidOut")}</span>
-        {amount}
+        {votersPanel ? amountControl : amountText}
+        {votersSheet(paidRef)}
       </span>
     );
   }
@@ -99,7 +159,7 @@ export function VoteBadge({
       data-slot="vote-badge"
       onPointerEnter={onIntent}
       onFocus={onIntent}
-      className="inline-flex items-center rounded-full border border-border bg-card [&_[data-direction=down][aria-pressed=true]]:text-destructive [&_[data-direction=up][aria-pressed=true]]:text-payout"
+      className={VOTED_ARROWS}
     >
       <Button
         variant="ghost"
@@ -118,11 +178,7 @@ export function VoteBadge({
       >
         <UpvoteIcon strokeWidth={2.2} />
       </Button>
-      <span className={`px-0.5 font-semibold text-payout tabular-nums ${control.text}`}>
-        <span className="sr-only">{t(estimated ? "payoutEstimated" : "payout")}</span>
-        {estimated ? <span aria-hidden>≈</span> : null}
-        {amount}
-      </span>
+      {amountControl}
       <Button
         variant="ghost"
         size={arrow}
@@ -140,6 +196,7 @@ export function VoteBadge({
       >
         <DownvoteIcon strokeWidth={2.2} />
       </Button>
+      {votersSheet(groupRef)}
       {weightPanel ? (
         <PopoverSheet
           open={weightOpen}

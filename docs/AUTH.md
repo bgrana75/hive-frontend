@@ -62,8 +62,10 @@ granted authority**. That is the price of this convenience, and it is where the 
   the server environment, never in the database, never in the repo, never logged.
 - **Allow-list of operations.** The signer builds operations itself from validated inputs; it never signs
   operations supplied by the browser. Allowed: `vote`, `comment` (post, reply, edit), `delete_comment`, and
-  `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions).
-  Everything else is refused. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
+  `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions),
+  and `claim_reward_balance` (the account's own rewards into its own balances; 2026-12-22, see §9).
+  Everything else is refused; no operation that moves money elsewhere (transfer, power up or down,
+  delegation, savings) is ever on it: those need the active key and are signed only in the user's wallet. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
   posting-key custom JSON for things of value.
 - **Rate limits** per user and globally, and an **audit log** of every operation signed (who, what, when, tx id).
 - **Session hardening**, because a session can now act on chain: secure, http-only, same-site cookies; Server
@@ -348,6 +350,7 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   that holds it in a closure and serialises as its public key only. Lint boundaries: `boundaries/signer-key`
   (only the signer imports the key module) and `boundaries/signer` (only `src/domain/signing` calls the signer).
 - **Kill switch** `SERVER_SIGNING_ENABLED`, default **off**, checked before signing and again before broadcast.
+  Image uploads also need `IMAGE_UPLOAD_ENABLED` (below, "Image uploads").
 - **Allow-list, twice** (owner's rule: every posting-level action of a user who granted authority is signed
   here, never in their wallet):
   1. The registry `SIGNING_BUILDERS` (`src/domain/signing/signing.ts`): one entry per action, each with its zod
@@ -365,6 +368,7 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
      | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
      | `delete_comment` | exactly `author, permlink` | |
+     | `claim_reward_balance` (2026-12-22) | exactly `account, reward_hive, reward_hbd, reward_vests`; `account` = the session's linked account (the signer is told it and refuses any other); amounts as exact asset texts `^\d{1,15}\.\d{3} HIVE$`, `^\d{1,15}\.\d{3} HBD$`, `^\d{1,15}\.\d{6} VESTS$`; at least one non-zero | an all-zero claim, another precision or symbol, negative amounts, any extra key; every money-moving operation (`transfer`, `transfer_to_vesting`, `withdraw_vesting`, `delegate_vesting_shares`, savings operations) |
 
      At most 5 operations per transaction, all for the same account.
 - **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
@@ -374,13 +378,15 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   and global (600 / min) limits. Then the builder builds the operations for the session's account.
 - **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits,
   including edits of root posts) 6 / min and 100 / day; new root posts 1 / 5 min (the chain's own interval) and
-  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day. Likes have only
+  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day; reward claims 10 / hour
+  and 50 / day. Likes have only
   the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
   120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
   voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
   user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, and deletions of their own comments
   that have no replies and no votes. It cannot transfer, power down, change keys or authorities, or set
-  beneficiaries or payout options. Revoking the authority on /settings, or the kill switch, stops it at once.
+  beneficiaries or payout options. Claiming rewards only moves the account's own unclaimed rewards into its
+  own balances. Revoking the authority on /settings, or the kill switch, stops it at once.
 - **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
   `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
   unaudited. No IPs, tokens or signatures. Kept `SIGNING_AUDIT_RETENTION_DAYS` (90) days, then deleted by the
@@ -391,6 +397,51 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   `post-interval` (5 minutes between root posts), `too-soon` (3 s between votes or comments), `permlink-taken`
   (the address is used by another post or reply), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
   (last 12 hours), `cannot-delete` (replies or votes).
+
+### Image uploads (`src/domain/media`, owner decision 2026-12-23)
+
+"Image upload should be signed by hivebrapp, can't ask user to sign a transaction for each image upload."
+Any logged-in user (wallet or Google) can upload pictures from the composer; the server signs each one with
+the app account's posting key and stores it on the Hive image hoster **under the app account's name**.
+
+- **Why the app account's name, not the user's:** the hoster (openhive-network/imagehoster, `src/upload.ts`)
+  accepts a signature only from a key listed directly in the named account's posting or active
+  `key_auths` with enough weight; `account_auths` (our posting authority grant) do not count. So the
+  app cannot upload "as" the user, even for users who granted it authority.
+- **The hoster's protocol and limits** (read 2026-12-23, master): `POST /<account>/<signature>`,
+  multipart, the first file part whatever its field name; the signature is a 65-byte recoverable
+  signature (130 hex) over `sha256("ImageSigningChallenge" + file bytes)`. Default config: at most
+  **15,000,000 bytes**; reputation at least **10** on the legacy log10 scale (a brand-new account scores
+  25, so `hivebrapp` qualifies; only strongly negative reputation is refused, `deplorable`); per
+  account **300 uploads a week**, enforced only when the hoster runs Redis (and skipped if Redis
+  fails); a hard-coded account blacklist. No type check at upload. Answers `{ url }` or
+  `{ error: { name } }` (`payload_too_large` 413, `qouta_exceeded` 429 (sic), `invalid_signature` 400,
+  `deplorable` 403, `blacklisted` 451). What images.hive.blog itself configures is not public: the
+  limits there may differ.
+- **Key handling:** only the signer gateway signs, through a separate, narrow function,
+  `signer.signImageUpload(bytes)`, backed by `SigningKey.signImageUpload` in `src/server/hive-crypto`,
+  which hashes the bytes with the challenge prefix itself. It can sign nothing else: not a transaction,
+  not a chosen digest (bytes that happen to be a digest are hashed again). It needs the kill switch on
+  **and its own switch `IMAGE_UPLOAD_ENABLED`** (default off), so uploads can be turned off alone. The
+  media DAL reaches it through `signImageForUpload` in `src/domain/signing/image-signing.data.ts` (the
+  signer boundary is unchanged). The signature goes into the hoster request and nowhere else; the key,
+  the signature and the image are never logged.
+- **Checks, in order** (`receiveImageUpload`, the route `POST /api/media/upload`): a declared body over
+  the cap is refused unread → same origin and a session (`authorizeAction`; the account comes from
+  the session) → per account **10 per 10 minutes and 50 a day**, then for everyone **20 a minute and
+  300 a day** (the hoster's quota is the app account's, shared by all users) → the file's own bytes
+  must be JPEG, PNG, GIF or WebP (magic bytes; the browser's MIME type is ignored; SVG and everything
+  else refused) → at most **10 MB** (`MAX_UPLOAD_BYTES`, under the hoster's 15 MB).
+- **Privacy:** JPEG, PNG and WebP are re-encoded with sharp without their metadata (EXIF, GPS position,
+  camera, XMP; the colour profile is kept, JPEG is turned upright first); GIF passes as it is. The file
+  name sent to the hoster is generic (`image.jpg`), never the user's.
+- **Audit** `image_upload_audit`: one row per attempt (account, time, size, type, resulting URL,
+  outcome `started | uploaded | refused | failed`, reason), written before signing, so an abusive image
+  stored under the app account's name can be traced to the user who sent it. No IPs, signatures or file
+  names. Kept `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS` (90) days, then deleted by the retention stream.
+- **Errors** reach the user in the composer in plain words: too large, wrong type, rate-limited (ours
+  or the hoster's quota), upload off, could not upload. A refusal of the app account by the hoster
+  (signature, reputation, blacklist) is logged by its name and shown as "could not upload".
 
 ### The one switch
 
@@ -416,6 +467,28 @@ invalidation of comment trees, and interest signals (never for votes).
 **Adding an action** is: an input schema and builder in the entity's pure module; one registry entry with its
 limits; its exact shape in the gateway allow-list; an effects entry if the user should see it before the chain;
 the UI calls `submitPostingAction`. Errors, audit, limits and both routes come with it.
+
+### Wallet money actions (2026-12-22)
+
+Transfers, power up, power down (start, change, stop), delegations (set, change, remove) and savings
+(deposit, withdraw, cancel) need the **active** key. They are built only by the pure builders in
+`src/domain/wallet/wallet-operation.ts` and sent only with `broadcastWithActiveKey(account, operations)`
+from the one wallet dialog (`WalletActionsProvider`, `src/components/wallet`). They are not in
+`SIGNING_BUILDERS` nor in the signer's allow-list, and no server code builds or signs them; no key of any
+user reaches our server.
+
+Before every money action, and again just before the wallet is asked, `ensureWalletFor(account)` checks that
+the wallet in this browser is connected to **the session's own account**: a wallet connected to another
+account is refused (`wrong-account`, the gateway logs it out again). A Google-only session (no wallet
+connected) sees its balances and history, and every money action explains that money moves only through
+its own wallet such as Hive Keychain, and offers the wallets to connect; on a phone without Keychain it points
+to HiveAuth. Each action has a mandatory review that restates from, to, amount and asset, the memo and what
+cannot be undone, read from the exact operation that will be signed (`reviewOf` in `wallet-review.ts`).
+
+**Claiming rewards** is the one exception, because `claim_reward_balance` needs only the posting authority and
+moves nothing out of the account: it is the registry action `claimRewards` (input: the three exact asset
+texts of the wallet DTO's `rewards.claim`), signed by the server for a Google session that granted the app
+account authority, else by the wallet; its after-broadcast effect expires the account's wallet cache.
 
 ### Privacy
 

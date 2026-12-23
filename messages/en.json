@@ -41,13 +41,18 @@
     "sorts": {
       "hot": "Hot",
       "new": "New",
-      "following": "Following"
+      "following": "Following",
+      "for-you": "For you"
     },
     "loading": "Loading posts",
     "empty": {
       "title": "No posts yet",
       "description": "New posts from Hive appear here within a few minutes.",
-      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published."
+      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published.",
+      "author": {
+        "title": "No posts yet",
+        "description": "@{name} has not published any posts. Their snaps and comments are in the other tabs."
+      }
     },
     "error": {
       "title": "The feed could not load",
@@ -73,6 +78,27 @@
       "error": {
         "title": "Your Following feed could not load",
         "description": "We could not read who you follow from Hive right now. Try again in a moment."
+      }
+    },
+    "forYou": {
+      "loggedOut": {
+        "title": "Posts picked for you",
+        "description": "Log in with your Hive account and this feed learns from what you like, save and read here, never from votes or payouts.",
+        "action": "Log in"
+      },
+      "noPosts": {
+        "title": "Nothing new for you right now",
+        "description": "You have seen the recent posts that match your interests. Hot has what everyone is reading now.",
+        "action": "Browse Hot"
+      },
+      "error": {
+        "title": "Your For you feed could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      },
+      "notice": {
+        "cold": "This is Hot for now. Like and save posts you enjoy, and this feed will follow your interests.",
+        "off": "Personalisation is off, so this is the same feed everyone sees.",
+        "settings": "Change it in Settings"
       }
     }
   },
@@ -189,7 +215,8 @@
       "follow": "follow people",
       "join": "join communities",
       "snap": "post snaps",
-      "post": "create posts"
+      "post": "create posts",
+      "uploadImage": "upload images"
     },
     "actionNames": {
       "like": "Liking",
@@ -200,7 +227,8 @@
       "follow": "Following people",
       "join": "Joining communities",
       "snap": "Posting snaps",
-      "post": "Posting"
+      "post": "Posting",
+      "uploadImage": "Uploading images"
     }
   },
   "Share": {
@@ -212,10 +240,6 @@
     "post": {
       "title": "Post",
       "description": "Reading a post and its comments here is coming soon."
-    },
-    "profile": {
-      "title": "Profile",
-      "description": "Profiles are coming soon."
     },
     "alerts": {
       "title": "Alerts",
@@ -240,6 +264,10 @@
     "topicNotFound": {
       "title": "Topic not found",
       "description": "This address is not a topic. Topics are single tags made of letters, digits and hyphens."
+    },
+    "userNotFound": {
+      "title": "Account not found",
+      "description": "There is no Hive account with this name. Account names are lower case, 3 to 16 characters."
     }
   },
   "UI": {
@@ -316,10 +344,38 @@
       "cancel": "Cancel",
       "confirm": "Downvote",
       "continue": "Continue"
+    },
+    "voters": {
+      "open": "Pending payout {amount}. Show who voted",
+      "openCount": "Pending payout {amount}, {count, plural, one {# vote} other {# votes}}. Show who voted",
+      "openPaid": "Final payout {amount}. Show who voted",
+      "openPaidCount": "Final payout {amount}, {count, plural, one {# vote} other {# votes}}. Show who voted",
+      "title": "Votes · {amount} pending",
+      "titleCount": "{count, plural, one {# vote} other {# votes}} · {amount} pending",
+      "titlePaid": "Votes · {amount} paid",
+      "titlePaidCount": "{count, plural, one {# vote} other {# votes}} · {amount} paid",
+      "sort": "Sort votes",
+      "sortValue": "Biggest",
+      "sortNewest": "Newest",
+      "list": "Voters",
+      "you": "You ·",
+      "weightUp": "{percent} %",
+      "weightDown": "−{percent} %",
+      "downvote": "Downvote",
+      "shareUp": "{amount}",
+      "shareDown": "−{amount}",
+      "shareTiny": "< {amount}",
+      "shareHint": "Each vote's share of the payout, from its weight in rshares. The chain settles the exact amounts at payout.",
+      "more": "Show more",
+      "loading": "Loading votes…",
+      "empty": "No votes yet.",
+      "error": "The votes could not be loaded.",
+      "retry": "Try again"
     }
   },
   "Tip": {
-    "label": "Tip"
+    "label": "Tip",
+    "memo": "Tip for {url}"
   },
   "ActionBar": {
     "label": "Actions",
@@ -339,6 +395,7 @@
     "sections": {
       "composed": "Composed examples",
       "following": "Following feed",
+      "forYou": "For you, Saved and privacy",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -352,11 +409,15 @@
       "navigation": "Navigation",
       "post": "Post page",
       "account": "Account and wallet",
-      "communities": "Communities and topics"
+      "communities": "Communities and topics",
+      "wallet": "Wallet",
+      "notifications": "Notifications",
+      "profile": "Profile"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
       "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
+      "forYou": "The home feed's For you tab (ranked by the logged-in user's interests), its hint while there are no signals, the note when personalisation is off, the logged-out and empty states; the Saved page; Settings → Privacy. Logged-in pages need a session, so they are checked here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -370,7 +431,10 @@
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
       "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
-      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
+      "wallet": "The wallet page's cards, history and every money dialog state. A sample account through the real mappers; nothing here is ever sent.",
+      "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
+      "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header."
     },
     "labels": {
       "variants": "Variants",
@@ -440,6 +504,8 @@
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
       "voteWeight": "Vote badge with the weight control (an arrow opens it; estimated amount)",
       "voteWeightOpen": "Vote weight control (press an arrow; the comment badge already has an upvote, so its arrow offers Remove)",
+      "voters": "Who voted (click the amount; sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "votersOpen": "Who voted, opened (Show more pages through the list; Biggest / Newest)",
       "voteSettings": "Starting vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
       "composerEmpty": "Composer, empty",
@@ -464,7 +530,35 @@
       "followingFeed": "Following, with posts",
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
-      "followingNoPosts": "No recent posts"
+      "followingNoPosts": "No recent posts",
+      "walletOwner": "Cards as the owner sees them, and the dialogs",
+      "walletHistory": "History",
+      "walletEmpty": "History: empty and failed",
+      "walletLoading": "Loading",
+      "forYouFeed": "For you, with posts",
+      "forYouCold": "For you, no signals yet (Hot, with a hint)",
+      "forYouOff": "For you, personalisation off",
+      "forYouLoggedOut": "For you, logged out",
+      "forYouNoPosts": "For you, nothing left",
+      "savedPage": "Saved page",
+      "savedEmpty": "Saved page, nothing saved",
+      "privacySettings": "Settings → Privacy",
+      "privacySettingsOff": "Settings → Privacy, personalisation off",
+      "notificationsList": "List with every kind (unread first rows)",
+      "notificationsEmpty": "Empty (Replies tab)",
+      "notificationsUnavailable": "Hive data unavailable: likes only, with the notice",
+      "notificationsLoading": "Loading",
+      "notificationsError": "Error",
+      "notificationsBadges": "Alerts badges (phone tab bar, desktop top bar)",
+      "notificationsSettings": "Settings toggles",
+      "composerUpload": "Image upload (a stand-in: pick, paste or drop an image; it uploads for 4 s, then appears)",
+      "composerUploadFailed": "Image upload that fails (the stand-in answers: too large)",
+      "profileHeader": "Profile header",
+      "profileHeaderQuiet": "Profile header, new account",
+      "profileActions": "Edit profile / Follow / Following",
+      "profileTabs": "Profile tabs",
+      "userRows": "User rows",
+      "profileSkeleton": "Profile header loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -579,14 +673,38 @@
       "flair": "Curator",
       "secondCommunity": "Hive Gaming",
       "secondAbout": "Games, gamers and everything in between.",
-      "topicTag": "photography"
+      "topicTag": "photography",
+      "notificationReply": "This is exactly the light I was hoping for last week. Which lens did you use for the lake shots?",
+      "notificationMention": "Morning walk with @erikah and the first frost of the year. Coffee after?",
+      "notificationMemo": "Thanks for the tutorial, it helped a lot!",
+      "profileName": "Erika H.",
+      "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
+      "profileLocation": "Lisbon"
     },
     "error": {
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment.",
       "action": "Try again"
     },
-    "composerErrorText": "Your comment was not posted. The text is still here."
+    "composerErrorText": "Your comment was not posted. The text is still here.",
+    "wallet": {
+      "states": {
+        "transfer": "Transfer form",
+        "tip": "Tip (prefilled transfer)",
+        "power-up": "Power up form",
+        "power-down": "Power down form",
+        "delegate": "Delegate form",
+        "savings-withdraw": "Savings withdraw form",
+        "review-exchange": "Review: exchange without memo",
+        "review-delegate-remove": "Review: remove delegation",
+        "signing": "Waiting for wallet",
+        "done": "Done with tx id",
+        "error-wrong-account": "Error: wrong account",
+        "error-funds": "Error: insufficient funds",
+        "google-only": "Google only: wallet required",
+        "wallet-disconnected": "Wallet not connected / other account"
+      }
+    }
   },
   "Content": {
     "playVideo": "Play the {provider} video",
@@ -774,7 +892,8 @@
     "loggedOutEverywhere": "You are logged out on all devices.",
     "logoutFailed": "Logging out failed. Try again.",
     "settings": "Settings",
-    "finishSignIn": "Finish signing in"
+    "finishSignIn": "Finish signing in",
+    "saved": "Saved"
   },
   "Wallet": {
     "names": {
@@ -905,6 +1024,44 @@
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "description": "To build your For you feed, this site keeps a private record of your reading here:",
+      "stored": {
+        "impressions": "which posts were shown to you in a feed,",
+        "opens": "which posts you opened,",
+        "reading": "how long you read them (only while the page is in front of you, at most 10 minutes per post)."
+      },
+      "promise": "It is stored on our server, not on the blockchain, tied to your account and never shown to anyone. Raw records are deleted after 90 days. Your likes, saves, follows and communities shape the feed too; votes and payouts never do.",
+      "toggle": "Personalise my feed",
+      "toggleHint": "Off: nothing more is recorded and For you shows the same posts as Hot. Your existing history is kept until you clear it.",
+      "turnedOn": "Personalisation is on.",
+      "turnedOff": "Personalisation is off. Nothing more is recorded.",
+      "saveFailed": "Your choice could not be saved. Try again.",
+      "clear": "Clear my reading history",
+      "clearHint": "Deletes every record of what you were shown, opened and read. Likes and saved posts stay.",
+      "confirmTitle": "Clear your reading history?",
+      "confirmBody": "Every record of what you were shown, opened and read here is deleted now and cannot be brought back. Your For you feed is rebuilt from your likes, saves, follows and communities.",
+      "cancel": "Cancel",
+      "confirm": "Clear history",
+      "cleared": "Your reading history is cleared.",
+      "clearFailed": "Your reading history could not be cleared. Try again."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose what shows under All and counts on the Alerts badge. Each tab on the notifications page still lists its own kind.",
+      "kinds": {
+        "reply": "Replies to your posts, snaps and comments",
+        "mention": "Mentions of you",
+        "like": "Likes on your content",
+        "follow": "New followers",
+        "reblog": "Reblogs of your posts",
+        "vote": "Hive votes on your content",
+        "wallet": "Incoming transfers and delegations"
+      },
+      "voteHint": "Votes are rewards, not interest. Off by default.",
+      "saveFailed": "Your notification settings could not be saved. Try again."
     }
   },
   "Posting": {
@@ -919,7 +1076,9 @@
       "follow": "the follow",
       "community": "the change to your communities",
       "snap": "your snap",
-      "post": "your post"
+      "post": "your post",
+      "claim": "the reward claim",
+      "save": "the save"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -939,7 +1098,9 @@
       "payout-lockout": "This post pays out within 12 hours, and Hive does not allow raising its payout now.",
       "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted.",
       "post-interval": "Hive allows one new post every 5 minutes, so {what} was not sent. Try again in a few minutes.",
-      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address."
+      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address.",
+      "insufficient-funds": "Your balance is too small for this, so {what} was not sent.",
+      "missing-authority": "Your wallet does not hold the key this needs for your account, so {what} was not sent."
     }
   },
   "Composer": {
@@ -952,7 +1113,7 @@
       "italic": "Italic",
       "link": "Link",
       "quote": "Quote",
-      "image": "Image by URL"
+      "uploadImage": "Upload an image"
     },
     "placeholderText": "text",
     "previewEmpty": "Nothing to preview yet.",
@@ -973,8 +1134,20 @@
     "failed": "Your comment was not posted. The text is still here.",
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
-    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
-
+    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count).",
+    "upload": {
+      "placeholder": "Uploading image {number}…",
+      "inProgress": "{count, plural, one {Uploading an image…} other {Uploading # images…}}",
+      "errors": {
+        "not-logged-in": "Log in to upload images.",
+        "too-large": "That image is too large: the limit is {max} MB.",
+        "wrong-type": "Only JPEG, PNG, GIF and WebP images can be uploaded.",
+        "rate-limited": "You have uploaded many images just now. Try again in a few minutes.",
+        "upload-off": "Image upload is off right now. You can still paste a link to an image.",
+        "unavailable": "The image could not be uploaded. Try again, or paste a link to an image.",
+        "failed": "The image could not be uploaded. Try again, or paste a link to an image."
+      }
+    }
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1042,7 +1215,11 @@
     "loading": "Loading snaps",
     "empty": {
       "title": "No snaps yet",
-      "description": "New snaps from Hive appear here within a minute."
+      "description": "New snaps from Hive appear here within a minute.",
+      "author": {
+        "title": "No snaps yet",
+        "description": "@{name} has not written any snaps."
+      }
     },
     "error": {
       "title": "The timeline could not load",
@@ -1174,6 +1351,455 @@
     "sheet": {
       "title": "Search",
       "open": "Search"
+    }
+  },
+  "WalletConnect": {
+    "phoneHint": "On a phone without Hive Keychain, use HiveAuth: approve each action in a wallet app such as Keychain Mobile."
+  },
+  "WalletPage": {
+    "title": "Wallet",
+    "value": {
+      "label": "Estimated value",
+      "hint": "Estimated in US dollars at the Hive price feed ({price} per HIVE), counting HBD as one dollar."
+    },
+    "error": {
+      "title": "The wallet could not be loaded",
+      "description": "No Hive API node answered. Try again in a moment."
+    },
+    "hive": {
+      "title": "HIVE",
+      "description": "Liquid HIVE: can be sent, powered up or put in savings."
+    },
+    "hbd": {
+      "title": "HBD",
+      "description": "Hive Backed Dollars: a token meant to stay near one US dollar."
+    },
+    "hivePower": {
+      "title": "Hive Power",
+      "description": "Staked HIVE: gives votes and Resource Credits. Turning it back into HIVE takes 13 weeks.",
+      "delegatedOut": "Delegated to others",
+      "received": "Received from others",
+      "effective": "Effective Hive Power",
+      "votingPower": "Voting power",
+      "downvotePower": "Downvote power",
+      "rc": "Resource Credits",
+      "percent": "{percent}%",
+      "full": "full",
+      "fullIn": "full in {hours, plural, one {# hour} other {# hours}}",
+      "unknown": "unknown",
+      "powerDown": {
+        "title": "Power down in progress",
+        "weekly": "Each week",
+        "next": "Next payment",
+        "remaining": "Still to come",
+        "weeks": "{weeks, plural, one {# payment} other {# payments}}",
+        "change": "Change power down"
+      }
+    },
+    "savings": {
+      "title": "Savings",
+      "description": "HIVE and HBD that take 3 days to withdraw. HBD in savings earns {rate}% a year.",
+      "pending": "Withdrawals on the way",
+      "arrives": "Arrives {date}",
+      "arrivesTo": "Arrives {date} at @{account}",
+      "cancel": "Cancel"
+    },
+    "rewards": {
+      "title": "Unclaimed rewards",
+      "description": "Rewards from posts and curation, waiting to be claimed into the wallet.",
+      "claim": "Claim rewards",
+      "claimed": "Rewards claimed. Your balances update in a few seconds."
+    },
+    "delegations": {
+      "title": "Delegations",
+      "description": "Hive Power lent to or from other accounts. It stays owned by the lender.",
+      "outgoing": "Delegated by this account",
+      "incoming": "Delegated to this account",
+      "noneOutgoing": "None.",
+      "noneIncoming": "None.",
+      "incomingUnavailable": "Could not be read right now.",
+      "since": "since {date}",
+      "change": "Change",
+      "remove": "Remove",
+      "returning": "On the way back",
+      "returnsOn": "back {date}"
+    },
+    "actions": {
+      "transfer": "Send",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Stop power down",
+      "delegate": "Delegate",
+      "delegate-remove": "Remove delegation",
+      "savings-deposit": "Move to savings",
+      "savings-withdraw": "Withdraw",
+      "savings-cancel": "Cancel withdrawal"
+    },
+    "history": {
+      "title": "History",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "transfers": "Transfers",
+        "power": "Power",
+        "delegations": "Delegations",
+        "savings": "Savings",
+        "rewards": "Rewards"
+      },
+      "kinds": {
+        "transfer-in": "Received from",
+        "transfer-out": "Sent to",
+        "power-up": "Powered up",
+        "power-up-sent": "Powered up for",
+        "power-up-received": "Power up from",
+        "power-down-start": "Started a power down",
+        "power-down-cancel": "Stopped the power down",
+        "power-down-payment": "Power down payment",
+        "power-down-routed": "Power down payment routed to",
+          "power-down-received": "Power down payment from",
+        "delegate": "Delegated to",
+        "delegate-remove": "Removed the delegation to",
+        "delegation-received": "Delegation from",
+        "delegation-ended": "Delegation ended by",
+        "delegation-returned": "Delegation returned",
+        "savings-deposit": "Moved to savings",
+        "savings-deposit-received": "Savings deposit from",
+        "savings-withdraw-request": "Asked to withdraw from savings",
+        "savings-withdraw-cancel": "Cancelled a savings withdrawal",
+        "savings-withdraw-done": "Savings withdrawal completed",
+        "interest": "Savings interest",
+        "claim": "Claimed rewards",
+        "author-reward": "Author reward",
+        "curation-reward": "Curation reward",
+        "beneficiary-reward": "Beneficiary reward from",
+        "producer-reward": "Witness reward"
+      },
+      "encryptedMemo": "Encrypted memo",
+      "forPost": "For this post",
+      "empty": {
+        "title": "No history yet",
+        "description": "Transfers, rewards and other wallet activity will show here.",
+        "filtered": "Nothing of this kind yet."
+      },
+      "error": {
+        "title": "The history could not be loaded",
+        "description": "The Hive database did not answer in time. Reload the page to try again."
+      },
+      "loadMoreError": "Older history could not be loaded. Try again."
+    }
+  },
+  "WalletActions": {
+    "titles": {
+      "transfer": "Send",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Stop power down",
+      "delegate": "Delegate Hive Power",
+      "delegate-remove": "Remove delegation",
+      "savings-deposit": "Move to savings",
+      "savings-withdraw": "Withdraw from savings",
+      "savings-cancel": "Cancel savings withdrawal"
+    },
+    "loading": "Reading your balances…",
+    "unavailable": "Your balances could not be read, so nothing can be prepared. Try again in a moment.",
+    "reviewButton": "Review",
+    "reviewIntro": "Check every detail. Your wallet will ask you to approve exactly this.",
+    "confirm": "Approve in wallet",
+    "retry": "Try again",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "signing": "Waiting for your wallet…",
+    "exchangeNoMemo": "@{account} is an exchange. Exchanges usually need a memo to know whose deposit it is; without it the money may be lost.",
+    "replacesPowerDown": "A power down of {weekly} a week is running. A new amount replaces it and starts the 13 weeks again.",
+    "schedule": "Schedule ({weeks} payments)",
+    "weekOn": "Week {week}, {date}",
+    "currentDelegation": "Now delegated: {amount} to @{account}.",
+    "explain": {
+      "power-up": "Power up turns liquid HIVE into Hive Power: more voting influence and Resource Credits. Getting it back takes 13 weekly payments.",
+      "power-down": "Power down turns Hive Power back into liquid HIVE in 13 weekly payments. Your votes weaken as it is paid out.",
+      "delegate": "Lend Hive Power to another account. You keep owning it; when you remove or lower a delegation, it comes back after 5 days.",
+      "savings-deposit": "Savings take 3 days to withdraw, which protects them if your keys are stolen. HBD in savings earns {rate}% a year.",
+      "savings-withdraw": "A withdrawal arrives in your wallet after 3 days. You can cancel it until then."
+    },
+    "fields": {
+      "asset": "Asset",
+      "to": "Recipient",
+      "toPlaceholder": "account name",
+      "powerUpTo": "Power up for",
+      "delegatee": "Delegate to",
+      "amount": "Amount ({symbol})",
+      "newTotal": "New total (HP)",
+      "max": "Max",
+      "presets": "Quick amounts",
+      "available": "Available: {amount}",
+      "availableSavings": "In savings: {amount}",
+      "availablePowerDown": "Can be powered down: {amount}",
+      "availableDelegate": "Can be delegated to this account: {amount}",
+      "memo": "Memo (optional)",
+      "memoPublic": "Memos are public on the blockchain. Never put a key or password here.",
+      "recipientErrors": {
+        "empty": "Enter an account name.",
+        "invalid": "This is not a valid Hive account name.",
+        "self": "This is your own account.",
+        "not-found": "There is no Hive account with this name.",
+        "check-failed": "The account could not be checked right now. Try again."
+      },
+      "amountErrors": {
+        "empty": "Enter an amount.",
+        "format": "Enter a number, like 1.5.",
+        "precision": "Use at most 3 decimals.",
+        "zero": "The amount must be more than zero.",
+        "exceeds": "More than available ({available})."
+      },
+      "memoErrors": {
+        "too-long": "The memo is too long."
+      }
+    },
+    "review": {
+      "rows": {
+        "from": "From",
+        "to": "To",
+        "account": "Account",
+        "amount": "Amount",
+        "vests": "In VESTS",
+        "memo": "Memo",
+        "weekly": "Each week",
+        "delegatee": "Delegate to",
+        "request": "Withdrawal number"
+      },
+      "exchangeNoMemo": "No memo for an exchange: the deposit may be lost.",
+      "notes": {
+        "irreversible": "A transfer cannot be undone. Check the account name.",
+        "memo-public": "The memo is public.",
+        "power-up-locked": "Powered-up HIVE takes 13 weeks to turn back into liquid HIVE.",
+        "power-down-weeks": "Paid out in {weeks} weekly payments; the first arrives in 7 days.",
+        "power-down-replaces": "This replaces the power down that is running and starts again from week one.",
+        "power-down-cancel": "The power down stops. Payments already made stay paid.",
+        "delegation-total": "This sets the delegation to this total; it is not added to the current one.",
+        "delegation-return": "Hive Power taken back from a delegation returns to you after {days} days.",
+        "savings-delay": "The money arrives after {days} days. It can be cancelled until then.",
+        "savings-cancel": "The money stays in savings.",
+        "active-key": "This needs your active key: your wallet will ask for it."
+      }
+    },
+    "required": {
+      "googleTitle": "This needs your Hive wallet",
+      "google": "You signed in with Google. Money is only ever moved by your own wallet, such as Hive Keychain; {siteName} never signs it for you.",
+      "walletTitle": "Connect your wallet",
+      "wallet": "Your wallet is not connected in this browser. Connect it to continue.",
+      "choose": "Connect a wallet for @{account}:"
+    },
+    "errors": {
+      "not-installed": "That wallet is not available in this browser. Install Hive Keychain, or use HiveAuth on a phone.",
+      "cancelled": "You cancelled in your wallet. Nothing was sent.",
+      "timeout": "Your wallet did not answer in time. Check your history before trying again.",
+      "wrong-account": "Your wallet is logged in to another account. Only @{account} can do this here: switch the wallet to @{account}.",
+      "not-connected": "Your wallet is not connected. Connect it and try again.",
+      "unsupported": "This wallet cannot sign this operation. Try Hive Keychain or HiveAuth.",
+      "rc-exhausted": "Your account is out of Resource Credits. They recharge over a few days; nothing was sent.",
+      "insufficient-funds": "Your balance is too small for this. Nothing was sent.",
+      "missing-authority": "Your wallet does not hold the active key of @{account}. Add it to your wallet, then try again.",
+      "authority-missing": "Your wallet does not hold the active key of @{account}. Add it to your wallet, then try again.",
+      "server-signing-off": "Something went wrong. Nothing was sent.",
+      "rate-limited": "Too many attempts in a short time. Wait a minute and try again.",
+      "post-interval": "Something went wrong. Nothing was sent.",
+      "too-soon": "Something went wrong. Nothing was sent.",
+      "permlink-taken": "Something went wrong. Nothing was sent.",
+      "vote-unchanged": "Something went wrong. Nothing was sent.",
+      "vote-changes-exhausted": "Something went wrong. Nothing was sent.",
+      "payout-lockout": "Something went wrong. Nothing was sent.",
+      "cannot-delete": "Something went wrong. Nothing was sent.",
+      "failed": "The wallet or the blockchain refused this, or the network failed. Check your balance and history before trying again."
+    },
+    "done": {
+      "title": "Sent",
+      "refresh": "Your balances update in a few seconds.",
+      "txId": "Transaction id",
+      "noTxId": "Your wallet did not return a transaction id. Check your history in a minute.",
+      "copy": "Copy id",
+      "copied": "Transaction id copied"
+    }
+  },
+  "Saved": {
+    "title": "Saved",
+    "description": "Posts you saved. Only you can see this list.",
+    "empty": {
+      "title": "No saved posts yet",
+      "description": "Press Save on any post to keep it here for later."
+    },
+    "error": {
+      "title": "Your saved posts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    }
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "link": "Notifications",
+    "badge": "{count, plural, one {# unread notification} other {# unread notifications}}",
+    "unread": "Unread",
+    "markAllRead": "Mark all as read",
+    "settingsLink": "Settings",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "replies": "Replies",
+      "mentions": "Mentions",
+      "likes": "Likes",
+      "follows": "Follows",
+      "votes": "Votes",
+      "wallet": "Wallet"
+    },
+    "targets": {
+      "post": "post",
+      "snap": "snap",
+      "comment": "comment"
+    },
+    "sentence": {
+      "reply": "<strong>{first}</strong> replied to your {target}",
+      "mention": "<strong>{first}</strong> mentioned you in a {target}",
+      "like": "{count, plural, =1 {<strong>{first}</strong> liked your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> liked your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} liked your {target}}}",
+      "vote": "{count, plural, =1 {<strong>{first}</strong> voted on your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> voted on your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} voted on your {target}}}",
+      "reblog": "{count, plural, =1 {<strong>{first}</strong> reblogged your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> reblogged your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} reblogged your {target}}}",
+      "follow": "<strong>{first}</strong> followed you",
+      "transfer": "<strong>{first}</strong> sent you {amount}",
+      "delegation": "<strong>{first}</strong> delegated {amount} to you"
+    },
+    "voteValue": "{amount} reward",
+    "memo": "Memo: {memo}",
+    "memoEncrypted": "Encrypted memo",
+    "votesNote": "Hive votes are rewards paid in HIVE and HBD, separate from likes. Only votes worth {amount} or more are listed, grouped per post. They stay out of All and the badge unless you turn them on in Settings.",
+    "unavailable": "Some notifications could not load because Hive data is unavailable right now. Likes from this site are shown; try again in a moment.",
+    "error": {
+      "title": "Your notifications could not load",
+      "description": "Hive data and our database did not answer. Try again in a moment."
+    },
+    "loadMoreFailed": "More notifications could not load. Try again.",
+    "empty": {
+      "all": {
+        "title": "No notifications yet",
+        "description": "Replies, mentions, likes and new followers will show up here."
+      },
+      "replies": {
+        "title": "No replies yet",
+        "description": "Replies to your posts, snaps and comments will show up here."
+      },
+      "mentions": {
+        "title": "No mentions yet",
+        "description": "When someone writes @ and your name, it shows up here."
+      },
+      "likes": {
+        "title": "No likes yet",
+        "description": "Likes on your posts, snaps and comments will show up here."
+      },
+      "follows": {
+        "title": "No new followers yet",
+        "description": "Accounts that follow you will show up here."
+      },
+      "votes": {
+        "title": "No Hive votes to show",
+        "description": "Votes on your content worth more than a few cents will show up here."
+      },
+      "wallet": {
+        "title": "Nothing in your wallet yet",
+        "description": "Incoming transfers and delegations will show up here."
+      }
+    }
+  },
+  "Profile": {
+    "handle": "@{name}",
+    "separator": "·",
+    "reputationLabel": "Reputation {score}",
+    "reputationShort": "reputation {score}",
+    "location": "Location",
+    "website": "Website",
+    "joined": "Joined {date}",
+    "followers": "<strong>{formatted}</strong> {count, plural, one {follower} other {followers}}",
+    "following": "<strong>{formatted}</strong> following",
+    "editProfile": "Edit profile",
+    "tabsLabel": "Profile sections",
+    "tabs": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comments",
+      "likes": "Likes",
+      "communities": "Communities",
+      "wallet": "Wallet"
+    },
+    "sections": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comments",
+      "likes": "Likes",
+      "communities": "Communities",
+      "wallet": "Wallet",
+      "followers": "Followers",
+      "following": "Following"
+    },
+    "metaName": "{displayName} (@{name})",
+    "metaSection": "{section} · {who}",
+    "metaDescription": "Posts, snaps and comments by @{name} on Hive.",
+    "error": {
+      "title": "This profile could not load",
+      "description": "Its details come from the Hive database, which did not answer. Try again in a moment."
+    },
+    "loadMoreError": "More could not load. Try again in a moment.",
+    "loadingList": "Loading accounts",
+    "commentOn": "On <post>{title}</post>",
+    "aPost": "a post",
+    "by": "by",
+    "lists": {
+      "followers": {
+        "title": "Followers of @{name}",
+        "empty": {
+          "title": "No followers yet",
+          "description": "Nobody follows @{name} yet."
+        }
+      },
+      "following": {
+        "title": "Followed by @{name}",
+        "empty": {
+          "title": "Not following anyone",
+          "description": "@{name} does not follow anyone yet."
+        }
+      },
+      "error": {
+        "title": "This list could not load",
+        "description": "It comes from the Hive database, which did not answer. Try again in a moment."
+      }
+    },
+    "comments": {
+      "empty": {
+        "title": "No comments yet",
+        "description": "@{name} has not commented on any posts recently."
+      },
+      "error": {
+        "title": "Comments could not load",
+        "description": "They come from the Hive database, which did not answer. The other tabs still work."
+      }
+    },
+    "likes": {
+      "likedAt": "Liked <time></time>",
+      "empty": {
+        "title": "No likes yet",
+        "description": "Posts and snaps @{name} likes show up here. Likes are public on Hive."
+      },
+      "error": {
+        "title": "Likes could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      }
+    },
+    "communities": {
+      "title": "{count, plural, one {# community} other {# communities}}",
+      "label": "Communities @{name} subscribes to",
+      "empty": {
+        "title": "No communities yet",
+        "description": "@{name} has not joined any communities."
+      },
+      "error": {
+        "title": "Communities could not load",
+        "description": "They come from the Hive database, which did not answer. The other tabs still work."
+      }
     }
   }
 }

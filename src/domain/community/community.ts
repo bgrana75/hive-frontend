@@ -94,6 +94,17 @@ export function communityRules(flagText: string | null): string[] {
 }
 
 // ---------------------------------------------------------------------------------------------
+// An account's communities (its profile's Communities tab)
+
+/** A community an account subscribes to, with the account's team role in it (none for most). */
+export interface AccountCommunity extends CommunityDetail {
+  role: TeamRole | null;
+}
+
+/** Most subscriptions a profile lists (the same bound as the viewer's own "Your communities"). */
+export const MAX_ACCOUNT_COMMUNITIES = 200;
+
+// ---------------------------------------------------------------------------------------------
 // The directory
 
 /** Communities per directory page. */

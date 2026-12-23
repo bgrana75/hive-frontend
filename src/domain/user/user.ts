@@ -1,10 +1,14 @@
+import { z } from "zod";
+
 import { routes } from "@/config/routes";
-import { avatarUrl } from "@/domain/media/media";
+import { avatarUrl, proxiedImageUrl } from "@/domain/media/media";
 
 /**
- * Users. The full `User` DTO (display name, reputation, about) comes with the user DAL (PLAN 2.1);
- * until then cards carry a `UserRef`: what is known from the account name alone. Pure.
+ * Users: the DTOs components receive, and the pure rules about accounts both sides need (profile
+ * metadata, reputation, the website link). No I/O; the DAL is `user.data.ts`.
  */
+
+/** What is known from the account name alone: the reference cards, comments and snaps carry. */
 export interface UserRef {
   /** Hive account name. */
   name: string;
@@ -17,3 +21,172 @@ export interface UserRef {
 export function toUserRef(name: string): UserRef {
   return { name, avatarUrl: avatarUrl(name), profileUrl: routes.user(name) };
 }
+
+/** A user with what their profile says: a row in a followers list. Built by the DAL mapper only. */
+export interface User extends UserRef {
+  /** The profile's display name, or the account name when it has none. */
+  displayName: string;
+  /** The usual Hive reputation score (25 for a new account), whole number. */
+  reputation: number;
+  /** The profile's one-paragraph "about", plain text; null when empty. */
+  about: string | null;
+}
+
+/** A link the profile names as its website: only http(s), shown without the scheme. */
+export interface ProfileWebsite {
+  href: string;
+  label: string;
+}
+
+/** Everything the profile header shows. Built by the one mapper in `user.data.ts`. */
+export interface UserProfile extends User {
+  /** Proxied cover image (the header's banner), or null. */
+  coverUrl: string | null;
+  location: string | null;
+  website: ProfileWebsite | null;
+  /** ISO 8601: when the account was created. */
+  joinedAt: string;
+  followers: number;
+  following: number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Profile metadata (`posting_json_metadata`, older accounts `json_metadata`)
+
+/** Longest display name, location and about kept (others front-ends cut them shorter still). */
+const DISPLAY_NAME_MAX_LENGTH = 40;
+const LOCATION_MAX_LENGTH = 60;
+const ABOUT_MAX_LENGTH = 300;
+const WEBSITE_MAX_LENGTH = 200;
+
+const text = z
+  .unknown()
+  .transform((value) => (typeof value === "string" ? value : undefined))
+  .optional();
+
+const profileSchema = z
+  .object({
+    name: text,
+    about: text,
+    location: text,
+    website: text,
+    profile_image: text,
+    cover_image: text,
+  })
+  .catch({});
+
+/** The `profile` object of a metadata JSON string, or {} when it has none or is not JSON. */
+function profileOf(json: string | null): z.infer<typeof profileSchema> {
+  if (!json) return {};
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (typeof parsed !== "object" || parsed === null || !("profile" in parsed)) return {};
+    return profileSchema.parse(parsed.profile);
+  } catch {
+    return {};
+  }
+}
+
+/** A one-line text field: control characters and runs of spaces collapsed, cut to `max`; null when empty. */
+function oneLine(value: string | undefined, max: number): string | null {
+  const cleaned = (value ?? "").replace(/[\p{Cc}\s]+/gu, " ").trim();
+  return cleaned === "" ? null : Array.from(cleaned).slice(0, max).join("");
+}
+
+/**
+ * The website a profile names, if it is a plain http(s) link. A bare host ("example.com") gets
+ * https. Anything else (javascript:, data:, a mailto) is dropped. The label is the link without
+ * its scheme, "www." and a trailing slash.
+ */
+export function profileWebsite(value: string | undefined): ProfileWebsite | null {
+  const raw = (value ?? "").trim();
+  if (raw === "" || raw.length > WEBSITE_MAX_LENGTH || /\s/.test(raw)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || !url.hostname.includes(".") || url.username || url.password) {
+    return null;
+  }
+  const label = `${url.hostname.replace(/^www\./, "")}${url.pathname === "/" ? "" : url.pathname}${url.search}`.replace(/\/$/, "");
+  return { href: url.href, label };
+}
+
+/** What a profile shows from its metadata. `posting_json_metadata` wins; `json_metadata` is the older place. */
+export interface ProfileMetadata {
+  displayName: string | null;
+  about: string | null;
+  location: string | null;
+  website: ProfileWebsite | null;
+  coverUrl: string | null;
+}
+
+/**
+ * The ONE place an account's metadata JSON becomes what the profile shows. The posting metadata
+ * is read first (what current front-ends write); a field it lacks is taken from the older
+ * `json_metadata`. Untrusted input: strings only, cut short, images only through the proxy.
+ */
+export function profileMetadata(postingJson: string | null, json: string | null): ProfileMetadata {
+  const posting = profileOf(postingJson);
+  const legacy = profileOf(json);
+  const pick = (key: keyof z.infer<typeof profileSchema>) => posting[key]?.trim() || legacy[key]?.trim() || undefined;
+  const cover = pick("cover_image");
+  return {
+    displayName: oneLine(pick("name"), DISPLAY_NAME_MAX_LENGTH),
+    about: oneLine(pick("about"), ABOUT_MAX_LENGTH),
+    location: oneLine(pick("location"), LOCATION_MAX_LENGTH),
+    website: profileWebsite(pick("website")),
+    coverUrl: cover ? proxiedImageUrl(cover) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reputation
+
+/**
+ * The usual Hive reputation score from hivemind's raw reputation (`(log10(|raw|) − 9) × 9 + 25`,
+ * negative for a negative raw value, 25 for zero), rounded down as Hive front-ends show it.
+ * `raw` arrives as a string (bigint column). The one copy of this rule.
+ */
+export function reputationScore(raw: string | number | bigint): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value === 0) return 25;
+  const level = Math.log10(Math.abs(value)) - 9;
+  const score = (level < 0 ? 0 : level) * 9 * Math.sign(value) + 25;
+  return Math.floor(score);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lists (followers, following)
+
+/** Accounts per followers / following page. */
+export const USER_LIST_PAGE_SIZE = 30;
+
+/** One page of a followers or following list. */
+export interface UserListPage {
+  users: User[];
+  /** Opaque; pass back for the next page. Null at the end. */
+  nextCursor: string | null;
+}
+
+/** Where a followers / following page stopped: the last row's follow block and account id (newest follows first). */
+export interface UserListCursor {
+  blockNum: number;
+  id: number;
+}
+
+export const encodeUserListCursor = ({ blockNum, id }: UserListCursor): string => `${blockNum}.${id}`;
+
+/** A list cursor from outside, or null (= the first page) when malformed. */
+export function decodeUserListCursor(value: string | null | undefined): UserListCursor | null {
+  const match = value ? /^(\d{1,10})\.(\d{1,10})$/.exec(value) : null;
+  if (!match) return null;
+  const [blockNum, id] = [Number(match[1]), Number(match[2])];
+  return blockNum <= 2_147_483_647 && id <= 2_147_483_647 ? { blockNum, id } : null;
+}
+
+/** Longest list cursor accepted from the browser. */
+export const USER_LIST_CURSOR_MAX_LENGTH = 21;
