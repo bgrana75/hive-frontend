@@ -3,9 +3,11 @@ import { z } from "zod";
 import { commentOperation, MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
+import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { payoutDisplay, SNAP_CONTAINERS, withoutImages, type ContentVisibility, type PayoutDisplay } from "@/domain/content/content";
-import { isPermlink } from "@/domain/content/hive-identifiers";
+import { isCommunityName, isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
+import type { CommunityRef } from "@/domain/community/community";
 import type { CommentFocus } from "@/domain/post/post";
 import { toUserRef, type UserRef } from "@/domain/user/user";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
@@ -27,17 +29,10 @@ export interface SnapApp {
   tags: readonly string[];
 }
 
-/**
- * The app behind each container. Tags as each app's own composer writes them (read from chain,
- * 2026-12-23): PeakD `["snaps"]`, Ecency `["ecency", "waves"]`-style hashtags (we write `waves`),
- * InLeo `["leofinance"]`, Sportsblock `["sportsblock", "sportsbites"]`.
- */
-export const SNAP_APPS: Readonly<Record<string, SnapApp>> = {
-  "peak.snaps": { name: "Snaps", tags: ["snaps"] },
-  "ecency.waves": { name: "Waves", tags: ["waves"] },
-  leothreads: { name: "Threads", tags: ["leofinance"] },
-  sportsbites: { name: "Sportsbites", tags: ["sportsblock", "sportsbites"] },
-};
+/** The app behind each container, by container account (from SNAP_CONTAINER_CONFIG). */
+export const SNAP_APPS: Readonly<Record<string, SnapApp>> = Object.fromEntries(
+  SNAP_CONTAINER_CONFIG.map(({ account, app, tags }) => [account, { name: app, tags }]),
+);
 
 export const isSnapContainer = (account: string): boolean => SNAP_CONTAINERS.includes(account);
 
@@ -120,6 +115,55 @@ export interface SnapComposeTarget {
 
 /** Snaps per timeline page. */
 export const SNAP_PAGE_SIZE = 20;
+
+// ---------------------------------------------------------------------------------------------
+// Timeline filters
+
+/**
+ * What the timeline is narrowed to: one container (its account), one community, both, or neither.
+ * In the URL as `?app=<slug>&community=<hive-NNN>` (`snapFilterParams`, `routes.snaps`).
+ *
+ * A snap's community is the community name its `json_metadata.tags` carry (`content.snap_community`,
+ * `taggedCommunityOf`): the marker PeakD Snaps, Snapie, HiveSnaps, MyCommunity and Sportsbites
+ * write (a `hive-NNN` tag, usually first). Ecency Waves and InLeo Threads write none, so a
+ * community filter shows only snaps from the apps that mark one (docs/INGEST.md, measured shares).
+ */
+export interface SnapFilter {
+  container: string | null;
+  community: string | null;
+}
+
+export const NO_SNAP_FILTER: SnapFilter = { container: null, community: null };
+
+/** A container's filter slug, or null for an account that is not a container. */
+export const snapContainerSlug = (account: string): string | null =>
+  SNAP_CONTAINER_CONFIG.find((config) => config.account === account)?.slug ?? null;
+
+/** The filter from untrusted URL values; anything unknown or malformed is dropped (= no filter on it). */
+export function parseSnapFilter({ app, community }: { app?: unknown; community?: unknown }): SnapFilter {
+  const container = typeof app === "string" ? (SNAP_CONTAINER_CONFIG.find((config) => config.slug === app)?.account ?? null) : null;
+  const name = typeof community === "string" ? community.trim().toLowerCase() : "";
+  return { container, community: isCommunityName(name) ? name : null };
+}
+
+/** The URL values of a filter (`routes.snaps` turns them into the query string). */
+export function snapFilterParams(filter: SnapFilter): { app?: string; community?: string } {
+  const app = filter.container ? snapContainerSlug(filter.container) : null;
+  return { ...(app ? { app } : {}), ...(filter.community ? { community: filter.community } : {}) };
+}
+
+/** The ONE place a filter becomes a timeline URL. */
+export const snapTimelineUrl = (filter: SnapFilter): string => routes.snaps(snapFilterParams(filter));
+
+/** Whether the timeline is narrowed at all. */
+export const isSnapFiltered = (filter: SnapFilter): boolean => filter.container !== null || filter.community !== null;
+
+/** A community that has snaps in the mirror: the community filter's suggestions. */
+export interface SnapCommunity {
+  community: CommunityRef;
+  /** Public snaps naming it in the mirror's window (RETENTION_DAYS). */
+  snaps: number;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Display

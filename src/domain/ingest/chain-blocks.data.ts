@@ -9,7 +9,7 @@ import type { ChainBlock, ChainOperation } from "./chain-blocks";
 import { BLOCK_SECONDS, type ChainHead } from "./ingest-source";
 
 /**
- * The chain read straight from Hive API nodes for the ingest's block source (docs/INGEST.md §8):
+ * The chain read straight from Hive API nodes for the ingest's block source (docs/INGEST.md §9):
  * the last irreversible block, and blocks by number (block_api.get_block_range). Only the
  * operations the ingest uses are kept; the rest of a block is validated as "some operation" and
  * dropped. Calls are bounded by the caller (a few per run).

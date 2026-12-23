@@ -20,7 +20,7 @@ import {
 } from "./ingest-source";
 
 /**
- * The ingest's block source (docs/INGEST.md §8): new, edited and deleted posts and snaps, and
+ * The ingest's block source (docs/INGEST.md §9): new, edited and deleted posts and snaps, and
  * likes, read from Hive API nodes when HafSQL cannot serve them. The blocks say WHAT changed
  * (block_api.get_block_range); bridge.get_post says what it is now (the same rows the request-time
  * fallback reads), written by the content mirror's own write. Likes go through the likes index's

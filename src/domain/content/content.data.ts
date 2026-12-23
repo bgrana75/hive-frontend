@@ -60,6 +60,7 @@ import {
   contentKindOf,
   excerptOf,
   normaliseTags,
+  taggedCommunityOf,
   SHARED_MUTE_LISTS,
   SNAP_CONTAINERS,
   titleFingerprint,
@@ -190,6 +191,8 @@ export interface ContentRecord {
   category: string;
   community: string | null;
   tags: string[];
+  /** Snaps: the community their tags name, "" when none (`taggedCommunityOf`); null for posts. */
+  snapCommunity: string | null;
   app: string | null;
   appName: string | null;
   images: string[];
@@ -234,6 +237,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     category,
     community: communityOf(category),
     tags: normaliseTags(row.tags),
+    snapCommunity: kind === "SNAP" ? (taggedCommunityOf(row.tags) ?? "") : null,
     app,
     appName,
     images: contentImages(row.metadata, body),
@@ -266,6 +270,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "category", type: "text" },
     { name: "community", type: "text" },
     { name: "tags", type: "text[]" },
+    { name: "snap_community", type: "text" },
     { name: "app", type: "text" },
     { name: "app_name", type: "text" },
     { name: "images", type: "text[]" },
@@ -294,6 +299,7 @@ const toContentColumns = (record: ContentRecord) => ({
   category: record.category,
   community: record.community,
   tags: record.tags,
+  snap_community: record.snapCommunity,
   app: record.app,
   app_name: record.appName,
   images: record.images,
@@ -642,7 +648,7 @@ export async function moderateNewContent(): Promise<StreamResult> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The chain source of the mirror (docs/INGEST.md §8): when HafSQL is down or far behind, the
+// The chain source of the mirror (docs/INGEST.md §9): when HafSQL is down or far behind, the
 // ingest reads Hive API nodes instead. Bridge posts become the row the HafSQL path stores through
 // the same row shape (`bridgeLookupRow`) and the same mapper (`toContentRecord`), and are written by
 // the same write (CONTENT_WRITE), so search triggers, community and tag fields and snap detection
@@ -812,6 +818,64 @@ export async function backfillDerived(): Promise<StreamResult> {
   const durationMs = Math.round(performance.now() - started);
   await finishRun("derived", { completed: true, count: written, durationMs });
   return { stream: "derived", read, written, hafsql: emptyQueryStats() };
+}
+
+/** Snaps per `snap-communities` batch (one keyed HafSQL query each). */
+const SNAP_COMMUNITY_BATCH_SIZE = 500;
+
+const SNAP_COMMUNITY_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "snap_community", type: "text" },
+  ],
+};
+
+/**
+ * Fills `content.snap_community` for stored snaps that lack it (null): snaps mirrored before the
+ * column existed (migration 20261225090000). The marker is in json_metadata, which the mirror does
+ * not keep, so their tags are read again from HafSQL by key (the unique (author, permlink) index,
+ * `unnest` of the keys as `chainContentByKeys` does). A snap HafSQL no longer has gets "" (none).
+ * New snaps get the column from the mapper, so this is a no-op once the backlog is done.
+ */
+export async function backfillSnapCommunities(): Promise<StreamResult> {
+  const stats = emptyQueryStats();
+  const query = meteredHafsql(stats);
+  const started = performance.now();
+  let written = 0;
+  let read = 0;
+  for (let afterId = 0; ; ) {
+    const rows = await getDb().content.findMany({
+      where: { id: { gt: afterId }, kind: "SNAP", snapCommunity: null },
+      select: { id: true, author: true, permlink: true },
+      orderBy: { id: "asc" },
+      take: SNAP_COMMUNITY_BATCH_SIZE,
+    });
+    if (rows.length === 0) break;
+    read += rows.length;
+    afterId = rows[rows.length - 1].id;
+    if (read > rows.length) await pauseBetweenPages();
+    const found = await query<{ author: string; permlink: string; tags: unknown }>(
+      `SELECT c.author, c.permlink, c.tags
+       FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+       JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink`,
+      [rows.map(({ author }) => author), rows.map(({ permlink }) => permlink)],
+      { timeoutMs: HAFSQL_TIMEOUT_MS },
+    );
+    const tags = new Map(found.map((row) => [contentKey(row.author, row.permlink), row.tags]));
+    const updates = rows.map(({ author, permlink }) => ({
+      author,
+      permlink,
+      snap_community: taggedCommunityOf(tags.get(contentKey(author, permlink))) ?? "",
+    }));
+    written += await inTransaction((tx) => bulkUpdate(tx, SNAP_COMMUNITY_WRITE, updates));
+    if (rows.length < SNAP_COMMUNITY_BATCH_SIZE) break;
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("snap-communities", { completed: true, count: written, durationMs });
+  return { stream: "snap-communities", read, written, hafsql: stats };
 }
 
 /**

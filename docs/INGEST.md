@@ -3,7 +3,7 @@
 > **Status: built 2026-12-19 (feature/ingest); light pass, reply mirror, moderation and feed-quality streams
 > added 2026-12-20 (feature/feed-quality).** Runs as `pnpm ingest` (full pass) and `pnpm ingest:light` (light
 > pass), one pass then exit, each on its own systemd timer (§1). Hive API fallback when HafSQL is down or far
-> behind added 2026-12-23 (feature/ingest-fallback, §8).
+> behind added 2026-12-23 (feature/ingest-fallback, §9).
 
 The feed never reads the public HafSQL node at request time (CLAUDE.md §6). This job copies what the feed needs into
 our PostgreSQL: recent posts and snaps, replies (without bodies), communities, likes, and the moderation
@@ -79,6 +79,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
+| `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
@@ -133,7 +134,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
   fails naming the part (`retention: failed after …ms: retention part(s) failed (the others ran): reading events: …`).
 
 Every stream above reads HafSQL (or only our own database). When HafSQL cannot serve, the pass runs on the
-chain instead: each stream's chain alternative is in §8.
+chain instead: each stream's chain alternative is in §9.
 
 All ingest constants are in `src/domain/ingest/ingest.ts` (the fallback's in `ingest-source.ts`); the container and shared mute lists in
 `src/domain/content/content.ts`; every feed threshold (bot detector, series, penalties, caps) in
@@ -255,7 +256,34 @@ The ingest code is unchanged. Search uses one stored column on `content`, mainta
   - EXPLAIN on the real column is still to do once it exists. Before that, the Posts and Snaps tabs show their
     error state, and nothing else depends on the column.
 
-## 8. Hive API fallback (2026-12-23, feature/ingest-fallback)
+## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)
+
+`content.snap_community`: the community a snap names in its `json_metadata.tags` (`taggedCommunityOf`: the first
+`hive-NNN` tag), `""` when it names none, NULL for posts and for snaps not derived yet. The Snaps timeline's
+community filter reads it through the index `(snap_community, created_at DESC)`. It is the marker MyCommunity's
+own snap filter uses (`tags.includes(<community>)`) and the one its composer writes (`[<community>, "snaps", …]`).
+
+- New snaps get it from the mapper (`toContentRecord`), in the light pass.
+- Snaps stored before the column: the `snap-communities` stream (full pass only) re-reads their tags from HafSQL
+  by key, 500 a batch (about 14 keyed queries for the ~6,800 snaps mirrored on 2026-12-23), then is a no-op.
+- The migration adds the column (metadata only) and the index (a SHARE lock for about a second). Apply it before
+  deploying the code: the content upsert names the column.
+
+Measured on HafSQL, 7 days to 2026-12-23 (4,384 snaps in our four containers), a community tag other than the
+container's own community:
+
+| Container | Snaps | With a community tag | Communities (most snaps) |
+|---|---|---|---|
+| `peak.snaps` | 1,719 | 592 (34 %) | 9: Threespeak 207 (3Speak app), HiveSuite 141 (HiveSuite), Snapie 120 (Snapie, HiveSnaps), MyCommunity App 60 (sportsblock app), HivePosh 52 (scrobblelife), Draw A Day 5 and SkateHive 5 (PeakD / SkateHive users) |
+| `ecency.waves` | 1,750 | 0 | none: Ecency writes `["ecency", "waves", …]` |
+| `leothreads` | 354 | 0 (1 snap tags LeoFinance, the container's own) | none |
+| `sportsbites` | 561 | 0 other; about 85 % tag `hive-115814`, Sportsblock, the container's own | — |
+
+So the marker mostly names the app a snap was written in (its app community), rarely a topical community chosen
+by the author. `liketu.moments` (not a container of ours, 40 snaps a week) puts its own community in
+`json_metadata.community`.
+
+## 9. Hive API fallback (2026-12-23, feature/ingest-fallback)
 
 When the public HafSQL node is down or badly behind, the mirror would stop and every feed (Hot, New, For you,
 Snaps, search) would go stale. The owner decided that on-chain data is the fallback for HafSQL, so the ingest
@@ -271,6 +299,7 @@ then reads Hive API nodes instead, through the hive-rpc gateway (its node failov
 | `refresh` | state, reply counts, edits for the 7.5-day window | none | `bridge.get_post` for the 40 newest items + a rotating 60 (cursor `chain-refresh`) | **wired**, `refreshContentFromChain` |
 | `replies` | `comments_table` replies by id | comments_table id | the blocks have them, but our `reply` key is HafSQL's id, which the chain does not give | skipped: its cursor waits and catches up |
 | `communities` | `hive_communities`, all | id during a sync | `bridge.list_communities`, ~45 pages of 100 | skipped: re-synced every 6 h anyway; the directory changes slowly |
+| `snap-communities` | `comments_table` tags of old snaps, by key | none | not needed: chain rows get `snap_community` from the mapper (the bridge's metadata tags) | skipped: only the HafSQL backlog needs it |
 | `automated`, `derived`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
 
 **Why blocks plus `get_post`, and not `bridge.get_ranked_posts` / `get_account_posts`:** the blocks are complete

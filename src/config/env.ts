@@ -48,7 +48,7 @@ const serverEnvSchema = z.object({
 
   /**
    * The ingest job reads the chain from Hive API nodes (block_api + bridge) instead of HafSQL on
-   * every pass, as it does on its own when HafSQL is down or far behind (docs/INGEST.md §8). For
+   * every pass, as it does on its own when HafSQL is down or far behind (docs/INGEST.md §9). For
    * trying the ingest fallback locally, against a throwaway database; never on in production.
    */
   INGEST_FORCE_FALLBACK: z.stringbool().default(false),

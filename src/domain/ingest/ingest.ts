@@ -33,10 +33,11 @@ export type IngestStream =
   | "moderation"
   | "refresh"
   | "derived"
+  | "snap-communities"
   | "series"
   | "profiles"
   | "retention"
-  /** The block source's cursor (docs/INGEST.md §8): the last block read; null while on HafSQL. */
+  /** The block source's cursor (docs/INGEST.md §9): the last block read; null while on HafSQL. */
   | "chain"
   /** The chain refresh's rotation cursor: the last content id it refreshed. */
   | "chain-refresh";
@@ -53,7 +54,7 @@ export interface StreamResult {
   /** Set when the stream did nothing on purpose (e.g. communities synced recently). */
   skipped?: string;
   hafsql: QueryStats;
-  /** Hive API calls, when the stream read the chain (docs/INGEST.md §8). */
+  /** Hive API calls, when the stream read the chain (docs/INGEST.md §9). */
   rpc?: QueryStats;
 }
 

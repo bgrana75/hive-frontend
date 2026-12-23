@@ -23,7 +23,7 @@ export interface FallbackHealth {
   reads: Record<string, { count: number; lastAt: string; lastReason: string }>;
   /**
    * The ingest job (another process, so read from its state rows): whether it is reading the chain
-   * instead of HafSQL, and how far the mirror is behind the chain (docs/INGEST.md §8). Null
+   * instead of HafSQL, and how far the mirror is behind the chain (docs/INGEST.md §9). Null
    * without a database.
    */
   ingest: IngestSourceHealth | null;

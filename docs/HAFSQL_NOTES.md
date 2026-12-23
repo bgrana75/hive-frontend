@@ -542,7 +542,7 @@ moderation; incoming transfers would need history parsing; the page already degr
 tabs past the mirror (`authorChainPage`: hivemind id cursors do not map onto `get_account_posts` paging);
 incoming delegations (no RPC lists them by delegatee); people search and the user directory. (The ingest job has its own fallback, below.)
 
-**Ingest fallback (built 2026-12-23, `docs/INGEST.md` §8):** the ingest job decides its source once per
+**Ingest fallback (built 2026-12-23, `docs/INGEST.md` §9):** the ingest job decides its source once per
 pass with the same `hafsqlOutageOf`, plus a staleness trigger (HafSQL more than 100 blocks behind the
 chain's last irreversible block; back below 20). On the chain, new, edited and deleted posts and snaps and
 likes come from `block_api.get_block_range` (what changed) plus `bridge.get_post` (what it is now), written

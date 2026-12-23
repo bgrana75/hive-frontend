@@ -1242,6 +1242,17 @@
       "author": {
         "title": "No snaps yet",
         "description": "@{name} has not written any snaps."
+      },
+      "app": {
+        "title": "No snaps from {app} lately",
+        "description": "Nothing from this app in the last 30 days, the time we keep snaps. Try All apps."
+      },
+      "community": {
+        "title": "No snaps in {community} lately",
+        "description": "A snap counts for a community when its app tags one: PeakD Snaps, Snapie, HiveSnaps and Sportsbites do, Waves and Threads do not. We keep the last 30 days, so a quiet community may have none."
+      },
+      "communityApp": {
+        "title": "No {app} snaps in {community} lately"
       }
     },
     "error": {
@@ -1272,6 +1283,17 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    },
+    "filters": {
+      "label": "Filter snaps",
+      "app": "App",
+      "allApps": "All apps",
+      "community": "Community",
+      "allCommunities": "All communities",
+      "allCommunitiesDetail": "Every snap, tagged or not",
+      "snapCount": "{count, plural, one {# snap} other {# snaps}}",
+      "clear": "Clear filters",
+      "joined": "Joined"
     }
   },
   "Search": {

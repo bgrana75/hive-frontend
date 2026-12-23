@@ -3,7 +3,7 @@ import { LIKE_CUSTOM_ID, type RawLikeOperation } from "@/domain/like/like";
 
 /**
  * What the ingest's block source needs from raw blocks (block_api.get_block_range): the posts and
- * snaps written, edited or deleted, and the like operations, in chain order (docs/INGEST.md §8).
+ * snaps written, edited or deleted, and the like operations, in chain order (docs/INGEST.md §9).
  * Pure: `chain-blocks.data.ts` reads the blocks, the ingest writes what this returns.
  */
 

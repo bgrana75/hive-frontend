@@ -1,6 +1,6 @@
 /**
  * Where the ingest reads the chain from on one pass: HafSQL (normal) or Hive API nodes (the
- * fallback), and how the block cursor of the fallback is placed (docs/INGEST.md §8). Pure.
+ * fallback), and how the block cursor of the fallback is placed (docs/INGEST.md §9). Pure.
  *
  * The rule: HafSQL while it answers and is close to the chain head; the chain (block_api +
  * bridge) when HafSQL is down (`hafsqlOutageOf`, the same classification the request-time fallback

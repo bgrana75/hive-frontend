@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
+import { SNAP_COMPOSE_CONTAINER, SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { SNAP_CONTAINERS } from "@/domain/content/content";
 
 import {
@@ -8,6 +8,11 @@ import {
   displayedSnapBody,
   encodeSnapCursor,
   isAutoThread,
+  isSnapFiltered,
+  NO_SNAP_FILTER,
+  parseSnapFilter,
+  snapFilterParams,
+  snapTimelineUrl,
   pendingSnapSummary,
   SNAP_APPS,
   SNAP_MAX_LENGTH,
@@ -115,5 +120,32 @@ describe("timeline cursor", () => {
     for (const bad of [null, "", "not-base64!", encodeSnapCursor({ createdAt: "yesterday", id: 1 } as never), "x".repeat(500)]) {
       expect(decodeSnapCursor(bad)).toBeNull();
     }
+  });
+});
+
+describe("timeline filters", () => {
+  it("has one unique, URL-safe slug per container, and every container is a SNAP_CONTAINERS account", () => {
+    const slugs = SNAP_CONTAINER_CONFIG.map(({ slug }) => slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9-]+$/);
+    expect(SNAP_CONTAINERS).toEqual(SNAP_CONTAINER_CONFIG.map(({ account }) => account));
+  });
+
+  it("reads the URL values, dropping anything unknown or malformed", () => {
+    expect(parseSnapFilter({ app: "waves", community: "hive-178315" })).toEqual({ container: "ecency.waves", community: "hive-178315" });
+    expect(parseSnapFilter({ app: "Waves", community: " HIVE-178315 " })).toEqual({ container: null, community: "hive-178315" });
+    expect(parseSnapFilter({ app: "ecency.waves", community: "photography" })).toEqual(NO_SNAP_FILTER);
+    expect(parseSnapFilter({ app: ["waves"], community: 7 })).toEqual(NO_SNAP_FILTER);
+    expect(parseSnapFilter({})).toEqual(NO_SNAP_FILTER);
+  });
+
+  it("writes the URL: defaults left out, and it reads back the same", () => {
+    expect(snapTimelineUrl(NO_SNAP_FILTER)).toBe("/snaps");
+    expect(snapTimelineUrl({ container: "leothreads", community: null })).toBe("/snaps?app=threads");
+    const both = { container: "peak.snaps", community: "hive-181335" };
+    expect(snapTimelineUrl(both)).toBe("/snaps?app=snaps&community=hive-181335");
+    expect(parseSnapFilter(snapFilterParams(both))).toEqual(both);
+    expect(isSnapFiltered(both)).toBe(true);
+    expect(isSnapFiltered(NO_SNAP_FILTER)).toBe(false);
   });
 });

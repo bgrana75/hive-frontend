@@ -282,10 +282,15 @@ Rules:
   (it pulls in `next/navigation`, which fails outside Next.js).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
-  `snap.data.ts` (`getSnapTimeline` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule, `getSnapPage` for
-  the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
-  container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
-  owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+  `snap.data.ts` (`getSnapTimeline(cursor, filter)` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule,
+  `snapFilterSql` the one place a filter becomes SQL, `getSnapCommunities` the communities with snaps,
+  `getSnapPage` for the shared permalink: a snap, or a reply under one with the snap as its root,
+  `getSnapComposeTarget` the newest container post). The containers are ONE list, `SNAP_CONTAINER_CONFIG` in
+  `src/config/snaps.ts` (account, filter slug, app name, composer tags; `SNAP_CONTAINERS` and `SNAP_APPS` derive
+  from it), so adding a container is a one-file change. Timeline filters: `SnapFilter` (`parseSnapFilter`,
+  `snapTimelineUrl`; `/snaps?app=<slug>&community=<hive-NNN>`); a snap's community is the `hive-NNN` tag its
+  metadata names (`taggedCommunityOf`, stored as `content.snap_community`, docs/INGEST.md §8). New snaps go into
+  the container `SNAP_COMPOSE_CONTAINER` (`peak.snaps`, owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
 - **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths over the ONE VESTS ↔ HP
   conversion `vestsToHp` / `hpToVests` in `src/domain/asset/asset.ts`, power-down instalments as hived pays them, mana display, memos, history
   filters, `walletTag`), `wallet-operation.ts` (the ONE builder of each money operation, the form checks,
@@ -406,7 +411,7 @@ Rules:
   and likes come from `block_api.get_block_range` + `bridge.get_post` through the content mirror's own mapper and
   write (`ingestChainBlocks`, `src/domain/ingest/chain-ingest.data.ts`), with its own block cursor, while HafSQL's
   cursors wait and re-read the outage afterwards. `INGEST_FORCE_FALLBACK` forces it; `/api/health` shows it under
-  `fallback.ingest`. `docs/INGEST.md` §8.
+  `fallback.ingest`. `docs/INGEST.md` §9.
 - **Notifications** read HafSQL per user at request time (one indexed query for hivemind's notification cache,
   one for incoming transfers and delegations, cached a minute per account), not an ingest stream: they
   concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them

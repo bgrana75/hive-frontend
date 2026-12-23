@@ -38,6 +38,7 @@ describe("toContentRecord", () => {
       category: "hive-170798",
       community: "hive-170798",
       tags: ["creativenonfiction", "writing"],
+      snapCommunity: null,
       app: "ecency/4.0.3-mobile",
       appName: "ecency",
       images: ["https://i.ecency.com/a.jpg"],
@@ -67,7 +68,17 @@ describe("toContentRecord", () => {
       parentPermlink: "snap-container-2026-12-19",
       title: "",
       community: "hive-124838",
+      snapCommunity: "hive-170798",
     });
+  });
+
+  it("stores the community a snap's tags name, or \"\" when they name none", () => {
+    // Snapie / HiveSnaps write the community first, then "snaps" (real metadata, 2026-12-23).
+    const snap = { ...post, parent_author: "peak.snaps", title: "", category: "hive-124838" };
+    expect(toContentRecord({ ...snap, tags: ["hive-178315", "snaps"] })?.snapCommunity).toBe("hive-178315");
+    expect(toContentRecord({ ...snap, tags: ["hivesuite", "hive-185924"] })?.snapCommunity).toBe("hive-185924");
+    expect(toContentRecord({ ...snap, tags: ["ecency", "waves"] })?.snapCommunity).toBe("");
+    expect(toContentRecord({ ...snap, tags: null })?.snapCommunity).toBe("");
   });
 
   it("returns null for an ordinary reply", () => {

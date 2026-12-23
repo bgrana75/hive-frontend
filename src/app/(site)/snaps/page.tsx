@@ -5,21 +5,26 @@ import { Suspense, type ReactNode } from "react";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapComposeProvider } from "@/components/snap/snap-compose-provider";
 import { NewSnapButton, SnapComposer } from "@/components/snap/snap-composer";
+import { SnapFilters } from "@/components/snap/snap-filters";
 import { SnapTimeline } from "@/components/snap/snap-timeline";
 import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
 import { SnapsAbout } from "@/components/snap/snaps-about";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { routes } from "@/config/routes";
-import type { SnapComposeTarget } from "@/domain/snap/snap";
-import { getSnapComposeTarget, getSnapTimeline } from "@/domain/snap/snap.data";
+import { toCommunityRef, type CommunityRef } from "@/domain/community/community";
+import { getCommunity } from "@/domain/community/community.data";
+import { parseSnapFilter, snapTimelineUrl, type SnapComposeTarget, type SnapFilter } from "@/domain/snap/snap";
+import { getSnapCommunities, getSnapComposeTarget, getSnapTimeline } from "@/domain/snap/snap.data";
+
+type Props = PageProps<"/snaps">;
 
 /**
  * The Snaps timeline (docs/mockups/snaps.light.dc.html, mobile-snaps.night.dc.html): the composer,
- * the order, one chronological timeline across every microblog app, and the sidebar. The frame
- * paints at once; the compose target (the container's newest post) and the first page stream in.
+ * the order and the filters (app, community: `?app=…&community=…`), one chronological timeline
+ * across every microblog app, and the sidebar. The frame paints at once; the compose target (the
+ * container's newest post), the filters and the first page stream in.
  */
-export default async function SnapsPage() {
+export default async function SnapsPage({ searchParams }: Props) {
   const t = await getTranslations("Snaps");
   return (
     <PageLayout aside={<SnapsAbout />}>
@@ -33,10 +38,16 @@ export default async function SnapsPage() {
         }
       >
         <WithComposeTarget>
-          <OrderTabs />
           <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-            <Suspense fallback={<SnapTimelineSkeleton />}>
-              <FirstPage />
+            <Suspense
+              fallback={
+                <>
+                  <OrderTabs />
+                  <SnapTimelineSkeleton />
+                </>
+              }
+            >
+              <FilteredTimeline searchParams={searchParams} />
             </Suspense>
           </ErrorBoundary>
         </WithComposeTarget>
@@ -49,15 +60,16 @@ export default async function SnapsPage() {
  * The timeline's order. Only Latest for now: "For you" needs the recommender (docs/RECOMMENDER.md
  * §8) and "Following" is a later task, so neither is offered as an empty tab.
  */
-async function OrderTabs() {
+async function OrderTabs({ children }: { children?: ReactNode }) {
   const t = await getTranslations("Snaps");
   return (
-    <div className="px-3 pt-2.5 sm:p-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:p-0">
       <Tabs value="latest">
         <TabsList aria-label={t("orderLabel")}>
           <TabsTrigger value="latest">{t("latest")}</TabsTrigger>
         </TabsList>
       </Tabs>
+      {children}
     </div>
   );
 }
@@ -79,11 +91,34 @@ async function WithComposeTarget({ children }: { children: ReactNode }) {
   return <ComposeFrame target={target}>{children}</ComposeFrame>;
 }
 
-async function FirstPage() {
-  return <SnapTimeline initialPage={await getSnapTimeline(null)} />;
+/** The filters and the first page for the URL's filter; a new filter remounts the timeline. */
+async function FilteredTimeline({ searchParams }: Pick<Props, "searchParams">) {
+  const filter = parseSnapFilter(await searchParams);
+  const [page, community, withSnaps] = await Promise.all([
+    getSnapTimeline(null, filter),
+    communityOf(filter),
+    // Suggestions are a nicety: without them the picker still searches.
+    getSnapCommunities().catch(() => []),
+  ]);
+  return (
+    <>
+      <OrderTabs>
+        <SnapFilters filter={filter} community={community} withSnaps={withSnaps} />
+      </OrderTabs>
+      <SnapTimeline key={snapTimelineUrl(filter)} initialPage={page} filter={filter} communityTitle={community?.title ?? null} />
+    </>
+  );
 }
 
-export async function generateMetadata(): Promise<Metadata> {
+/** The filtered community with its title (the name alone when it is not in our community mirror). */
+async function communityOf(filter: SnapFilter): Promise<CommunityRef | null> {
+  if (filter.community === null) return null;
+  const detail = await getCommunity(filter.community).catch(() => null);
+  return detail ?? toCommunityRef(filter.community, null);
+}
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const t = await getTranslations("Snaps");
-  return { title: t("heading"), description: t("description"), alternates: { canonical: routes.snaps() } };
+  const filter = parseSnapFilter(await searchParams);
+  return { title: t("heading"), description: t("description"), alternates: { canonical: snapTimelineUrl(filter) } };
 }

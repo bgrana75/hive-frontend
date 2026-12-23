@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  taggedCommunityOf,
   appOf,
   bodyFingerprint,
   bodyImages,
@@ -421,5 +422,20 @@ describe("isImageUrl", () => {
     expect(isImageUrl("https://images.hive.blog/DQm123/photo")).toBe(true);
     expect(isImageUrl("https://example.com/page")).toBe(false);
     expect(isImageUrl("javascript:alert(1)//.png")).toBe(false);
+  });
+});
+
+describe("taggedCommunityOf", () => {
+  it("is the first community name in the tags, lower case", () => {
+    expect(taggedCommunityOf(["hive-178315", "snaps"])).toBe("hive-178315");
+    expect(taggedCommunityOf(["sportsblock", "game-alert", "sportsbites", "HIVE-115814"])).toBe("hive-115814");
+    expect(taggedCommunityOf(["3speak", " hive-181335 ", "hive-1"])).toBe("hive-181335");
+  });
+
+  it("is null when no tag is a community, or the tags are not a list", () => {
+    expect(taggedCommunityOf(["ecency", "waves"])).toBeNull();
+    expect(taggedCommunityOf(["hive", "hive-", "hive-12a"])).toBeNull();
+    expect(taggedCommunityOf("hive-178315")).toBeNull();
+    expect(taggedCommunityOf(null)).toBeNull();
   });
 });

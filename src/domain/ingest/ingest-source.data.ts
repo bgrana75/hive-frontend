@@ -17,7 +17,7 @@ import {
 } from "./ingest-source";
 
 /**
- * The ingest's source for one pass (docs/INGEST.md §8): probes HafSQL's head and the chain's,
+ * The ingest's source for one pass (docs/INGEST.md §9): probes HafSQL's head and the chain's,
  * and applies `decideIngestSource`. Also the hand-back to HafSQL and the status /api/health shows.
  * INGEST_FORCE_FALLBACK is read here, once, through src/config/env.ts.
  */

@@ -11,7 +11,7 @@
  * marked `light`: what a new post or like needs to reach the feed, flagged. Passes may overlap:
  * cursors are compare-and-set per page and every write is idempotent (docs/INGEST.md §3).
  *
- * One source per pass (docs/INGEST.md §8): HafSQL normally; the chain (Hive API nodes) when HafSQL
+ * One source per pass (docs/INGEST.md §9): HafSQL normally; the chain (Hive API nodes) when HafSQL
  * is down or far behind, decided once at the start. On the chain, each stream runs its `onChain`
  * alternative, or is skipped (its HafSQL cursor waits and catches up once HafSQL is back), or runs
  * as usual when it needs no HafSQL. A stream that hits a HafSQL outage mid-pass runs its chain
@@ -25,6 +25,7 @@ import { detectAutomatedAccounts, ingestReplies } from "@/domain/comment/comment
 import { syncCommunities } from "@/domain/community/community.data";
 import {
   backfillDerived,
+  backfillSnapCommunities,
   computeSeries,
   ingestContent,
   moderateNewContent,
@@ -68,6 +69,8 @@ const STREAMS: readonly Stream[] = [
   { name: "likes", run: ingestLikes, light: true, onChain: () => expirePendingLikesOnly() },
   { name: "refresh", run: refreshContent, light: false, onChain: () => refreshContentFromChain() },
   { name: "derived", run: backfillDerived, light: false, onChain: "same" },
+  // Chain rows get snap_community from the mapper; only the HafSQL backlog needs this.
+  { name: "snap-communities", run: backfillSnapCommunities, light: false, onChain: { skip: "HafSQL only; chain rows have it from the mapper" } },
   { name: "series", run: computeSeries, light: true, onChain: "same" },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },

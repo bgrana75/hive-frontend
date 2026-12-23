@@ -187,7 +187,7 @@ export async function ingestLikes(): Promise<StreamResult> {
 }
 
 /**
- * The likes stream while the ingest reads the chain (docs/INGEST.md §8): the like operations come
+ * The likes stream while the ingest reads the chain (docs/INGEST.md §9): the like operations come
  * with the blocks (`ingestChainBlocks`), so this only expires pending likes. The HafSQL cursor
  * stays where it was; back on HafSQL it re-reads those operations, which changes nothing
  * (`planLikeChanges`: the latest operation wins, repeats change nothing).

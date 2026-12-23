@@ -5,7 +5,7 @@ import { rawBridgePost } from "@/test/bridge-fixtures";
 /**
  * The ingest's chain source writes the SAME mirror rows as the HafSQL path: a bridge post goes
  * through `bridgeLookupRow` and the one mapper `toContentRecord`; only the id differs (a stand-in
- * until HafSQL rewrites it). docs/INGEST.md §8.
+ * until HafSQL rewrites it). docs/INGEST.md §9.
  */
 
 const m = vi.hoisted(() => ({ query: vi.fn(), call: vi.fn() }));
@@ -90,10 +90,16 @@ describe("mapper parity: same content, same mirror row from either source", () =
     expect(fromBridge?.record).toMatchObject({ kind: "POST", community: "hive-105017", tags: ["cn", "work"], app: "hiveblog/0.1" });
   });
 
-  it("a snap: container detection, no title, the edit time", () => {
+  it("a snap: container detection, its community tag, no title, the edit time", () => {
     const fromBridge = bridgeMirrorRow(bridgePostSchema.parse(bridgeSnap));
     expect(withoutId(fromBridge?.record)).toEqual(withoutId(toContentRecord(hafsqlSnap)));
-    expect(fromBridge?.record).toMatchObject({ kind: "SNAP", title: "", parentAuthor: "peak.snaps", editedAt: new Date("2026-12-23T15:56:15Z") });
+    expect(fromBridge?.record).toMatchObject({
+      kind: "SNAP",
+      title: "",
+      parentAuthor: "peak.snaps",
+      snapCommunity: "hive-140877",
+      editedAt: new Date("2026-12-23T15:56:15Z"),
+    });
   });
 
   it("an ordinary reply is not a mirror row", () => {
