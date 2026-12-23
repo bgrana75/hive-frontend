@@ -53,17 +53,28 @@ export function PendingPostSwitch({ url, state, children }: { url?: string; stat
   return <PendingPostCard url={key} pending={pending} />;
 }
 
-/** While `title` is set: the tab's title is the pending post's, marked as publishing; restored after. */
+/**
+ * While `title` is set: the tab's title is the pending post's, marked as publishing; restored after.
+ * The page's own metadata ("Post not found") is written into <head> again after hydration, so the
+ * title is re-applied whenever <head> changes (only when it differs: no loop).
+ */
 function usePendingTabTitle(title: string | null) {
   const t = useTranslations();
+  const wanted = title === null ? null : t("Metadata.titleTemplate", { siteName: SITE.name }).replace("%s", t("PendingPost.tabTitle", { title }));
   useEffect(() => {
-    if (title === null) return;
+    if (wanted === null) return;
     const before = document.title;
-    document.title = t("Metadata.titleTemplate", { siteName: SITE.name }).replace("%s", t("PendingPost.tabTitle", { title }));
+    const apply = () => {
+      if (document.title !== wanted) document.title = wanted;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
+      observer.disconnect();
       document.title = before;
     };
-  }, [title, t]);
+  }, [wanted]);
 }
 
 /** `watch={false}` only shows it (the /dev/ui demo); the post page always watches. */
