@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { CardVideo } from "@/components/content/card-video";
 import { ContentImage } from "@/components/content/content-image";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
 import { Card } from "@/components/ui/card";
@@ -34,7 +35,8 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 
 /**
  * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): author, then community or topic, and age;
- * title; excerpt; image; the shared action row (PostActions). For a logged-in reader it reports one
+ * title; excerpt; image, or the video the post leads with, playable in place (CardVideo); the
+ * shared action row (PostActions). For a logged-in reader it reports one
  * impression when it has been on screen (ImpressionMarker; reading signals, docs/RECOMMENDER.md §12).
  */
 export function PostCard({ post, reference, eagerImage = false, hideCommunity = false, hideAuthor = false, pinned = false }: PostCardProps) {
@@ -57,7 +59,11 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
           {post.excerpt}
         </p>
       ) : null}
-      {post.thumbnailUrl ? <ContentImage src={post.thumbnailUrl} alt={t("imageAlt", { title: post.title })} eager={eagerImage} /> : null}
+      {post.video ? (
+        <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
+      ) : post.thumbnailUrl ? (
+        <ContentImage src={post.thumbnailUrl} alt={t("imageAlt", { title: post.title })} eager={eagerImage} />
+      ) : null}
       <PostActions post={post} />
     </Card>
   );

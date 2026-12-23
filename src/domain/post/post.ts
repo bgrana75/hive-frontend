@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { CommunityRef } from "@/domain/community/community";
 import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content";
+import type { EmbedProvider } from "@/domain/content/embed";
 // Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
@@ -91,8 +92,10 @@ export interface PostSummary {
   title: string;
   /** Plain text, already cut to EXCERPT_MAX_LENGTH; empty when the body is only images. */
   excerpt: string;
-  /** Proxied first image (sized by the image loader), or null. */
+  /** Proxied first image (sized by the image loader), or null. With `video`, the video's still. */
   thumbnailUrl: string | null;
+  /** The video the post leads with, shown as one on the card (`postVideoOf`); null for any other post. */
+  video: PostVideo | null;
   community: CommunityRef | null;
   /** The first tag, when the post is in no community. */
   topic: TopicRef | null;
@@ -155,9 +158,20 @@ export interface PostFeedPage {
   asOf: string;
 }
 
-/** Which of image and excerpt the phone card shows. */
-export function mobileMediaOf(thumbnailUrl: string | null, excerpt: string): PostSummary["mobileMedia"] {
-  if (thumbnailUrl !== null) return "image";
+/**
+ * A video a card can play: what the body's facade carries (provider and id, from which the browser
+ * builds the player URL with `embedPlayerUrl`), its page and its source's name ("3Speak").
+ */
+export interface PostVideo {
+  provider: EmbedProvider;
+  id: string;
+  url: string;
+  name: string;
+}
+
+/** Which of image (or video) and excerpt the phone card shows. */
+export function mobileMediaOf(thumbnailUrl: string | null, excerpt: string, video: PostVideo | null = null): PostSummary["mobileMedia"] {
+  if (thumbnailUrl !== null || video !== null) return "image";
   return excerpt === "" ? "none" : "excerpt";
 }
 

@@ -43,11 +43,22 @@ const post: PostSummary = {
   likeCount: 86,
   payout: { amount: "$14.99", paidOut: false, milliHbd: 14990 },
   mobileMedia: "image",
+  video: null,
 };
 
 const reference = "2026-12-19T12:00:00.000Z";
 
 describe("PostCard", () => {
+  it("shows the video a post leads with as a playable video, its still on it, instead of the image", async () => {
+    const video = { provider: "3speak" as const, id: "vitorinov1deos/oinu4gef", url: "https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef", name: "3Speak" };
+    await renderWithApp(<PostCard post={{ ...post, video }} reference={reference} />);
+    const facade = screen.getByRole("link", { name: "Play the 3Speak video" });
+    expect(facade.querySelector("img")).toBeTruthy();
+    expect(document.querySelector('[data-slot="content-image"]')).toBeNull();
+    // The title still opens the post.
+    expect(screen.getByRole("link", { name: "Almost Winter" }).getAttribute("href")).toBe("/@erikah/almost-winter");
+  });
+
   it("links the title, community and author from the DTO's URLs", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByRole("article", { name: "Almost Winter" })).toBeTruthy();

@@ -26,6 +26,7 @@ import { syncCommunities } from "@/domain/community/community.data";
 import {
   backfillDerived,
   backfillLanguages,
+  backfillVideoEmbeds,
   backfillSnapCommunities,
   computeSeries,
   ingestContent,
@@ -79,6 +80,7 @@ const STREAMS: readonly Stream[] = [
   // Chain rows get snap_community from the mapper; only the HafSQL backlog needs this.
   { name: "snap-communities", run: backfillSnapCommunities, light: false, onChain: { skip: "HafSQL only; chain rows have it from the mapper" } },
   { name: "languages", run: backfillLanguages, light: false, onChain: "same" },
+  { name: "video-embeds", run: backfillVideoEmbeds, light: false, onChain: "same" },
   { name: "series", run: computeSeries, light: true, onChain: "same" },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },

@@ -112,6 +112,20 @@ export function embedOf(href: string, { embedded = false }: { embedded?: boolean
   return video ? { provider: "video", id: video.url, url: video.url, thumbnail: null, name: video.name } : null;
 }
 
+/**
+ * Whether a link goes to a video we play in place, or to a page on 3Speak (its app links each video's
+ * page, `3speak.tv/shorts?v=…`, under the player). A line that is only such a link says nothing the
+ * player does not (`excerptOf`).
+ */
+export function isVideoLink(href: string): boolean {
+  if (embedOf(href) !== null || embedOf(href, { embedded: true }) !== null) return true;
+  try {
+    return THREESPEAK_HOSTS.has(hostOf(new URL(href)));
+  } catch {
+    return false;
+  }
+}
+
 /** The name of an embed from the page (`data-embed`, `data-embed-id`), for the player's accessible name. */
 export function embedName(provider: EmbedProvider, id: string): string {
   return provider === "video" ? (videoSourceOf(id, { embedded: true })?.name ?? "") : EMBED_PROVIDER_NAMES[provider];
@@ -120,10 +134,11 @@ export function embedName(provider: EmbedProvider, id: string): string {
 /**
  * The player URL for an embed id from the page (`data-embed-id`), or null when the id is not
  * well-formed: the id is page content, so it is validated here, not trusted. YouTube plays from
- * youtube-nocookie.com; 3Speak from its player (`play.3speak.tv/embed`, the host its app writes
+ * youtube-nocookie.com (`enablejsapi=1`: it takes our pause, FRAME_CONTROLS); 3Speak from its player (`play.3speak.tv/embed`, the host its app writes
  * into posts since 2026; the old `3speak.tv/embed` now serves the site's home page, checked
  * 2026-12-23), which plays new video ids and old `author/permlink` ids alike, with `mode=iframe`
- * (the bare player, no page chrome) and `autoplay=1` (it starts after our press); a video file from
+ * (the bare player, no page chrome) and `autoplay=1` (which it ignores: FramePlayer sends it a `play`
+ * command once ready, so one press plays it); a video file from
  * its allow-listed host.
  */
 export function embedPlayerUrl(provider: string, id: string): string | null {
@@ -131,7 +146,7 @@ export function embedPlayerUrl(provider: string, id: string): string | null {
     const match = YOUTUBE_EMBED_ID.exec(id);
     if (!match) return null;
     const start = match[2] ? `&start=${match[2]}` : "";
-    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1${start}`;
+    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&enablejsapi=1${start}`;
   }
   if (provider === "3speak") {
     const [author, permlink, ...rest] = id.split("/");

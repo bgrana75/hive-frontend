@@ -60,6 +60,9 @@ model Content {
   appName           String?     @map("app_name")
   /// Image URLs from json_metadata, else from the body; at most MAX_IMAGES.
   images            String[]
+  /// The video the body leads with (leadVideoOf, src/domain/content/content.ts): its source URL, ""
+  /// when the body leads with none, null until derived (the `video-embeds` stream fills older rows).
+  videoEmbed        String?     @map("video_embed")
   /// Images in the body. Reading-time input (RECOMMENDER.md §3: 4 s per image).
   imageCount        Int         @map("image_count")
   /// Words of readable text in the body. Reading-time input (230 wpm).

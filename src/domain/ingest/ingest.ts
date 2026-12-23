@@ -37,6 +37,8 @@ export type IngestStream =
   | "derived"
   | "snap-communities"
   | "languages"
+  /** The video a stored body leads with (`content.video_embed`). */
+  | "video-embeds"
   /** Authors' account creation times (the New users feed). */
   | "account-ages"
   | "series"
