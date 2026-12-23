@@ -87,8 +87,6 @@ export function CommunityPicker({ account, value, onChange, id, disabled, ...ari
     </>
   ) : failed ? (
     t("searchFailed")
-  ) : query.trim() === "" && results !== null ? (
-    t("suggestions")
   ) : null;
 
   return (

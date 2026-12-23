@@ -36,8 +36,7 @@ export type MarkdownComposerProps = {
   beforeActions?: ReactNode;
 };
 
-/** The text field's height per variant. */
-const ROWS = { comment: 3, post: 14 } as const;
+
 
 const TOOLS: { format: MarkdownFormat; icon: typeof BoldIcon }[] = [
   { format: "bold", icon: BoldIcon },
@@ -147,7 +146,8 @@ export function MarkdownComposer({
           aria-invalid={tooLong || Boolean(error) || undefined}
           readOnly={pending}
           autoFocus={autoFocus}
-          rows={ROWS[variant]}
+          rows={3}
+          size={variant === "post" ? "lg" : "md"}
         />
       ) : (
         <div

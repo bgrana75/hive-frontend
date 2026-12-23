@@ -87,6 +87,7 @@ function PostComposerForm(props: PostComposerProps) {
   // A new post keeps its permlink across retries: a retry after an unclear failure (the post may
   // have landed) then edits that post instead of publishing it twice.
   const permlink = useRef<string | null>(props.mode === "edit" ? props.post.permlink : null);
+  const form = useRef<HTMLDivElement>(null);
 
   // A community named in the URL (`?community=`) wins over the draft's.
   const preselected = props.mode === "create" ? props.community : null;
@@ -139,7 +140,13 @@ function PostComposerForm(props: PostComposerProps) {
     clear();
     router.push(url);
   };
-  const submit = () => requireLogin("post", (session) => void send(session))();
+  // The form's own checks first, so a logged-out writer sees them before the login dialog.
+  const submit = () => {
+    setTried(true);
+    if (!hasProblems) requireLogin("post", (session) => void send(session))();
+    // Take the writer to the first field that needs attention (it may be off screen on a phone).
+    else requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+  };
 
   const parseTag = (text: string) => {
     const parsed = parsePostTag(text);
@@ -148,7 +155,7 @@ function PostComposerForm(props: PostComposerProps) {
   };
 
   return (
-    <Card as="section" padding="lg" flushOnPhone aria-labelledby="composer-title" data-slot="post-composer">
+    <Card ref={form} as="section" padding="lg" flushOnPhone aria-labelledby="composer-title" data-slot="post-composer">
       <h1 id="composer-title" className="text-xl font-bold">
         {mode === "create" ? t("titleCreate") : t("titleEdit")}
       </h1>
@@ -204,21 +211,28 @@ function PostComposerForm(props: PostComposerProps) {
             placeholder={t("bodyPlaceholder")}
             label={t("body")}
             pending={pending}
-            error={error ?? (tried && hasProblems ? t("errors.summary") : null)}
+            error={error}
             beforeActions={
-              <TagsField
-                label={t("tags")}
-                hint={communityName === null ? t("tagsHintBlog", { max: tagLimit }) : t("tagsHintCommunity", { max: tagLimit })}
-                placeholder={t("tagsPlaceholder")}
-                values={draft.tags}
-                onChange={(tags) => change({ tags })}
-                parse={parseTag}
-                max={tagLimit}
-                removeLabel={(tag) => t("removeTag", { tag })}
-                disabled={pending}
-                required={mode === "create" && communityName === null}
-                error={shown.tags === "required" ? t("errors.tagsRequired") : shown.tags === "too-many" ? t("errors.tagsTooMany", { max: tagLimit }) : undefined}
-              />
+              <>
+                <TagsField
+                  label={t("tags")}
+                  hint={communityName === null ? t("tagsHintBlog", { max: tagLimit }) : t("tagsHintCommunity", { max: tagLimit })}
+                  placeholder={t("tagsPlaceholder")}
+                  values={draft.tags}
+                  onChange={(tags) => change({ tags })}
+                  parse={parseTag}
+                  max={tagLimit}
+                  removeLabel={(tag) => t("removeTag", { tag })}
+                  disabled={pending}
+                  required={mode === "create" && communityName === null}
+                  error={shown.tags === "required" ? t("errors.tagsRequired") : shown.tags === "too-many" ? t("errors.tagsTooMany", { max: tagLimit }) : undefined}
+                />
+                {tried && hasProblems ? (
+                  <p role="alert" className="text-[13px] font-medium text-destructive">
+                    {t("errors.summary")}
+                  </p>
+                ) : null}
+              </>
             }
           />
         </div>

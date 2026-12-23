@@ -201,7 +201,7 @@ export default function DevUiPage() {
             <PostComposer
               mode="edit"
               account={s("postAuthor")}
-              post={{ permlink: "demo-post", title: s("postTitle"), body: s("composerText"), tags: [s("tag")], category: s("tag"), community: null }}
+              post={{ permlink: "demo-post", title: s("postTitle"), body: s("composerText"), tags: ["photography"], category: "photography", community: null }}
             />
           </div>
         </Stack>
@@ -216,7 +216,7 @@ export default function DevUiPage() {
                 permlink: "demo-post",
                 title: s("postTitle"),
                 body: s("composerText"),
-                tags: [s("tag")],
+                tags: ["photography"],
                 community: { name: "hive-194913", title: s("community") },
                 digest: "0".repeat(64),
                 sentAt: Date.parse(SAMPLE_NOW),

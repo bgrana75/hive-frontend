@@ -140,7 +140,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
-| Signer | `signer.status()`, `signer.signAndBroadcast(operations)` from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
+| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
@@ -160,7 +160,9 @@ rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: f
 (`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
 `authority-missing`, `server-signing-off`, `rate-limited`, `failed`); it never throws. Operations are built in
 each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
-`deleteCommentOperation` in `comment-operation.ts`, `followOperation` / `communityOperation` in `follow.ts`;
+`deleteCommentOperation` in `comment-operation.ts`, root posts `postOperation` / `postInputSchema` in
+`src/domain/post/post-operation.ts` (over `commentOperation`; the community, when there is one, is the first
+metadata tag, by `commentMetadata`), `followOperation` / `communityOperation` in `follow.ts`;
 `postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
 `SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
 signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
@@ -251,7 +253,12 @@ Rules:
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
   own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
-  optimistic thread changes (`src/domain/comment/comment-edits.ts`).
+  optimistic thread changes (`src/domain/comment/comment-edits.ts`), post tags in the composer (`parsePostTag`
+  in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
+  `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
+  page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
+  `post-source.data.ts`, fresh from Hive RPC), community search for the picker (`community-search.data.ts`,
+  `findCommunities`), `toTopicRef` (`src/domain/post/topic.ts`).
 
 ---
 

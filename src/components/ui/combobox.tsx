@@ -5,7 +5,7 @@ import { cn } from "cn";
 import type { ReactNode } from "react";
 
 import { CONTROL_SIZE, FIELD_SURFACE } from "@/components/ui/control";
-import { ChevronDownIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { MENU_ITEM, POPUP_SURFACE } from "@/components/ui/popup";
 
 /**
@@ -81,11 +81,14 @@ export function ComboboxContent<Item>({ children, status, empty, busy = false }:
   );
 }
 
-/** One row of the list: a picture, a name and a detail line, as the caller composes them. */
+/** One row of the list: a picture, a name and a detail line, as the caller composes them; a check marks the chosen one. */
 export function ComboboxItem({ children, ...props }: Omit<ComboboxPrimitive.Item.Props, "className">) {
   return (
-    <ComboboxPrimitive.Item data-slot="combobox-item" className={cn(MENU_ITEM, "py-1.5")} {...props}>
+    <ComboboxPrimitive.Item data-slot="combobox-item" className={cn(MENU_ITEM, "py-1.5 pr-8")} {...props}>
       {children}
+      <ComboboxPrimitive.ItemIndicator className="absolute right-2.5 flex items-center">
+        <CheckIcon aria-hidden className="size-4" />
+      </ComboboxPrimitive.ItemIndicator>
     </ComboboxPrimitive.Item>
   );
 }

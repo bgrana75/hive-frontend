@@ -103,6 +103,16 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   removes it and keeps the text in the composer.
 - Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
   Never shown on your own profile.
+- Post composer (`/submit`, 2026-12-22): one card, "Create a post" / "Edit your post"; "Post to" as a searchable
+  pill (community picture, "My blog" first, then communities by members, a check on the chosen one); title;
+  the comment composer's Write / Preview body at post size (a 320px field, the post page's 17px preview); tags as
+  chips under the body (Enter, comma or space adds; a refused tag stays in the entry with the reason); Cancel and
+  Post bottom right. Checks show only after the first Post press, each under its field, plus "Check the
+  highlighted fields." and focus on the first one. The place of a post being edited is shown as text ("A post
+  stays where it was posted."). Full width of the main column, edge to edge on phones.
+- After posting: the post's page shows the author's own copy with a "Pending" badge and "Publishing your post…"
+  until Hive has it (then the real page), never "not found"; after a minute "Check again".
+- "Edit post": a ghost button with a pencil at the end of the post's meta line, for its author only.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 

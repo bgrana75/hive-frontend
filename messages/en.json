@@ -890,7 +890,6 @@
     "pickerPlaceholder": "Search communities",
     "pickerOpen": "Show communities",
     "searching": "Searching…",
-    "suggestions": "Popular communities",
     "noMatches": "No community matches “{query}”.",
     "searchFailed": "Communities could not be searched. Try again.",
     "communityLocked": "A post stays where it was posted.",
