@@ -189,6 +189,50 @@ people answered". Reply counts cannot tell a thoughtful thread from a friendly o
 three in 7 days) are not penalised. Curation-notice comments by community accounts are excluded only when
 templated enough to be detected. Reading time and likes, once collected, are the real fix.
 
+### New users (built 2026-12-23 on `feature/new-users-feed`, not yet approved)
+
+**Where:** the home feed's fifth tab, `/?sort=new-users` (`FEED_TABS`; home only, by `feedTabsOf`), with a
+second row of pills for the account-age window: last month (default, no parameter), 3 months
+(`&joined=3m`), 6 months (`&joined=6m`) (`NEW_USERS_WINDOWS`, URLs only through `routes.newUsersFeed`). The
+left navigation's "New users" (sprout icon) links there. Public: the same for everyone, cached half a minute
+per window like Hot, works logged out.
+
+**What:** public posts from the mirror (its 30 days) whose author's Hive account was created in the window,
+newest post first. The window is about the account, not the post: `newUsersSince` goes back 1, 3 or 6
+calendar months to the same day and time (UTC; the day clamped to a shorter month's end; an account created
+exactly then is in). Account ages come from our own `account_age` table (INGEST.md §7b), never from HafSQL at
+request time.
+
+**Rules** (`src/domain/feed/new-users.ts` / `new-users.data.ts`; `newUsersFilter` is the one place they become SQL):
+- every public-post rule unchanged: `IS_PUBLIC_POST` (deleted, NSFW, the moderation mask);
+- automated accounts left out (`automated_account`);
+- empty shells left out: fewer than `NEW_USERS.minWordsWithoutImage` (10) words AND no image;
+- the per-author cap (`CAPS.perAuthor` in any `CAPS.window`) through the shared `capPage`; the per-community cap
+  is off, since newcomers cluster in a few welcome communities (Threespeak, Town Square) and the cap would bury them;
+- nothing about payout, votes, reputation or stake.
+
+Each card carries a "New · n days" badge (`PostSummary.newAuthorDays`, set only here; shown by `PostMeta`).
+
+**Measured on the live mirror, 2026-12-23** (it held 10.7 days of posts: 12,009, ~1,126 a day; ages from HafSQL):
+
+| Window | New authors in the mirror | Public posts | After the empty-shell guard | Per day | Authors posting | Top 10 authors' share | Most posts by one author |
+|---|---|---|---|---|---|---|---|
+| 1 month | 402 | 859 | 839 (−2.3 %) | ~79 | 351 | 14 % | 16 |
+| 3 months | 563 | 1,482 | 1,455 (−1.8 %) | ~136 | 484 | 15 % | 43 |
+| 6 months | 677 | 2,004 | 1,977 (−1.3 %) | ~185 | 586 | 12 % | 43 |
+
+Of the public posts in the month window: no automated authors, 27.8 % under 50 words (17.8 % under 20; most
+of those carry images), 1.8 % series or templated, 4 authors posting 4+ times a day (5.4 % of posts).
+Moderation already hides 2.1 %. With a 30-day mirror these counts roughly triple.
+
+**Why newest first, not Hot:** the feed's purpose is to give newcomers a first audience. Hot rewards replies
+and engagement a newcomer has not earned yet, so it would show the same few posts that already got
+attention. The per-author cap keeps one eager newcomer from filling a page.
+
+**Not built (proposed):** leave out series and templated posts (1.8–3.5 %); hide accounts younger than a day
+(throwaway spam); a per-author daily limit stricter than the cap (the 6-month window has authors with 43
+posts in 10 days). All need the owner's call on what a newcomer may post.
+
 ### For you (built 2026-12-24 on `feature/for-you-feed`, not yet approved)
 
 **Where:** the home feed's fourth tab, `/?sort=for-you` (Hot, New, Following, For you; `FEED_TABS`). `/for-you`

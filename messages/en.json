@@ -19,6 +19,7 @@
       "feeds": "Feeds",
       "popular": "Popular",
       "forYou": "For you",
+      "newUsers": "New users",
       "following": "Following",
       "explore": "Explore",
       "communities": "Communities",
@@ -42,7 +43,8 @@
       "hot": "Hot",
       "new": "New",
       "following": "Following",
-      "for-you": "For you"
+      "for-you": "For you",
+      "new-users": "New users"
     },
     "loading": "Loading posts",
     "empty": {
@@ -99,6 +101,22 @@
         "cold": "This is Hot for now. Like and save posts you enjoy, and this feed will follow your interests.",
         "off": "Personalisation is off, so this is the same feed everyone sees.",
         "settings": "Change it in Settings"
+      }
+    },
+    "newUsers": {
+      "windowLabel": "Accounts created in the last",
+      "windows": {
+        "1m": "Month",
+        "3m": "3 months",
+        "6m": "6 months"
+      },
+      "empty": {
+        "title": "No posts from new accounts yet",
+        "description": "Posts by accounts created in this period show up here. Try a longer period."
+      },
+      "error": {
+        "title": "The New users feed could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
       }
     }
   },
@@ -175,7 +193,9 @@
       "title": "This post could not load",
       "description": "Something went wrong on our side. Try again in a moment."
     },
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "newAuthor": "{days, plural, =0 {New today} one {New · # day} other {New · # days}}",
+    "newAuthorTitle": "{days, plural, =0 {This account was created today} one {This account was created # day ago} other {This account was created # days ago}}"
   },
   "Sidebar": {
     "label": "About this page",
@@ -413,6 +433,7 @@
       "composed": "Composed examples",
       "following": "Following feed",
       "forYou": "For you, Saved and privacy",
+      "newUsers": "New users",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -435,6 +456,7 @@
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
       "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
       "forYou": "The home feed's For you tab (ranked by the logged-in user's interests), its hint while there are no signals, the note when personalisation is off, the logged-out and empty states; the Saved page; Settings → Privacy. Logged-in pages need a session, so they are checked here.",
+      "newUsers": "The home feed's New users tab: posts by accounts created in the last month (default), 3 or 6 months, newest first, each card with the author's account age. The live tab needs the account ages the ingest stores, so the cards are shown here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -579,7 +601,10 @@
       "profileSkeleton": "Profile header loading",
       "profileEdit": "Edit profile (Save and Upload are stand-ins)",
       "profileEditBroken": "Edit profile, metadata not JSON: Save asks first",
-      "profileEditSkeleton": "Edit profile loading"
+      "profileEditSkeleton": "Edit profile loading",
+      "newUsersFeed": "New users, last month",
+      "newUsersSixMonths": "New users, last 6 months",
+      "newUsersEmpty": "New users, nothing in the period"
     },
     "fields": {
       "searchLabel": "Search",

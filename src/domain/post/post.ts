@@ -48,13 +48,15 @@ export const capsCommunities = (scope: PostScope) => scope.kind !== "community";
 /**
  * The tabs above a feed, as they appear in the URL (`?sort=following`): the public sorts on every
  * scope, plus on home only Following (posts by the accounts the logged-in user follows, newest
- * first; per user, uncached and unranked: src/domain/feed/following.data.ts) and For you (ranked by
- * the logged-in user's interests; per user and uncached: src/domain/feed/for-you.data.ts).
+ * first; per user, uncached and unranked: src/domain/feed/following.data.ts), For you (ranked by
+ * the logged-in user's interests; per user and uncached: src/domain/feed/for-you.data.ts) and New
+ * users (posts by accounts created in the last 1, 3 or 6 months, newest first; public and cached:
+ * src/domain/feed/new-users.data.ts).
  */
-export const FEED_TABS = [...POST_SORTS, "following", "for-you"] as const;
+export const FEED_TABS = [...POST_SORTS, "following", "for-you", "new-users"] as const;
 export type FeedTab = (typeof FEED_TABS)[number];
 
-/** The tabs a scope offers: Following and For you only on home (they are about the viewer, not a place); an author's posts only New. */
+/** The tabs a scope offers: Following, For you and New users only on home (they are about people, not a place); an author's posts only New. */
 export const feedTabsOf = (scope: PostScope): readonly FeedTab[] =>
   scope.kind === "all" ? FEED_TABS : scope.kind === "author" ? AUTHOR_FEED_TABS : POST_SORTS;
 
@@ -101,6 +103,8 @@ export interface PostSummary {
   payout: PayoutDisplay;
   /** The approved phone card shows the image OR a three-line excerpt, never both. */
   mobileMedia: "image" | "excerpt" | "none";
+  /** Whole days since the author created their Hive account; set only by the New users feed (the card's "New" badge). */
+  newAuthorDays?: number;
 }
 
 /**

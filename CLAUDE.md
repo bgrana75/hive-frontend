@@ -273,8 +273,12 @@ Rules:
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
-  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you); `feedTabsOf(scope)` gives
-  Hot and New everywhere and Following and For you on home only. The Following feed is
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you, New users); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following, For you and New users on home only. **New users**
+  (`src/domain/feed/new-users.ts` / `new-users.data.ts`, `docs/RECOMMENDER.md` §12): public posts by accounts
+  created in the last 1 / 3 / 6 months (`?joined=`, `routes.newUsersFeed`), newest first, cached per window;
+  account ages are our `account_age` table (`src/domain/user/account-age(.data).ts`, the `account-ages` ingest
+  stream), never HafSQL at request time. The Following feed is
   `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list, mutes and the accounts
   muted by the mute lists they follow (`listMuted`, hivemind's `follow_muted`) from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
