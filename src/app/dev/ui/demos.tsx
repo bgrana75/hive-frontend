@@ -44,6 +44,7 @@ import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import { parsePostTag } from "@/domain/post/post-operation";
+import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
 import { estimateVoteMilliHbd, manaPercent, percentToWeight, type VotePower } from "@/domain/vote/vote";
 
 const FAKE_BROADCAST_MS = 700;
@@ -248,6 +249,24 @@ export function ComposerDemo({ initial = "", error = null, mode = "comment", nam
       placeholder={mode === "comment" ? t("placeholderPost") : t("placeholderReply", { name })}
       label={mode === "edit" ? t("labelEdit") : mode === "reply" ? t("labelReply", { name }) : t("labelPost")}
       error={error}
+    />
+  );
+}
+
+/** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */
+export function SnapComposerDemo({ initial = "" }: { initial?: string }) {
+  const t = useTranslations("Snaps.composer");
+  const toasts = useTranslations("DevUi.toasts");
+  const [value, setValue] = useState(initial);
+  return (
+    <MarkdownComposer
+      value={value}
+      onChange={setValue}
+      onSubmit={() => toast(toasts("reply"))}
+      submitLabel={t("submit")}
+      placeholder={t("placeholder")}
+      label={t("label")}
+      characterLimit={{ max: SNAP_MAX_LENGTH, measure: snapLength }}
     />
   );
 }

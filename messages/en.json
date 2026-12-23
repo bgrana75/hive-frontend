@@ -452,6 +452,8 @@
       "inlineReply": "Inline reply (under a comment)",
       "inlineEdit": "Editing your comment",
       "ownerMenu": "Your comment's menu (Delete allowed, not allowed)",
+      "snapComposer": "Snap composer: the character counter shows all the time",
+      "snapComposerTooLong": "Snap composer over 280 characters: Snap is disabled",
       "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
       "postComposerEdit": "Post composer: editing a post (its place is fixed)",
       "pendingPost": "Just posted: the author's pending view until Hive has the post",

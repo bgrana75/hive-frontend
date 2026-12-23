@@ -70,6 +70,7 @@ import { CONTENT_SAMPLE } from "./content-sample";
 import {
   ActionBarDemo,
   ComposerDemo,
+  SnapComposerDemo,
   DialogDemo,
   DropdownDemo,
   LikeDemo,
@@ -468,6 +469,12 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.composerError")}>
           <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
+        <Stack label={t("labels.snapComposer")}>
+          <SnapComposerDemo />
+        </Stack>
+        <Stack label={t("labels.snapComposerTooLong")}>
+          <SnapComposerDemo initial={s("snapText").repeat(2)} />
         </Stack>
         <Stack label={t("labels.inlineReply")}>
           <div className="ml-4 border-l border-border pl-5 max-sm:pl-3" data-demo="inline-reply">
