@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOGIN_REQUIRED_PATHS } from "@/config/routes";
 
-const m = vi.hoisted(() => ({ targetExists: vi.fn() }));
+const m = vi.hoisted(() => ({ targetExists: vi.fn(), serverOrigin: undefined as string | undefined }));
 vi.mock("@/domain/existence/existence.data", () => ({ targetExists: m.targetExists }));
+vi.mock("@/config/server-origin", () => ({ nextServerOrigin: () => m.serverOrigin }));
 
 import { config, proxy } from "./proxy";
 
@@ -15,6 +16,7 @@ const missingHeaderOf = (response: Response) => response.headers.get("x-middlewa
 beforeEach(() => {
   vi.clearAllMocks();
   m.targetExists.mockResolvedValue("exists");
+  m.serverOrigin = undefined;
 });
 
 describe("proxy: login", () => {
@@ -88,5 +90,33 @@ describe("proxy: a 404 status for unknown pages", () => {
     ];
     for (const request of requests) expect(rewriteOf(await proxy(request))).toBeNull();
     expect(m.targetExists).not.toHaveBeenCalled();
+  });
+});
+
+describe("proxy: behind a reverse proxy", () => {
+  // What Next.js gives the proxy behind Caddy: the forwarded protocol with its own host and port.
+  const behindCaddy = { ...PAGE_LOAD, host: "hivebr.app", "x-forwarded-proto": "https", "x-forwarded-host": "hivebr.app" };
+
+  it("rewrites to the same origin the request has, forwarded protocol included, so Next.js serves it internally", async () => {
+    m.serverOrigin = "http://localhost:4020";
+    m.targetExists.mockResolvedValue("missing");
+    const request = new NextRequest("https://localhost:4020/@zzqqxx5", { headers: behindCaddy });
+    const response = await proxy(request);
+    const target = new URL(rewriteOf(response) ?? "");
+    expect(target.origin).toBe(request.nextUrl.origin);
+    expect(target.pathname).toBe("/_missing");
+  });
+
+  it("lets the page answer instead of rewriting when the server was started on a loopback IP (the rewrite would leave the server)", async () => {
+    m.serverOrigin = "http://127.0.0.1:4020";
+    m.targetExists.mockResolvedValue("missing");
+    const response = await proxy(new NextRequest("https://localhost:4020/@zzqqxx5", { headers: behindCaddy }));
+    expect(rewriteOf(response)).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("redirects to login on the same origin: the Location stays relative to the public host", async () => {
+    const response = await proxy(new NextRequest("https://localhost:4020/submit", { headers: behindCaddy }));
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/login");
   });
 });

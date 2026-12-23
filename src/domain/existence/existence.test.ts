@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createExistenceMemo, formVerdict, isDocumentRequest, routeTargetOf } from "./existence";
+import { createExistenceMemo, formVerdict, isDocumentRequest, routeTargetOf, rewritesStayInternal } from "./existence";
 
 describe("routeTargetOf: the entity a public URL names (as the browser sent it)", () => {
   it("reads Hive-style and folder URLs like HIVE_PATH_REWRITES and the route folders", () => {
@@ -83,5 +83,21 @@ describe("isDocumentRequest", () => {
     expect(request({ accept: "text/html", "next-action": "x" }, "POST")).toBe(false);
     expect(request({ accept: "*/*" })).toBe(false);
     expect(request({ "sec-fetch-dest": "image" })).toBe(false);
+  });
+});
+
+describe("rewritesStayInternal", () => {
+  it("is false when next start was given a loopback IP (NextURL renames it localhost, so no rewrite matches)", () => {
+    expect(rewritesStayInternal("http://127.0.0.1:4020")).toBe(false);
+    expect(rewritesStayInternal("http://127.0.1.1:4020")).toBe(false);
+    expect(rewritesStayInternal("http://[::1]:4020")).toBe(false);
+  });
+
+  it("is true for localhost, a public bind, an unknown origin or none", () => {
+    expect(rewritesStayInternal("http://localhost:4020")).toBe(true);
+    expect(rewritesStayInternal("http://0.0.0.0:4020")).toBe(true);
+    expect(rewritesStayInternal("http://10.0.0.5:4020")).toBe(true);
+    expect(rewritesStayInternal("not a url")).toBe(true);
+    expect(rewritesStayInternal(undefined)).toBe(true);
   });
 });

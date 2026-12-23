@@ -122,15 +122,19 @@ async function getAccountFacts(account: string): Promise<AccountFacts | null> {
   "use cache";
   cacheLife(ACCOUNT_CACHE_LIFE);
   cacheTag(walletTag(account));
-  const [accounts, withdrawals, outgoing, expiring, rc] = await Promise.all([
-    hiveRpc.call("condenser_api.get_accounts", [[account]], z.array(walletAccountSchema), RPC_OPTIONS),
+  // All in parallel, but the account decides: for an unknown account the node rejects the
+  // delegation reads (an assertion), which must give "no such account", not an error.
+  const details = Promise.all([
     hiveRpc.call("condenser_api.get_savings_withdraw_from", [account], savingsWithdrawalsSchema, RPC_OPTIONS),
     hiveRpc.call("condenser_api.get_vesting_delegations", [account, "", DELEGATION_LIST_LIMIT], outgoingSchema, RPC_OPTIONS),
     hiveRpc.call("condenser_api.get_expiring_vesting_delegations", [account, "1970-01-01T00:00:00", 100], expiringSchema, RPC_OPTIONS),
     hiveRpc.call("rc_api.find_rc_accounts", { accounts: [account] }, rcSchema, RPC_OPTIONS).catch(() => null),
   ]);
+  details.catch(() => undefined);
+  const accounts = await hiveRpc.call("condenser_api.get_accounts", [[account]], z.array(walletAccountSchema), RPC_OPTIONS);
   const row = accounts.find(({ name }) => name === account);
   if (!row) return null;
+  const [withdrawals, outgoing, expiring, rc] = await details;
   const rcRow = rc?.rc_accounts.find((entry) => entry.account === account);
   return {
     row,
