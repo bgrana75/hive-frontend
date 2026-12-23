@@ -153,8 +153,8 @@ subject)` in `rate-limit/rate-limit.data.ts` with the limits in `rate-limit.ts`.
 
 The browser gateway `src/chain` (`import { … } from "@/chain"`, browser only): `walletLogin(provider, account,
 message)`, `signMessage(account, message)`, `broadcast(account, operations)`, `walletLogout()`,
-`providerAvailability(provider)`, `broadcastWithActiveKey(account, operations)` (authority changes, later
-money), and **`submitPosting(session, { operations, viaServer })`, the one switch for posting-level actions**:
+`providerAvailability(provider)`, `broadcastWithActiveKey(account, operations)` (authority changes and every
+wallet money action), and **`submitPosting(session, { operations, viaServer })`, the one switch for posting-level actions**:
 the wallet signs `operations`, or, for a server-signing session, `viaServer` (the action's Server Action, which
 rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: false, error }` with typed errors
 (`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
@@ -267,6 +267,16 @@ Rules:
   the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
   container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
   owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+- **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths: `vestsToHp` / `hpToVests`
+  are the ONE VESTS ↔ HP conversion, power-down instalments as hived pays them, mana display, memos, history
+  filters, `walletTag`), `wallet-operation.ts` (the ONE builder of each money operation, the form checks,
+  `claimRewardsOperation`), `wallet-review.ts` (the review read from the exact operation), `wallet-history.ts`
+  (history rows from the account's side) and `wallet.data.ts` (balances from Hive RPC, incoming delegations
+  and history from HafSQL, cached per account; `invalidateWallet`). Money operations need the active key: they
+  are sent only through the one dialog (`WalletActionsProvider`, root layout) with `broadcastWithActiveKey`,
+  after `ensureWalletFor(session account)`, and are never in the signing registry or the signer's allow-list.
+  The only wallet action the server may sign is `claimRewards` (`docs/AUTH.md` §9). Amount text input is parsed
+  only by `parseAmountInput`, asset texts written only by `formatAsset` (`src/domain/asset/asset.ts`).
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its

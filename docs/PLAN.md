@@ -78,7 +78,7 @@
 | # | Task | Days |
 |---|---|---|
 | 7.1 | Label provider interface; CombFlow provider; local language detection; language filter. | 2 |
-| 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. | 3 |
+| 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. **Built 2026-12-22** (`feature/wallet-page`, not merged): `/@account/wallet` and `/wallet`, `src/domain/wallet` (RPC balances, HafSQL history and incoming delegations), money actions signed only in the user's wallet with the active key after a review, Tip opens the transfer dialog, Claim rewards as the one registry action (`claimRewards`, own commit). Built, not yet approved (UI_DESIGN.md "Wallet"). | 3 |
 | 7.3 | Notifications. | 1.5 |
 | 7.4 | Bookmarks and search (full-text index on the mirror). | 2.5 |
 

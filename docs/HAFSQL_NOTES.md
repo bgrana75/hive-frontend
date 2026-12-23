@@ -316,10 +316,57 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
   fine for a one-off probe, too heavy to repeat. The ingest mirrors replies instead (`reply` table)
   and aggregates in our own database.
 
-## 13. Not yet probed
+## 13. Wallet (probed 2026-12-22)
+
+Balances do **not** come from HafSQL: Hive RPC (`condenser_api.get_accounts`, `get_savings_withdraw_from`,
+`get_vesting_delegations`, `get_expiring_vesting_delegations`, `rc_api.find_rc_accounts`,
+`get_dynamic_global_properties`, `get_current_median_history_price`) returns exact asset amounts at the head
+block plus pending savings withdrawals and returning delegations, which HafSQL does not expose; HafSQL's balance
+views lag by a block or more and carry HP as floating point. Two reads use HafSQL:
+
+**Incoming delegations** (no RPC lists them by delegatee): `hafsql.delegations` (`delegator`, `delegatee`,
+`vests` numeric with 6 places, `timestamp`), index on `delegatee`.
+
+```sql
+SELECT delegator, vests::text AS vests, "timestamp" FROM hafsql.delegations
+WHERE delegatee = $1 ORDER BY vests DESC LIMIT 250;      -- 170–270 ms (ecency, leo.voter)
+```
+
+Checked: for gtg the rows sum to 108528.488851 VESTS, exactly `received_vesting_shares` from RPC.
+
+**History**: the account's operation index walked newest first (skill §12), page picked in a MATERIALIZED CTE,
+then joined to the bodies. Indexes used: `hafd.account_operations` unique (account_id, account_op_seq_no) and
+(account_id, op_type_id). Op type ids: transfer 2, transfer_to_vesting 3, withdraw_vesting 4,
+transfer_to_savings 32, transfer_from_savings 33, cancel_transfer_from_savings 34, claim_reward_balance 39,
+delegate_vesting_shares 40, author_reward 51, curation_reward 52, interest 55, fill_vesting_withdraw 56,
+fill_transfer_from_savings 59, return_vesting_delegation 62, comment_benefactor_reward 63, producer_reward 64.
+Bodies are `{type, value}` with amounts as `{nai, amount, precision}`.
+
+```sql
+WITH page AS MATERIALIZED (
+  SELECT ao.account_op_seq_no, ao.operation_id FROM hafd.account_operations ao
+  WHERE ao.account_id = (SELECT id FROM hafd.accounts WHERE name = $1)
+    AND ao.op_type_id = ANY($2::int[])
+    AND ($3::bigint IS NULL OR ao.account_op_seq_no < $3::bigint)
+  ORDER BY ao.account_op_seq_no DESC LIMIT 51)
+SELECT p.account_op_seq_no::text AS seq, o.op_type_id, o.timestamp, o.body
+FROM page p JOIN hafsql.haf_operations o ON o.id = p.operation_id
+ORDER BY p.account_op_seq_no DESC;
+```
+
+Timings (public node, ~170 ms network round trip included): typical accounts (acidyo, theycallmedan, ecency,
+starkerz, bgrana75) 170–710 ms for every filter. Accounts with millions of operations are slower for filters
+whose types are rare relative to the account's total, because the planner walks the seq index backwards:
+the transfers filter took 3.2–3.7 s on blocktrades and 2.5–3.4 s on gtg; filters on very rare types switch to
+the (account_id, op_type_id) index (~300 ms). Forcing the op_type index (`ORDER BY seq + 0`) was worse for
+frequent types (gtg rewards 5.3 s) and windowed scans did not help, so the plain query stays, with an 8 s
+timeout, one attempt and a 60 s cache per page (tag `wallet:<account>`). The page shows the history behind
+its own Suspense boundary, so a slow history never holds up the balances.
+
+## 14. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
 - Following timeline with 1,000+ authors.
 - Notification `type_id` meanings.
-- `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` for the wallet.
+- `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` (a balance chart, if ever wanted).
 - `hivemind_app.hive_accounts_info_view` timing for profile pages.

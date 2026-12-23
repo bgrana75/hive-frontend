@@ -178,6 +178,32 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
 
+## Wallet (built 2026-12-22)
+
+Screens: `docs/mockups/built/wallet-*.png` (Night 1280 and 390, Light 1280 and three dialogs at 390, every
+dialog state from `/dev/ui`, a busy account and a near-empty one).
+
+**Built, not yet approved** (raise with the owner):
+- Wallet page (`/@account/wallet`, public; `/wallet` goes to your own): a compact heading (avatar, "Wallet",
+  @name, estimated value with the price feed it uses), then one card each for HIVE, HBD, Hive Power (own,
+  delegated out, received, effective; voting power, downvote power and RC with "full in N hours"; a running
+  power down with weekly amount, next date in UTC and what is left), Savings (balances, the HBD interest
+  rate, withdrawals on the way with Cancel), Unclaimed rewards (Claim rewards) and Delegations (outgoing with
+  Change / Remove, incoming, coming back). The heading is the page's own and can go once the profile layout
+  wraps it.
+- Money buttons sit on the card they act on and show only to the owner; visitors see the same numbers.
+- History card: filter pills (All, Transfers, Power, Delegations, Savings, Rewards) as links (`?history=`), one
+  row per operation with an icon, what happened, the other account (linked), the amount (+ green for money
+  in, − for money out), the memo as plain text (encrypted memos say so), "For this post" on rewards, the
+  age (exact UTC time on hover), Load more.
+- Each action is a dialog (a bottom sheet on phones): the form (asset tabs, recipient, amount with Max,
+  memo with "memos are public"), then a mandatory review (from, to, amount, memo, VESTS where it applies, and
+  the plain-language notes: cannot be undone, 13 weeks, 5 days, 3 days, active key), then the wallet, then
+  "Sent" with the transaction id and Copy. A Google-only user, or a wallet for another account, gets the
+  "needs your Hive wallet" panel with the wallets to connect instead of the form.
+- Tip on posts, snaps and comments opens the same Send dialog with the author filled in, quick amounts
+  (0.100, 0.500, 1.000, 5.000) and a memo linking to the content.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.
