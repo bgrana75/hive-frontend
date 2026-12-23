@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { AssetParseError, assetSchema, formatAsset, formatUnits, formatUnitsForDisplay, parseAmountInput, parseAsset, precisionOf, unitsOf } from "./asset";
+import { AssetParseError, assetSchema, decimalTextToUnits, formatAsset, formatUnits, formatUnitsForDisplay, parseAmountInput, parseAsset, precisionOf, unitsOf } from "./asset";
 
 describe("parseAsset", () => {
   it.each([
@@ -143,5 +143,20 @@ describe("parseAmountInput", () => {
     const a = parseAmountInput("0.1", 3);
     const b = parseAmountInput("0.2", 3);
     expect(a.ok && b.ok && formatUnits(a.units + b.units, 3)).toBe("0.300");
+  });
+});
+
+describe("decimalTextToUnits", () => {
+  it("reads HafSQL numeric text exactly", () => {
+    expect(decimalTextToUnits("1626.488851", 6)).toBe(BigInt(1626488851));
+    expect(decimalTextToUnits("106902", 6)).toBe(BigInt(106902000000));
+    expect(decimalTextToUnits("12.5", 3)).toBe(BigInt(12500));
+    expect(decimalTextToUnits("0.001", 3)).toBe(BigInt(1));
+    expect(decimalTextToUnits("123456789012345.678901", 6)).toBe(BigInt("123456789012345678901"));
+  });
+
+  it("refuses text that is not a decimal amount", () => {
+    expect(() => decimalTextToUnits("1e3", 3)).toThrow(AssetParseError);
+    expect(() => decimalTextToUnits("", 3)).toThrow(AssetParseError);
   });
 });

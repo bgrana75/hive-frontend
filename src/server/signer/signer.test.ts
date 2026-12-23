@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { createHash } from "node:crypto";
+
 import { transactionSigners, type HiveOperation, type SignedTransaction } from "@/server/hive-crypto";
-import { generateTestKey } from "@/server/hive-crypto/testing";
+import { generateTestKey, recoverFromDigest, referenceImageSignature } from "@/server/hive-crypto/testing";
 import { snapOperation } from "@/domain/snap/snap";
 
 import { createSigner, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
@@ -25,6 +27,8 @@ function setup(overrides: Partial<SignerDeps> = {}) {
   const sent: SignedTransaction[] = [];
   const deps: SignerDeps = {
     enabled: () => true,
+    imageUploadEnabled: () => true,
+    appAccount: "hivebrapp",
     readKey: () => key.wif,
     getHeadBlock: async () => HEAD,
     broadcast: vi.fn(async (transaction: unknown) => {
@@ -418,5 +422,43 @@ describe("claiming rewards in the allow-list", () => {
       await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
     }
     expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("signImageUpload", () => {
+  const image = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
+  /** The hoster's challenge, computed here independently of the code under test. */
+  const challenge = (bytes: Uint8Array) => createHash("sha256").update("ImageSigningChallenge").update(bytes).digest();
+
+  it("signs exactly sha256('ImageSigningChallenge' + bytes) for the app account; the signature recovers to the app key", () => {
+    const { key, signer, deps } = setup();
+    const { account, signature } = signer.signImageUpload(image);
+    expect(account).toBe("hivebrapp");
+    expect(signature).toMatch(/^[0-9a-f]{130}$/);
+    expect(recoverFromDigest(challenge(image), signature)).toBe(key.publicKey);
+    // hive-tx's own image signer (the hoster's reference) signs the same digest with the same key.
+    expect(recoverFromDigest(challenge(image), referenceImageSignature(image, key.wif))).toBe(key.publicKey);
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("cannot be turned into a signature over a chosen digest: a transaction digest passed as bytes is hashed again", () => {
+    const { key, signer } = setup();
+    const digest = challenge(new Uint8Array([9, 9, 9]));
+    const { signature } = signer.signImageUpload(digest);
+    expect(recoverFromDigest(digest, signature)).not.toBe(key.publicKey);
+    expect(recoverFromDigest(challenge(digest), signature)).toBe(key.publicKey);
+  });
+
+  it("refuses when signing is switched off, when uploads are switched off, without a key, and for an empty file", () => {
+    expect(() => setup({ enabled: () => false }).signer.signImageUpload(image)).toThrow(new SignerError("switched-off"));
+    expect(() => setup({ imageUploadEnabled: () => false }).signer.signImageUpload(image)).toThrow(new SignerError("image-upload-off"));
+    expect(() => setup({ readKey: () => null }).signer.signImageUpload(image)).toThrow(new SignerError("not-configured"));
+    expect(() => setup().signer.signImageUpload(new Uint8Array())).toThrow(new SignerError("not-allowed"));
+  });
+
+  it("leaves the transaction signer as it was: posting stays on when uploads are off", async () => {
+    const { signer, sent } = setup({ imageUploadEnabled: () => false });
+    await signer.signAndBroadcast([like()], "alice");
+    expect(sent).toHaveLength(1);
   });
 });

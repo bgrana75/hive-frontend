@@ -39,6 +39,8 @@
   --like-border: #5a2636;
   --like-foreground: #0e1116; /* label on a pressed (filled) like */
   --payout: #5bd08a;
+  --payout-foreground: #0e1116; /* icon on a filled payout surface (a voted up arrow) */
+  --destructive-foreground: #0e1116; /* icon on a filled destructive surface (a voted down arrow) */
 }
 
 [data-theme="light"] {
@@ -67,6 +69,8 @@
   --like-border: #f9c6d0;
   --like-foreground: #ffffff;
   --payout: #166534;
+  --payout-foreground: #ffffff;
+  --destructive-foreground: #ffffff;
 }
 
 /* Shapes and type, shared by both themes. --radius drives the shadcn scale: lg = 10px (fields,
@@ -112,6 +116,8 @@
   --color-like-border: var(--like-border);
   --color-like-foreground: var(--like-foreground);
   --color-payout: var(--payout);
+  --color-payout-foreground: var(--payout-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);

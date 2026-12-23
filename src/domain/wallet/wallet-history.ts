@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { routes } from "@/config/routes";
-import { assetSchema, unitsOf, type Asset } from "@/domain/asset/asset";
+import { type Asset, assetSchema, unitsOf, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import { toUserRef } from "@/domain/user/user";
 
-import { amountOf, memoOf, vestsToHp, type HistoryAmount, type HistoryEntry, type HistoryKind, type VestingRatio } from "./wallet";
+import { amountOf, memoOf, type HistoryAmount, type HistoryEntry, type HistoryKind } from "./wallet";
 
 /**
  * One financial operation of an account → a HistoryEntry, seen from that account (a transfer is

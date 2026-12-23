@@ -18,6 +18,7 @@ import { WalletActionButtons, WalletRowAction } from "./wallet-action-buttons";
 export function WalletOverview({ wallet }: { wallet: WalletBalances }) {
   return (
     <div className="flex flex-col gap-3" data-slot="wallet-overview">
+      {wallet.estimatedValue ? <ValueCard value={wallet.estimatedValue} feedPrice={wallet.feedPrice} /> : null}
       <HiveCard wallet={wallet} />
       <HbdCard wallet={wallet} />
       <HivePowerCard wallet={wallet} />
@@ -25,6 +26,22 @@ export function WalletOverview({ wallet }: { wallet: WalletBalances }) {
       {wallet.rewards.pending ? <RewardsCard wallet={wallet} /> : null}
       <DelegationsCard wallet={wallet} />
     </div>
+  );
+}
+
+/** The account's estimated value in dollars, with the price feed it uses (it sits under the profile header). */
+function ValueCard({ value, feedPrice }: { value: string; feedPrice: string | null }) {
+  const t = useTranslations("WalletPage");
+  return (
+    <Card as="section" flushOnPhone aria-labelledby="wallet-value" data-slot="wallet-value">
+      <div className="flex items-baseline justify-between gap-4">
+        <CardTitle as="h2" id="wallet-value">
+          {t("value.label")}
+        </CardTitle>
+        <span className="text-xl font-semibold tabular-nums">{value}</span>
+      </div>
+      {feedPrice ? <CardDescription>{t("value.hint", { price: feedPrice })}</CardDescription> : null}
+    </Card>
   );
 }
 

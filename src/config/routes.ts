@@ -11,6 +11,7 @@
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
+import { PROFILE_SEGMENTS, type ProfileList, type ProfileTab } from "../domain/user/profile-tabs";
 
 const segment = (value: string) => encodeURIComponent(value);
 
@@ -19,7 +20,7 @@ const sorted = (path: string, tab: FeedTab = POST_SORTS[0]) => (tab === POST_SOR
 
 export const routes = {
   home: () => "/",
-  /** The Posts home feed on a tab (Hot, New, Following). The default sort has the bare URL. */
+  /** The Posts home feed on a tab (Hot, New, Following, For you). The default sort has the bare URL. */
   postsFeed: (tab?: FeedTab) => sorted("/", tab),
   /**
    * Any posts feed (home, a community, a topic) on one of its tabs: what the tabs link to. A tab the
@@ -27,6 +28,7 @@ export const routes = {
    */
   scopedFeed: (scope: PostScope, tab?: FeedTab): string => {
     if (scope.kind === "all") return routes.postsFeed(tab);
+    if (scope.kind === "author") return routes.user(scope.name);
     const sort = isPostSort(tab) ? tab : undefined;
     return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
   },
@@ -35,11 +37,15 @@ export const routes = {
   /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
   snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
-  /** An account's wallet (balances are public; actions only on your own); `history` filters its history. */
+  /** A profile tab (`/@alice/snaps`); Posts is the bare profile URL. */
+  userTab: (account: string, tab: ProfileTab) => (tab === "posts" ? routes.user(account) : `${routes.user(account)}/${tab}`),
+  /** An account's wallet tab (balances are public; actions only on your own); `history` filters its history. */
   userWallet: (account: string, history?: string) =>
-    `/@${segment(account)}/wallet${history ? `?history=${encodeURIComponent(history)}` : ""}`,
+    `${routes.userTab(account, "wallet")}${history ? `?history=${encodeURIComponent(history)}` : ""}`,
   /** Your own wallet (login required): redirects to `userWallet` of the session account. */
   wallet: () => "/wallet",
+  /** Who follows the account, or whom it follows (reached from the profile header's counts). */
+  userList: (account: string, list: ProfileList) => `${routes.user(account)}/${list}`,
   community: (name: string, sort?: PostSort) => sorted(`/c/${segment(name)}`, sort),
   /** The communities directory; `query` filters by name, `page` counts from 1 (the first has none). */
   communities: ({ query, page }: { query?: string; page?: number } = {}) => {
@@ -58,9 +64,12 @@ export const routes = {
     options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
   /** The composer editing one of the viewer's own posts (the author is the session's account). */
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
-  alerts: () => "/notifications",
+  /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
+  alerts: (filter?: string) => (filter && filter !== "all" ? `/notifications?filter=${encodeURIComponent(filter)}` : "/notifications"),
   forYou: () => "/for-you",
   following: () => "/following",
+  /** The logged-in user's saved posts (bookmarks). Private: only their own. */
+  saved: () => "/saved",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */
   settings: () => "/settings",
   /** Starts Google sign-in (a Route Handler that redirects to Google); `next` as for `login`. */
@@ -70,10 +79,12 @@ export const routes = {
   googleSignInFailed: (code: string) => `/login?google=${encodeURIComponent(code)}`,
   /** Where Google sends the browser back (the OAuth redirect URI, registered with Google). */
   googleCallback: () => "/api/auth/google/callback",
+  /** The composer's image upload endpoint (POST, multipart). */
+  imageUpload: () => "/api/media/upload",
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.wallet()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.saved(), routes.wallet()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.
@@ -93,8 +104,8 @@ export function safeNextPath(next: string | null | undefined): string {
 
 /** Public Hive-style paths → the route folders that serve them (used by next.config.ts rewrites). */
 export const HIVE_PATH_REWRITES = [
-  // Profile tabs before the post pattern, which would otherwise take "wallet" as a permlink.
-  { source: "/@:account/wallet", destination: "/user/:account/wallet" },
+  // Profile sections first: `/@alice/snaps` is the profile's Snaps tab, never a post (Hive front-ends agree).
+  { source: `/@:account/:section(${PROFILE_SEGMENTS.join("|")})`, destination: "/user/:account/:section" },
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
@@ -116,7 +127,7 @@ export const HIVE_FRONTEND_HOSTS: readonly string[] = [
 ];
 
 /** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
-const PROFILE_TABS = new Set([
+const HIVE_PROFILE_TABS = new Set([
   "blog",
   "posts",
   "comments",
@@ -134,9 +145,30 @@ const PROFILE_TABS = new Set([
   "rewards",
   "trail",
   "snaps",
+  "likes",
   "threads",
   "waves",
 ]);
+
+/** Hive front-ends' profile tabs that we have too, by their segment there. */
+const HIVE_TAB_EQUIVALENTS: Readonly<Record<string, ProfileTab | ProfileList>> = {
+  snaps: "snaps",
+  threads: "snaps",
+  waves: "snaps",
+  comments: "comments",
+  likes: "likes",
+  communities: "communities",
+  wallet: "wallet",
+  followers: "followers",
+  following: "following",
+};
+
+/** Our page for a profile tab of another Hive front-end: the same tab when we have it, else the profile. */
+function profilePath(account: string, tab: string | undefined): string {
+  const ours = tab === undefined ? undefined : HIVE_TAB_EQUIVALENTS[tab];
+  if (ours === "followers" || ours === "following") return routes.userList(account, ours);
+  return ours ? routes.userTab(account, ours) : routes.user(account);
+}
 
 /** First path segments that list a tag or community on Hive front-ends (`/trending/photography`). */
 const LISTING_PREFIXES = new Set(["trending", "created", "hot", "new", "promoted", "payout", "muted", "c", "f"]);
@@ -177,8 +209,7 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
     const account = segments[accountAt].slice(1).toLowerCase();
     if (!isAccountName(account)) return null;
     const next = segments[accountAt + 1];
-    if (accountAt === 0 && next === "wallet" && segments.length === 2) return routes.userWallet(account);
-    if (next === undefined || (accountAt === 0 && PROFILE_TABS.has(next))) return routes.user(account);
+    if (next === undefined || (accountAt === 0 && HIVE_PROFILE_TABS.has(next))) return profilePath(account, next);
     return isPermlink(next) && segments.length === accountAt + 2 ? routes.post(account, next) : null;
   }
   if (segments.length === 1 && isCommunityName(segments[0])) return routes.community(segments[0]);

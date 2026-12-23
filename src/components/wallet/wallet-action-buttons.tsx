@@ -5,7 +5,7 @@ import { createContext, useContext } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
-import { DelegateIcon, PowerDownIcon, PowerUpIcon, SavingsIcon, TransferIcon, type IconComponent } from "@/components/ui/icons";
+import { DelegationIcon, PowerDownIcon, PowerUpIcon, SavingsIcon, SendIcon, type IconComponent } from "@/components/ui/icons";
 import type { WalletBalances } from "@/domain/wallet/wallet";
 
 import { useWalletActions } from "./wallet-actions-provider";
@@ -29,10 +29,10 @@ function useOpenAction(wallet: WalletBalances) {
 }
 
 const ICONS: Partial<Record<WalletActionKind, IconComponent>> = {
-  transfer: TransferIcon,
+  transfer: SendIcon,
   "power-up": PowerUpIcon,
   "power-down": PowerDownIcon,
-  delegate: DelegateIcon,
+  delegate: DelegationIcon,
   "savings-deposit": SavingsIcon,
   "savings-withdraw": SavingsIcon,
 };

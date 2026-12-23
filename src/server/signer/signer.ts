@@ -68,6 +68,8 @@ export type SignerErrorKind =
   | "authority-missing"
   /** The chain refused for another reason. */
   | "rejected"
+  /** IMAGE_UPLOAD_ENABLED is not true: image uploads are off (posting may still be on). */
+  | "image-upload-off"
   /** No node answered; the transaction may or may not have reached the chain. */
   | "unavailable";
 
@@ -90,6 +92,10 @@ export class SignerError extends Error {
 export interface SignerDeps {
   /** The kill switch: false stops all signing at once. Read on every call. */
   enabled: () => boolean;
+  /** Image uploads' own switch (on top of `enabled`). Read on every call. */
+  imageUploadEnabled: () => boolean;
+  /** The app account: the name image uploads are signed for (the key is its posting key). */
+  appAccount: string;
   /** The WIF key from the environment, or null. Read once, on first use. */
   readKey: () => string | null;
   getHeadBlock: () => Promise<HeadBlock>;
@@ -107,6 +113,14 @@ export interface Signer {
    * operation must act for exactly that account.
    */
   signAndBroadcast(operations: readonly HiveOperation[], account?: string): Promise<{ txId: string }>;
+  /**
+   * Signs the image hoster's upload challenge for exactly these file bytes (SHA-256 of
+   * "ImageSigningChallenge" + bytes, computed inside the key holder) for an upload under the app
+   * account's name. Nothing else can be signed through it: not a transaction, not a chosen digest.
+   * Needs both switches on. Throws SignerError. The signature is a credential for this one file:
+   * the caller sends it to the hoster and never logs or stores it.
+   */
+  signImageUpload(image: Uint8Array): { account: string; signature: string };
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -309,6 +323,14 @@ export function createSigner(deps: SignerDeps): Signer {
         throw new SignerError("rejected", txId, chainRuleOf(message));
       }
       return { txId };
+    },
+    signImageUpload(image) {
+      const current = status();
+      if (current !== "ready") throw new SignerError(current);
+      if (!deps.imageUploadEnabled()) throw new SignerError("image-upload-off");
+      if (!(image instanceof Uint8Array) || image.byteLength === 0) throw new SignerError("not-allowed");
+      const signingKey = loadKey() as SigningKey;
+      return { account: deps.appAccount, signature: signingKey.signImageUpload(image) };
     },
   };
 }

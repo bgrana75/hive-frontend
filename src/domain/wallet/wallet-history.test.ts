@@ -1,6 +1,6 @@
+import { type VestingRatio } from "@/domain/asset/asset";
 import { describe, expect, it } from "vitest";
 
-import type { VestingRatio } from "./wallet";
 import { toHistoryEntry, type HistoryRow } from "./wallet-history";
 
 /** Bodies as hafsql.haf_operations returns them (`body.value`), copied from the public node 2026-12-22. */

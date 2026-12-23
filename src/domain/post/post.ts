@@ -27,12 +27,18 @@ export const isPostSort = (value: unknown): value is PostSort =>
 export const parsePostSort = (value: unknown): PostSort => (isPostSort(value) ? value : POST_SORTS[0]);
 
 /**
- * Which posts a feed shows: every public post (the home feed), one community's, or one topic's
- * (posts carrying the tag, in a community or not). Every scope uses the same public-post rule,
- * sorts, cursors and card; only the community scope drops the per-community cap (it would cap
- * the whole feed). Plain data, so it can be a cache key and cross to the browser.
+ * Which posts a feed shows: every public post (the home feed), one community's, one topic's
+ * (posts carrying the tag, in a community or not), or one author's (their profile). Every scope
+ * uses the same public-post rule and card; only the community scope drops the per-community cap
+ * (it would cap the whole feed). An author's feed is newest first only, and reaches past the
+ * mirror's 30 days through HafSQL (`getAuthorPosts`). Plain data, so it can be a cache key and
+ * cross to the browser.
  */
-export type PostScope = { kind: "all" } | { kind: "community"; name: string } | { kind: "topic"; tag: string };
+export type PostScope =
+  | { kind: "all" }
+  | { kind: "community"; name: string }
+  | { kind: "topic"; tag: string }
+  | { kind: "author"; name: string };
 
 export const ALL_POSTS: PostScope = { kind: "all" };
 
@@ -41,14 +47,19 @@ export const capsCommunities = (scope: PostScope) => scope.kind !== "community";
 
 /**
  * The tabs above a feed, as they appear in the URL (`?sort=following`): the public sorts on every
- * scope, plus Following on home only (posts by the accounts the logged-in user follows, newest
- * first; per user, uncached and unranked: src/domain/feed/following.data.ts).
+ * scope, plus on home only Following (posts by the accounts the logged-in user follows, newest
+ * first; per user, uncached and unranked: src/domain/feed/following.data.ts) and For you (ranked by
+ * the logged-in user's interests; per user and uncached: src/domain/feed/for-you.data.ts).
  */
-export const FEED_TABS = [...POST_SORTS, "following"] as const;
+export const FEED_TABS = [...POST_SORTS, "following", "for-you"] as const;
 export type FeedTab = (typeof FEED_TABS)[number];
 
-/** The tabs a scope offers: Following only on home (a community or topic has no "people you follow"). */
-export const feedTabsOf = (scope: PostScope): readonly FeedTab[] => (scope.kind === "all" ? FEED_TABS : POST_SORTS);
+/** The tabs a scope offers: Following and For you only on home (they are about the viewer, not a place); an author's posts only New. */
+export const feedTabsOf = (scope: PostScope): readonly FeedTab[] =>
+  scope.kind === "all" ? FEED_TABS : scope.kind === "author" ? AUTHOR_FEED_TABS : POST_SORTS;
+
+/** An author's posts (their profile) are newest first only: no ranking of one person's posts. */
+const AUTHOR_FEED_TABS: readonly FeedTab[] = ["new"];
 
 export const isFeedTab = (scope: PostScope, value: unknown): value is FeedTab =>
   typeof value === "string" && (feedTabsOf(scope) as readonly string[]).includes(value);

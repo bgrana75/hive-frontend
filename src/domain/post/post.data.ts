@@ -8,16 +8,20 @@ import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
 import { getCommunityExtras } from "@/domain/community/community.data";
 import {
+  authorPage,
   contentKey,
+  decodeAuthorCursor,
   displayedEditTime,
+  encodeAuthorCursor,
   excerptOf,
   payoutDaysLeft,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   visibilityOf,
+  type AuthorCursor,
 } from "@/domain/content/content";
-import { chainContentByKey, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
+import { authorChainPage, chainContentByKey, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
@@ -99,13 +103,21 @@ const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
   AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)`;
 
 /**
+ * What the author sees of their own posts on their profile: every root post that is not deleted,
+ * whatever would hide it from others (the post page shows them its notice). Same shape as
+ * IS_PUBLIC_POST, over POSTS_WITH_COMMUNITY.
+ */
+const IS_OWN_POST = Prisma.sql`c.kind = 'POST' AND NOT c.deleted`;
+
+/**
  * The ONE place a feed scope becomes SQL, ANDed after IS_PUBLIC_POST. A community uses the
  * `(community, created_at)` index; a topic the GIN index on `tags` (`@>`, not `= ANY`, which no
- * index serves).
+ * index serves); an author the `(author, created_at)` index.
  */
 function scopeFilter(scope: PostScope): Prisma.Sql {
   if (scope.kind === "community") return Prisma.sql`AND c.community = ${scope.name}`;
   if (scope.kind === "topic") return Prisma.sql`AND c.tags @> ARRAY[${scope.tag}]::text[]`;
+  if (scope.kind === "author") return Prisma.sql`AND c.author = ${scope.name}`;
   return Prisma.empty;
 }
 
@@ -261,17 +273,36 @@ async function rootPostRow(author: string, permlink: string): Promise<PostDetail
   return chain && chain.parentAuthor === "" && chain.record ? chainPostRow(chain, chain.record) : null;
 }
 
-/**
- * A post read from HafSQL as the row the mirror would give: the community's title and NSFW flag
- * from our community mirror, likes from our likes index. The same mapper turns it into a PostDetail.
- */
+/** A post read from HafSQL as the row the mirror would give (`chainPostRows` for one). */
 async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise<PostDetailRow> {
-  const [community, likes] = await Promise.all([
-    record.community === null
-      ? null
-      : getDb().community.findUnique({ where: { name: record.community }, select: { title: true, isNsfw: true } }),
-    likeCounts([record]),
+  const [row] = await chainPostRows([{ chain, record }]);
+  return row;
+}
+
+/**
+ * Posts read from HafSQL as the rows the mirror would give: the communities' titles and NSFW flags
+ * from our community mirror and the likes from our likes index, one query each for the batch. The
+ * same mapper turns them into PostDetails or PostSummaries.
+ */
+async function chainPostRows(posts: readonly { chain: ChainContent; record: ContentRecord }[]): Promise<PostDetailRow[]> {
+  if (posts.length === 0) return [];
+  const names = [...new Set(posts.flatMap(({ record }) => (record.community === null ? [] : [record.community])))];
+  const [communities, likes] = await Promise.all([
+    names.length === 0
+      ? []
+      : getDb().community.findMany({ where: { name: { in: names } }, select: { name: true, title: true, isNsfw: true } }),
+    likeCounts(posts.map(({ record }) => record)),
   ]);
+  const byName = new Map(communities.map((community) => [community.name, community]));
+  return posts.map(({ chain, record }) => toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes));
+}
+
+function toChainPostRow(
+  chain: ChainContent,
+  record: ContentRecord,
+  community: { title: string; isNsfw: boolean } | undefined,
+  likes: ReadonlyMap<string, number>,
+): PostDetailRow {
   return {
     // Not in our mirror: HafSQL's id is the stable key instead.
     id: record.sourceId,
@@ -304,8 +335,105 @@ async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise
  */
 export async function getPostFeed(sort: PostSort, cursor: string | null, scope: PostScope = ALL_POSTS): Promise<PostFeedPage> {
   await connection();
+  if (scope.kind === "author") return getAuthorPosts(scope.name, cursor);
   return cachedPostFeed(sort, decodeCursor(sort, cursor), scope);
 }
+
+// ---------------------------------------------------------------------------------------------
+// An author's posts (their profile)
+
+/**
+ * Recent pages (from the mirror) revalidate like New; pages past the mirror read HafSQL, change
+ * only by an edit or a payout, and are cached longer, so paging back through a busy profile costs
+ * the shared node two indexed queries per page per 10 minutes.
+ */
+const AUTHOR_RECENT_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 600 } as const;
+const AUTHOR_ARCHIVE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+
+/**
+ * One page of `account`'s root posts, newest first, after `cursor` (`AuthorCursor`; null for the
+ * first page): our mirror for the recent pages, then HafSQL by author past it (`authorPage`), both
+ * mapped by `toPostSummary`. Others see what the public feeds would show (IS_PUBLIC_POST, or its
+ * pure form `visibilityOf` for posts read from the chain); with `own` (the profile's owner, from the
+ * session) every post that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
+ */
+export async function getAuthorPosts(account: string, cursor: string | null, own = false): Promise<PostFeedPage> {
+  await connection();
+  if (!isAccountName(account)) return { posts: [], nextCursor: null, asOf: new Date().toISOString() };
+  return cachedAuthorPosts(account, decodeAuthorCursor(cursor), own);
+}
+
+async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, own: boolean): Promise<PostFeedPage> {
+  "use cache";
+  cacheLife(cursor?.phase === "chain" ? AUTHOR_ARCHIVE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG);
+  const asOf = new Date();
+  const visible = own ? IS_OWN_POST : IS_PUBLIC_POST;
+  const page = await authorPage<PostRow, PostDetailRow>(cursor, POST_PAGE_SIZE, {
+    mirror: (after, limit) => getDb().$queryRaw<PostRow[]>`
+      SELECT ${POST_COLUMNS}
+      FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+      WHERE ${visible} ${scopeFilter({ kind: "author", name: account })}
+        ${after ? Prisma.sql`AND (c.created_at, c.id) < (${after.createdAt}, ${after.id})` : Prisma.empty}
+      ORDER BY c.created_at DESC, c.id DESC
+      LIMIT ${limit}`,
+    chain: async (after, limit) => {
+      const { items, nextBeforeId } = await authorChainPage(account, "post", after, limit);
+      const rows = await chainPostRows(items.flatMap(({ content }) => (content.record ? [{ chain: content, record: content.record }] : [])));
+      return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), nextBeforeId };
+    },
+  });
+  return {
+    posts: [...page.mirror, ...page.chain].map((row) => toPostSummary(row, asOf)),
+    nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
+    asOf: asOf.toISOString(),
+  };
+}
+
+/**
+ * Posts by key from the mirror, as cards, keyed with `contentKey` (a missing key is not a mirrored
+ * root post, or not visible: IS_PUBLIC_POST, or with `own` the author's own rule for their posts).
+ * For lists of known keys (an account's likes).
+ */
+export async function mirroredPostSummaries(
+  keys: readonly { author: string; permlink: string }[],
+  asOf: Date,
+  viewer: string | null = null,
+): Promise<Map<string, PostSummary>> {
+  if (keys.length === 0) return new Map();
+  const rows = await getDb().$queryRaw<(PostRow & { visible: boolean })[]>`
+    SELECT ${POST_COLUMNS}, (${IS_PUBLIC_POST}) AS visible
+    FROM unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+    JOIN content c ON c.author = k.author AND c.permlink = k.permlink
+    LEFT JOIN community m ON m.name = c.community ${LIKE_COUNT_JOIN}
+    WHERE ${IS_OWN_POST}`;
+  return new Map(
+    rows.filter((row) => row.visible || row.author === viewer).map((row) => [contentKey(row.author, row.permlink), toPostSummary(row, asOf)]),
+  );
+}
+
+/**
+ * Root posts read from the chain (`chainContentByKeys`), as cards keyed with `contentKey`; hidden
+ * ones are left out unless `viewer` wrote them (the pure form of the same rules).
+ */
+export async function chainPostSummaries(
+  chains: readonly ChainContent[],
+  asOf: Date,
+  viewer: string | null = null,
+): Promise<Map<string, PostSummary>> {
+  const rows = await chainPostRows(
+    chains.flatMap((chain) => (chain.record?.kind === "POST" && !chain.deleted ? [{ chain, record: chain.record }] : [])),
+  );
+  return new Map(
+    rows
+      .filter((row) => row.author === viewer || !isHiddenPost(row))
+      .map((row) => [contentKey(row.author, row.permlink), toPostSummary(row, asOf)]),
+  );
+}
+
+/** The pure form of IS_PUBLIC_POST for a row read from the chain: deleted, NSFW or any moderation reason. */
+const isHiddenPost = (row: PostDetailRow) =>
+  row.deleted || visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true).hidden;
 
 async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null, scope: PostScope): Promise<PostFeedPage> {
   "use cache";
@@ -368,17 +496,16 @@ async function cachedPinnedPosts(community: string, keys: { author: string; perm
   cacheTag(POSTS_CACHE_TAG);
   const asOf = new Date();
   const rows = await Promise.all(keys.map(({ author, permlink }) => rootPostRow(author, permlink)));
-  return rows.flatMap((row) => {
-    if (!row || row.deleted || row.community !== community) return [];
-    if (visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true).hidden) return [];
-    return [toPostSummary(row, asOf)];
-  });
+  return rows.flatMap((row) => (!row || row.community !== community || isHiddenPost(row) ? [] : [toPostSummary(row, asOf)]));
 }
 
-/** A Hot candidate: its ranking inputs and what the caps count it against. */
-type HotCandidate = HotInputs & CapKey & { id: number };
+/**
+ * A Hot candidate: its ranking inputs, what the caps count it against, and its first five tags
+ * (For you matches them against the viewer's interests; Hot ignores them).
+ */
+export type HotCandidate = HotInputs & CapKey & { id: number; tags: string[] };
 
-interface HotCandidates {
+export interface HotCandidates {
   asOf: string;
   candidates: HotCandidate[];
 }
@@ -396,19 +523,22 @@ interface HotCandidateRow {
   template_count: number | null;
   automated_author: boolean;
   likes: bigint;
+  tags: string[];
 }
 
 /**
  * Every public post of the last HOT_WINDOW_DAYS with its ranking inputs (no bodies; about 8,000
  * small rows). Likes leave out self-likes (LIKES_SPEC §7). Reply stats not measured yet (null,
  * before the first refresh by current code) fall back to the legacy `human_replier_count`.
+ * Uncached: the feeds read it through `getHotCandidates`; reports call it directly.
  */
-async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandidate[]> {
+export async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandidate[]> {
   const since = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const rows = await getDb().$queryRaw<HotCandidateRow[]>`
     SELECT c.id, c.author, c.community, c.created_at,
       COALESCE(c.human_repliers, c.human_replier_count) AS human_repliers,
       c.engaged_repliers, c.human_replies, c.one_liner_replies, c.series_count, c.template_count,
+      c.tags[1:5] AS tags,
       EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author) AS automated_author,
       (SELECT count(*) FROM "like" k
         WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author) AS likes
@@ -427,14 +557,16 @@ async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandi
     seriesCount: row.series_count,
     templateCount: row.template_count,
     automatedAuthor: row.automated_author,
+    tags: row.tags ?? [],
   }));
 }
 
 /**
  * A scope's Hot candidates, cached on their own so every Hot page of that scope in the same half
- * minute ranks the same snapshot.
+ * minute ranks the same snapshot. Public data, the same for everyone: the For-you feed ranks the
+ * home snapshot per user (src/domain/feed/for-you.data.ts) without caching its result.
  */
-async function getHotCandidates(scope: PostScope): Promise<HotCandidates> {
+export async function getHotCandidates(scope: PostScope): Promise<HotCandidates> {
   "use cache";
   cacheLife(HOT_FEED_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
@@ -471,24 +603,64 @@ async function hotPage(cursor: Extract<FeedCursor, { sort: "hot" }> | null, scop
   const page = hotPageOf(snapshot.candidates, asOf, toCapCursor(cursor), POST_PAGE_SIZE, scope);
   if (page.items.length === 0) return { posts: [], nextCursor: null, asOf: asOf.toISOString() };
 
-  const rows = await getDb().$queryRaw<PostRow[]>`
-    SELECT ${POST_COLUMNS}
-    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(page.items.map(({ id }) => id))})`;
-  const byId = new Map(rows.map((row) => [row.id, row]));
   const { after, deferred, recent } = page.cursor;
   return {
-    // A post deleted (or pruned, or muted) since the snapshot is skipped.
-    posts: page.items.flatMap(({ id }) => {
-      const row = byId.get(id);
-      return row ? [toPostSummary(row, asOf)] : [];
-    }),
+    posts: await getPostSummariesByIds(page.items.map(({ id }) => id), asOf),
     nextCursor:
       page.hasMore && after
         ? encodeCursor({ sort: "hot", asOf: asOf.toISOString(), score: after.score, id: after.id, deferred, recent })
         : null,
     asOf: asOf.toISOString(),
   };
+}
+
+/**
+ * The cards of public posts by mirror id, in the order given. A post deleted (or pruned, or muted)
+ * since the ids were ranked is skipped. One query by primary key. Ranked feeds (Hot, For you) use it.
+ */
+export async function getPostSummariesByIds(ids: readonly number[], asOf: Date): Promise<PostSummary[]> {
+  if (ids.length === 0) return [];
+  const rows = await getDb().$queryRaw<PostRow[]>`
+    SELECT ${POST_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(ids)})`;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toPostSummary(row, asOf)] : [];
+  });
+}
+
+/** A post page's DTO cut back to its card (no body), for lists of posts read by key. A new card field must be added here too (the type says so). */
+function summaryOf(detail: PostDetail): PostSummary {
+  const { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia } = detail;
+  return { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia };
+}
+
+/**
+ * The cards of root posts by key, in the order given (the Saved page): from the mirror in one
+ * query, and a key the mirror no longer holds (older than its retention) from the cached post
+ * page (HafSQL by key). Deleted posts and keys that are not root posts are skipped. The viewer's
+ * own list, so no public-feed filter: a saved post that was muted later still shows.
+ */
+export async function getPostSummariesByKeys(keys: readonly { author: string; permlink: string }[], asOf: Date): Promise<PostSummary[]> {
+  if (keys.length === 0) return [];
+  const rows = await getDb().$queryRaw<PostRow[]>`
+    SELECT ${POST_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+    JOIN unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+      ON c.author = k.author AND c.permlink = k.permlink
+    WHERE c.kind = 'POST' AND NOT c.deleted`;
+  const byKey = new Map(rows.map((row) => [contentKey(row.author, row.permlink), row]));
+  const summaries = await Promise.all(
+    keys.map(async ({ author, permlink }) => {
+      const row = byKey.get(contentKey(author, permlink));
+      if (row) return toPostSummary(row, asOf);
+      const page = await getPostPage(author, permlink).catch(() => null);
+      return page && page.focus === null ? summaryOf(page.post) : null;
+    }),
+  );
+  return summaries.filter((summary): summary is PostSummary => summary !== null);
 }
 
 /** One line of the Hot report: a post, why it scored what it did, and what the caps did. */

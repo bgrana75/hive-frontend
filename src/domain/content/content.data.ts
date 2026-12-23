@@ -685,6 +685,13 @@ export interface ChainContent {
   moderation: number;
   /** Replies under it at every depth (hivemind's `children`); 0 when hivemind has no row yet. */
   replyCount: number;
+  /** The markdown body (also in `record` for a post or snap; a reply has only this). */
+  body: string;
+  createdAt: Date;
+  editedAt: Date | null;
+  /** Milli-HBD, as the mirror stores them. */
+  pendingPayoutHbd: bigint;
+  payoutHbd: bigint;
 }
 
 interface HafsqlLookupRow extends HafsqlContentRow, HivemindPostFacts, AuthorStandingFacts {
@@ -693,25 +700,16 @@ interface HafsqlLookupRow extends HafsqlContentRow, HivemindPostFacts, AuthorSta
   children: number | null;
 }
 
-/**
- * Any Hive comment by its key, straight from HafSQL: comments_table by its unique (author,
- * permlink) index, hivemind's flags and the author's standing through unique indexes, in one query
- * (0.1-0.2 ms on the node, about 0.18 s round trip, 2026-12-20). For a page asked for content the
- * mirror does not hold (older than RETENTION_DAYS, newer than the last ingest pass, or a reply).
- * Null when it does not exist. Throws when HafSQL fails; the caller decides what the page shows.
- */
-export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
-  const [row] = await hafsql.query<HafsqlLookupRow>(
-    `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_permlink, hp.children, ${HIVEMIND_POST_COLUMNS},
-            ${authorStandingColumns("ha", "$3::text[]")}
-     FROM hafsql.comments_table c
-     LEFT JOIN hivemind_app.hive_accounts_view ha ON ha.name = c.author
-     ${hivemindPostJoins("c", "ha")}
-     WHERE c.author = $1 AND c.permlink = $2`,
-    [author, permlink, SHARED_MUTE_LISTS],
-    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
-  );
-  if (!row) return null;
+/** What `chainContentByKeys` reads per key. */
+const CHAIN_LOOKUP_SQL = `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_permlink, hp.children, ${HIVEMIND_POST_COLUMNS},
+         ${authorStandingColumns("ha", "$3::text[]")}
+  FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+  JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink
+  LEFT JOIN hivemind_app.hive_accounts_view ha ON ha.name = c.author
+  ${hivemindPostJoins("c", "ha")}`;
+
+/** The ONE place a lookup row becomes a ChainContent. */
+function toChainContent(row: HafsqlLookupRow): ChainContent {
   return {
     record: toContentRecord(row),
     author: row.author,
@@ -723,5 +721,198 @@ export async function chainContentByKey(author: string, permlink: string): Promi
     deleted: row.deleted,
     moderation: moderationOfFacts(row, row),
     replyCount: row.children ?? 0,
+    body: withoutNul(row.body),
+    createdAt: row.created,
+    editedAt: row.last_edited,
+    pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
+    payoutHbd: toMilliHbd(row.payout),
   };
+}
+
+/** Keys per request-time lookup: a page's worth (profile tabs ask for 21, likes for 20). */
+const LOOKUP_MAX_KEYS = 100;
+
+/**
+ * Hive comments (posts, snaps or replies) by their keys, straight from HafSQL: comments_table by
+ * its unique (author, permlink) index (`unnest` of the keys: a constant author makes the planner
+ * pick the (author, id) index and scan every row of a busy author instead), hivemind's flags and
+ * the author's standing through unique indexes, in one query (21 keys: 1 ms on the node, about
+ * 0.18 s round trip, 2026-12-23). For pages asked for content the mirror does not hold (older than
+ * RETENTION_DAYS, newer than the last ingest pass, or a reply). Keyed with `contentKey`; a missing
+ * key does not exist. Throws when HafSQL fails; the caller decides what the page shows.
+ */
+export async function chainContentByKeys(keys: readonly ContentKeys[]): Promise<Map<string, ChainContent>> {
+  const found = new Map<string, ChainContent>();
+  if (keys.length === 0) return found;
+  const rows = await hafsql.query<HafsqlLookupRow>(
+    CHAIN_LOOKUP_SQL,
+    [keys.slice(0, LOOKUP_MAX_KEYS).map(({ author }) => author), keys.slice(0, LOOKUP_MAX_KEYS).map(({ permlink }) => permlink), SHARED_MUTE_LISTS],
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row));
+  return found;
+}
+
+/** Any Hive comment by its key (`chainContentByKeys` for one key). Null when it does not exist. */
+export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
+  return (await chainContentByKeys([{ author, permlink }])).get(contentKey(author, permlink)) ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// One author's content from the chain, newest first (profile tabs past the mirror)
+
+/** What a profile tab lists: root posts, snaps, or replies outside snaps. */
+export type AuthorContentKind = "post" | "snap" | "comment";
+
+/**
+ * Where an author page continues: before a hivemind post id (`hive_posts.id` grows with chain
+ * order), and, on the first chain page after the mirror's, before a time (the oldest item the
+ * mirror page showed).
+ */
+export interface AuthorChainAfter {
+  beforeId: number | null;
+  createdBefore: Date | null;
+}
+
+/** The thread a reply belongs to, for "on <title> by @author". */
+export interface ThreadRoot {
+  author: string;
+  permlink: string;
+  title: string;
+}
+
+export interface AuthorChainPage {
+  items: { content: ChainContent; root: ThreadRoot | null }[];
+  /** The hivemind id to continue before, or null at the end. */
+  nextBeforeId: number | null;
+}
+
+/**
+ * Snaps and replies sit among all of an author's comments (a bot writes thousands a day), so one
+ * page scans at most this many of the author's newest comments for them. A page may then hold
+ * fewer items than asked (even none) and still continue. 500 rows: 5–15 ms on the node.
+ */
+export const AUTHOR_SCAN_BUDGET = 500;
+
+interface HafsqlAuthorKeyRow {
+  /** Null on the one summary row of a scanned window with no match (snaps and replies). */
+  id: number | null;
+  permlink: string | null;
+  root_author: string | null;
+  root_permlink: string | null;
+  root_title: string | null;
+  /** Lowest id of the scanned window and its size (snaps and replies only). */
+  scanned_to: number | null;
+  scanned: string | null;
+}
+
+/**
+ * The keys of one page, from hivemind's indexes (measured 2026-12-23):
+ * - posts: `hive_posts (author_id, id DESC) WHERE depth = 0`, a partial index of root posts only
+ *   (2–4 ms however many comments the author writes);
+ * - snaps and replies: the author's newest AUTHOR_SCAN_BUDGET comments by `(author_id, id DESC)`,
+ *   kept when the parent (snaps) or the thread's root (replies) is or is not a snap container.
+ * comments_table's own `(author, created)` index is not used for this: for an author who only
+ * comments it reads every row looking for a root post (a reply bot: past the 20 s timeout).
+ */
+const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
+  post: `SELECT hp.id, pd.permlink::text AS permlink
+    FROM hivemind_app.hive_posts hp
+    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+    WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+      AND hp.depth = 0 AND hp.counter_deleted = 0 AND hp.id < $2
+      AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
+    ORDER BY hp.id DESC LIMIT $4`,
+  snap: `WITH recent AS MATERIALIZED (
+      SELECT hp.id, hp.parent_id, hp.permlink_id, hp.depth FROM hivemind_app.hive_posts hp
+      WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+        AND hp.counter_deleted = 0 AND hp.depth > 0 AND hp.id < $2
+        AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
+      ORDER BY hp.id DESC LIMIT $5),
+    window_ AS (SELECT min(id) AS scanned_to, count(*) AS scanned FROM recent)
+    SELECT m.id, m.permlink, w.scanned_to, w.scanned
+    FROM window_ w LEFT JOIN (
+      SELECT r.id, pd.permlink::text AS permlink
+      FROM recent r
+      JOIN hivemind_app.hive_posts parent ON parent.id = r.parent_id
+      JOIN hivemind_app.hive_accounts pa ON pa.id = parent.author_id
+      JOIN hivemind_app.hive_permlink_data pd ON pd.id = r.permlink_id
+      WHERE r.depth = 1 AND pa.name = ANY($6::text[])
+      ORDER BY r.id DESC LIMIT $4) m ON true
+    ORDER BY m.id DESC NULLS LAST`,
+  comment: `WITH recent AS MATERIALIZED (
+      SELECT hp.id, hp.root_id, hp.permlink_id FROM hivemind_app.hive_posts hp
+      WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+        AND hp.counter_deleted = 0 AND hp.depth > 0 AND hp.id < $2
+        AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
+      ORDER BY hp.id DESC LIMIT $5),
+    window_ AS (SELECT min(id) AS scanned_to, count(*) AS scanned FROM recent)
+    SELECT m.*, w.scanned_to, w.scanned
+    FROM window_ w LEFT JOIN (
+      SELECT r.id, pd.permlink::text AS permlink, ra.name::text AS root_author, rpd.permlink::text AS root_permlink,
+        rd.title AS root_title
+      FROM recent r
+      JOIN hivemind_app.hive_posts root ON root.id = r.root_id
+      JOIN hivemind_app.hive_accounts ra ON ra.id = root.author_id
+      JOIN hivemind_app.hive_permlink_data rpd ON rpd.id = root.permlink_id
+      LEFT JOIN hivemind_app.hive_post_data rd ON rd.id = root.id
+      JOIN hivemind_app.hive_permlink_data pd ON pd.id = r.permlink_id
+      WHERE ra.name <> ALL($6::text[])
+      ORDER BY r.id DESC LIMIT $4) m ON true
+    ORDER BY m.id DESC NULLS LAST`,
+};
+
+/** Largest hivemind id: "before" for the first page. */
+const MAX_HIVEMIND_ID = 2_147_483_647;
+
+/**
+ * One page of `author`'s posts, snaps or replies from the chain, newest first: the keys from
+ * hivemind (AUTHOR_KEYS_SQL), then the content by key (`chainContentByKeys`), in two round trips
+ * (about 0.2 s each). At most `limit` items, plus whether there is more. Deleted content is left
+ * out; visibility is the caller's (the public rule, or everything on the owner's own profile).
+ * Throws when HafSQL fails.
+ */
+export async function authorChainPage(
+  author: string,
+  kind: AuthorContentKind,
+  after: AuthorChainAfter,
+  limit: number,
+): Promise<AuthorChainPage> {
+  const keyRows = await hafsql.query<HafsqlAuthorKeyRow>(
+    AUTHOR_KEYS_SQL[kind],
+    [
+      author,
+      after.beforeId ?? MAX_HIVEMIND_ID,
+      after.createdBefore?.toISOString() ?? null,
+      limit + 1,
+      ...(kind === "post" ? [] : [AUTHOR_SCAN_BUDGET, SNAP_CONTAINERS]),
+    ],
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  const matches = keyRows.filter((row): row is HafsqlAuthorKeyRow & { id: number; permlink: string } => row.id !== null && row.permlink !== null);
+  const shown = matches.slice(0, limit);
+  const contents = await chainContentByKeys(shown.map(({ permlink }) => ({ author, permlink })));
+  const items = shown.flatMap((row) => {
+    const content = contents.get(contentKey(author, row.permlink));
+    if (!content || content.deleted) return [];
+    const root =
+      row.root_author && row.root_permlink
+        ? { author: row.root_author, permlink: row.root_permlink, title: row.root_title?.trim() ?? "" }
+        : null;
+    return [{ content, root }];
+  });
+  return { items, nextBeforeId: nextBeforeId(matches, keyRows[0], limit) };
+}
+
+/**
+ * Where the next page starts: after the last item shown when there are more matches, else, when
+ * the scan budget ran out before the author's comments did, below the window scanned; else the end.
+ */
+export function nextBeforeId(
+  matches: readonly { id: number }[],
+  window: Pick<HafsqlAuthorKeyRow, "scanned" | "scanned_to"> | undefined,
+  limit: number,
+): number | null {
+  if (matches.length > limit) return matches[limit - 1].id;
+  return window && Number(window.scanned ?? 0) >= AUTHOR_SCAN_BUDGET ? window.scanned_to : null;
 }

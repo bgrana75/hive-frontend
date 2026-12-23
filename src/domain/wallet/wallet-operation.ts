@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { formatAsset, parseAmountInput, type AmountInputError } from "@/domain/asset/asset";
+import { type AmountInputError, formatAsset, hpToVests, parseAmountInput, type VestingRatio } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import type {
   CancelTransferFromSavingsOperation,
@@ -13,7 +13,7 @@ import type {
   WithdrawVestingOperation,
 } from "@/lib/hive-operations";
 
-import { hpToVests, LIQUID_PRECISION, type VestingRatio } from "./wallet";
+import { LIQUID_PRECISION } from "./wallet";
 
 /**
  * The wallet's money operations: the ONE builder of each, and the checks a form runs before the

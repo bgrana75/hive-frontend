@@ -13,12 +13,12 @@ import { PageLayout } from "./page-layout";
 export type NotBuiltFeature =
   | "search"
   | "post"
-  | "profile"
   | "alerts"
   | "forYou"
   | "notFound"
   | "postNotFound"
   | "communityNotFound"
+  | "userNotFound"
   | "topicNotFound";
 
 /**

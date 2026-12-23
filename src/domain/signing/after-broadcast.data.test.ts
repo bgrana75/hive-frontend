@@ -9,12 +9,16 @@ const m = vi.hoisted(() => ({
   unsignal: vi.fn(),
   invalidate: vi.fn(),
   invalidateFollowing: vi.fn(),
+  invalidateVoters: vi.fn(),
+  invalidateWallet: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
 vi.mock("@/domain/interest-profile/interest-profile.data", () => ({ recordInterestSignal: m.signal, removeInterestSignal: m.unsignal }));
 vi.mock("@/domain/comment/comment.data", () => ({ invalidateCommentThreads: m.invalidate }));
 vi.mock("@/domain/feed/following.data", () => ({ invalidateFollowedAccounts: m.invalidateFollowing }));
+vi.mock("@/domain/vote/vote.data", () => ({ invalidateVoters: m.invalidateVoters }));
+vi.mock("@/domain/wallet/wallet.data", () => ({ invalidateWallet: m.invalidateWallet }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
@@ -24,9 +28,17 @@ const root = { author: "bob", permlink: "post" };
 beforeEach(() => vi.clearAllMocks());
 
 describe("afterBroadcast", () => {
-  it("vote: a pending vote for the viewer's own view, and no interest signal", async () => {
+  it("claimRewards: the claimer's own cached wallet is expired, nothing else", async () => {
+    await afterBroadcast("alice", "claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }, TX);
+    expect(m.invalidateWallet).toHaveBeenCalledWith("alice");
+    expect(m.signal).not.toHaveBeenCalled();
+    expect(m.pending).not.toHaveBeenCalled();
+  });
+
+  it("vote: a pending vote for the viewer's own view, the item's voters list expired, and no interest signal", async () => {
     await afterBroadcast("alice", "vote", { author: "bob", permlink: "post", weight: 5000 }, TX);
     expect(m.pending).toHaveBeenCalledWith("alice", "vote", "bob/post", 5000, TX);
+    expect(m.invalidateVoters).toHaveBeenCalledWith("bob", "post");
     expect(m.signal).not.toHaveBeenCalled();
     expect(m.invalidateFollowing).not.toHaveBeenCalled();
   });

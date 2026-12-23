@@ -13,11 +13,10 @@ import { TIP_PRESETS } from "@/domain/wallet/wallet-operation";
 
 /**
  * The actions every Hive comment (post, snap, reply) offers, wired once: the heart (a real like,
- * optimistic), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate), the tip
- * (the wallet's transfer dialog, prefilled: the author, small presets, a memo pointing to the
- * content; signed in the user's own wallet), and the actions not built yet (save), which open
- * login when logged out and show the shared "coming soon" message when logged in. PostActions
- * and the comment thread both use it; a new action is wired here.
+ * optimistic), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate) and the
+ * tip (the wallet's transfer dialog, prefilled: the author, small presets, a memo pointing to the
+ * content; signed in the user's own wallet). Save is a post's own (PostActions, over `useFlag`).
+ * PostActions and the comment thread both use it; a new action is wired here.
  */
 export function useContentActions(target: { author: string; permlink: string }, likeCount: number, payout: PayoutDisplay) {
   const requireLogin = useRequireLogin();
@@ -41,7 +40,6 @@ export function useContentActions(target: { author: string; permlink: string }, 
         memo: tip("memo", { url: `${SITE.url}${routes.post(target.author, target.permlink)}` }),
       }),
     ),
-    onSave: requireLogin("save"),
     onReply: requireLogin("reply"),
     requireLogin,
   };

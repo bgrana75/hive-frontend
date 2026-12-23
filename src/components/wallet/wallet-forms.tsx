@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { WarningIcon } from "@/components/ui/icons";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SITE } from "@/config/site";
-import { formatUnits } from "@/domain/asset/asset";
-import { amountOf, powerDownSchedule, vestsToHp, type Amount, type WalletBalances } from "@/domain/wallet/wallet";
+import { formatUnits, vestsToHp } from "@/domain/asset/asset";
+import { amountOf, powerDownSchedule, type Amount, type WalletBalances } from "@/domain/wallet/wallet";
 import { checkAccountExists } from "@/domain/wallet/wallet.actions";
 import {
   cancelSavingsWithdrawOperation,

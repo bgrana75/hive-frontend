@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toContentRecord } from "./content.data";
+import { AUTHOR_SCAN_BUDGET, nextBeforeId, toContentRecord } from "./content.data";
 
 type Row = Parameters<typeof toContentRecord>[0];
 
@@ -78,5 +78,20 @@ describe("toContentRecord", () => {
     expect(
       toContentRecord({ ...post, title: null, body: null, category: null, tags: null, metadata: "not json" }),
     ).toMatchObject({ title: "", body: "", category: "", community: null, tags: [], app: null, images: [] });
+  });
+});
+
+describe("nextBeforeId", () => {
+  const matches = [{ id: 30 }, { id: 20 }, { id: 10 }];
+  it("continues after the last item shown when there are more matches", () => {
+    expect(nextBeforeId(matches, undefined, 2)).toBe(20);
+  });
+  it("continues below the scanned window when the scan budget ran out", () => {
+    expect(nextBeforeId(matches.slice(0, 1), { scanned: String(AUTHOR_SCAN_BUDGET), scanned_to: 5 }, 2)).toBe(5);
+    expect(nextBeforeId([], { scanned: String(AUTHOR_SCAN_BUDGET), scanned_to: 5 }, 2)).toBe(5);
+  });
+  it("ends when the author's comments did", () => {
+    expect(nextBeforeId(matches.slice(0, 1), { scanned: "120", scanned_to: 5 }, 2)).toBeNull();
+    expect(nextBeforeId(matches.slice(0, 2), undefined, 2)).toBeNull();
   });
 });

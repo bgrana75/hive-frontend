@@ -55,6 +55,8 @@ export const RATE_LIMITS = {
   claimRewardsDay: { limit: 50, windowMs: 86_400_000 },
   /** Viewer vote / follow / community state reads per account (one per page). */
   viewerState: { limit: 240, windowMs: 60_000 },
+  /** Pages of an item's voters list (public; per account, or per IP when logged out). */
+  voters: { limit: 120, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */
   votePower: { limit: 60, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */
@@ -69,6 +71,22 @@ export const RATE_LIMITS = {
   walletRead: { limit: 60, windowMs: 60_000 },
   /** Wallet refreshes after the owner's own transactions, per account. */
   walletRefresh: { limit: 30, windowMs: 60_000 },
+  /** Reading reports (impressions, opens, reading time) per account; the browser sends one every 10 s at most while reading. */
+  readingReport: { limit: 60, windowMs: 60_000 },
+  /** Saves and unsaves per account. */
+  bookmark: { limit: 60, windowMs: 60_000 },
+  /** Reading-privacy changes (personalisation on / off, clearing the history) per account. */
+  readingPrivacy: { limit: 20, windowMs: 60_000 },
+  /**
+   * Image uploads (docs/AUTH.md §9 "Image uploads"). The hoster counts every upload against the
+   * app account, so all users share one quota there (300 a week in its default config, when it is
+   * enforced): per account, a few posts' worth of pictures; globally, a ceiling well under what
+   * one minute or one day can take from the shared quota.
+   */
+  imageUploadTenMinutes: { limit: 10, windowMs: 10 * 60_000 },
+  imageUploadDay: { limit: 50, windowMs: 86_400_000 },
+  imageUploadGlobalMinute: { limit: 20, windowMs: 60_000 },
+  imageUploadGlobalDay: { limit: 300, windowMs: 86_400_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */

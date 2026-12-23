@@ -2,8 +2,9 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import { savedStates } from "@/domain/bookmark/bookmark.data";
 import type { CommunitySummary } from "@/domain/community/community";
-import { getCommunitySummaries } from "@/domain/community/community.data";
+import { getCommunitySummaries, readSubscriptions } from "@/domain/community/community.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { getDb } from "@/server/db";
@@ -120,11 +121,16 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const votes = sorted(request.votes, ({ author, permlink }) => voteTargetKey(author, permlink));
   const follows = [...new Set(request.follows)].sort();
   const communities = [...new Set(request.communities)].sort();
-  const [voteRead, followRead, communityRead, pending] = await Promise.all([
+  const [voteRead, followRead, communityRead, saveRead, pending, notifications] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
+    request.saves?.length ? orUnknown("saves", () => savedStates(account, request.saves ?? [])) : {},
     pendingActions(account).catch(() => []),
+    // Imported here: the notification DAL reads the follow graph, whose module imports this one.
+    request.notifications
+      ? orUnknown("notifications", async () => (await import("@/domain/notification/notification.data")).getUnreadNotificationCount(account))
+      : null,
   ]);
   return {
     status: "ok",
@@ -132,21 +138,18 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       votes: voteRead && withPendingVotes(voteRead, pending),
       follows: followRead && withPendingFlags(followRead, pending, "follow"),
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
+      ...(request.saves?.length ? { saves: saveRead } : {}),
+      ...(request.notifications ? { notifications } : {}),
     },
   };
 }
 
-async function readJoined(account: string): Promise<string[]> {
+/** The communities the account joined (HafSQL, cached briefly per viewer), newest first; also read by the For-you feed. Throws when HafSQL fails. */
+export async function readJoined(account: string): Promise<string[]> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  // hive_subscriptions by account (docs/HAFSQL_NOTES.md §3: 168 ms); newest first, bounded.
-  const rows = await hafsql.query<{ community_name: string }>(
-    `SELECT community_name FROM hafsql.community_subs WHERE account_name = $1 ORDER BY created_at DESC LIMIT $2`,
-    [account, MAX_JOINED_COMMUNITIES],
-    READ_OPTIONS,
-  );
-  return rows.map(({ community_name: name }) => name);
+  return (await readSubscriptions(account, MAX_JOINED_COMMUNITIES, READ_OPTIONS)).map(({ community }) => community);
 }
 
 export type ViewerCommunitiesResult =

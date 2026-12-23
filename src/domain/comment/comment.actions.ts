@@ -2,13 +2,15 @@
 
 import { z } from "zod";
 
-import { ACCOUNT_NAME_MAX_LENGTH, isPermlink } from "@/domain/content/hive-identifiers";
+import { AUTHOR_CURSOR_MAX_LENGTH } from "@/domain/content/content";
+import { ACCOUNT_NAME_MAX_LENGTH, isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
-import { COMMENT_FETCH_LIMIT, COMMENT_SORTS, type CommentPage } from "./comment";
+import { getAuthorComments } from "./author-comments.data";
+import { COMMENT_FETCH_LIMIT, COMMENT_SORTS, type AuthorCommentPage, type CommentPage } from "./comment";
 import { getComments, getCommentSource } from "./comment.data";
 
 const log = createLogger("comment.actions");
@@ -52,6 +54,29 @@ export async function loadCommentSource(permlink: string): Promise<ActionResult<
     return body === null ? { success: false, error: "not-found" } : { success: true, data: { body } };
   } catch (error) {
     log.error(`loadCommentSource failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { success: false, error: "unavailable" };
+  }
+}
+
+const authorInputSchema = z.object({
+  author: z.string().refine(isAccountName),
+  cursor: z.string().min(1).max(AUTHOR_CURSOR_MAX_LENGTH),
+});
+
+/**
+ * The next page of one author's comments (their profile's Comments tab), for "Load more".
+ * Read-only and public (no session): the same cached pages as the first render.
+ */
+export async function loadMoreAuthorComments(
+  author: string,
+  cursor: string,
+): Promise<{ success: boolean; error?: string; data?: AuthorCommentPage }> {
+  const input = authorInputSchema.safeParse({ author, cursor });
+  if (!input.success) return { success: false, error: "invalid-input" };
+  try {
+    return { success: true, data: await getAuthorComments(input.data.author, input.data.cursor) };
+  } catch (error) {
+    log.error(`loadMoreAuthorComments failed: ${error instanceof Error ? error.message : String(error)}`);
     return { success: false, error: "unavailable" };
   }
 }

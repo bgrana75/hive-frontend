@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
-import { DelegateIcon, IncomingIcon, OutgoingIcon, RewardIcon } from "@/components/ui/icons";
+import { DelegationIcon, IncomingIcon, OutgoingIcon, RewardIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { NavPill, NavPills } from "@/components/ui/nav";
 import { RelativeTime } from "@/components/ui/relative-time";
@@ -89,7 +89,7 @@ function HistoryRow({ entry, reference }: { entry: HistoryEntry; reference: stri
         ? IncomingIcon
         : direction === "out"
           ? OutgoingIcon
-          : DelegateIcon;
+          : DelegationIcon;
   return (
     <li className="flex items-start gap-3 py-2.5" data-slot="history-entry" data-kind={entry.kind}>
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-4">

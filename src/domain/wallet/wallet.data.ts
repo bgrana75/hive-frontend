@@ -4,7 +4,7 @@ import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { SITE } from "@/config/site";
-import { assetSchema, formatUnits, formatUnitsForDisplay, unitsOf, type Asset } from "@/domain/asset/asset";
+import { assetSchema, decimalTextToUnits, formatUnits, formatUnitsForDisplay, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
 import { formatPayout } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { toUserRef } from "@/domain/user/user";
@@ -13,22 +13,7 @@ import { accountsSchema as votingAccountsSchema, toVotingAccount } from "@/domai
 import { hafsql } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
-import {
-  amountOf,
-  HISTORY_PAGE_SIZE,
-  historyOpTypes,
-  manaDisplay,
-  memoOf,
-  vestsToHp,
-  walletTag,
-  type Delegation,
-  type HistoryFilter,
-  type HistoryPage,
-  type ReturningDelegation,
-  type SavingsWithdrawal,
-  type VestingRatio,
-  type WalletBalances,
-} from "./wallet";
+import { amountOf, HISTORY_PAGE_SIZE, historyOpTypes, manaDisplay, memoOf, VESTS_PRECISION, walletTag, type Delegation, type HistoryFilter, type HistoryPage, type ReturningDelegation, type SavingsWithdrawal, type WalletBalances } from "./wallet";
 import { toHistoryEntry } from "./wallet-history";
 
 /**
@@ -102,6 +87,11 @@ export interface ChainFacts {
   price: { baseUnits: string; quoteUnits: string } | null;
 }
 
+/** The current share price (cached 60 s with the other chain-wide facts): VESTS → HP for any reader. */
+export async function getVestingRatio(): Promise<VestingRatio> {
+  return (await getChainFacts()).ratio;
+}
+
 async function getChainFacts(): Promise<ChainFacts> {
   "use cache";
   cacheLife(GLOBAL_CACHE_LIFE);
@@ -172,12 +162,6 @@ async function getIncomingDelegations(account: string): Promise<IncomingRow[]> {
     HAFSQL_OPTIONS,
   );
 }
-
-/** Whole VESTS with 6 places as text ("1626.488851") → micro-VESTS. */
-const wholeVestsToUnits = (text: string) => {
-  const [whole, fraction = ""] = text.split(".");
-  return BigInt(`${whole}${fraction.padEnd(6, "0").slice(0, 6)}`);
-};
 
 const ZERO = BigInt(0);
 const maxZero = (value: bigint) => (value > ZERO ? value : ZERO);
@@ -283,7 +267,7 @@ export function toWalletBalances(
       outgoing,
       incoming:
         incoming?.map((entry) => {
-          const vests = wholeVestsToUnits(entry.vests);
+          const vests = decimalTextToUnits(entry.vests, VESTS_PRECISION);
           return { account: toUserRef(entry.delegator), hp: hp(vests), vests: vests.toString(), since: entry.timestamp?.toISOString() ?? null };
         }) ?? null,
       returning,

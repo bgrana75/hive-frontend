@@ -78,7 +78,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One full ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
-| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. |
+| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 
 `pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
@@ -125,6 +125,7 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | The signer gateway (`@/server/signer`) | `src/domain/signing` |
 | The app account's key (`src/config/signer-key.ts`) | `src/server/signer` |
 | `jose` (OpenID Connect) | `src/server/google` |
+| The image hoster gateway and `sharp` | `src/server/image-hoster`, `src/domain/media/*.data.ts` |
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
@@ -140,7 +141,8 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
-| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
+| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account), `signer.signImageUpload(bytes)` (only the image hoster's challenge for exactly those bytes, under the app account's name) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key or a signature. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit); image uploads through `signImageForUpload` (`image-signing.data.ts`), which also needs `IMAGE_UPLOAD_ENABLED`. |
+| Image hoster | `uploadToImageHoster(upload)` from `@/server/image-hoster` | The Hive image hoster (`IMAGE_HOSTER_URL`, default images.hive.blog): one multipart POST, 30 s timeout, zod-checked answer, no cache. Only `src/domain/media/*.data.ts` calls it, and only they use `sharp` (`boundaries/image-hoster`). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
@@ -169,7 +171,9 @@ signer's allow-list; the UI sends it with `submitPostingAction(session, action, 
 which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
 (after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
 The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
-(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The list of
+(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The same batch
+carries the unread notification count for the Alerts badges (`notifications: true` →
+`useUnreadNotifications()`). The list of
 communities the viewer joined ("Your communities": left navigation, directory) is one more per-user read,
 `/api/viewer/communities`, loaded lazily by the joined-communities store in `PostingProvider`
 (`useJoinedCommunities()`) and read again after a join or leave.
@@ -254,35 +258,72 @@ Rules:
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
-  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following); `feedTabsOf(scope)` gives
-  Hot and New everywhere and Following on home only. The Following feed is
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following and For you on home only. The Following feed is
   `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
   plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
   origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
+- **For you** (`docs/RECOMMENDER.md` §12): the rules and every weight in `src/domain/feed/for-you.ts` (`FOR_YOU`,
+  pure: score = interest × Hot × seen, exploration, the pager over `capPage`, the cursor); the per-user read in
+  `for-you.data.ts` (session, Hot's cached candidates, profile, reading history, follows and joins; uncached), the
+  offline report in `for-you-report.data.ts` (no session, so jobs can load it). The profile is `interest-profile`:
+  `interest-profile.ts` (pure: `PROFILE`, `READING` reading-time points, decay, `buildInterestProfile`,
+  `withRelations`) and `interest-profile.data.ts` (the stored row, rebuilds, the `profiles` ingest stream). Reading
+  signals are `src/domain/reading/`: `reading.ts` (event schema, limits, retention), `reading.data.ts` (preference,
+  history, seen stats, pruning; no session), `reading-report.data.ts` (storing a browser report: origin, session,
+  rate limit, preference), `reading.actions.ts` (Settings → Privacy). The browser side is `src/components/reading`
+  (one batching queue; `ImpressionMarker` in PostCard, `ReadingTracker` on the post page). Bookmarks are
+  `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
+  batch; the Saved page `getSavedPage`). A `*.data.ts` that a job imports must not import `session.data.ts`
+  (it pulls in `next/navigation`, which fails outside Next.js).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
   `snap.data.ts` (`getSnapTimeline` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule, `getSnapPage` for
   the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
   container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
   owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
-- **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths: `vestsToHp` / `hpToVests`
-  are the ONE VESTS ↔ HP conversion, power-down instalments as hived pays them, mana display, memos, history
+- **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths over the ONE VESTS ↔ HP
+  conversion `vestsToHp` / `hpToVests` in `src/domain/asset/asset.ts`, power-down instalments as hived pays them, mana display, memos, history
   filters, `walletTag`), `wallet-operation.ts` (the ONE builder of each money operation, the form checks,
   `claimRewardsOperation`), `wallet-review.ts` (the review read from the exact operation), `wallet-history.ts`
   (history rows from the account's side) and `wallet.data.ts` (balances from Hive RPC, incoming delegations
-  and history from HafSQL, cached per account; `invalidateWallet`). Money operations need the active key: they
+  and history from HafSQL, cached per account; `invalidateWallet`, `getVestingRatio`). The page is the profile's
+  `wallet` tab (`user/[account]/wallet/page.tsx`; `/wallet` redirects to your own). Money operations need the active key: they
   are sent only through the one dialog (`WalletActionsProvider`, root layout) with `broadcastWithActiveKey`,
   after `ensureWalletFor(session account)`, and are never in the signing registry or the signer's allow-list.
   The only wallet action the server may sign is `claimRewards` (`docs/AUTH.md` §9). Amount text input is parsed
   only by `parseAmountInput`, asset texts written only by `formatAsset` (`src/domain/asset/asset.ts`).
+- **Profiles** (`/@account`, `src/app/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
+  tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
+  `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
+  `getUserProfile` (hivemind, cached 10 min; metadata rules `profileMetadata`, `profileWebsite`, `reputationScore`
+  in `user.ts`). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
+  of the snap DAL: recent pages from the mirror, older ones from HafSQL by key, joined by the one pagination
+  `authorPage` (`content.ts`) over `authorChainPage` (`content.data.ts`). Comments: `getAuthorComments`
+  (`comment/author-comments.data.ts`). Likes: `getLikedContent` (`like/liked.data.ts`, our `like` table read-only,
+  mirror cards then HafSQL by key). Communities: `getAccountCommunities` over the shared `readSubscriptions`.
+  Followers / following: `getUserList`. Wallet: the wallet entity's page. Page helpers:
+  `src/components/user/profile-page.tsx`. A new tab is a `PROFILE_TABS` entry plus its page under
+  `user/[account]/` (it gets the header and tab bar from the layout, and its own `ProfileTabFrame`); Hive
+  front-ends' tab links map to ours in `HIVE_TAB_EQUIVALENTS` (`routes.ts`).
+- **Notifications** are `src/domain/notification/`: `notification.ts` (kinds, filters, per-kind settings and
+  defaults, thresholds, `mergePage` across sources with one time cursor, `groupNotifications`, unread rules)
+  and `notification.data.ts` (hivemind's `hive_notification_cache` and HafSQL's incoming transfers and
+  delegations per user at request time (amounts through the wallet's exact helpers; rows link to the viewer's wallet history), cached a minute per account with `notificationsTag`; likes from our
+  `like` index; mutes from the follow graph; `automated_account` per kind; the private read marker and
+  settings in `notification_state`). A failed source degrades the page to what it has plus a notice. Hive
+  votes are their own kind, off in "All" and the badge by default, never shown with likes.
+  docs/HAFSQL_NOTES.md §7.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
   own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
-  optimistic thread changes (`src/domain/comment/comment-edits.ts`), post tags in the composer (`parsePostTag`
+  optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
+  rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;
+  the browser side `useImageUpload` in the one `MarkdownComposer`), post tags in the composer (`parsePostTag`
   in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
   `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
   page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
@@ -326,9 +367,14 @@ Rules:
   Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
   mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
   (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
-- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
-  bookmarks, sessions, labels.
+- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
+  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
+  (`reading_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
+- **Notifications** read HafSQL per user at request time (one indexed query for hivemind's notification cache,
+  one for incoming transfers and delegations, cached a minute per account), not an ingest stream: they
+  concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them
+  always come from our own index.
 - **Likes** are on-chain custom JSON, indexed into our DB by the ingest job. The spec lives in `docs/LIKES_SPEC.md`.
 - **Add-ons are removable.** Anything external and optional (CombFlow labels, a future classifier) sits behind a
   provider interface in `src/server/labels`, writes to its own table, and is switched by config. The app must run
@@ -362,12 +408,19 @@ Rules:
 ## 8. Security and privacy
 
 - Secrets are never printed, committed or pasted. Refer to keys by name. `.env` files are never committed.
-- Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly.
+- Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly,
+  never logged. Only logged-in readers are recorded; raw events are deleted after 90 days; the user can turn
+  personalisation off and clear the history (Settings → Privacy). Saved posts are private to their owner.
 - A user's keys never reach our server; the server signs only allow-listed posting operations with the app
   account's key for users who granted it authority. Everything else is signed in the user's own wallet, and the
   server only verifies signatures over texts it issued, against public keys read from the chain
   (`docs/AUTH.md` §8, §9). The app account's key lives only in the server environment (`HIVEBRAPP_POSTING_KEY`),
   is read only by `src/server/signer`, and server signing is behind the kill switch `SERVER_SIGNING_ENABLED`.
+- Image uploads (any logged-in user) are signed by the app account and stored on the image hoster under its
+  name (the hoster accepts no delegated authority): only the hoster's upload challenge for those exact bytes
+  can be signed that way, behind `IMAGE_UPLOAD_ENABLED` as well. Files are checked by their bytes (JPEG, PNG,
+  GIF, WebP; 10 MB), stripped of EXIF and GPS metadata, sent under a generic file name, rate-limited per
+  account and globally, and audited per user (`image_upload_audit`, 90 days). `docs/AUTH.md` §9 "Image uploads".
 - A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-import { contentKey } from "@/domain/content/content";
-import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { contentKey, contentTargetSchema } from "@/domain/content/content";
+import type { PostSummary } from "@/domain/post/post";
+import type { SnapSummary } from "@/domain/snap/snap";
+import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
 
 /**
@@ -162,10 +164,7 @@ export interface LikeTarget {
 }
 
 /** A like target from outside (an action or request body), validated by the chain's identifier rules. */
-export const likeTargetSchema = z.object({
-  author: z.string().refine(isAccountName),
-  permlink: z.string().refine(isPermlink),
-});
+export const likeTargetSchema = contentTargetSchema;
 
 /** Most items one viewer-state request may ask about (a feed page, or a comment page with replies). */
 export const MAX_LIKE_STATE_TARGETS = 200;
@@ -258,4 +257,45 @@ export function viewerLikeState(indexedCount: number, indexedLiked: boolean, pen
   const liked = pending === null ? indexedLiked : pending === "like";
   const delta = liked === indexedLiked ? 0 : liked ? 1 : -1;
   return { liked, count: Math.max(0, indexedCount + delta) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// What an account liked (its profile's Likes tab). Likes are public on chain.
+
+/** A liked post or snap, as its normal card shows it, with when it was liked. */
+export type LikedItem = { key: string; likedAt: string } & (
+  | { kind: "post"; post: PostSummary }
+  | { kind: "snap"; snap: SnapSummary }
+);
+
+/** One page of an account's likes, newest like first. */
+export interface LikedPage {
+  items: LikedItem[];
+  /** Opaque; pass back for the next page. Null at the end. */
+  nextCursor: string | null;
+  /** ISO time the page was read at: the reference for time labels and payout state. */
+  asOf: string;
+}
+
+/** Likes per page of the Likes tab. */
+export const LIKED_PAGE_SIZE = 20;
+
+/** Where a Likes page stopped: a keyset on the like's (likedAt, author, permlink), newest first. */
+const likedCursorSchema = contentTargetSchema.extend({ likedAt: z.iso.datetime() });
+export type LikedCursor = z.infer<typeof likedCursorSchema>;
+
+/** Longest Likes cursor accepted (a permlink can be 256 characters). */
+export const LIKED_CURSOR_MAX_LENGTH = 512;
+
+export const encodeLikedCursor = (cursor: LikedCursor): string => toBase64Url(JSON.stringify(cursor));
+
+/** The cursor, or null for anything malformed (= the first page). */
+export function decodeLikedCursor(value: string | null | undefined): LikedCursor | null {
+  if (!value || value.length > LIKED_CURSOR_MAX_LENGTH) return null;
+  try {
+    const parsed = likedCursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }

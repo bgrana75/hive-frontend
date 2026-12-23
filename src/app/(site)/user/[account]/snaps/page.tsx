@@ -1,0 +1,26 @@
+import { getTranslations } from "next-intl/server";
+
+import { SnapTimeline } from "@/components/snap/snap-timeline";
+import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
+import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
+import { getAuthorSnaps } from "@/domain/snap/snap.data";
+
+type Props = PageProps<"/user/[account]/snaps">;
+
+export const generateMetadata = ({ params }: Props) => profileMetadata(params, "snaps");
+
+/** A profile's Snaps tab: the account's snaps from every microblog app, newest first, in the normal cards. */
+export default async function ProfileSnapsPage({ params }: Props) {
+  const t = await getTranslations("Snaps");
+  return (
+    <ProfileTabFrame error={{ title: t("error.title"), description: t("error.description") }} fallback={<SnapTimelineSkeleton />}>
+      <Snaps params={params} />
+    </ProfileTabFrame>
+  );
+}
+
+async function Snaps({ params }: Pick<Props, "params">) {
+  const account = await profileAccount(params, "snaps");
+  const page = await getAuthorSnaps(account, null, await viewerIs(account));
+  return <SnapTimeline author={account} initialPage={page} />;
+}

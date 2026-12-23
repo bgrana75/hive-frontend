@@ -1,6 +1,6 @@
+import { type VestingRatio } from "@/domain/asset/asset";
 import { describe, expect, it } from "vitest";
 
-import type { VestingRatio } from "./wallet";
 import {
   cancelSavingsWithdrawOperation,
   delegateOperation,

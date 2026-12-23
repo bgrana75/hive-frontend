@@ -24,6 +24,12 @@ const PLACEMENT = {
 } as const;
 
 /**
+ * Where a dialog sits: each fixed placement is one entry of `PLACEMENT` (a new one, such as `top`,
+ * is one more entry there and nothing else); `adaptive` picks between two of them by screen size.
+ */
+export type DialogPlacement = keyof typeof PLACEMENT | "adaptive";
+
+/**
  * `placement`: `center` (default), `sheet`, a bottom sheet for phones (full width, within thumb
  * reach, above the safe area; `PopoverSheet` uses it), or `adaptive`: the sheet below 640px and
  * the centred window from there (task dialogs that must not be cramped on a phone: the wallet's).
@@ -32,7 +38,7 @@ export function DialogContent({
   children,
   placement: requested = "center",
   ...props
-}: Omit<DialogPrimitive.Popup.Props, "className"> & { placement?: keyof typeof PLACEMENT | "adaptive" }) {
+}: Omit<DialogPrimitive.Popup.Props, "className"> & { placement?: DialogPlacement }) {
   const t = useTranslations("UI");
   const phone = useMediaQuery(PHONE_QUERY);
   const placement = requested === "adaptive" ? (phone ? "sheet" : "center") : requested;

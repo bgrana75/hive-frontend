@@ -134,6 +134,52 @@ describe("transfer", () => {
   });
 });
 
+describe("after the wallet answers", () => {
+  /** A transfer through to the wallet's answer, on fake timers (advanced by hand). */
+  async function sendTransfer() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await renderWithApp(<Opener request={{ kind: "transfer" }} seed={wallet} />, { session: testSession("alice") });
+    await user.click(screen.getByRole("button", { name: "open" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Recipient"), "bob");
+    await user.type(within(dialog).getByLabelText("Amount (HIVE)"), "1");
+    await user.click(within(dialog).getByRole("button", { name: "Review" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Approve in wallet" }));
+    return dialog;
+  }
+
+  it("reads the balances again after a success, at 3.5 s and at 10 s, and only then", async () => {
+    try {
+      const dialog = await sendTransfer();
+      expect(await within(dialog).findByText(TX)).toBeTruthy();
+      expect(m.refreshWallet).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(3_500);
+      expect(m.refreshWallet).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(6_500);
+      expect(m.refreshWallet).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(m.refreshWallet).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("changes nothing when the wallet prompt is cancelled: no refresh, no new read, the user can try again", async () => {
+    chainMock.broadcastWithActiveKey.mockResolvedValueOnce({ ok: false, error: "cancelled" });
+    try {
+      const dialog = await sendTransfer();
+      expect(await within(dialog).findByRole("button", { name: "Try again" })).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(m.refreshWallet).not.toHaveBeenCalled();
+      // The balances came with the dialog (seeded) and are never re-read or adjusted by a failed send.
+      expect(m.loadMyWallet).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("wallet connection", () => {
   it("tells a Google-only session that money needs its own wallet, and refuses a wallet for another account", async () => {
     chainMock.isWalletConnected.mockResolvedValue(false);

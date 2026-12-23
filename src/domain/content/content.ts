@@ -1,6 +1,9 @@
-import { parseAsset } from "@/domain/asset/asset";
+import { z } from "zod";
 
-import { isAccountName, isCommunityName } from "./hive-identifiers";
+import { parseAsset } from "@/domain/asset/asset";
+import { fromBase64Url, toBase64Url } from "@/lib/base64url";
+
+import { isAccountName, isCommunityName, isPermlink } from "./hive-identifiers";
 
 /**
  * Shared behaviour of Hive "comments": root posts, snaps and (later) replies are all Hive comments
@@ -135,6 +138,10 @@ export function contentKindOf(parentAuthor: string): ContentKind | null {
 
 /** The identity of a Hive comment as one string, for maps and sets: `author/permlink`. */
 export const contentKey = (author: string, permlink: string) => `${author}/${permlink}`;
+
+/** A Hive comment's key from outside (a request body, an action input), checked by the chain's identifier rules. */
+export const contentTargetSchema = z.object({ author: z.string().refine(isAccountName), permlink: z.string().refine(isPermlink) });
+export type ContentTarget = z.infer<typeof contentTargetSchema>;
 
 /** A `contentKey` back to its parts. */
 export function parseContentKey(key: string): { author: string; permlink: string } {
@@ -615,3 +622,82 @@ export function payoutDisplay(
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+// ---------------------------------------------------------------------------------------------
+// One author's content, newest first (profile tabs): the mirror for the recent pages, then HafSQL.
+
+/**
+ * Where a profile tab's next page starts. `mirror`: a keyset on our mirror's (createdAt, id), as
+ * New uses. `chain`: past the mirror, before a hivemind post id, and on the first chain page also
+ * before the oldest item the mirror showed (`createdBefore`), so nothing appears twice.
+ */
+const authorCursorSchema = z.discriminatedUnion("phase", [
+  z.object({ phase: z.literal("mirror"), createdAt: z.iso.datetime(), id: z.number().int() }),
+  z.object({
+    phase: z.literal("chain"),
+    beforeId: z.number().int().positive().nullable(),
+    createdBefore: z.iso.datetime().nullable(),
+  }),
+]);
+export type AuthorCursor = z.infer<typeof authorCursorSchema>;
+
+/** Longest profile-tab cursor accepted. */
+export const AUTHOR_CURSOR_MAX_LENGTH = 200;
+
+export const encodeAuthorCursor = (cursor: AuthorCursor): string => toBase64Url(JSON.stringify(cursor));
+
+/** The cursor, or null for anything malformed (= the first page). */
+export function decodeAuthorCursor(value: string | null | undefined): AuthorCursor | null {
+  if (!value || value.length > AUTHOR_CURSOR_MAX_LENGTH) return null;
+  try {
+    const parsed = authorCursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What an author page needs from the mirror and from the chain; each returns rows in newest-first order. */
+export interface AuthorPageSources<MirrorRow extends { created_at: Date; id: number }, ChainItem> {
+  /** Up to `limit` mirror rows after the keyset (null = from the newest). */
+  mirror: (after: { createdAt: Date; id: number } | null, limit: number) => Promise<MirrorRow[]>;
+  /** One chain page of at most `limit` items before `beforeId` / `createdBefore`, and where the next starts. */
+  chain: (
+    after: { beforeId: number | null; createdBefore: Date | null },
+    limit: number,
+  ) => Promise<{ items: ChainItem[]; nextBeforeId: number | null }>;
+}
+
+/**
+ * The ONE pagination of a profile tab over the mirror and the chain. Recent pages come from the
+ * mirror (bodies, counts and moderation already there, no HafSQL); when the author's mirrored
+ * items run out, the same page is filled from the chain with what is older than the last one
+ * shown, and later pages continue on the chain. A quiet author (nothing in the mirror's 30 days)
+ * gets a first page from the chain at once, never an empty one.
+ */
+export async function authorPage<MirrorRow extends { created_at: Date; id: number }, ChainItem>(
+  cursor: AuthorCursor | null,
+  size: number,
+  sources: AuthorPageSources<MirrorRow, ChainItem>,
+): Promise<{ mirror: MirrorRow[]; chain: ChainItem[]; nextCursor: AuthorCursor | null }> {
+  if (cursor?.phase === "chain") {
+    const createdBefore = cursor.createdBefore === null ? null : new Date(cursor.createdBefore);
+    const page = await sources.chain({ beforeId: cursor.beforeId, createdBefore }, size);
+    return { mirror: [], chain: page.items, nextCursor: chainCursor(page.nextBeforeId) };
+  }
+  const after = cursor ? { createdAt: new Date(cursor.createdAt), id: cursor.id } : null;
+  const rows = await sources.mirror(after, size + 1);
+  if (rows.length > size) {
+    const last = rows[size - 1];
+    return { mirror: rows.slice(0, size), chain: [], nextCursor: { phase: "mirror", createdAt: last.created_at.toISOString(), id: last.id } };
+  }
+  const createdBefore = rows.at(-1)?.created_at ?? after?.createdAt ?? null;
+  if (rows.length === size) {
+    return { mirror: rows, chain: [], nextCursor: { phase: "chain", beforeId: null, createdBefore: createdBefore?.toISOString() ?? null } };
+  }
+  const page = await sources.chain({ beforeId: null, createdBefore }, size - rows.length);
+  return { mirror: rows, chain: page.items, nextCursor: chainCursor(page.nextBeforeId) };
+}
+
+const chainCursor = (beforeId: number | null): AuthorCursor | null =>
+  beforeId === null ? null : { phase: "chain", beforeId, createdBefore: null };

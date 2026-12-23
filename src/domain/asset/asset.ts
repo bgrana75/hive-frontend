@@ -162,3 +162,39 @@ export const assetSchema = z.unknown().transform((value, ctx): Asset => {
     return z.NEVER;
   }
 });
+
+/**
+ * The share price of Hive Power: the chain's `total_vesting_fund_hive` and `total_vesting_shares`, as
+ * integer units (milli-HIVE, micro-VESTS). The ONE VESTS ↔ HP conversion is the pair below, exact
+ * integer maths, floored (hafsql-hive skill §4: VESTS per HIVE is shares / fund).
+ */
+export interface VestingRatio {
+  fundUnits: string;
+  sharesUnits: string;
+}
+
+/** micro-VESTS → milli-HIVE (HP), floored. */
+export function vestsToHp(vests: bigint, ratio: VestingRatio): bigint {
+  const shares = BigInt(ratio.sharesUnits);
+  if (shares <= BigInt(0)) return BigInt(0);
+  return (vests * BigInt(ratio.fundUnits)) / shares;
+}
+
+/** milli-HIVE (HP) → micro-VESTS, floored: delegating or powering down "100 HP" never uses more than 100 HP of VESTS. */
+export function hpToVests(hp: bigint, ratio: VestingRatio): bigint {
+  const fund = BigInt(ratio.fundUnits);
+  if (fund <= BigInt(0)) return BigInt(0);
+  return (hp * BigInt(ratio.sharesUnits)) / fund;
+}
+
+/**
+ * A decimal amount as text (HafSQL `numeric`, e.g. "1626.488851", "12.5") → integer units of
+ * `precision` places, exactly; extra places are cut (amounts on chain never have them).
+ */
+export function decimalTextToUnits(text: string, precision: number): bigint {
+  const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(text.trim());
+  if (!match) throw new AssetParseError(text, "expected a decimal amount");
+  const [, sign, whole, fraction = ""] = match;
+  const units = BigInt(`${whole}${fraction.padEnd(precision, "0").slice(0, precision)}`);
+  return sign ? -units : units;
+}

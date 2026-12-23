@@ -1,4 +1,4 @@
-import { formatUnitsForDisplay } from "@/domain/asset/asset";
+import { formatUnitsForDisplay, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import type { UserRef } from "@/domain/user/user";
 
 /**
@@ -30,26 +30,7 @@ export const VESTS_PRECISION = 6;
  * The chain's vesting share price: `total_vesting_fund_hive` (milli-HIVE) over
  * `total_vesting_shares` (micro-VESTS), as integer units in decimal text (serialisable).
  */
-export interface VestingRatio {
-  fundUnits: string;
-  sharesUnits: string;
-}
-
 const ZERO = BigInt(0);
-
-/** micro-VESTS → milli-HIVE (HP), floored. */
-export function vestsToHp(vests: bigint, ratio: VestingRatio): bigint {
-  const shares = BigInt(ratio.sharesUnits);
-  if (shares <= ZERO) return ZERO;
-  return (vests * BigInt(ratio.fundUnits)) / shares;
-}
-
-/** milli-HIVE (HP) → micro-VESTS, floored: delegating or powering down "100 HP" never uses more than 100 HP of VESTS. */
-export function hpToVests(hp: bigint, ratio: VestingRatio): bigint {
-  const fund = BigInt(ratio.fundUnits);
-  if (fund <= ZERO) return ZERO;
-  return (hp * BigInt(ratio.sharesUnits)) / fund;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Display amounts

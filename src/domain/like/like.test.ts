@@ -4,6 +4,8 @@ import { contentKey } from "@/domain/content/content";
 
 import {
   compareOpIds,
+  decodeLikedCursor,
+  encodeLikedCursor,
   likeKey,
   parseLikeOperation,
   planLikeChanges,
@@ -212,5 +214,13 @@ describe("planLikeChanges (LIKES_SPEC §3 state rules)", () => {
     expect(compareOpIds("483907067522842633", "483907067522842632")).toBe(1);
     expect(compareOpIds("99", "100")).toBe(-1);
     expect(compareOpIds("100", "100")).toBe(0);
+  });
+});
+
+describe("liked cursor", () => {
+  it("round-trips and rejects malformed input", () => {
+    const cursor = { likedAt: "2026-12-20T09:00:00.000Z", author: "alice", permlink: "my-post" };
+    expect(decodeLikedCursor(encodeLikedCursor(cursor))).toEqual(cursor);
+    for (const value of ["", "x", encodeLikedCursor({ ...cursor, author: "A!" }), "a".repeat(600), null]) expect(decodeLikedCursor(value)).toBeNull();
   });
 });

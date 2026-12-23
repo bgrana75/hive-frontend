@@ -14,6 +14,12 @@ describe("the left navigation's feed entries", () => {
     expect(active("/following")).toEqual(["nav.following"]);
   });
 
+  it("highlight For you on the For you tab and on its old address", () => {
+    expect(active("/", "for-you")).toEqual(["nav.forYou"]);
+    expect(active("/for-you")).toEqual(["nav.forYou"]);
+    expect(FEED_ITEMS.find((item) => item.label === "nav.forYou")?.href).toBe("/?sort=for-you");
+  });
+
   it("highlight nothing elsewhere, whatever the sort", () => {
     expect(active("/c/hive-1", "following")).toEqual([]);
     expect(active("/communities")).toEqual([]);

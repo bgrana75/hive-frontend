@@ -1,19 +1,7 @@
+import { hpToVests, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import { describe, expect, it } from "vitest";
 
-import {
-  amountOf,
-  historyOpTypes,
-  hpToVests,
-  isHistoryCursor,
-  isHistoryFilter,
-  manaDisplay,
-  memoOf,
-  POWER_DOWN_WEEKS,
-  powerDownInstalments,
-  powerDownSchedule,
-  vestsToHp,
-  type VestingRatio,
-} from "./wallet";
+import { amountOf, historyOpTypes, isHistoryCursor, isHistoryFilter, manaDisplay, memoOf, POWER_DOWN_WEEKS, powerDownInstalments, powerDownSchedule } from "./wallet";
 
 /** The chain's totals on 2026-12-09 (hafsql-hive skill §4): 221 098 810.164 HIVE over 353 670 023 313.251247 VESTS. */
 const RATIO: VestingRatio = { fundUnits: "221098810164", sharesUnits: "353670023313251247" };

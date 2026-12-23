@@ -1,7 +1,7 @@
-import { parseAsset, unitsOf } from "@/domain/asset/asset";
+import { parseAsset, unitsOf, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import type { MoneyOperation } from "@/lib/hive-operations";
 
-import { amountOf, DELEGATION_RETURN_DAYS, POWER_DOWN_WEEKS, powerDownInstalments, SAVINGS_WITHDRAW_DAYS, vestsToHp, type VestingRatio } from "./wallet";
+import { amountOf, DELEGATION_RETURN_DAYS, POWER_DOWN_WEEKS, powerDownInstalments, SAVINGS_WITHDRAW_DAYS } from "./wallet";
 
 /**
  * The review step of every money action, read from the operation that will be signed (not from the

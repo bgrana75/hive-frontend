@@ -10,7 +10,8 @@ export type CardProps = Omit<ComponentProps<"div">, "className"> & {
   padding?: "md" | "lg" | "none";
   /**
    * Phones only (below `sm`): edge to edge, no radius or side borders, 12px padding, as the
-   * approved mobile feed shows cards. Wider screens keep the normal card.
+   * approved mobile feed shows cards. Wider screens keep the normal card. With `padding="none"`
+   * only the radius and side borders go (the rows keep their own padding).
    */
   flushOnPhone?: boolean;
   /** Placement only (margins, flex, width). */
@@ -18,7 +19,9 @@ export type CardProps = Omit<ComponentProps<"div">, "className"> & {
 };
 
 const PADDING = { md: "px-4.5 py-4", lg: "px-6 py-5.5", none: "" } as const;
-const FLUSH_ON_PHONE = "max-sm:gap-2 max-sm:rounded-none max-sm:border-x-0 max-sm:p-3";
+const FLUSH_EDGES = "max-sm:rounded-none max-sm:border-x-0";
+/** With `padding="none"` (a list of rows with their own padding) only the edges change. */
+const FLUSH_ON_PHONE = `max-sm:gap-2 ${FLUSH_EDGES} max-sm:p-3`;
 
 export function Card({ as: Tag = "div", padding = "md", flushOnPhone = false, className, ...props }: CardProps) {
   return (
@@ -27,7 +30,7 @@ export function Card({ as: Tag = "div", padding = "md", flushOnPhone = false, cl
       className={cn(
         "flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card text-card-foreground",
         PADDING[padding],
-        flushOnPhone && FLUSH_ON_PHONE,
+        flushOnPhone && (padding === "none" ? FLUSH_EDGES : FLUSH_ON_PHONE),
         className,
       )}
       {...props}

@@ -350,6 +350,7 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   that holds it in a closure and serialises as its public key only. Lint boundaries: `boundaries/signer-key`
   (only the signer imports the key module) and `boundaries/signer` (only `src/domain/signing` calls the signer).
 - **Kill switch** `SERVER_SIGNING_ENABLED`, default **off**, checked before signing and again before broadcast.
+  Image uploads also need `IMAGE_UPLOAD_ENABLED` (below, "Image uploads").
 - **Allow-list, twice** (owner's rule: every posting-level action of a user who granted authority is signed
   here, never in their wallet):
   1. The registry `SIGNING_BUILDERS` (`src/domain/signing/signing.ts`): one entry per action, each with its zod
@@ -396,6 +397,51 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   `post-interval` (5 minutes between root posts), `too-soon` (3 s between votes or comments), `permlink-taken`
   (the address is used by another post or reply), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
   (last 12 hours), `cannot-delete` (replies or votes).
+
+### Image uploads (`src/domain/media`, owner decision 2026-12-23)
+
+"Image upload should be signed by hivebrapp, can't ask user to sign a transaction for each image upload."
+Any logged-in user (wallet or Google) can upload pictures from the composer; the server signs each one with
+the app account's posting key and stores it on the Hive image hoster **under the app account's name**.
+
+- **Why the app account's name, not the user's:** the hoster (openhive-network/imagehoster, `src/upload.ts`)
+  accepts a signature only from a key listed directly in the named account's posting or active
+  `key_auths` with enough weight; `account_auths` (our posting authority grant) do not count. So the
+  app cannot upload "as" the user, even for users who granted it authority.
+- **The hoster's protocol and limits** (read 2026-12-23, master): `POST /<account>/<signature>`,
+  multipart, the first file part whatever its field name; the signature is a 65-byte recoverable
+  signature (130 hex) over `sha256("ImageSigningChallenge" + file bytes)`. Default config: at most
+  **15,000,000 bytes**; reputation at least **10** on the legacy log10 scale (a brand-new account scores
+  25, so `hivebrapp` qualifies; only strongly negative reputation is refused, `deplorable`); per
+  account **300 uploads a week**, enforced only when the hoster runs Redis (and skipped if Redis
+  fails); a hard-coded account blacklist. No type check at upload. Answers `{ url }` or
+  `{ error: { name } }` (`payload_too_large` 413, `qouta_exceeded` 429 (sic), `invalid_signature` 400,
+  `deplorable` 403, `blacklisted` 451). What images.hive.blog itself configures is not public: the
+  limits there may differ.
+- **Key handling:** only the signer gateway signs, through a separate, narrow function,
+  `signer.signImageUpload(bytes)`, backed by `SigningKey.signImageUpload` in `src/server/hive-crypto`,
+  which hashes the bytes with the challenge prefix itself. It can sign nothing else: not a transaction,
+  not a chosen digest (bytes that happen to be a digest are hashed again). It needs the kill switch on
+  **and its own switch `IMAGE_UPLOAD_ENABLED`** (default off), so uploads can be turned off alone. The
+  media DAL reaches it through `signImageForUpload` in `src/domain/signing/image-signing.data.ts` (the
+  signer boundary is unchanged). The signature goes into the hoster request and nowhere else; the key,
+  the signature and the image are never logged.
+- **Checks, in order** (`receiveImageUpload`, the route `POST /api/media/upload`): a declared body over
+  the cap is refused unread → same origin and a session (`authorizeAction`; the account comes from
+  the session) → per account **10 per 10 minutes and 50 a day**, then for everyone **20 a minute and
+  300 a day** (the hoster's quota is the app account's, shared by all users) → the file's own bytes
+  must be JPEG, PNG, GIF or WebP (magic bytes; the browser's MIME type is ignored; SVG and everything
+  else refused) → at most **10 MB** (`MAX_UPLOAD_BYTES`, under the hoster's 15 MB).
+- **Privacy:** JPEG, PNG and WebP are re-encoded with sharp without their metadata (EXIF, GPS position,
+  camera, XMP; the colour profile is kept, JPEG is turned upright first); GIF passes as it is. The file
+  name sent to the hoster is generic (`image.jpg`), never the user's.
+- **Audit** `image_upload_audit`: one row per attempt (account, time, size, type, resulting URL,
+  outcome `started | uploaded | refused | failed`, reason), written before signing, so an abusive image
+  stored under the app account's name can be traced to the user who sent it. No IPs, signatures or file
+  names. Kept `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS` (90) days, then deleted by the retention stream.
+- **Errors** reach the user in the composer in plain words: too large, wrong type, rate-limited (ours
+  or the hoster's quota), upload off, could not upload. A refusal of the app account by the hoster
+  (signature, reputation, blacklist) is logged by its name and shown as "could not upload".
 
 ### The one switch
 

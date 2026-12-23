@@ -1,15 +1,156 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { z } from "zod";
 
 import { isAccountName } from "@/domain/content/hive-identifiers";
+import { avatarUrl } from "@/domain/media/media";
 import type { PostingAuthority } from "@/domain/session/challenge";
+import { hafsql } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
+import type { ProfileList } from "./profile-tabs";
+import {
+  encodeUserListCursor,
+  profileMetadata,
+  reputationScore,
+  toUserRef,
+  USER_LIST_PAGE_SIZE,
+  type User,
+  type UserListCursor,
+  type UserListPage,
+  type UserProfile,
+} from "./user";
+
 /**
- * The users DAL. So far only what login needs: an account's current posting authority, read fresh
- * from a Hive API node (never cached: a key change or a revoked authority must apply at once).
+ * The users DAL: an account's profile and its followers / following lists from hivemind (HafSQL),
+ * and its current posting authority from a Hive API node (login).
+ *
+ * Caching (CLAUDE.md §4): profiles and list pages are public and change slowly (a profile edit, a
+ * new follower), so they are cached across requests per account (`userTag`): profile 10 minutes,
+ * list pages 5 minutes. A busy profile costs the shared node one profile query per 10 minutes.
+ * Unknown accounts are cached too (as null), so junk URLs cannot turn into a stream of lookups.
  */
+
+const PROFILE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+const LIST_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 1_800 } as const;
+/** A page waits at most this long on the shared node; then the view shows its error state. */
+const READ_OPTIONS = { timeoutMs: 5_000, maxAttempts: 2 } as const;
+/** A big list (33,000 followers) reads every follow row of the account once: about 0.1 s warm, 1.1 s cold. */
+const LIST_READ_OPTIONS = { timeoutMs: 8_000, maxAttempts: 1 } as const;
+
+/** Tag of everything cached about one account (its profile and lists). */
+export const userTag = (account: string) => `user:${account}`;
+
+/** hivemind's account row: `hive_accounts_view` (reputation) plus the lite info view's post count. */
+interface HafsqlProfileRow {
+  name: string;
+  created_at: Date;
+  reputation: string;
+  followers: number;
+  following: number;
+  posting_json_metadata: string | null;
+  json_metadata: string | null;
+}
+
+/** The ONE place a hivemind account row becomes a User. */
+export function toUser(row: Pick<HafsqlProfileRow, "name" | "reputation" | "posting_json_metadata" | "json_metadata">): User {
+  const metadata = profileMetadata(row.posting_json_metadata, row.json_metadata);
+  return {
+    ...toUserRef(row.name),
+    displayName: metadata.displayName ?? row.name,
+    reputation: reputationScore(row.reputation),
+    about: metadata.about,
+  };
+}
+
+/** The ONE place a hivemind account row becomes a UserProfile: `toUser` plus the header's fields. */
+export function toUserProfile(row: HafsqlProfileRow): UserProfile {
+  const metadata = profileMetadata(row.posting_json_metadata, row.json_metadata);
+  return {
+    ...toUser(row),
+    // The header shows it at 64px and more: the 128px picture, sharp on dense screens.
+    avatarUrl: avatarUrl(row.name, "medium"),
+    coverUrl: metadata.coverUrl,
+    location: metadata.location,
+    website: metadata.website,
+    joinedAt: row.created_at.toISOString(),
+    followers: row.followers,
+    following: row.following,
+  };
+}
+
+/**
+ * The profile header of `account`, or null when there is no such account. One query by unique
+ * indexes (hive_accounts.name, account_reputations); the post count is hivemind's own count over
+ * `hive_posts (author_id)` (20 ms for an account with 40,000 posts and comments, 2026-12-23).
+ * Throws when HafSQL fails.
+ */
+export async function getUserProfile(account: string): Promise<UserProfile | null> {
+  await connection();
+  if (!isAccountName(account)) return null;
+  return cachedUserProfile(account);
+}
+
+async function cachedUserProfile(account: string): Promise<UserProfile | null> {
+  "use cache";
+  cacheLife(PROFILE_CACHE_LIFE);
+  cacheTag(userTag(account));
+  const [row] = await hafsql.query<HafsqlProfileRow>(
+    `SELECT v.name, v.created_at, v.reputation, v.followers, v.following, v.posting_json_metadata, v.json_metadata
+     FROM hivemind_app.hive_accounts_view v
+     WHERE v.name = $1`,
+    [account],
+    READ_OPTIONS,
+  );
+  return row ? toUserProfile(row) : null;
+}
+
+interface HafsqlListRow extends Pick<HafsqlProfileRow, "name" | "reputation" | "posting_json_metadata" | "json_metadata"> {
+  id: number;
+  block_num: number;
+}
+
+/**
+ * Who follows `account` (`followers`) or whom it follows (`following`), newest follows first, one
+ * page after `cursor`. `hivemind_app.follows` by its `(following)` or `(follower, following)` index,
+ * sorted by the follow's block, with each account's profile from `hive_accounts_view` by primary
+ * key. Throws when HafSQL fails.
+ */
+export async function getUserList(account: string, list: ProfileList, cursor: UserListCursor | null): Promise<UserListPage> {
+  await connection();
+  if (!isAccountName(account)) return { users: [], nextCursor: null };
+  return cachedUserList(account, list, cursor?.blockNum ?? null, cursor?.id ?? null);
+}
+
+async function cachedUserList(account: string, list: ProfileList, blockNum: number | null, id: number | null): Promise<UserListPage> {
+  "use cache";
+  cacheLife(LIST_CACHE_LIFE);
+  cacheTag(userTag(account));
+  const [self, other] = list === "followers" ? ["following", "follower"] : ["follower", "following"];
+  const rows = await hafsql.query<HafsqlListRow>(
+    `WITH page AS (
+       SELECT f.${other} AS id, f.block_num FROM hivemind_app.follows f
+       WHERE f.${self} = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+         AND ($2::int IS NULL OR (f.block_num, f.${other}) < ($2::int, $3::int))
+       ORDER BY f.block_num DESC, f.${other} DESC LIMIT $4)
+     SELECT p.id, p.block_num, v.name, v.reputation, v.posting_json_metadata, v.json_metadata
+     FROM page p JOIN hivemind_app.hive_accounts_view v ON v.id = p.id
+     ORDER BY p.block_num DESC, p.id DESC`,
+    [account, blockNum, id, USER_LIST_PAGE_SIZE + 1],
+    LIST_READ_OPTIONS,
+  );
+  const page = rows.slice(0, USER_LIST_PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    users: page.map(toUser),
+    nextCursor: rows.length > USER_LIST_PAGE_SIZE && last ? encodeUserListCursor({ blockNum: last.block_num, id: last.id }) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Login
 
 const authoritySchema = z.object({
   weight_threshold: z.number().int().nonnegative(),
@@ -19,7 +160,11 @@ const authoritySchema = z.object({
 
 const accountsSchema = z.array(z.object({ name: z.string(), posting: authoritySchema }));
 
-/** The account's posting authority, or null when there is no such account. Throws when no node answers. */
+/**
+ * The account's posting authority, or null when there is no such account. Read fresh from a Hive
+ * API node, never cached (a key change or a revoked authority must apply at once). Throws when no
+ * node answers.
+ */
 export async function getPostingAuthority(account: string): Promise<PostingAuthority | null> {
   if (!isAccountName(account)) return null;
   const [found] = await hiveRpc.call("condenser_api.get_accounts", [[account]], accountsSchema, { timeoutMs: 6_000 });
