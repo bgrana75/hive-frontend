@@ -262,7 +262,11 @@ Rules:
   `/_missing` (root `not-found.tsx`, status 404, `Cache-Control: private, no-store`) with its kind in a
   request header; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
   and the app are separate bundles sharing the gateway singletons, so gateway error classes are branded
-  (`brandErrorClass`, `src/lib/branded-error.ts`) for `instanceof` to work across them.
+  (`brandErrorClass`, `src/lib/branded-error.ts`) for `instanceof` to work across them. **Deploy note:** start
+  `next start` with `-H localhost` (or no `-H`), never a loopback IP such as `127.0.0.1`: Next.js renames a loopback
+  IP to `localhost` in every proxy URL, so no rewrite matches the router's own origin and it is proxied over the
+  network (500 behind a TLS reverse proxy). On a loopback IP the proxy skips the rewrite (`rewritesStayInternal`)
+  and missing pages answer 200 + noindex instead of 404.
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
   Nothing else renders a user.
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module

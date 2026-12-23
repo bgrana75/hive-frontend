@@ -42,6 +42,20 @@ export const MISSING_HEADER = "x-hivebr-missing";
 export const MISSING_PATH = "/_missing";
 
 /**
+ * Whether a rewrite from the proxy can stay inside this server. Next.js treats a rewrite as
+ * internal only when its origin equals the URL the router built for the request, whose host is the
+ * one `next start -H` was given. Every URL the proxy sees or returns is a NextURL, which renames a
+ * loopback IP (127.x.x.x, [::1]) to `localhost`, so with `-H 127.0.0.1` no rewrite can match: Next.js
+ * proxies it over the network instead, to `https://localhost:<port>` behind a TLS-terminating reverse
+ * proxy (X-Forwarded-Proto), and the request fails with 500. `-H localhost`, `-H 0.0.0.0` or no `-H`
+ * are fine. `serverOrigin` is the origin `next start` set for itself (`nextServerOrigin`).
+ */
+export function rewritesStayInternal(serverOrigin: string | undefined): boolean {
+  if (!serverOrigin || !URL.canParse(serverOrigin)) return true;
+  return !/^(?:127(?:\.\d{1,3}){3}|\[::1\])$/.test(new URL(serverOrigin).hostname);
+}
+
+/**
  * The entity of a public URL as the browser sent it (before the Hive-style rewrites), or null for
  * every other path. Mirrors HIVE_PATH_REWRITES and the route folders: `/@a` and `/@a/<section>` are
  * a profile, `/@a/<permlink>` a post; `/user/…`, `/post/a/p`, `/c/name`, `/t/tag` their folders.

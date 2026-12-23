@@ -1,7 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { LOGIN_REQUIRED_PATHS, routes } from "@/config/routes";
-import { EXISTENCE, formVerdict, isDocumentRequest, MISSING_HEADER, MISSING_PATH, routeTargetOf, type MissingKind } from "@/domain/existence/existence";
+import { nextServerOrigin } from "@/config/server-origin";
+import {
+  EXISTENCE,
+  formVerdict,
+  rewritesStayInternal,
+  isDocumentRequest,
+  MISSING_HEADER,
+  MISSING_PATH,
+  routeTargetOf,
+  type MissingKind,
+} from "@/domain/existence/existence";
 import { targetExists } from "@/domain/existence/existence.data";
 import { SESSION_COOKIE } from "@/domain/session/session";
 
@@ -57,12 +67,20 @@ async function withinBudget<T>(lookup: Promise<T>, budgetMs: number): Promise<T 
 /**
  * The root not-found page with a 404 status: a rewrite to a path no route takes, with the kind in
  * a request header so the page shows the right notice (`MissingPage`). Never cached: the target
- * may exist a moment later (just published).
+ * may exist a moment later (just published). The target is the request's own URL with another
+ * path (`nextUrl.clone()`, as the Next.js docs do), so it keeps the forwarded protocol and host the
+ * router compares it with. Where a rewrite cannot stay internal (`rewritesStayInternal`: the server
+ * was started on a loopback IP) the request goes on to the page instead, which shows its own
+ * not-found (200, noindex) rather than failing.
  */
 function notFoundResponse(request: NextRequest, kind: MissingKind) {
+  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next();
   const headers = new Headers(request.headers);
   headers.set(MISSING_HEADER, kind);
-  const response = NextResponse.rewrite(new URL(MISSING_PATH, request.url), { request: { headers } });
+  const target = request.nextUrl.clone();
+  target.pathname = MISSING_PATH;
+  target.search = "";
+  const response = NextResponse.rewrite(target, { request: { headers } });
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
