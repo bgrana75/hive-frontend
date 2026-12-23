@@ -39,6 +39,7 @@ const post = (id: number): PostSummary => ({
   likeCount: 0,
   payout: { paidOut: false, milliHbd: 1000 },
   mobileMedia: "none",
+  video: null,
 });
 const page = (ids: number[], nextCursor: string | null): PostFeedPage => ({ posts: ids.map(post), nextCursor, asOf: "2026-12-19T12:00:00.000Z" });
 const titles = () => screen.getAllByRole("article").map((article) => article.querySelector("h2, h3")?.textContent);
