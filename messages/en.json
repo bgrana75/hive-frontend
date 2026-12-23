@@ -224,7 +224,6 @@
     "paidOutHint": "Paid out: votes after 7 days no longer change the reward",
     "upvoted": "You upvoted at {percent} %",
     "downvoted": "You downvoted at {percent} %",
-    "weightOpen": "Pending payout {amount}. Choose your vote weight",
     "weight": {
       "title": "Vote weight",
       "direction": "Vote direction",
@@ -242,7 +241,9 @@
       "remove": "Remove vote",
       "submitUp": "Upvote {percent} %",
       "submitDown": "Downvote {percent} %",
-      "remembered": "Your choice becomes your one-click weight for this direction. Change it any time in Settings."
+      "remembered": "The weight you vote with is preselected next time. Set the starting weights in Settings.",
+      "currentUp": "You upvoted at {percent} %.",
+      "currentDown": "You downvoted at {percent} %."
     },
     "downvoteExplainer": {
       "title": "Downvote with your Hive stake?",
@@ -251,7 +252,8 @@
       "notLike": "It is not the opposite of a like: likes are free and private to your feed; votes are public, on chain.",
       "undo": "You can remove or change it until payout, a limited number of times.",
       "cancel": "Cancel",
-      "confirm": "Downvote"
+      "confirm": "Downvote",
+      "continue": "Continue"
     }
   },
   "Tip": {
@@ -365,9 +367,9 @@
       "googleButton": "Continue with Google / Confirm with Google",
       "googleSteps": "Google steps: not linked; linked",
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
-      "voteWeight": "Vote badge with the weight control (amount opens it; estimated amount)",
-      "voteWeightOpen": "Vote weight control (press the amount to open it)",
-      "voteSettings": "Default vote weights (Settings)",
+      "voteWeight": "Vote badge with the weight control (an arrow opens it; estimated amount)",
+      "voteWeightOpen": "Vote weight control (press an arrow; the comment badge already has an upvote, so its arrow offers Remove)",
+      "voteSettings": "Starting vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
       "composerEmpty": "Composer, empty",
       "composerTyping": "Composer with text (try Preview)",
@@ -804,9 +806,9 @@
     },
     "voting": {
       "title": "Voting",
-      "description": "The weight one click on a vote arrow uses. The weight control on each vote remembers your last choice here too.",
-      "up": "Upvote weight",
-      "down": "Downvote weight",
+      "description": "The weight the vote control starts at when you press an arrow. Every vote still opens the control, so you can change it each time; the weight you vote with becomes the new starting weight.",
+      "up": "Upvote starting weight",
+      "down": "Downvote starting weight",
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."

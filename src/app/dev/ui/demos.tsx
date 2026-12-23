@@ -6,7 +6,7 @@
  * real (server-side) renderer.
  */
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
@@ -174,26 +174,42 @@ export function LoadMoreDemo() {
 /** A sample voter for the estimate: a full vote is worth about $2.00. */
 const DEMO_POWER: VotePower = { upMana: 8.7e13, upMax: 1e14, downMana: 2.5e13, downMax: 2.5e13, rcPercent: 92, reserveRate: 10, hbdPerRshare: 1.15e-12, asOf: "" };
 
-/** The vote badge with its weight control, wired to demo state (one-click votes, panel, estimate). */
-export function VoteWeightDemo({ amount, size = "md" }: { amount: string; size?: "md" | "sm" }) {
+/** The vote badge with its weight control, wired to demo state: an arrow opens the control; its button votes. */
+export function VoteWeightDemo({
+  amount,
+  size = "md",
+  initial = null,
+}: {
+  amount: string;
+  size?: "md" | "sm";
+  initial?: { direction: VoteDirection; percent: number } | null;
+}) {
   const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<VoteDirection>("up");
   const [percents, setPercents] = useState({ up: 50, down: 100 });
-  const [vote, setVote] = useState<{ direction: VoteDirection; percent: number } | null>(null);
+  const [vote, setVote] = useState(initial);
+  const sliderRef = useRef<HTMLInputElement>(null);
   const percent = percents[direction];
   const estimate = estimateVoteMilliHbd(DEMO_POWER, percentToWeight(percent, direction));
+  const show = (dir: VoteDirection) => {
+    setDirection(dir);
+    if (vote?.direction === dir) setPercents((current) => ({ ...current, [dir]: vote.percent }));
+    setOpen(true);
+  };
   return (
     <VoteBadge
       amount={amount}
       size={size}
       vote={vote?.direction ?? null}
       votePercent={vote?.percent ?? null}
-      onUpvote={() => setVote((current) => (current?.direction === "up" ? null : { direction: "up", percent: percents.up }))}
-      onDownvote={() => setVote((current) => (current?.direction === "down" ? null : { direction: "down", percent: percents.down }))}
+      onUpvote={() => show("up")}
+      onDownvote={() => show("down")}
       weightOpen={open}
       onWeightOpenChange={setOpen}
+      weightFocus={sliderRef}
       weightPanel={
         <VoteWeightPanel
+          sliderRef={sliderRef}
           direction={direction}
           onDirectionChange={setDirection}
           percent={percent}

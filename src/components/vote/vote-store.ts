@@ -13,7 +13,7 @@ import { applyViewerVote, confirmVote, newVoteItem, rollBackVote, startVote, typ
  * - a vote changes the badge at once (vote-state.ts) and is sent through the one posting switch
  *   (the wallet, or our server for sessions it signs for); votes are spaced by the chain's
  *   minimum interval; a failure rolls the badge back;
- * - the viewer's vote context (voting power for the estimate, their one-click weights) is loaded
+ * - the viewer's vote context (voting power for the estimate, their starting weights) is loaded
  *   once, the first time it is needed.
  */
 
@@ -46,7 +46,7 @@ export interface VoteStore {
   subscribeContext(listener: () => void): () => void;
   /** Loads the context if needed (once; a failure leaves defaults and allows a retry later). */
   ensureContext(): Promise<VoteContext>;
-  /** Remembers new one-click weights for this user (the weight control's last choice, or Settings). */
+  /** Remembers new starting weights for this user (the weight control's last choice, or Settings). */
   setPreferences(preferences: VotePreferences): void;
 }
 

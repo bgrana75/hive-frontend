@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
-import { PopoverTitle } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { VoteWeightPicker } from "./vote-weight-picker";
@@ -25,12 +25,16 @@ export type VoteWeightPanelProps = {
   onVote: () => void;
   onRemove: () => void;
   pending?: boolean;
+  /** The slider's thumb, focused when the control opens. */
+  sliderRef?: Ref<HTMLInputElement>;
 };
 
 /**
- * The vote weight control (approved, owner 2026-12-23): direction (upvote / downvote, each with
- * its own remembered weight), a slider with presets, and the estimated value of the vote in HBD.
- * Presentational; `useVoteBadge` owns the state. Keyboard: tabs, slider arrows, preset buttons.
+ * The vote weight control (approved, owner 2026-12-23: it opens for every vote): direction
+ * (upvote / downvote, each starting at its remembered weight), a slider with presets, the
+ * estimated value of the vote in HBD, and the one button that votes; with a vote in this
+ * direction, "Remove vote" too. Presentational; `useVoteBadge` owns the state and `VoteBadge`
+ * shows it (`PopoverSheet`). Keyboard: tabs, slider arrows, presets, Enter on the button.
  */
 export function VoteWeightPanel({
   direction,
@@ -44,12 +48,12 @@ export function VoteWeightPanel({
   onVote,
   onRemove,
   pending = false,
+  sliderRef,
 }: VoteWeightPanelProps) {
   const t = useTranslations("Vote.weight");
   const sameAsCurrent = currentPercent === percent;
   return (
     <div className="flex flex-col gap-3" data-slot="vote-weight-panel">
-      <PopoverTitle>{t("title")}</PopoverTitle>
       <Tabs value={direction} onValueChange={(value) => onDirectionChange(value === "down" ? "down" : "up")}>
         <TabsList aria-label={t("direction")}>
           <TabsTrigger value="up" size="sm">
@@ -70,17 +74,20 @@ export function VoteWeightPanel({
           {loading ? t("estimating") : estimate ? t(direction === "up" ? "estimateUp" : "estimateDown", { amount: estimate }) : t("noEstimate")}
         </span>
       </div>
-      <VoteWeightPicker value={percent} onChange={onPercentChange} label={t("slider")} />
+      <VoteWeightPicker value={percent} onChange={onPercentChange} label={t("slider")} sliderRef={sliderRef} />
       {manaPercent !== null ? (
         <p className="text-xs text-muted-foreground">{t(direction === "up" ? "manaUp" : "manaDown", { percent: manaPercent })}</p>
       ) : null}
+      {currentPercent !== null ? (
+        <p className="text-sm">{t(direction === "up" ? "currentUp" : "currentDown", { percent: currentPercent })}</p>
+      ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         {currentPercent !== null ? (
-          <Button variant="ghost" size="sm" onClick={onRemove} disabled={pending}>
+          <Button variant="secondary" size="md" className="max-sm:flex-1" onClick={onRemove} disabled={pending}>
             {t("remove")}
           </Button>
         ) : null}
-        <Button variant="primary" size="sm" onClick={onVote} loading={pending} disabled={sameAsCurrent}>
+        <Button variant="primary" size="md" className="max-sm:flex-1" onClick={onVote} loading={pending} disabled={sameAsCurrent}>
           {t(direction === "up" ? "submitUp" : "submitDown", { percent })}
         </Button>
       </div>

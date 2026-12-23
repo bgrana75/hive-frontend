@@ -1,12 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CONTROL_SIZE } from "@/components/ui/control";
-import { ChevronDownIcon, DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
+import { PopoverSheet } from "@/components/ui/popover";
 
 export type VoteDirection = "up" | "down";
 
@@ -17,10 +17,11 @@ export type VoteBadgeProps = {
   paidOut?: boolean;
   /** The current user's vote, if any (shown as a pressed arrow). */
   vote?: VoteDirection | null;
-  /** The viewer's vote weight in percent, shown under the pressed arrow's label ("Upvoted 50 %"). */
+  /** The viewer's vote weight in percent, read out with the pressed arrow ("You upvoted at 50 %"). */
   votePercent?: number | null;
   /** The amount includes an estimate of the viewer's own vote (the real payout arrives with the next refresh). */
   estimated?: boolean;
+  /** An arrow was pressed: open the weight control on that direction. Never votes by itself. */
   onUpvote?: () => void;
   onDownvote?: () => void;
   /** True while a vote is being broadcast. */
@@ -28,12 +29,15 @@ export type VoteBadgeProps = {
   /** md: posts and snaps. sm: comments. */
   size?: "md" | "sm";
   /**
-   * The vote weight control (approved, owner 2026-12-23): when given, the amount is a button with a
-   * chevron that opens this panel (slider, presets, estimated value).
+   * The vote weight control (approved, owner 2026-12-23: it opens for every vote). Shown next to
+   * the badge (a bottom sheet on phones) while `weightOpen`; the arrows open it.
    */
   weightPanel?: ReactNode;
   weightOpen?: boolean;
+  /** Called with false when the control closes (Escape, outside click, after voting). */
   onWeightOpenChange?: (open: boolean) => void;
+  /** Focused when the control opens (the weight slider). */
+  weightFocus?: RefObject<HTMLElement | null>;
   /** Called when the viewer shows intent (pointer or focus on the badge), to load what a vote needs. */
   onIntent?: () => void;
   /** Rendered after the badge (e.g. the downvote explanation dialog). */
@@ -42,9 +46,9 @@ export type VoteBadgeProps = {
 
 /**
  * The Hive vote: stake-weighted, financial, separate from the heart. A bordered group with up
- * arrow, payout and down arrow; the action bar pushes it to the far end. One click on an arrow
- * votes with the viewer's remembered weight (again removes the vote); the amount opens the weight
- * control.
+ * arrow, payout and down arrow; the action bar pushes it to the far end. An arrow opens the weight
+ * control on its direction (a pressed arrow shows the current vote, with Remove); nothing is voted
+ * until the control's button is pressed. Focus returns to the arrow when it closes.
  */
 export function VoteBadge({
   amount,
@@ -57,13 +61,16 @@ export function VoteBadge({
   pending = false,
   size = "md",
   weightPanel,
-  weightOpen,
+  weightOpen = false,
   onWeightOpenChange,
+  weightFocus,
   onIntent,
   children,
 }: VoteBadgeProps) {
   const t = useTranslations("Vote");
   const control = CONTROL_SIZE[size];
+  const groupRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   if (paidOut) {
     return (
@@ -80,17 +87,12 @@ export function VoteBadge({
   }
 
   const arrow = size === "md" ? "icon" : "icon-sm";
-  const amountText = (
-    <>
-      <span className="sr-only">{t(estimated ? "payoutEstimated" : "payout")}</span>
-      {estimated ? <span aria-hidden>≈</span> : null}
-      {amount}
-    </>
-  );
   const pressedLabel = (direction: VoteDirection) =>
     vote === direction && votePercent !== null ? t(direction === "up" ? "upvoted" : "downvoted", { percent: votePercent }) : undefined;
+  const popup = weightPanel ? { "aria-haspopup": "dialog" as const, "aria-expanded": weightOpen } : {};
   return (
     <div
+      ref={groupRef}
       role="group"
       aria-label={t("group")}
       aria-busy={pending || undefined}
@@ -108,23 +110,19 @@ export function VoteBadge({
         data-direction="up"
         disabled={pending}
         focusableWhenDisabled
-        onClick={onUpvote}
+        onClick={(event) => {
+          openerRef.current = event.currentTarget;
+          onUpvote?.();
+        }}
+        {...popup}
       >
         <UpvoteIcon strokeWidth={2.2} />
       </Button>
-      {weightPanel ? (
-        <Popover open={weightOpen} onOpenChange={(open) => onWeightOpenChange?.(open)}>
-          <PopoverTrigger
-            render={<Button variant="payout" size={size === "md" ? "tight" : "tight-sm"} label={t("weightOpen", { amount })} data-slot="vote-weight-trigger" />}
-          >
-            {amountText}
-            <ChevronDownIcon aria-hidden />
-          </PopoverTrigger>
-          <PopoverContent>{weightPanel}</PopoverContent>
-        </Popover>
-      ) : (
-        <span className={`px-0.5 font-semibold text-payout ${control.text}`}>{amountText}</span>
-      )}
+      <span className={`px-0.5 font-semibold text-payout tabular-nums ${control.text}`}>
+        <span className="sr-only">{t(estimated ? "payoutEstimated" : "payout")}</span>
+        {estimated ? <span aria-hidden>≈</span> : null}
+        {amount}
+      </span>
       <Button
         variant="ghost"
         size={arrow}
@@ -134,10 +132,26 @@ export function VoteBadge({
         data-direction="down"
         disabled={pending}
         focusableWhenDisabled
-        onClick={onDownvote}
+        onClick={(event) => {
+          openerRef.current = event.currentTarget;
+          onDownvote?.();
+        }}
+        {...popup}
       >
         <DownvoteIcon strokeWidth={2.2} />
       </Button>
+      {weightPanel ? (
+        <PopoverSheet
+          open={weightOpen}
+          onOpenChange={(open) => onWeightOpenChange?.(open)}
+          anchor={groupRef}
+          title={t("weight.title")}
+          initialFocus={weightFocus}
+          finalFocus={openerRef}
+        >
+          {weightPanel}
+        </PopoverSheet>
+      ) : null}
       {children}
     </div>
   );

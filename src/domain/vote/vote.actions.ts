@@ -13,7 +13,7 @@ const log = createLogger("vote.actions");
 /**
  * What the vote badge needs about the session account, read once per page when the viewer first
  * votes or opens the weight control: their voting power (for the estimate; null when no node
- * answered, and the badge then votes without an estimate) and their one-click weights.
+ * answered, and the badge then votes without an estimate) and their starting weights.
  */
 export async function loadVoteContext(): Promise<ActionResult<{ power: VotePower | null; preferences: VotePreferences }>> {
   const auth = await authorizeAction();
@@ -35,7 +35,7 @@ export async function loadVoteContext(): Promise<ActionResult<{ power: VotePower
   }
 }
 
-/** Saves the session account's one-click vote weights (/settings, and the weight control's last choice). */
+/** Saves the session account's starting vote weights (/settings, and the weight control's last choice). */
 export async function saveVotePreferences(input: VotePreferences): Promise<ActionResult> {
   const parsed = votePreferencesSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "invalid-input" };

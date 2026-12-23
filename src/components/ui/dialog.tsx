@@ -15,14 +15,29 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-export function DialogContent({ children, ...props }: Omit<DialogPrimitive.Popup.Props, "className">) {
+const PLACEMENT = {
+  center:
+    "top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl p-6 transition-[opacity,scale] data-ending-style:scale-95 data-starting-style:scale-95",
+  sheet:
+    "inset-x-0 bottom-0 max-h-[85dvh] w-full rounded-t-xl border-b-0 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-[opacity,translate] data-ending-style:translate-y-4 data-starting-style:translate-y-4",
+} as const;
+
+/**
+ * `placement`: `center` (default) or `sheet`, a bottom sheet for phones (full width, within thumb
+ * reach, above the safe area). Pages pick neither directly; `PopoverSheet` uses the sheet.
+ */
+export function DialogContent({
+  children,
+  placement = "center",
+  ...props
+}: Omit<DialogPrimitive.Popup.Props, "className"> & { placement?: keyof typeof PLACEMENT }) {
   const t = useTranslations("UI");
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-popover p-6 text-popover-foreground outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0"
+        className={`fixed z-50 flex flex-col gap-4 overflow-y-auto border border-border bg-popover text-popover-foreground outline-none duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 ${PLACEMENT[placement]}`}
         {...props}
       >
         {children}

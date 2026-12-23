@@ -24,8 +24,21 @@ export function markDownvoteExplained(): void {
   }
 }
 
-/** Shown before a viewer's first downvote: what a downvote does on Hive. */
-export function DownvoteExplainer({ open, onOpenChange, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+/**
+ * Shown before a viewer's first downvote: what a downvote does on Hive. `action`: `continue` (then
+ * the weight control opens on Downvote) or `downvote` (the downvote chosen in the control is sent).
+ */
+export function DownvoteExplainer({
+  open,
+  action = "continue",
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  action?: "continue" | "downvote";
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
   const t = useTranslations("Vote.downvoteExplainer");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -48,7 +61,7 @@ export function DownvoteExplainer({ open, onOpenChange, onConfirm }: { open: boo
               onConfirm();
             }}
           >
-            {t("confirm")}
+            {t(action === "downvote" ? "confirm" : "continue")}
           </Button>
         </DialogFooter>
       </DialogContent>

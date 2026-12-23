@@ -13,7 +13,7 @@ import { saveVotePreferences } from "@/domain/vote/vote.actions";
 import { VoteWeightPicker } from "./vote-weight-picker";
 
 /**
- * /settings: the weight a one-click vote uses, upvote and downvote separately (default 100 %). The
+ * /settings: the weight the vote weight control starts at, upvote and downvote separately (default 100 %). The
  * vote weight control on every badge remembers its last choice into the same setting.
  */
 export function VoteWeightSettings({ initial }: { initial: VotePreferences }) {

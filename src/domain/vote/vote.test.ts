@@ -70,7 +70,7 @@ describe("the vote operation", () => {
     expect(directionOf(null)).toBeNull();
   });
 
-  it("remembers one-click weights per direction, 1–100 %, 100 % by default", () => {
+  it("remembers starting weights per direction, 1–100 %, 100 % by default", () => {
     expect(DEFAULT_VOTE_PREFERENCES).toEqual({ upPercent: 100, downPercent: 100 });
     expect(votePreferencesSchema.safeParse({ upPercent: 50, downPercent: 1 }).success).toBe(true);
     expect(votePreferencesSchema.safeParse({ upPercent: 0, downPercent: 100 }).success).toBe(false);

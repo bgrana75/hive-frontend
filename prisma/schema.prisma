@@ -408,7 +408,7 @@ model InterestSignal {
   @@map("interest_signal")
 }
 
-/// The weight a one-click vote uses, per account and direction (owner decision 2026-12-23): set on
+/// The weight the vote weight control starts at, per account and direction (owner decision 2026-12-23): set on
 /// /settings, and remembered from the vote weight control. Percent, 1–100. No row = 100 % both ways.
 model VotePreference {
   account     String   @id

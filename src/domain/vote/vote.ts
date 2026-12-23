@@ -31,7 +31,7 @@ export const DEFAULT_VOTE_POWER_RESERVE_RATE = 10;
 export const UPVOTE_LOCKOUT_HOURS = 12;
 /** One vote every 3 seconds per account (HIVE_MIN_VOTE_INTERVAL_SEC); the browser spaces votes this far apart. */
 export const MIN_VOTE_INTERVAL_MS = 3_000;
-/** The default weight of a one-click vote until the user picks another (Settings), in percent. */
+/** The weight the vote weight control starts at until the user picks another (Settings), in percent. */
 export const DEFAULT_VOTE_PERCENT = 100;
 
 // ---------------------------------------------------------------------------------------------
@@ -203,7 +203,7 @@ export function estimateVoteMilliHbd(power: VotePower, weight: number): number {
 // The viewer's vote weights (owner decision 2026-12-23: the weight control is an approved part of
 // the badge; the weight is remembered per user, separately for upvotes and downvotes)
 
-/** The weight a one-click vote uses, per direction, in percent (1–100). Set on /settings and by the weight control. */
+/** The weight the vote weight control starts at, per direction, in percent (1–100). Set on /settings and by the weight control. */
 export interface VotePreferences {
   upPercent: number;
   downPercent: number;

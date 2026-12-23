@@ -121,14 +121,14 @@ export async function getVotePower(account: string): Promise<VotePower | null> {
   return facts ? votePowerOf(facts.voting, rewards, facts.rc, new Date()) : null;
 }
 
-/** The account's one-click vote weights (100 % both ways until set). */
+/** The account's starting vote weights (100 % both ways until set). */
 export async function getVotePreferences(account: string): Promise<VotePreferences> {
   const row = await getDb().votePreference.findUnique({ where: { account }, select: { upPercent: true, downPercent: true } });
   const parsed = votePreferencesSchema.safeParse(row);
   return parsed.success ? parsed.data : DEFAULT_VOTE_PREFERENCES;
 }
 
-/** Stores the account's one-click vote weights (`account` from the session). */
+/** Stores the account's starting vote weights (`account` from the session). */
 export async function saveVotePreferences(account: string, preferences: VotePreferences): Promise<void> {
   await getDb().votePreference.upsert({ where: { account }, create: { account, ...preferences }, update: preferences });
 }

@@ -36,20 +36,30 @@ describe("VoteBadge", () => {
 });
 
 describe("VoteBadge with the weight control", () => {
-  it("the amount opens the weight panel; an estimated amount says so", async () => {
-    const onOpenChange = vi.fn();
+  it("the arrows open the control (never a vote); the amount is plain text; an estimate says so", async () => {
+    const onUpvote = vi.fn();
+    const onDownvote = vi.fn();
     renderWithIntl(
-      <VoteBadge amount="$1.20" estimated vote="up" votePercent={50} weightPanel={<p>panel</p>} weightOpen={false} onWeightOpenChange={onOpenChange} />,
+      <VoteBadge amount="$1.20" estimated vote="up" votePercent={50} onUpvote={onUpvote} onDownvote={onDownvote} weightPanel={<p>panel</p>} />,
     );
-    const trigger = screen.getByRole("button", { name: "Pending payout $1.20. Choose your vote weight" });
-    await userEvent.click(trigger);
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+    const up = screen.getByRole("button", { name: "Upvote with your Hive stake" });
+    expect(up.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(up.getAttribute("aria-expanded")).toBe("false");
+    expect(up.getAttribute("aria-description")).toBe("You upvoted at 50 %");
+    await userEvent.click(up);
+    await userEvent.click(screen.getByRole("button", { name: "Downvote with your Hive stake" }));
+    expect(onUpvote).toHaveBeenCalledTimes(1);
+    expect(onDownvote).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("button")).toHaveLength(2);
     expect(screen.getByText("Pending payout, including the estimated value of your vote")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Upvote with your Hive stake" }).getAttribute("aria-description")).toBe("You upvoted at 50 %");
   });
 
-  it("shows the panel when open", () => {
-    renderWithIntl(<VoteBadge amount="$1.20" weightPanel={<p>the panel</p>} weightOpen />);
-    expect(screen.getByText("the panel")).toBeTruthy();
+  it("shows the control, titled, when open; Escape asks to close it", async () => {
+    const onOpenChange = vi.fn();
+    renderWithIntl(<VoteBadge amount="$1.20" weightPanel={<p>the panel</p>} weightOpen onWeightOpenChange={onOpenChange} />);
+    const dialog = await screen.findByRole("dialog", { name: "Vote weight" });
+    expect(within(dialog).getByText("the panel")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

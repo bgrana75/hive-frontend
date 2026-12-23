@@ -98,7 +98,7 @@ describe("the vote store", () => {
     expect(deps.send).toHaveBeenCalledTimes(2);
   });
 
-  it("loads the vote context once, and saves new one-click weights", async () => {
+  it("loads the vote context once, and saves new starting weights", async () => {
     const { deps, store } = setup();
     store.setSender(alice);
     await Promise.all([store.ensureContext(), store.ensureContext()]);

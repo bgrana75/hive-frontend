@@ -84,7 +84,7 @@ function usePostingStores(): PostingStores {
   return stores;
 }
 
-/** The viewer's vote context (voting power, one-click weights) once loaded, and a way to load it. */
+/** The viewer's vote context (voting power, starting weights) once loaded, and a way to load it. */
 export function useVoteContext(): { context: VoteContext | null; ensure: () => Promise<VoteContext>; setPreferences: VoteStore["setPreferences"] } {
   const { votes } = usePostingStores();
   const context = useSyncExternalStore(votes.subscribeContext, votes.context, () => null);

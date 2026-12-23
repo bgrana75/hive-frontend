@@ -319,11 +319,12 @@ export default function DevUiPage() {
         </Row>
         <Row label={t("labels.voteWeight")}>
           <VoteWeightDemo amount={s("postPayout")} />
-          <VoteBadge amount={s("estimatedPayout")} vote="up" votePercent={50} estimated weightPanel={null} />
+          <VoteBadge amount={s("estimatedPayout")} vote="up" votePercent={50} estimated />
           <VoteWeightDemo amount={s("commentPayout")} size="sm" />
         </Row>
         <Stack label={t("labels.voteWeightOpen")}>
-          <div className="flex min-h-[28rem] items-start justify-end" data-demo="vote-weight-open">
+          <div className="flex min-h-[30rem] items-start justify-end gap-3" data-demo="vote-weight-open">
+            <VoteWeightDemo amount={s("commentPayout")} size="sm" initial={{ direction: "up", percent: 50 }} />
             <VoteWeightDemo amount={s("postPayout")} />
           </div>
         </Stack>
