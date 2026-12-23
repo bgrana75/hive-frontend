@@ -1893,5 +1893,26 @@
     },
     "error": "Your profile could not be loaded from Hive right now. Try again in a moment.",
     "notFound": "This account was not found on Hive."
+  },
+  "ContentDelete": {
+    "menu": "Your {kind, select, post {post's} other {snap's}} options",
+    "delete": "Delete",
+    "title": "Delete this {kind, select, post {post} other {snap}}?",
+    "rule": "Hive deletes a {kind, select, post {post} other {snap}} only while it has no replies and no net upvotes, and before its payout. After that it stays on the chain for good.",
+    "checking": "Checking whether Hive still allows it…",
+    "allowed": "It has no replies and no upvotes yet, so it can be deleted. It disappears from Hive and from this site. This cannot be undone.",
+    "blocked": {
+      "replies": "It already has replies, so Hive keeps it.",
+      "votes": "It already has upvotes, so Hive keeps it.",
+      "paid-out": "Its payout is done, so Hive keeps it.",
+      "refused": "Hive refused: it now has replies or upvotes, or its payout is done, so it stays."
+    },
+    "editInstead": "You can edit it instead: change the text, or replace it with a short note.",
+    "uncheckable": "Hive could not be asked right now. You can still try: if it has replies or upvotes, Hive refuses and nothing changes.",
+    "cancel": "Keep it",
+    "close": "Close",
+    "edit": "Edit instead",
+    "confirm": "Delete",
+    "done": "Deleted. It is gone from Hive."
   }
 }

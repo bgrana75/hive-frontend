@@ -62,3 +62,8 @@ async function look(target: RouteTarget): Promise<Existence | null> {
       return "exists";
   }
 }
+
+/** Drops what the process remembers about `target` (its author just deleted it), so the next page load looks again. */
+export function forgetExistence(target: RouteTarget): void {
+  memo.forget(targetKey(target));
+}

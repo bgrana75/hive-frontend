@@ -406,6 +406,15 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   `post-interval` (5 minutes between root posts), `too-soon` (3 s between votes or comments), `permlink-taken`
   (the address is used by another post or reply), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
   (last 12 hours), `cannot-delete` (replies or votes).
+- Deleting one's own root post or snap (built 2026-12-23) is the same `deleteComment` action as a reply: no new
+  allow-list rule (`delete_comment` is already exactly `author, permlink`, for the session's account). The
+  dialog (`ContentDeleteMenu`) first asks the chain whether it still allows it (`checkDeletion` →
+  `getContentDeletion`, `condenser_api.get_content`: replies, net rshares, payout; `deletionBlockOf` is the one
+  rule) and offers Edit instead when it does not; a `cannot-delete` refusal shows the same explanation. The
+  after-broadcast effect hides the author's own mirror row (`markOwnContentDeleted`; the refresh pass re-reads
+  the flag from HafSQL for its 7.5-day window, longer than the chain allows a delete, so a false report from a
+  wallet route can only hide the reporter's own post until then), expires its page and every posts feed now
+  (`invalidatePost(…, "now")`) or the snap timelines (`invalidateSnap`), and makes the proxy forget it existed.
 
 ### Image uploads (`src/domain/media`, owner decision 2026-12-23)
 

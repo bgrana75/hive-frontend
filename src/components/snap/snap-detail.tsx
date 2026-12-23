@@ -1,9 +1,11 @@
 import { useTranslations } from "next-intl";
 
+import { ContentDeleteMenu } from "@/components/content/content-delete";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { routes } from "@/config/routes";
 import type { SnapDetail as SnapDetailDto } from "@/domain/snap/snap";
 
 import { SnapActions } from "./snap-actions";
@@ -24,7 +26,12 @@ export function SnapDetail({ snap, repliesId }: { snap: SnapDetailDto; repliesId
       <div className="flex gap-3 max-sm:gap-2.5">
         <UserAvatar user={snap.author} size="lg" decorative />
         <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <SnapMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <SnapMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
+            </div>
+            <ContentDeleteMenu kind="snap" author={snap.author.name} permlink={snap.permlink} afterDelete={routes.snaps()} />
+          </div>
           <HiddenContent visibility={snap.visibility} kind="comment">
             <RenderedBody html={snap.bodyHtml} variant="snap" />
           </HiddenContent>

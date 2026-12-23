@@ -83,6 +83,8 @@ export const RATE_LIMITS = {
   postPublishCheck: { limit: 60, windowMs: 60_000 },
   /** Composer previews rendered by the server, per account. */
   contentPreview: { limit: 60, windowMs: 60_000 },
+  /** "Can I still delete this?" reads before the delete dialog's button, per account. */
+  contentDeletionCheck: { limit: 30, windowMs: 60_000 },
   /** "Does this account exist?" checks from the wallet's transfer forms, per account (typing is debounced). */
   walletRecipientCheck: { limit: 60, windowMs: 60_000 },
   /** The viewer's own wallet read for an action dialog outside the wallet page (Tip), per account. */

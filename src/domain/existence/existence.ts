@@ -129,6 +129,7 @@ export type Existence = "exists" | "missing";
 export interface ExistenceMemo {
   get(key: string, now: number): Existence | undefined;
   set(key: string, kind: MissingKind, value: Existence, now: number): void;
+  forget(key: string): void;
 }
 
 export interface MemoLimits {
@@ -148,6 +149,9 @@ export function createExistenceMemo(limits: MemoLimits = EXISTENCE): ExistenceMe
         return undefined;
       }
       return entry.value;
+    },
+    forget(key) {
+      entries.delete(key);
     },
     set(key, kind, value, now) {
       const ttl = value === "exists" ? limits.existsTtlMs[kind] : limits.missingTtlMs;

@@ -160,11 +160,28 @@ export function deleteCommentOperation(author: string, { permlink: target }: Del
   return ["delete_comment", { author, permlink: target }];
 }
 
+/** Why the chain keeps a comment (post, snap or reply): it has replies, net positive votes, or has paid out. */
+export type DeletionBlock = "replies" | "votes" | "paid-out";
+
+export interface DeletionFacts {
+  replyCount: number;
+  netRshares: number;
+  paidOut: boolean;
+}
+
 /**
- * Whether the chain would let the author delete a comment now (hived delete_comment_evaluator): no
- * replies, net rshares not positive, payout not done yet. Hivemind trails the chain by a few
- * blocks, so the chain can still refuse; the UI then says why.
+ * Why the chain would refuse to delete a comment now (hived delete_comment_evaluator), or null when
+ * it allows it: no replies, net rshares not positive, payout not done yet. The ONE copy of the rule.
+ * Hivemind trails the chain by a few blocks, so the chain can still refuse; the UI then says why.
  */
-export function canDeleteComment({ replyCount, netRshares, paidOut }: { replyCount: number; netRshares: number; paidOut: boolean }): boolean {
-  return replyCount === 0 && netRshares <= 0 && !paidOut;
+export function deletionBlockOf({ replyCount, netRshares, paidOut }: DeletionFacts): DeletionBlock | null {
+  if (paidOut) return "paid-out";
+  if (replyCount > 0) return "replies";
+  if (netRshares > 0) return "votes";
+  return null;
+}
+
+/** Whether the chain would let the author delete a comment now (`deletionBlockOf` is null). */
+export function canDeleteComment(facts: DeletionFacts): boolean {
+  return deletionBlockOf(facts) === null;
 }

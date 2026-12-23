@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canDeleteComment,
+  deletionBlockOf,
   commentInputSchema,
   commentMetadata,
   commentOperation,
@@ -98,5 +99,12 @@ describe("the comment operation", () => {
     expect(canDeleteComment({ replyCount: 1, netRshares: 0, paidOut: false })).toBe(false);
     expect(canDeleteComment({ replyCount: 0, netRshares: 1, paidOut: false })).toBe(false);
     expect(canDeleteComment({ replyCount: 0, netRshares: 0, paidOut: true })).toBe(false);
+  });
+
+  it("deletionBlockOf says why the chain keeps it (payout first, then replies, then votes)", () => {
+    expect(deletionBlockOf({ replyCount: 0, netRshares: -5, paidOut: false })).toBeNull();
+    expect(deletionBlockOf({ replyCount: 2, netRshares: 9, paidOut: false })).toBe("replies");
+    expect(deletionBlockOf({ replyCount: 0, netRshares: 9, paidOut: false })).toBe("votes");
+    expect(deletionBlockOf({ replyCount: 2, netRshares: 9, paidOut: true })).toBe("paid-out");
   });
 });

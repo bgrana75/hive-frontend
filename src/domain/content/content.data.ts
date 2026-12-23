@@ -150,6 +150,20 @@ export async function mirroredContentState(author: string, permlink: string): Pr
   return row ? (row.deleted ? "deleted" : "live") : null;
 }
 
+/**
+ * Hides a post or snap its own author just deleted (after a successful `delete_comment` broadcast),
+ * so feeds stop showing it before the next refresh pass, which re-reads the flag from HafSQL for
+ * REFRESH_WINDOW_HOURS (longer than the chain allows a delete). Only the author's own row, by the
+ * unique key. The kind of the mirrored row, or null when the mirror does not hold it (a reply).
+ */
+export async function markOwnContentDeleted(author: string, permlink: string): Promise<ContentKind | null> {
+  const where = { author_permlink: { author, permlink } };
+  const row = await getDb().content.findUnique({ where, select: { kind: true, deleted: true } });
+  if (!row) return null;
+  if (!row.deleted) await getDb().content.update({ where, data: { deleted: true } });
+  return row.kind;
+}
+
 /** Whether the mirror holds any post or snap by `author` (an account that surely exists), by the author index. */
 export async function isMirroredAuthor(author: string): Promise<boolean> {
   return (await getDb().content.findFirst({ where: { author }, select: { id: true } })) !== null;
