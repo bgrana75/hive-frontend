@@ -330,5 +330,9 @@
     & :where(.hc-embed-frame iframe) {
       @apply absolute inset-0 size-full border-0;
     }
+    /* Where a video file plays in place: the VideoPlayer inside sizes itself. */
+    & :where(.hc-video-frame) {
+      @apply block w-full;
+    }
   }
 }

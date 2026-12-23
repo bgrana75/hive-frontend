@@ -1,32 +1,43 @@
+import { videoSourceOf } from "@/domain/media/video";
+
 import { isAccountName, isPermlink } from "./hive-identifiers";
 
 /**
  * Video embeds in Hive content: the deliberate set we play in place, and how. Pure; the content
  * renderer (server) turns a link into a click-to-load facade with `embedOf`, and the browser builds
  * the player URL with `embedPlayerUrl` only after the reader clicks, so no third party is contacted
- * on page view. Everything else (Vimeo, Odysee, X, Instagram, Spotify …) stays a plain link.
+ * on page view. YouTube and 3Speak play in their own iframe; `video` is a file on an allow-listed
+ * host (src/config/video.ts: Skatehive, PeakD and Liketu videos) played by the browser's own
+ * player (VideoPlayer). Everything else (Vimeo, Odysee, X, Instagram, Spotify …) stays a plain link.
  */
 
-export const EMBED_PROVIDERS = ["youtube", "3speak"] as const;
+/** `rel` of every link from user content that leaves the site (no endorsement, no opener, no referrer). */
+export const EXTERNAL_REL = "nofollow noopener noreferrer ugc";
+
+export const EMBED_PROVIDERS = ["youtube", "3speak", "video"] as const;
 export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
+/** The providers that play in their own iframe. */
+export type FrameProvider = Exclude<EmbedProvider, "video">;
 
 export const isEmbedProvider = (value: unknown): value is EmbedProvider =>
   typeof value === "string" && (EMBED_PROVIDERS as readonly string[]).includes(value);
 
-/** The provider names as shown on a facade. Brand names: not translated. */
-export const EMBED_PROVIDER_NAMES: Readonly<Record<EmbedProvider, string>> = {
+/** The iframe providers' names as shown on a facade. Brand names: not translated. */
+export const EMBED_PROVIDER_NAMES: Readonly<Record<FrameProvider, string>> = {
   youtube: "YouTube",
   "3speak": "3Speak",
 };
 
 export interface Embed {
   provider: EmbedProvider;
-  /** YouTube: the 11-character video id, with `?start=` seconds when the link had one. 3Speak: `author/permlink`. */
+  /** YouTube: the 11-character video id, with `?start=` seconds when the link had one. 3Speak: `author/permlink`. Video: the file's URL. */
   id: string;
   /** Where the video lives, for the link the facade is (and for readers without JavaScript). */
   url: string;
   /** A still to show on the facade, at its source (the renderer proxies it), or null. */
   thumbnail: string | null;
+  /** The name shown on the facade ("YouTube", "Skatehive"). A brand: not translated. */
+  name: string;
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -56,8 +67,11 @@ function youtubeIdOf(url: URL): string | null {
   return ["embed", "shorts", "live", "v"].includes(kind ?? "") ? (id ?? null) : null;
 }
 
-/** The embed a URL points to, or null when it is not one we play in place. */
-export function embedOf(href: string): Embed | null {
+/**
+ * The embed a URL points to, or null when it is not one we play in place. `embedded`: the author
+ * wrote it as an `<iframe>` or `<video>` source (for video files, see `videoSourceOf`).
+ */
+export function embedOf(href: string, { embedded = false }: { embedded?: boolean } = {}): Embed | null {
   let url: URL;
   try {
     url = new URL(href);
@@ -75,6 +89,7 @@ export function embedOf(href: string): Embed | null {
       id: start ? `${youtubeId}?start=${start}` : youtubeId,
       url: `https://www.youtube.com/watch?v=${youtubeId}${start ? `&t=${start}s` : ""}`,
       thumbnail: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`,
+      name: EMBED_PROVIDER_NAMES.youtube,
     };
   }
 
@@ -86,15 +101,23 @@ export function embedOf(href: string): Embed | null {
       id: `${author}/${permlink}`,
       url: `https://3speak.tv/watch?v=${author}/${permlink}`,
       thumbnail: null,
+      name: EMBED_PROVIDER_NAMES["3speak"],
     };
   }
-  return null;
+  const video = videoSourceOf(href, { embedded });
+  return video ? { provider: "video", id: video.url, url: video.url, thumbnail: null, name: video.name } : null;
+}
+
+/** The name of an embed from the page (`data-embed`, `data-embed-id`), for the player's accessible name. */
+export function embedName(provider: EmbedProvider, id: string): string {
+  return provider === "video" ? (videoSourceOf(id, { embedded: true })?.name ?? "") : EMBED_PROVIDER_NAMES[provider];
 }
 
 /**
  * The player URL for an embed id from the page (`data-embed-id`), or null when the id is not
  * well-formed: the id is page content, so it is validated here, not trusted. YouTube plays from
- * youtube-nocookie.com; 3Speak from its embed page (the URL Hive's own content renderer uses).
+ * youtube-nocookie.com; 3Speak from its embed page (the URL Hive's own content renderer uses); a
+ * video file from its allow-listed host.
  */
 export function embedPlayerUrl(provider: string, id: string): string | null {
   if (provider === "youtube") {
@@ -108,5 +131,7 @@ export function embedPlayerUrl(provider: string, id: string): string | null {
     if (rest.length > 0 || !author || !permlink || !isAccountName(author) || !isPermlink(permlink)) return null;
     return `https://3speak.tv/embed?v=${author}/${permlink}&autoplay=true`;
   }
+  // A video file: played by the browser's own player, only from an allow-listed host.
+  if (provider === "video") return videoSourceOf(id, { embedded: true })?.url ?? null;
   return null;
 }

@@ -13,6 +13,8 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { CommunityPicker } from "@/components/community/community-picker";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
+import { ComposerToolbar } from "@/components/content/composer-toolbar";
+import type { ToolSet } from "@/components/content/composer-tools";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
 import { TagsField } from "@/components/form/tags-field";
@@ -450,8 +452,20 @@ function useDemoVoters(amount: string, milliHbd: number, paidOut: boolean, count
   };
 }
 
-/** The markdown composer with demo state: a comment, an inline reply or an edit; empty, with text, or with an error. */
-export function ComposerDemo({ initial = "", error = null, mode = "comment", name = "" }: { initial?: string; error?: string | null; mode?: "comment" | "reply" | "edit"; name?: string }) {
+/** The markdown composer with demo state: a comment, an inline reply or an edit; empty, with text, or with an error; `variant` post for the full tool set. */
+export function ComposerDemo({
+  initial = "",
+  error = null,
+  mode = "comment",
+  name = "",
+  variant = "comment",
+}: {
+  initial?: string;
+  error?: string | null;
+  mode?: "comment" | "reply" | "edit";
+  name?: string;
+  variant?: "comment" | "post";
+}) {
   const t = useTranslations("Composer");
   const toasts = useTranslations("DevUi.toasts");
   const [value, setValue] = useState(initial);
@@ -465,8 +479,15 @@ export function ComposerDemo({ initial = "", error = null, mode = "comment", nam
       placeholder={mode === "comment" ? t("placeholderPost") : t("placeholderReply", { name })}
       label={mode === "edit" ? t("labelEdit") : mode === "reply" ? t("labelReply", { name }) : t("labelPost")}
       error={error}
+      variant={variant}
     />
   );
+}
+
+/** The composer's formatting bar on its own (a tool press shows a toast instead of editing). */
+export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
+  const toasts = useTranslations("DevUi.toasts");
+  return <ComposerToolbar set={set} disabled={false} mac={false} onAction={() => toast(toasts("reply"))} />;
 }
 
 /** "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all. */

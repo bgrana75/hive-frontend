@@ -322,7 +322,8 @@
     "imageField": {
       "upload": "Upload",
       "uploading": "Uploading…"
-    }
+    },
+    "withShortcut": "{label} ({keys})"
   },
   "Theme": {
     "label": "Theme",
@@ -554,6 +555,7 @@
       "relativeTime": "Relative time",
       "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)",
       "renderedContent": "Rendered content (torture test)",
+      "videoFiles": "Video files: Skatehive, Liketu, a failing one, and links that stay links (press play: loads from the host)",
       "hiddenPost": "Hidden post notice",
       "hiddenComment": "Hidden comment notice",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
@@ -639,7 +641,10 @@
       "profileEditSkeleton": "Edit profile loading",
       "newUsersFeed": "New users, last month",
       "newUsersSixMonths": "New users, last 6 months",
-      "newUsersEmpty": "New users, nothing in the period"
+      "newUsersEmpty": "New users, nothing in the period",
+      "composerToolbarFull": "Formatting bar, full set (posts): one Tab stop, arrow keys move between tools, tooltips name the shortcut",
+      "composerToolbarCompact": "Formatting bar, compact set (comments, replies, snaps)",
+      "composerPost": "Post composer core with tools: word count and reading time; Side by side appears from 1280 px"
     },
     "fields": {
       "searchLabel": "Search",
@@ -763,7 +768,8 @@
       "notificationMemo": "Thanks for the tutorial, it helped a lot!",
       "profileName": "Erika H.",
       "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
-      "profileLocation": "Lisbon"
+      "profileLocation": "Lisbon",
+      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there."
     },
     "error": {
       "title": "The feed could not load",
@@ -793,6 +799,8 @@
   "Content": {
     "playVideo": "Play the {provider} video",
     "videoPlayer": "{provider} video player",
+    "videoFailed": "This video could not be played here.",
+    "openVideo": "Open it on {provider}",
     "hidden": {
       "post": {
         "title": "This post is hidden",
@@ -1204,13 +1212,24 @@
     "preview": "Preview",
     "toolbar": "Formatting",
     "tools": {
+      "heading": "Heading",
+      "heading2": "Heading",
+      "heading3": "Subheading",
       "bold": "Bold",
       "italic": "Italic",
+      "strike": "Strikethrough",
       "link": "Link",
+      "image": "Image",
+      "uploadImage": "Upload an image",
       "quote": "Quote",
-      "uploadImage": "Upload an image"
+      "bulletList": "Bulleted list",
+      "numberedList": "Numbered list",
+      "code": "Inline code",
+      "codeBlock": "Code block",
+      "table": "Table",
+      "rule": "Divider",
+      "center": "Centre"
     },
-    "placeholderText": "text",
     "previewEmpty": "Nothing to preview yet.",
     "previewLoading": "Rendering the preview…",
     "previewError": "The preview could not load. Your text is safe.",
@@ -1242,6 +1261,36 @@
         "unavailable": "The image could not be uploaded. Try again, or paste a link to an image.",
         "failed": "The image could not be uploaded. Try again, or paste a link to an image."
       }
+    },
+    "sideBySide": "Side by side",
+    "tableColumn": "Column {number}",
+    "stats": "{words, plural, one {# word} other {# words}} · {minutes, number} min read",
+    "linkDialog": {
+      "title": "Insert a link",
+      "text": "Text",
+      "textHint": "What the link says. Leave it empty to show the address.",
+      "url": "Address",
+      "urlPlaceholder": "https://",
+      "invalidUrl": "Enter a web address, such as https://example.com.",
+      "insert": "Insert link",
+      "cancel": "Cancel"
+    },
+    "imageDialog": {
+      "title": "Insert an image",
+      "upload": "Upload from your device",
+      "or": "or link to an image on the web",
+      "url": "Image address",
+      "urlPlaceholder": "https://",
+      "invalidUrl": "Enter the image's web address, such as https://example.com/photo.jpg.",
+      "alt": "Description",
+      "altHint": "Describes the image for people who cannot see it.",
+      "align": "Position",
+      "alignNone": "In the text",
+      "alignCenter": "Centred",
+      "alignLeft": "Left, text beside it",
+      "alignRight": "Right, text beside it",
+      "insert": "Insert image",
+      "cancel": "Cancel"
     }
   },
   "PostComposer": {
