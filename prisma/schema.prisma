@@ -418,3 +418,17 @@ model VotePreference {
 
   @@map("vote_preference")
 }
+
+/// A user's private notification state (docs/HAFSQL_NOTES.md §7, src/domain/notification): when they last
+/// read their notifications, and which kinds they want in "All" and the unread count. Off-chain, tied to the
+/// account, never shown to anyone else. No row = never read, default kinds (NOTIFICATION_DEFAULTS).
+model NotificationState {
+  account    String    @id
+  /// Notifications newer than this are unread; null = none read yet. Only ever moves forward.
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz(3)
+  /// Per-kind on/off ({ "vote": false, … }); a missing key takes its default.
+  settings   Json      @default("{}")
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_state")
+}

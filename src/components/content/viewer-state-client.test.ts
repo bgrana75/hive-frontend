@@ -39,6 +39,17 @@ describe("the batched viewer-state client", () => {
     expect(Object.keys(state.votes ?? {})).toHaveLength(MAX_VIEWER_VOTE_TARGETS + 5);
   });
 
+  it("asks for the unread notification count only when a caller wants it, in the first request", async () => {
+    const fetchState = vi.fn<ViewerStateClientDeps["fetchState"]>(async () => ({ votes: null, follows: null, communities: null, notifications: 7 }));
+    const { client, run } = setup(fetchState);
+    const badge = client.request({ notifications: true });
+    const card = client.request({ follows: ["bob"] });
+    run();
+    const [state] = await Promise.all([badge, card]);
+    expect(fetchState).toHaveBeenCalledWith({ votes: [], follows: ["bob"], communities: [], notifications: true });
+    expect(state.notifications).toBe(7);
+  });
+
   it("answers 'unknown' (null parts) when the request fails", async () => {
     const { client, run } = setup(async () => {
       throw new Error("offline");

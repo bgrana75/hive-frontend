@@ -356,7 +356,8 @@
       "navigation": "Navigation",
       "post": "Post page",
       "account": "Account and wallet",
-      "communities": "Communities and topics"
+      "communities": "Communities and topics",
+      "notifications": "Notifications"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -374,7 +375,8 @@
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
       "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
-      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
+      "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database."
     },
     "labels": {
       "variants": "Variants",
@@ -468,7 +470,14 @@
       "followingFeed": "Following, with posts",
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
-      "followingNoPosts": "No recent posts"
+      "followingNoPosts": "No recent posts",
+      "notificationsList": "List with every kind (unread first rows)",
+      "notificationsEmpty": "Empty (Replies tab)",
+      "notificationsUnavailable": "Hive data unavailable: likes only, with the notice",
+      "notificationsLoading": "Loading",
+      "notificationsError": "Error",
+      "notificationsBadges": "Alerts badges (phone tab bar, desktop top bar)",
+      "notificationsSettings": "Settings toggles"
     },
     "fields": {
       "searchLabel": "Search",
@@ -583,7 +592,10 @@
       "flair": "Curator",
       "secondCommunity": "Hive Gaming",
       "secondAbout": "Games, gamers and everything in between.",
-      "topicTag": "photography"
+      "topicTag": "photography",
+      "notificationReply": "This is exactly the light I was hoping for last week. Which lens did you use for the lake shots?",
+      "notificationMention": "Morning walk with @erikah and the first frost of the year. Coffee after?",
+      "notificationMemo": "Thanks for the tutorial, it helped a lot!"
     },
     "error": {
       "title": "The feed could not load",
@@ -909,6 +921,21 @@
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose what shows under All and counts on the Alerts badge. Each tab on the notifications page still lists its own kind.",
+      "kinds": {
+        "reply": "Replies to your posts, snaps and comments",
+        "mention": "Mentions of you",
+        "like": "Likes on your content",
+        "follow": "New followers",
+        "reblog": "Reblogs of your posts",
+        "vote": "Hive votes on your content",
+        "wallet": "Incoming transfers and delegations"
+      },
+      "voteHint": "Votes are rewards, not interest. Off by default.",
+      "saveFailed": "Your notification settings could not be saved. Try again."
     }
   },
   "Posting": {
@@ -978,7 +1005,6 @@
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
     "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
-
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1076,6 +1102,79 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "link": "Notifications",
+    "badge": "{count, plural, one {# unread notification} other {# unread notifications}}",
+    "unread": "Unread",
+    "markAllRead": "Mark all as read",
+    "settingsLink": "Settings",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "replies": "Replies",
+      "mentions": "Mentions",
+      "likes": "Likes",
+      "follows": "Follows",
+      "votes": "Votes",
+      "wallet": "Wallet"
+    },
+    "targets": {
+      "post": "post",
+      "snap": "snap",
+      "comment": "comment"
+    },
+    "sentence": {
+      "reply": "<strong>{first}</strong> replied to your {target}",
+      "mention": "<strong>{first}</strong> mentioned you in a {target}",
+      "like": "{count, plural, =1 {<strong>{first}</strong> liked your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> liked your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} liked your {target}}}",
+      "vote": "{count, plural, =1 {<strong>{first}</strong> voted on your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> voted on your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} voted on your {target}}}",
+      "reblog": "{count, plural, =1 {<strong>{first}</strong> reblogged your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> reblogged your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} reblogged your {target}}}",
+      "follow": "<strong>{first}</strong> followed you",
+      "transfer": "<strong>{first}</strong> sent you {amount}",
+      "delegation": "<strong>{first}</strong> delegated {amount} to you"
+    },
+    "voteValue": "{amount} reward",
+    "memo": "Memo: {memo}",
+    "memoEncrypted": "Encrypted memo",
+    "votesNote": "Hive votes are rewards paid in HIVE and HBD, separate from likes. Only votes worth {amount} or more are listed, grouped per post. They stay out of All and the badge unless you turn them on in Settings.",
+    "unavailable": "Some notifications could not load because Hive data is unavailable right now. Likes from this site are shown; try again in a moment.",
+    "error": {
+      "title": "Your notifications could not load",
+      "description": "Hive data and our database did not answer. Try again in a moment."
+    },
+    "loadMoreFailed": "More notifications could not load. Try again.",
+    "empty": {
+      "all": {
+        "title": "No notifications yet",
+        "description": "Replies, mentions, likes and new followers will show up here."
+      },
+      "replies": {
+        "title": "No replies yet",
+        "description": "Replies to your posts, snaps and comments will show up here."
+      },
+      "mentions": {
+        "title": "No mentions yet",
+        "description": "When someone writes @ and your name, it shows up here."
+      },
+      "likes": {
+        "title": "No likes yet",
+        "description": "Likes on your posts, snaps and comments will show up here."
+      },
+      "follows": {
+        "title": "No new followers yet",
+        "description": "Accounts that follow you will show up here."
+      },
+      "votes": {
+        "title": "No Hive votes to show",
+        "description": "Votes on your content worth more than a few cents will show up here."
+      },
+      "wallet": {
+        "title": "Nothing in your wallet yet",
+        "description": "Incoming transfers and delegations will show up here."
+      }
     }
   }
 }

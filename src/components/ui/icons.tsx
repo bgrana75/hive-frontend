@@ -56,6 +56,12 @@ import {
   UserCheck,
   Users,
   X,
+  AtSign,
+  CheckCheck,
+  Coins,
+  HandCoins,
+  Repeat2,
+  UserPlus,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -113,6 +119,12 @@ export {
   Pencil as EditIcon,
   Trash2 as DeleteIcon,
   Pin as PinnedIcon,
+  AtSign as MentionIcon,
+  Repeat2 as ReblogIcon,
+  UserPlus as NewFollowerIcon,
+  Coins as TransferIcon,
+  HandCoins as DelegationIcon,
+  CheckCheck as MarkReadIcon,
 };
 
 /**

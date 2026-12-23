@@ -53,7 +53,8 @@ export const routes = {
     options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
   /** The composer editing one of the viewer's own posts (the author is the session's account). */
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
-  alerts: () => "/notifications",
+  /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
+  alerts: (filter?: string) => (filter && filter !== "all" ? `/notifications?filter=${encodeURIComponent(filter)}` : "/notifications"),
   forYou: () => "/for-you",
   following: () => "/following",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */

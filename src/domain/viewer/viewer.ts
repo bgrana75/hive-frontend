@@ -30,6 +30,8 @@ export const viewerStateRequestSchema = z.object({
   votes: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).default([]),
   follows: z.array(z.string().refine(isAccountName)).max(MAX_VIEWER_ACCOUNTS).default([]),
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
+  /** The unread notification count for the Alerts badge (src/domain/notification). */
+  notifications: z.boolean().optional(),
 });
 export type ViewerStateRequest = z.infer<typeof viewerStateRequestSchema>;
 
@@ -48,6 +50,8 @@ export interface ViewerState {
   votes: Record<string, ViewerVote | null> | null;
   follows: Record<string, boolean> | null;
   communities: Record<string, boolean> | null;
+  /** Unread notifications (capped), when asked for; null when not asked or not readable. */
+  notifications?: number | null;
 }
 
 /** What the viewer's pending actions are about. */

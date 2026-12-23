@@ -68,6 +68,15 @@ import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
 import {
+  AlertsBadgesDemo,
+  NotificationSettingsDemo,
+  NotificationsDemo,
+  NotificationsEmptyDemo,
+  NotificationsErrorDemo,
+  NotificationsLoadingDemo,
+  NotificationsUnavailableDemo,
+} from "./notifications-demo";
+import {
   ActionBarDemo,
   ComposerDemo,
   SnapComposerDemo,
@@ -191,6 +200,30 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.followingNoPosts")}>
           <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.notifications")} description={t("descriptions.notifications")}>
+        <Stack label={t("labels.notificationsList")}>
+          <NotificationsDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsEmpty")}>
+          <NotificationsEmptyDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsUnavailable")}>
+          <NotificationsUnavailableDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsLoading")}>
+          <NotificationsLoadingDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsError")}>
+          <NotificationsErrorDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsBadges")}>
+          <AlertsBadgesDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsSettings")}>
+          <NotificationSettingsDemo />
         </Stack>
       </Section>
 
