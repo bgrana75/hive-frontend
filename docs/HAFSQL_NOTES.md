@@ -27,7 +27,8 @@ All `hafsql` social relations are views over hivemind tables, with account names
 | Who A follows | `hafsql.follows WHERE follower_name = $1` | `follower_name`, `following_name`, `block_num` | unique `(follower, following)` | 360 ms for 1,722 rows |
 | Does A follow B | `hafsql.follows WHERE follower_name = $1 AND following_name = $2` | | same | 166 ms |
 | A's followers | `hafsql.follows WHERE following_name = $1` | | `(following)` | paginate; count is slow |
-| Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | | 174 ms |
+| Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | `muted_pkey (follower, following)` | 174 ms |
+| A's follows and mutes together (the Following feed) | `(… follows WHERE follower_name = $1 LIMIT $2) UNION ALL (… mutes WHERE muter_name = $1 LIMIT $2)` | `name`, `muted` | both primary keys, index-only | 167–390 ms for 70 to 1,950 rows (2026-12-22, `readFollowGraph` in `src/domain/feed/following.data.ts`) |
 | Blacklists | `hafsql.blacklists` | `blacklister_name`, `blacklisted_name` | | not timed |
 | Shared mute lists | `hivemind_app.muted` / `follow_muted` | see §11 | `(following)` | 0.11 s for 2,400 authors |
 | Reblog count of a post | `hivemind_app.hive_reblogs WHERE post_id = …` | | `(post_id)` | 168 ms |
@@ -63,6 +64,16 @@ can be deleted when `children = 0 AND vote_rshares <= 0` and it is not paid out.
 | Posts in a community, newest | `hafsql.comments WHERE parent_author = '' AND category = $1 AND NOT deleted ORDER BY id DESC` | Index `(category, id)`. Simplest form, gives body and tags directly. | 207 ms |
 | Same, with moderation flags | `hivemind_app.hive_posts WHERE community_id = … AND NOT is_pinned AND depth = 0 AND counter_deleted = 0 ORDER BY id DESC` | Needs joins to `hive_accounts` and `hive_permlink_data` for author and permlink. | 170 ms |
 | Pinned posts | `hivemind_app.hive_posts WHERE community_id = … AND is_pinned AND counter_deleted = 0` | Partial index exists. | 168 ms |
+
+**The community page's extras in one query** (2026-12-23, `getCommunityExtras` in `community.data.ts`): `flag_text`
+(the rules), the team (`hafsql.community_roles`, `role_id >= 4`, limit 30) and the pinned post keys
+(`hive_posts.is_pinned`, limit 5) as `json_agg` subqueries over `hive_communities WHERE name = $1`: 185 ms round
+trip on hive-167922 (6 team members, 4 pins). Cached 15 minutes per community. On LeoFinance the owner role
+belongs to the community account itself (`hive-167922`). Pinned posts are often older than our mirror; the
+page reads them by key (`chainContentByKey`).
+
+A viewer's joined communities for the "Your communities" lists: `hafsql.community_subs WHERE account_name = $1
+ORDER BY created_at DESC LIMIT 200` (one round trip, cached 30 s per viewer like the viewer state).
 
 **Joining and leaving** (custom_id `community`, real operations 2026-12-22): `["subscribe",{"community":"hive-193552"}]`
 and `["unsubscribe",{"community":"hive-130906"}]`, posting auth of the member. The same id carries moderation

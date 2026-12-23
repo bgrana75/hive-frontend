@@ -169,7 +169,10 @@ signer's allow-list; the UI sends it with `submitPostingAction(session, action, 
 which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
 (after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
 The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
-(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable.
+(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The list of
+communities the viewer joined ("Your communities": left navigation, directory) is one more per-user read,
+`/api/viewer/communities`, loaded lazily by the joined-communities store in `PostingProvider`
+(`useJoinedCommunities()`) and read again after a join or leave.
 
 Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
 `--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
@@ -248,6 +251,16 @@ Rules:
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
   `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
   penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
+  Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
+  `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
+  `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following on home only. The Following feed is
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
+  plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
+  per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
+  origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
@@ -257,8 +270,8 @@ Rules:
   in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
   `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
   page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
-  `post-source.data.ts`, fresh from Hive RPC), community search for the picker (`community-search.data.ts`,
-  `findCommunities`), `toTopicRef` (`src/domain/post/topic.ts`).
+  `post-source.data.ts`, fresh from Hive RPC), community search for the picker (`findCommunities` in `community.actions.ts`, over the
+  directory's `getCommunityDirectory`), `toTopicRef` (`src/domain/post/topic.ts`).
 
 ---
 
@@ -294,6 +307,9 @@ Rules:
   notes on tables the skill does not cover). Indexed queries only; always bound by time or account.
 - **Request-time reads never hit the public HafSQL node directly for feeds.** An ingest job (`pnpm ingest`,
   `docs/INGEST.md`) mirrors recent posts, snaps, communities and likes into our database; feeds read the mirror.
+  Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
+  mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
+  (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
   bookmarks, sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.

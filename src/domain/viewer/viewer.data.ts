@@ -2,6 +2,8 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import type { CommunitySummary } from "@/domain/community/community";
+import { getCommunitySummaries } from "@/domain/community/community.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { getDb } from "@/server/db";
@@ -11,6 +13,8 @@ import { createLogger } from "@/server/logger";
 import { viewerTag } from "./pending-action.data";
 import {
   voteTargetKey,
+  joinedWithPending,
+  MAX_JOINED_COMMUNITIES,
   withPendingFlags,
   withPendingVotes,
   type PendingActionRecord,
@@ -91,7 +95,8 @@ async function orUnknown<T>(part: string, read: () => Promise<T>): Promise<T | n
   }
 }
 
-async function pendingActions(account: string): Promise<PendingActionRecord[]> {
+/** The viewer's unexpired pending actions (votes, follows, joins); also read by the Following feed. */
+export async function pendingActions(account: string): Promise<PendingActionRecord[]> {
   const rows = await getDb().pendingAction.findMany({
     where: { account, expiresAt: { gt: new Date() } },
     select: { kind: true, target: true, value: true },
@@ -129,4 +134,39 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
     },
   };
+}
+
+async function readJoined(account: string): Promise<string[]> {
+  "use cache";
+  cacheLife(VIEWER_CACHE_LIFE);
+  cacheTag(viewerTag(account));
+  // hive_subscriptions by account (docs/HAFSQL_NOTES.md §3: 168 ms); newest first, bounded.
+  const rows = await hafsql.query<{ community_name: string }>(
+    `SELECT community_name FROM hafsql.community_subs WHERE account_name = $1 ORDER BY created_at DESC LIMIT $2`,
+    [account, MAX_JOINED_COMMUNITIES],
+    READ_OPTIONS,
+  );
+  return rows.map(({ community_name: name }) => name);
+}
+
+export type ViewerCommunitiesResult =
+  | { status: "ok"; communities: CommunitySummary[] }
+  | { status: "not-logged-in" | "rate-limited" | "unavailable" };
+
+/**
+ * The communities the viewer joined (the "Your communities" lists: the left navigation and the
+ * directory), by title: HafSQL's subscriptions, cached briefly per viewer like the page state,
+ * with their pending joins and leaves on top, and titles from our community mirror.
+ */
+export async function getViewerCommunities(): Promise<ViewerCommunitiesResult> {
+  const session = await getSession();
+  if (!session) return { status: "not-logged-in" };
+  const { account } = session;
+  if (!(await hitRateLimit("viewerState", `account:${account}`)).allowed) return { status: "rate-limited" };
+  const [joined, pending] = await Promise.all([
+    orUnknown("joined", () => readJoined(account)),
+    pendingActions(account).catch(() => []),
+  ]);
+  if (!joined) return { status: "unavailable" };
+  return { status: "ok", communities: await getCommunitySummaries(joinedWithPending(joined, pending)) };
 }

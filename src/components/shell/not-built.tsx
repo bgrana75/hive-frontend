@@ -12,17 +12,15 @@ import { PageLayout } from "./page-layout";
 /** Features that have a route but no page yet. Each is a key of the `NotBuilt` messages. */
 export type NotBuiltFeature =
   | "search"
-  | "community"
-  | "communities"
-  | "topic"
   | "post"
   | "profile"
   | "snaps"
   | "alerts"
   | "forYou"
-  | "following"
   | "notFound"
-  | "postNotFound";
+  | "postNotFound"
+  | "communityNotFound"
+  | "topicNotFound";
 
 /**
  * The ONE "not built yet" page: the shell with an EmptyState saying the feature is coming and a

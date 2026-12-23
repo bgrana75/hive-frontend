@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { commentBodySchema, commentOperation, MAX_TITLE_LENGTH, utf8Length } from "@/domain/comment/comment-operation";
 import type { CommunityRef } from "@/domain/community/community";
-import { communityOf, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags } from "@/domain/content/content";
+import { communityOf, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags, topicOf } from "@/domain/content/content";
 import { isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
 import type { CommentOperation } from "@/lib/hive-operations";
@@ -14,8 +14,9 @@ import type { CommentOperation } from "@/lib/hive-operations";
  * `parent_permlink` is its category: the community (`hive-NNN`) when posted into one, else its
  * first tag. Default rewards only: no `comment_options`, no beneficiaries (docs/AUTH.md §9).
  *
- * Tags: typed text goes through the ONE tag normaliser (`normaliseTags`), then must also be a tag
- * every Hive front-end accepts and a valid category: ASCII lower-case letters, digits and hyphens.
+ * Tags: typed text goes through the ONE tag normaliser (`topicOf`, over `normaliseTags`: the same
+ * rule as topic pages), then must also be a tag every Hive front-end accepts and a valid category:
+ * ASCII lower-case letters, digits and hyphens (a write rule on top, not a second normaliser).
  * The community is never a tag here; `commentMetadata` puts it first in `json_metadata.tags`.
  */
 
@@ -33,8 +34,8 @@ export function parsePostTag(raw: string): { ok: true; tag: string } | { ok: fal
   const plain = raw.trim().toLowerCase().replace(/^#+/, "");
   if (plain === "") return null;
   if (communityOf(plain) !== null) return { ok: false, problem: "community" };
-  const [tag] = normaliseTags([raw]);
-  if (tag === undefined) return { ok: false, problem: plain.length > MAX_TAG_LENGTH ? "too-long" : "format" };
+  const tag = topicOf(raw);
+  if (tag === null) return { ok: false, problem: plain.length > MAX_TAG_LENGTH ? "too-long" : "format" };
   return isPostTag(tag) ? { ok: true, tag } : { ok: false, problem: "format" };
 }
 

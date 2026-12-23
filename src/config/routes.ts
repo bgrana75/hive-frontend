@@ -9,21 +9,40 @@
  */
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
-import { isAccountName, isPermlink } from "../domain/content/hive-identifiers";
-import { POST_SORTS, type PostSort } from "../domain/post/post";
+import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
+import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
 
 const segment = (value: string) => encodeURIComponent(value);
 
+/** A feed path on a tab: the default sort has the bare path. */
+const sorted = (path: string, tab: FeedTab = POST_SORTS[0]) => (tab === POST_SORTS[0] ? path : `${path}?sort=${tab}`);
+
 export const routes = {
   home: () => "/",
-  /** The Posts home feed in a sort order. The default sort has the bare URL. */
-  postsFeed: (sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? "/" : `/?sort=${sort}`),
+  /** The Posts home feed on a tab (Hot, New, Following). The default sort has the bare URL. */
+  postsFeed: (tab?: FeedTab) => sorted("/", tab),
+  /**
+   * Any posts feed (home, a community, a topic) on one of its tabs: what the tabs link to. A tab the
+   * scope does not offer (Following outside home) gives the scope's default.
+   */
+  scopedFeed: (scope: PostScope, tab?: FeedTab): string => {
+    if (scope.kind === "all") return routes.postsFeed(tab);
+    const sort = isPostSort(tab) ? tab : undefined;
+    return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
+  },
   snaps: () => "/snaps",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
-  community: (name: string) => `/c/${segment(name)}`,
-  communities: () => "/communities",
-  topic: (tag: string) => `/t/${segment(tag)}`,
+  community: (name: string, sort?: PostSort) => sorted(`/c/${segment(name)}`, sort),
+  /** The communities directory; `query` filters by name, `page` counts from 1 (the first has none). */
+  communities: ({ query, page }: { query?: string; page?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (page && page > 1) params.set("page", String(page));
+    const search = params.toString();
+    return search ? `/communities?${search}` : "/communities";
+  },
+  topic: (tag: string, sort?: PostSort) => sorted(`/t/${segment(tag)}`, sort),
   search: (query?: string) => (query ? `/search?q=${encodeURIComponent(query)}` : "/search"),
   /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
   login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
@@ -113,9 +132,8 @@ const PROFILE_TABS = new Set([
 /** First path segments that list a tag or community on Hive front-ends (`/trending/photography`). */
 const LISTING_PREFIXES = new Set(["trending", "created", "hot", "new", "promoted", "payout", "muted", "c", "f"]);
 
-const COMMUNITY_NAME = /^hive-\d+$/;
-
-const decodeSegment = (segment: string) => {
+/** A URL path segment decoded (dynamic route params arrive still percent-encoded); as given when malformed. */
+export const decodeSegment = (segment: string) => {
   try {
     return decodeURIComponent(segment);
   } catch {
@@ -126,7 +144,7 @@ const decodeSegment = (segment: string) => {
 /** Our page for a tag or community listing. */
 const listingPath = (tag: string) => {
   const name = tag.toLowerCase();
-  return COMMUNITY_NAME.test(name) ? routes.community(name) : routes.topic(name);
+  return isCommunityName(name) ? routes.community(name) : routes.topic(name);
 };
 
 /**
@@ -153,7 +171,7 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
     if (next === undefined || (accountAt === 0 && PROFILE_TABS.has(next))) return routes.user(account);
     return isPermlink(next) && segments.length === accountAt + 2 ? routes.post(account, next) : null;
   }
-  if (segments.length === 1 && COMMUNITY_NAME.test(segments[0])) return routes.community(segments[0]);
+  if (segments.length === 1 && isCommunityName(segments[0])) return routes.community(segments[0]);
   if (segments.length >= 2 && LISTING_PREFIXES.has(segments[0].toLowerCase())) {
     const tag = segments[1];
     return /^[\p{L}\p{N}-]{1,24}$/u.test(tag) ? listingPath(tag) : null;

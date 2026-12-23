@@ -17,7 +17,7 @@ export function PostOwnerActions({ author, permlink }: { author: string; permlin
   const session = useSession();
   if (!session || session.account !== author) return null;
   return (
-    <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={routes.editPost(permlink)} />}>
+    <Button variant="ghost" size="sm" nativeButton={false} className="shrink-0" render={<Link href={routes.editPost(permlink)} />}>
       <EditIcon aria-hidden />
       {t("edit")}
     </Button>

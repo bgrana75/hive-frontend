@@ -58,7 +58,14 @@ export function NavListGroup({ heading, children }: { heading?: string; children
   );
 }
 
-export function NavListItem({ active = false, icon: Icon, children, ...props }: NavLinkProps & { icon?: IconComponent }) {
+/** `icon` for the fixed entries; `leading` for an entry with its own picture (a joined community's avatar). */
+export function NavListItem({
+  active = false,
+  icon: Icon,
+  leading,
+  children,
+  ...props
+}: NavLinkProps & { icon?: IconComponent; leading?: ReactNode }) {
   return (
     <li>
       <Link
@@ -66,7 +73,7 @@ export function NavListItem({ active = false, icon: Icon, children, ...props }: 
         className={`focus-ring flex items-center gap-2.5 rounded-lg border border-transparent px-3 font-medium transition-colors hover:bg-accent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold [&_svg]:size-[18px] [&_svg]:text-muted-foreground ${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text}`}
         {...props}
       >
-        {Icon ? <Icon aria-hidden /> : null}
+        {Icon ? <Icon aria-hidden /> : leading}
         {children}
       </Link>
     </li>

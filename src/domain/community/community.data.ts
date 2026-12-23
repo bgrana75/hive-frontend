@@ -17,9 +17,27 @@ import {
   emptyQueryStats,
   type StreamResult,
 } from "@/domain/ingest/ingest";
+import { communityOf } from "@/domain/content/content";
+import { getContentRenderer } from "@/domain/content/content-render";
+import { avatarUrl } from "@/domain/media/media";
+import { toUserRef } from "@/domain/user/user";
 import { getDb } from "@/server/db";
+import { hafsql } from "@/server/hafsql";
 
-import { POPULAR_COMMUNITIES_LIMIT, toCommunityRef, type CommunityDetail, type CommunitySummary } from "./community";
+import {
+  communityRules,
+  DIRECTORY_PAGE_SIZE,
+  isTeamRole,
+  MAX_PINNED_POSTS,
+  MAX_TEAM_MEMBERS,
+  POPULAR_COMMUNITIES_LIMIT,
+  toCommunityRef,
+  type CommunityDetail,
+  type CommunityDirectoryPage,
+  type CommunityProfile,
+  type CommunitySummary,
+  type TeamMember,
+} from "./community";
 
 /**
  * The community mirror: hivemind_app.hive_communities copied into our `community` table. There
@@ -192,6 +210,8 @@ export function toCommunityDetail(row: {
   return { ...toCommunitySummary(row), about: row.about.trim(), activeAuthors: row.numAuthors };
 }
 
+const DETAIL_SELECT = { name: true, title: true, subscribers: true, about: true, numAuthors: true } as const;
+
 /**
  * One community from the mirror, or null when it is not mirrored. Cached for an hour like the
  * popular list: communities re-sync every 6 hours. `connection()` keeps it out of the prerender.
@@ -205,9 +225,178 @@ async function cachedCommunity(name: string): Promise<CommunityDetail | null> {
   "use cache";
   cacheLife("hours");
   cacheTag("communities");
-  const row = await getDb().community.findUnique({
-    where: { name },
-    select: { name: true, title: true, subscribers: true, about: true, numAuthors: true },
-  });
+  const row = await getDb().community.findUnique({ where: { name }, select: DETAIL_SELECT });
   return row ? toCommunityDetail(row) : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The community page.
+
+/**
+ * What the mirror does not hold, read from hivemind for one community in ONE query by unique
+ * indexes (measured 2026-12-23 on hive-167922: 185 ms round trip): the rules (`flag_text`), the
+ * team (`community_roles`, role 4 and up) and the keys of its pinned posts (`hive_posts.is_pinned`,
+ * partial index). docs/HAFSQL_NOTES.md §3.
+ */
+interface HafsqlCommunityExtrasRow {
+  flag_text: string | null;
+  team: { account: string; role: string; title: string | null }[] | null;
+  pinned: { author: string; permlink: string }[] | null;
+}
+
+export interface CommunityExtras {
+  rules: string[];
+  team: TeamMember[];
+  /** Newest pin first. */
+  pinned: { author: string; permlink: string }[];
+}
+
+/** The ONE place hivemind's extras row becomes CommunityExtras. */
+export function toCommunityExtras(row: HafsqlCommunityExtrasRow): CommunityExtras {
+  return {
+    rules: communityRules(row.flag_text),
+    team: (row.team ?? []).flatMap(({ account, role, title }) =>
+      isTeamRole(role) ? [{ user: toUserRef(account), role, title: title?.trim() || null }] : [],
+    ),
+    pinned: row.pinned ?? [],
+  };
+}
+
+/**
+ * Rules, team and pinned posts change rarely and only by a moderator's action: revalidate every
+ * 15 minutes, so a busy community page costs the shared HafSQL node at most 4 queries an hour,
+ * and drop an idle entry after a day.
+ */
+const EXTRAS_CACHE_LIFE = { stale: 300, revalidate: 900, expire: 86_400 } as const;
+const EXTRAS_TIMEOUT_MS = 5_000;
+
+/** A community's rules, team and pinned post keys from hivemind, or null for an unknown community. Throws when HafSQL fails. */
+export async function getCommunityExtras(name: string): Promise<CommunityExtras | null> {
+  await connection();
+  if (communityOf(name) === null) return null;
+  return cachedCommunityExtras(name);
+}
+
+async function cachedCommunityExtras(name: string): Promise<CommunityExtras | null> {
+  "use cache";
+  cacheLife(EXTRAS_CACHE_LIFE);
+  cacheTag("communities");
+  const [row] = await hafsql.query<HafsqlCommunityExtrasRow>(
+    `SELECT hc.flag_text,
+       (SELECT json_agg(json_build_object('account', r.account_name, 'role', r.role, 'title', r.title)
+                        ORDER BY r.role_id DESC, r.account_name)
+          FROM (SELECT account_name, role, role_id, title FROM hafsql.community_roles
+                WHERE community_name = hc.name AND role_id >= 4
+                ORDER BY role_id DESC, account_name LIMIT $2) r) AS team,
+       (SELECT json_agg(json_build_object('author', p.author, 'permlink', p.permlink) ORDER BY p.id DESC)
+          FROM (SELECT hp.id, ha.name AS author, pd.permlink
+                FROM hivemind_app.hive_posts hp
+                JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
+                JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+                WHERE hp.community_id = hc.id AND hp.is_pinned AND hp.counter_deleted = 0 AND hp.depth = 0
+                ORDER BY hp.id DESC LIMIT $3) p) AS pinned
+     FROM hivemind_app.hive_communities hc
+     WHERE hc.name = $1`,
+    [name, MAX_TEAM_MEMBERS, MAX_PINNED_POSTS],
+    { timeoutMs: EXTRAS_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  return row ? toCommunityExtras(row) : null;
+}
+
+const PROFILE_SELECT = { ...DETAIL_SELECT, description: true, lang: true, createdAt: true } as const;
+
+/**
+ * The community page's community: the mirror row (cached like `getCommunity`) with the rendered
+ * description, and hivemind's extras on top. Null when the community is not mirrored (unknown, or
+ * newer than the last 6-hourly sync). When hivemind fails the page still shows: rules empty,
+ * team null.
+ */
+export async function getCommunityProfile(name: string): Promise<CommunityProfile | null> {
+  await connection();
+  if (communityOf(name) === null) return null;
+  const [base, extras] = await Promise.all([cachedCommunityProfileBase(name), getCommunityExtras(name).catch(() => null)]);
+  if (!base) return null;
+  return { ...base, rules: extras?.rules ?? [], team: extras?.team ?? null };
+}
+
+async function cachedCommunityProfileBase(name: string): Promise<Omit<CommunityProfile, "rules" | "team"> | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("communities");
+  const row = await getDb().community.findUnique({ where: { name }, select: PROFILE_SELECT });
+  if (!row) return null;
+  return toCommunityProfileBase(row, await getContentRenderer("comment"));
+}
+
+/** The ONE place a stored community becomes the mirror part of a CommunityProfile. */
+export function toCommunityProfileBase(
+  row: Parameters<typeof toCommunityDetail>[0] & { description: string; lang: string | null; createdAt: Date },
+  render: (body: string) => string,
+): Omit<CommunityProfile, "rules" | "team"> {
+  const description = row.description.trim();
+  return {
+    ...toCommunityDetail(row),
+    // The page header shows it at 64px: the 128px picture, sharp on dense screens.
+    avatarUrl: avatarUrl(row.name, "medium"),
+    descriptionHtml: description === "" ? "" : render(description),
+    lang: row.lang,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The directory and lists of known communities.
+
+/**
+ * One page of the communities directory: most active first (authors active recently, as hivemind
+ * counts them), then most subscribed; NSFW ones left out (the public-feed rule). `query` (from
+ * `directoryQuery`) filters by name or title, case-insensitive. About 4,300 rows: a filtered scan
+ * takes milliseconds. Cached an hour per query, page and size, like the popular list. The ONE
+ * community search: the directory (`DIRECTORY_PAGE_SIZE`) and the post composer's picker
+ * (`COMMUNITY_PICKER_LIMIT`, through `findCommunities`) both read it.
+ */
+export async function getCommunityDirectory(
+  query: string,
+  page: number,
+  pageSize: number = DIRECTORY_PAGE_SIZE,
+): Promise<CommunityDirectoryPage> {
+  await connection();
+  return cachedCommunityDirectory(query, page, pageSize);
+}
+
+async function cachedCommunityDirectory(query: string, page: number, pageSize: number): Promise<CommunityDirectoryPage> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("communities");
+  const rows = await getDb().community.findMany({
+    where: {
+      isNsfw: false,
+      ...(query === ""
+        ? {}
+        : { OR: [{ name: { contains: query, mode: "insensitive" } }, { title: { contains: query, mode: "insensitive" } }] }),
+    },
+    orderBy: [{ numAuthors: "desc" }, { subscribers: "desc" }, { name: "asc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize + 1,
+    select: DETAIL_SELECT,
+  });
+  return {
+    communities: rows.slice(0, pageSize).map(toCommunityDetail),
+    page,
+    hasNext: rows.length > pageSize,
+  };
+}
+
+/**
+ * The communities among `names` the mirror knows, as list entries, by title. Uncached: for a
+ * per-viewer list (the communities they joined); one lookup by primary key.
+ */
+export async function getCommunitySummaries(names: readonly string[]): Promise<CommunitySummary[]> {
+  if (names.length === 0) return [];
+  const rows = await getDb().community.findMany({
+    where: { name: { in: [...names] } },
+    orderBy: [{ title: "asc" }, { name: "asc" }],
+    select: { name: true, title: true, subscribers: true },
+  });
+  return rows.map(toCommunitySummary);
 }

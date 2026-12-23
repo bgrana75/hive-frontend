@@ -1,0 +1,62 @@
+import type { PostFeedPage } from "@/domain/post/post";
+import type { PendingActionRecord } from "@/domain/viewer/viewer";
+
+/**
+ * The Following feed (home tab `?sort=following`): posts by the accounts the logged-in user follows
+ * on Hive, newest first. Pure; the DAL is `following.data.ts`. It is deliberately unranked: no Hot
+ * score, no caps, no bot / series / chat-room penalties (the user chose these accounts); only the
+ * public-post rule (moderation, NSFW, deleted) and the user's own mutes apply (RECOMMENDER.md §12).
+ */
+
+/**
+ * Most followed accounts read per user. The largest real lists we found are ~1,700 (2026-12-22);
+ * 10,000 keeps HafSQL's read bounded (index on follower) and our `author = ANY($1)` query under
+ * 20 ms measured. A longer list is cut, by HafSQL's index order: rare enough to accept.
+ */
+export const FOLLOWING_MAX_ACCOUNTS = 10_000;
+
+/** The cache tag of an account's follow list; invalidated when they follow or unfollow here. */
+export const followingTag = (account: string) => `following:${account}`;
+
+/** Whom an account follows and mutes on chain (HafSQL), as read. */
+export interface FollowGraph {
+  following: string[];
+  muted: string[];
+}
+
+/**
+ * The authors whose posts the Following feed shows: the on-chain follows, plus follows made here
+ * that HafSQL has not indexed yet (pending value 1), minus unfollows made here (pending value 0),
+ * minus anyone the user mutes. Sorted and unique, so the query is the same for the same list.
+ */
+export function followedAuthors(graph: FollowGraph, pending: readonly PendingActionRecord[]): string[] {
+  const authors = new Set(graph.following);
+  for (const { kind, target, value } of pending) {
+    if (kind !== "follow") continue;
+    if (value === 0) authors.delete(target);
+    else authors.add(target);
+  }
+  for (const name of graph.muted) authors.delete(name);
+  return [...authors].sort();
+}
+
+/**
+ * What the Following tab shows. `followingCount` (authors after mutes) tells "you follow nobody"
+ * from "nobody you follow posted lately" when the page is empty.
+ */
+export type FollowingFeedResult =
+  | { status: "not-logged-in" }
+  | { status: "ok"; page: PostFeedPage; followingCount: number };
+
+/**
+ * Why the Following tab has nothing to show, or null when it has posts:
+ * - `logged-out`: invite to log in; `no-follows`: the user follows nobody (after mutes);
+ * - `no-posts`: nobody they follow posted within the mirror's window (docs/INGEST.md retention).
+ */
+export type FollowingEmptyReason = "logged-out" | "no-follows" | "no-posts";
+
+export function followingEmptyReason(result: FollowingFeedResult): FollowingEmptyReason | null {
+  if (result.status === "not-logged-in") return "logged-out";
+  if (result.page.posts.length > 0) return null;
+  return result.followingCount === 0 ? "no-follows" : "no-posts";
+}

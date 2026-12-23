@@ -27,6 +27,7 @@ import {
   payoutDisplay,
   SNAP_CONTAINERS,
   toMilliHbd,
+  topicOf,
   toPlainText,
   wordCount,
 } from "./content";
@@ -45,6 +46,20 @@ describe("communityOf", () => {
     expect(communityOf("photography")).toBeNull();
     expect(communityOf("hive-")).toBeNull();
     expect(communityOf("hive-12a")).toBeNull();
+  });
+});
+
+describe("topicOf", () => {
+  it("gives a URL segment's tag in its stored form", () => {
+    expect(topicOf("Photography")).toBe("photography");
+    expect(topicOf("#travel")).toBe("travel");
+    expect(topicOf("café")).toBe("café");
+  });
+
+  it("is null for anything that is not a tag", () => {
+    expect(topicOf("%%")).toBeNull();
+    expect(topicOf("hive-167922")).toBeNull();
+    expect(topicOf("x".repeat(100))).toBeNull();
   });
 });
 

@@ -8,16 +8,16 @@ import { getSession } from "@/domain/session/session.data";
 import { clientIp, isSameOrigin } from "@/server/request";
 import { createLogger } from "@/server/logger";
 
-import type { CommunitySummary } from "./community";
-import { COMMUNITY_QUERY_MAX_LENGTH } from "./community-search";
-import { searchCommunities } from "./community-search.data";
+import { COMMUNITY_PICKER_LIMIT, directoryQuery, DIRECTORY_QUERY_MAX_LENGTH, type CommunitySummary } from "./community";
+import { getCommunityDirectory } from "./community.data";
 
-const log = createLogger("community-search.actions");
+const log = createLogger("community.actions");
 
-const querySchema = z.string().max(COMMUNITY_QUERY_MAX_LENGTH * 2);
+const querySchema = z.string().max(DIRECTORY_QUERY_MAX_LENGTH * 2);
 
 /**
- * Communities matching a typed query, for the composer's picker. Public data: same origin only,
+ * Communities matching a typed query, for the composer's picker: the directory's search (same
+ * filter, order and NSFW rule), first `COMMUNITY_PICKER_LIMIT`. Public data: same origin only,
  * rate-limited per account, or per IP before login (as the composer's preview).
  */
 export async function findCommunities(query: string): Promise<ActionResult<CommunitySummary[]>> {
@@ -28,7 +28,8 @@ export async function findCommunities(query: string): Promise<ActionResult<Commu
     const session = await getSession();
     const subject = session ? `account:${session.account}` : `ip:${await clientIp()}`;
     if (!(await hitRateLimit("communitySearch", subject)).allowed) return { success: false, error: "rate-limited" };
-    return { success: true, data: await searchCommunities(parsed.data) };
+    const { communities } = await getCommunityDirectory(directoryQuery(parsed.data), 1, COMMUNITY_PICKER_LIMIT);
+    return { success: true, data: communities.map(({ name, title, url, avatarUrl, subscribers }) => ({ name, title, url, avatarUrl, subscribers })) };
   } catch (error) {
     log.error(`findCommunities failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };

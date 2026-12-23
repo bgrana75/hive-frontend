@@ -83,3 +83,20 @@ export function withPendingFlags(read: Record<string, boolean>, pending: readonl
   for (const entry of pending) if (entry.kind === kind && entry.target in out) out[entry.target] = entry.value === 1;
   return out;
 }
+
+/** Most joined communities the "Your communities" lists read (newest joins first). */
+export const MAX_JOINED_COMMUNITIES = 200;
+
+/**
+ * The viewer's joined communities with their pending joins added and pending leaves removed
+ * (hivemind trails the chain), without duplicates.
+ */
+export function joinedWithPending(joined: readonly string[], pending: readonly PendingActionRecord[]): string[] {
+  const names = new Set(joined);
+  for (const { kind, target, value } of pending) {
+    if (kind !== "community") continue;
+    if (value === 1) names.add(target);
+    else names.delete(target);
+  }
+  return [...names];
+}

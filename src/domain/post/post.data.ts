@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
+import { getCommunityExtras } from "@/domain/community/community.data";
 import {
   contentKey,
   displayedEditTime,
@@ -35,6 +36,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 
 import {
+  ALL_POSTS,
+  capsCommunities,
   decodeCursor,
   encodeCursor,
   HOT_WINDOW_DAYS,
@@ -44,6 +47,7 @@ import {
   type PostDetail,
   type PostFeedPage,
   type PostPage,
+  type PostScope,
   type PostSort,
   type PostSummary,
 } from "./post";
@@ -92,6 +96,17 @@ const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
   AND NOT ('nsfw' = ANY(c.tags))
   AND m.is_nsfw IS NOT TRUE
   AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)`;
+
+/**
+ * The ONE place a feed scope becomes SQL, ANDed after IS_PUBLIC_POST. A community uses the
+ * `(community, created_at)` index; a topic the GIN index on `tags` (`@>`, not `= ANY`, which no
+ * index serves).
+ */
+function scopeFilter(scope: PostScope): Prisma.Sql {
+  if (scope.kind === "community") return Prisma.sql`AND c.community = ${scope.name}`;
+  if (scope.kind === "topic") return Prisma.sql`AND c.tags @> ARRAY[${scope.tag}]::text[]`;
+  return Prisma.empty;
+}
 
 /** A feed row: the columns the card needs, already joined. */
 interface PostRow {
@@ -281,25 +296,32 @@ async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise
 }
 
 /**
- * One page of the public Posts feed in `sort` order, after `cursor` (null for the first page).
- * Cached across requests; see the module comment.
+ * One page of a public posts feed (`scope`: home, a community, a topic) in `sort` order, after
+ * `cursor` (null for the first page). Cached across requests per scope; see the module comment.
  */
-export async function getPostFeed(sort: PostSort, cursor: string | null): Promise<PostFeedPage> {
+export async function getPostFeed(sort: PostSort, cursor: string | null, scope: PostScope = ALL_POSTS): Promise<PostFeedPage> {
   await connection();
-  return cachedPostFeed(sort, decodeCursor(sort, cursor));
+  return cachedPostFeed(sort, decodeCursor(sort, cursor), scope);
 }
 
-async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null): Promise<PostFeedPage> {
+async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null, scope: PostScope): Promise<PostFeedPage> {
   "use cache";
   cacheLife(sort === "new" ? NEW_FEED_CACHE_LIFE : HOT_FEED_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   return sort === "new"
-    ? newPage(cursor?.sort === "new" ? cursor : null)
-    : hotPage(cursor?.sort === "hot" ? cursor : null);
+    ? newPage(cursor?.sort === "new" ? cursor : null, scopeFilter(scope))
+    : hotPage(cursor?.sort === "hot" ? cursor : null, scope);
 }
 
-/** New: newest first, keyset on (created_at, id). */
-async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Promise<PostFeedPage> {
+/**
+ * New: newest first, keyset on (created_at, id). `narrowedBy` is an extra `AND …` over `c`: a
+ * scope's filter (`scopeFilter`), or the Following feed's authors (src/domain/feed/following.data.ts,
+ * which calls this per user, uncached). Never cached here: `cachedPostFeed` caches public scopes.
+ */
+export async function newPage(
+  cursor: Extract<FeedCursor, { sort: "new" }> | null,
+  narrowedBy: Prisma.Sql = Prisma.empty,
+): Promise<PostFeedPage> {
   const asOf = new Date();
   const after = cursor
     ? Prisma.sql`AND (c.created_at, c.id) < (${new Date(cursor.createdAt)}, ${cursor.id})`
@@ -307,7 +329,7 @@ async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Pro
   const rows = await getDb().$queryRaw<PostRow[]>`
     SELECT ${POST_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} ${after}
+    WHERE ${IS_PUBLIC_POST} ${narrowedBy} ${after}
     ORDER BY c.created_at DESC, c.id DESC
     LIMIT ${POST_PAGE_SIZE + 1}`;
   const page = rows.slice(0, POST_PAGE_SIZE);
@@ -320,6 +342,34 @@ async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Pro
         : null,
     asOf: asOf.toISOString(),
   };
+}
+
+/**
+ * Pinned posts: a community's moderators pin a few posts, which its page shows above the feed
+ * (Hot only, as Reddit does). The keys come from hivemind (`getCommunityExtras`, cached 15
+ * minutes); each post is read from our mirror, else from HafSQL by key (pins are often older than
+ * the mirror). The public-post rule applies as everywhere: a pinned post that is deleted, NSFW or
+ * carries a moderation reason is left out (`visibilityOf`, the pure form of IS_PUBLIC_POST).
+ * Cached like a post page, since that is what it reads.
+ */
+export async function getPinnedPosts(community: string): Promise<PostSummary[]> {
+  await connection();
+  const extras = await getCommunityExtras(community);
+  if (!extras || extras.pinned.length === 0) return [];
+  return cachedPinnedPosts(community, extras.pinned);
+}
+
+async function cachedPinnedPosts(community: string, keys: { author: string; permlink: string }[]): Promise<PostSummary[]> {
+  "use cache";
+  cacheLife(POST_PAGE_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG);
+  const asOf = new Date();
+  const rows = await Promise.all(keys.map(({ author, permlink }) => rootPostRow(author, permlink)));
+  return rows.flatMap((row) => {
+    if (!row || row.deleted || row.community !== community) return [];
+    if (visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true).hidden) return [];
+    return [toPostSummary(row, asOf)];
+  });
 }
 
 /** A Hot candidate: its ranking inputs and what the caps count it against. */
@@ -350,7 +400,7 @@ interface HotCandidateRow {
  * small rows). Likes leave out self-likes (LIKES_SPEC §7). Reply stats not measured yet (null,
  * before the first refresh by current code) fall back to the legacy `human_replier_count`.
  */
-async function loadHotCandidates(asOf: Date): Promise<HotCandidate[]> {
+async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandidate[]> {
   const since = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const rows = await getDb().$queryRaw<HotCandidateRow[]>`
     SELECT c.id, c.author, c.community, c.created_at,
@@ -360,7 +410,7 @@ async function loadHotCandidates(asOf: Date): Promise<HotCandidate[]> {
       (SELECT count(*) FROM "like" k
         WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author) AS likes
     FROM ${POSTS_WITH_COMMUNITY}
-    WHERE ${IS_PUBLIC_POST} AND c.created_at > ${since}`;
+    WHERE ${IS_PUBLIC_POST} ${scopeFilter(scope)} AND c.created_at > ${since}`;
   return rows.map((row) => ({
     id: row.id,
     author: row.author,
@@ -377,19 +427,27 @@ async function loadHotCandidates(asOf: Date): Promise<HotCandidate[]> {
   }));
 }
 
-/** The Hot candidates, cached on their own so every Hot page in the same half minute ranks the same snapshot. */
-async function getHotCandidates(): Promise<HotCandidates> {
+/**
+ * A scope's Hot candidates, cached on their own so every Hot page of that scope in the same half
+ * minute ranks the same snapshot.
+ */
+async function getHotCandidates(scope: PostScope): Promise<HotCandidates> {
   "use cache";
   cacheLife(HOT_FEED_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   const asOf = new Date();
-  return { asOf: asOf.toISOString(), candidates: await loadHotCandidates(asOf) };
+  return { asOf: asOf.toISOString(), candidates: await loadHotCandidates(asOf, scope) };
 }
 
-/** One capped Hot page over a snapshot (`capPage`), ranked with `asOf`. */
-function hotPageOf(candidates: readonly HotCandidate[], asOf: Date, cursor: CapCursor, count: number) {
+/**
+ * One capped Hot page over a snapshot (`capPage`), ranked with `asOf`. Inside one community the
+ * per-community cap is off (`capsCommunities`): the candidates count as in no community, which
+ * `capPage` never caps; the per-author cap stays.
+ */
+function hotPageOf(candidates: readonly HotCandidate[], asOf: Date, cursor: CapCursor, count: number, scope: PostScope) {
   const ranked = rankHot(candidates, asOf);
-  const keys = new Map(candidates.map(({ id, author, community }) => [id, { author, community }]));
+  const byCommunity = capsCommunities(scope);
+  const keys = new Map(candidates.map(({ id, author, community }) => [id, { author, community: byCommunity ? community : null }]));
   return capPage(ranked, keys, cursor, count);
 }
 
@@ -404,10 +462,10 @@ const toCapCursor = (cursor: Extract<FeedCursor, { sort: "hot" }> | null): CapCu
  * first page's `asOf`, so the order stays put while the user reads; the cursor carries the
  * ranking keyset and the cap state.
  */
-async function hotPage(cursor: Extract<FeedCursor, { sort: "hot" }> | null): Promise<PostFeedPage> {
-  const snapshot = await getHotCandidates();
+async function hotPage(cursor: Extract<FeedCursor, { sort: "hot" }> | null, scope: PostScope): Promise<PostFeedPage> {
+  const snapshot = await getHotCandidates(scope);
   const asOf = new Date(cursor?.asOf ?? snapshot.asOf);
-  const page = hotPageOf(snapshot.candidates, asOf, toCapCursor(cursor), POST_PAGE_SIZE);
+  const page = hotPageOf(snapshot.candidates, asOf, toCapCursor(cursor), POST_PAGE_SIZE, scope);
   if (page.items.length === 0) return { posts: [], nextCursor: null, asOf: asOf.toISOString() };
 
   const rows = await getDb().$queryRaw<PostRow[]>`
@@ -449,8 +507,8 @@ export interface HotReportItem {
  */
 export async function explainHotFeed(limit: number): Promise<{ asOf: Date; candidates: number; items: HotReportItem[] }> {
   const asOf = new Date();
-  const candidates = await loadHotCandidates(asOf);
-  const page = hotPageOf(candidates, asOf, START_CAP_CURSOR, limit);
+  const candidates = await loadHotCandidates(asOf, ALL_POSTS);
+  const page = hotPageOf(candidates, asOf, START_CAP_CURSOR, limit, ALL_POSTS);
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   const ids = page.items.map(({ id }) => id);
   const rows =

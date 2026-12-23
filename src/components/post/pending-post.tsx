@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SpinnerIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
 import { previewBody } from "@/domain/content/content.actions";
 import { PUBLISH_POLL_MS, PUBLISH_SLOW_AFTER_MS, type PendingPost } from "@/domain/post/post-publish";
@@ -44,8 +45,25 @@ export function PendingPostSwitch({ url, state, children }: { url?: string; stat
     if (stale) clearPendingPost(key);
   }, [stale, key]);
 
+  // The tab says what is on its way, not the server's "Post not found" (or the old title of an edit).
+  const pendingTitle = pending === null || stale ? null : pending.title;
+  usePendingTabTitle(pendingTitle);
+
   if (pending === null || stale) return children;
   return <PendingPostCard url={key} pending={pending} />;
+}
+
+/** While `title` is set: the tab's title is the pending post's, marked as publishing; restored after. */
+function usePendingTabTitle(title: string | null) {
+  const t = useTranslations();
+  useEffect(() => {
+    if (title === null) return;
+    const before = document.title;
+    document.title = t("Metadata.titleTemplate", { siteName: SITE.name }).replace("%s", t("PendingPost.tabTitle", { title }));
+    return () => {
+      document.title = before;
+    };
+  }, [title, t]);
 }
 
 /** `watch={false}` only shows it (the /dev/ui demo); the post page always watches. */

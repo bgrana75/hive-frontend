@@ -7,7 +7,7 @@ import { UserAvatar } from "@/components/user/user-avatar";
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
 import { SpinnerIcon } from "@/components/ui/icons";
 import type { CommunityRef, CommunitySummary } from "@/domain/community/community";
-import { findCommunities } from "@/domain/community/community-search.actions";
+import { findCommunities } from "@/domain/community/community.actions";
 import { toUserRef } from "@/domain/user/user";
 
 import { CommunityAvatar } from "./community-avatar";

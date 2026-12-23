@@ -36,10 +36,10 @@
 
 | # | Task | Days |
 |---|---|---|
-| 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. | 2 |
+| 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. **Community side built 2026-12-23** (`feature/community-topic-pages`): community page (header, Join, About / Rules / Team, Hot / New with pinned posts), communities directory with "Your communities", joined communities in the left navigation. Profiles remain. | 2 |
 | 2.2 | The content renderer: markdown, sanitising, embeds, images. Ported from mycommunity, one home. | 1.5 |
 | 2.3 | Entities `post` and `comment`: post page rendered on the server with link-preview metadata, whole comment tree in one query, collapsible threads. | 2.5 |
-| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. The Posts home feed (Hot, New) reads the mirror: **done 2026-12-20** (`feature/shell-feed`, `src/domain/post`). Remaining: community and topic feeds. | 2 |
+| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. The Posts home feed (Hot, New) reads the mirror: **done 2026-12-20** (`feature/shell-feed`, `src/domain/post`). Community and topic feeds: **built 2026-12-23** (`feature/community-topic-pages`; one feed with a scope, `PostScope` in `src/domain/post/post.ts`). | 2 |
 | 2.5 | Public feed quality: moderation mirrored from hivemind (community mutes, grey reputation, muted role, hidden, shared mute lists) in the one public-post rule; reply mirror and a data-driven automated-replier detector; Hot scored on distinct engaged human repliers with series / template / automated-author / chat penalties and per-author / per-community caps; light ingest pass every 30 s. **Built 2026-12-20** (`feature/feed-quality`; `docs/RECOMMENDER.md` §12, `docs/INGEST.md`). | 2 |
 
 ## Phase 3 — Writing to Hive (about 1 week)
@@ -62,7 +62,7 @@
 |---|---|---|
 | 5.1 | Entity `snap`: one timeline across all microblog containers, snap page, threads. | 3 |
 | 5.2 | Snap composer, replies, reblogs, quote-snaps. | 2.5 |
-| 5.3 | Hashtags, mentions, trending tags, Following tab. | 2 |
+| 5.3 | Hashtags, mentions, trending tags, Following tab. **Following tab built 2026-12-22** (`feature/following-feed`): on-chain follows minus mutes, newest first, unranked; reblogs not yet. | 2 |
 
 ## Phase 6 — Recommender v1 (1–2 weeks)
 

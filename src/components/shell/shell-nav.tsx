@@ -1,9 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { useSession } from "@/components/auth/session-provider";
+import { JoinedCommunitiesNav } from "@/components/community/joined-communities";
 import { routes } from "@/config/routes";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
@@ -28,10 +29,11 @@ export function SectionSwitchView({ pathname }: { pathname: string | null }) {
   );
 }
 
-export function SideNavView({ pathname }: { pathname: string | null }) {
+/** The left navigation; `sort` is the page's `?sort=`, which tells the home feed's entries apart. */
+export function SideNavView({ pathname, sort = null }: { pathname: string | null; sort?: string | null }) {
   const t = useTranslations("Shell");
   const item = (entry: (typeof FEED_ITEMS)[number]) => (
-    <NavListItem key={entry.label} href={entry.href} icon={entry.icon} active={pathname !== null && entry.matches(pathname)}>
+    <NavListItem key={entry.label} href={entry.href} icon={entry.icon} active={pathname !== null && entry.matches(pathname, sort)}>
       {t(entry.label)}
     </NavListItem>
   );
@@ -39,6 +41,7 @@ export function SideNavView({ pathname }: { pathname: string | null }) {
     <NavList label={t("nav.label")}>
       <NavListGroup heading={t("nav.feeds")}>{FEED_ITEMS.map(item)}</NavListGroup>
       <NavListGroup heading={t("nav.explore")}>{EXPLORE_ITEMS.map(item)}</NavListGroup>
+      <JoinedCommunitiesNav pathname={pathname} />
     </NavList>
   );
 }
@@ -61,7 +64,7 @@ export function SectionSwitch() {
 }
 
 export function SideNav() {
-  return <SideNavView pathname={usePathname()} />;
+  return <SideNavView pathname={usePathname()} sort={useSearchParams().get("sort")} />;
 }
 
 /**

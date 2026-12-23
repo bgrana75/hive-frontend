@@ -15,7 +15,7 @@ import { PostOwnerActions } from "./post-owner-actions";
 export const COMMENTS_ID = "comments";
 
 /**
- * A post on its own page (docs/mockups/post.light.dc.html): community or topic, author and age;
+ * A post on its own page (docs/mockups/post.light.dc.html): author, community or topic, and age;
  * Edit for its author; the title (the page's one h1); tags; the body; the action row; and, while the payout window is
  * open, what happens to the vote arrows. A hidden post (moderation, NSFW) shows its notice in
  * place of the body until the reader opens it.

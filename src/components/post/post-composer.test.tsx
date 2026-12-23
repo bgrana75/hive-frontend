@@ -24,7 +24,7 @@ vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recor
 vi.mock("@/domain/signing/posting.chain", () => ({ submitPostingAction: submit }));
 vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/domain/content/content.actions", () => ({ previewBody: vi.fn() }));
-vi.mock("@/domain/community/community-search.actions", () => ({
+vi.mock("@/domain/community/community.actions", () => ({
   findCommunities: vi.fn(async () => ({ success: true, data: [{ ...toCommunityRef("hive-193552", "Travel Hive"), subscribers: 1200 }] })),
 }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
