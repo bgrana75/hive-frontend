@@ -56,6 +56,10 @@ export const RATE_LIMITS = {
   votePower: { limit: 60, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */
   communitySearch: { limit: 120, windowMs: 60_000 },
+  /** Search result pages, per account or IP (src/domain/search). A person reads far fewer. */
+  search: { limit: 60, windowMs: 60_000 },
+  /** As-you-type search suggestions, per account or IP (debounced, so a few per typed word). */
+  searchSuggest: { limit: 240, windowMs: 60_000 },
   /** "Is my post on chain yet?" checks after publishing, per account (one every few seconds for a minute or two). */
   postPublishCheck: { limit: 60, windowMs: 60_000 },
   /** Composer previews rendered by the server, per account. */

@@ -45,7 +45,19 @@ export const routes = {
     return search ? `/communities?${search}` : "/communities";
   },
   topic: (tag: string, sort?: PostSort) => sorted(`/t/${segment(tag)}`, sort),
-  search: (query?: string) => (query ? `/search?q=${encodeURIComponent(query)}` : "/search"),
+  /**
+   * Search results (`/search?q=…&type=…&sort=…&page=…`). Defaults are left out of the URL: the type
+   * "all", the sort "relevant", page 1. Values are the parsed ones from src/domain/search/search.ts.
+   */
+  search: (query?: string, options: { type?: string; sort?: string; page?: number } = {}) => {
+    const params: [string, string][] = [];
+    if (query) params.push(["q", query]);
+    if (options.type && options.type !== "all") params.push(["type", options.type]);
+    if (options.sort && options.sort !== "relevant") params.push(["sort", options.sort]);
+    if (options.page && options.page > 1) params.push(["page", String(options.page)]);
+    const search = params.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+    return search ? `/search?${search}` : "/search";
+  },
   /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
   login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
   /** The post composer; `community` preselects where to post (`/submit?community=hive-123`). */
@@ -107,6 +119,9 @@ export const HIVE_FRONTEND_HOSTS: readonly string[] = [
   "leofinance.io",
   "liketu.com",
 ];
+
+/** Whether an absolute URL is on one of the Hive front-ends above (a leading "www." ignored). */
+export const isHiveFrontendUrl = (url: URL): boolean => HIVE_FRONTEND_HOSTS.includes(url.hostname.toLowerCase().replace(/^www\./, ""));
 
 /** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
 const PROFILE_TABS = new Set([

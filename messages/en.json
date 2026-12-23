@@ -12,11 +12,6 @@
       "posts": "Posts",
       "snaps": "Snaps"
     },
-    "search": {
-      "label": "Search",
-      "placeholder": "Search posts, communities, people",
-      "open": "Search"
-    },
     "createPost": "Create post",
     "logIn": "Log in",
     "nav": {
@@ -214,10 +209,6 @@
   },
   "NotBuilt": {
     "back": "Back to the feed",
-    "search": {
-      "title": "Search",
-      "description": "Search across posts, communities and people is coming soon."
-    },
     "post": {
       "title": "Post",
       "description": "Reading a post and its comments here is coming soon."
@@ -1076,6 +1067,108 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
+  },
+  "Search": {
+    "title": "Search",
+    "metaTitle": "“{query}” · Search",
+    "loading": "Searching",
+    "description": "Search recent posts and snaps, communities, people and topics on {siteName}.",
+    "resultsFor": "Results for “{query}”",
+    "box": {
+      "label": "Search",
+      "placeholder": "Search posts, snaps, communities, people"
+    },
+    "tabs": {
+      "label": "What to search",
+      "all": "All",
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "communities": "Communities",
+      "people": "People",
+      "topics": "Topics"
+    },
+    "sorts": {
+      "label": "Order",
+      "relevant": "Relevant",
+      "newest": "Newest"
+    },
+    "page": "Page {page}",
+    "seeAll": "See all",
+    "seeAllLabel": "See all {section}",
+    "recentNote": "Posts and snaps from the last {days} days. Use quotes for a phrase and -word to leave a word out.",
+    "start": {
+      "title": "Search {siteName}",
+      "description": "Find recent posts and snaps (the last {days} days), communities, people and topics. @name opens a profile, #tag a topic, and a Hive link opens here."
+    },
+    "tooShort": {
+      "title": "Type a little more",
+      "description": "A search needs at least {min} characters."
+    },
+    "rateLimited": {
+      "title": "Too many searches",
+      "description": "Wait a minute, then try again."
+    },
+    "error": {
+      "title": "Search could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "sectionError": "{section} could not load",
+    "noResults": {
+      "all": {
+        "title": "Nothing matches “{query}”",
+        "description": "Posts and snaps are searched from the last {days} days. Try other words, or fewer of them."
+      },
+      "posts": {
+        "title": "No recent posts match “{query}”",
+        "description": "Posts are searched from the last {days} days. Try other words, or fewer of them."
+      },
+      "snaps": {
+        "title": "No recent snaps match “{query}”",
+        "description": "Snaps are searched from the last {days} days. Try other words, or fewer of them."
+      },
+      "communities": {
+        "title": "No communities match “{query}”",
+        "description": "Communities are found by their name or title."
+      },
+      "people": {
+        "title": "No people match “{query}”",
+        "description": "Type the start of an account name, or part of the name on a profile of someone who posted recently."
+      },
+      "topics": {
+        "title": "No topics match “{query}”",
+        "description": "Topics are the tags of recent posts."
+      }
+    },
+    "jump": {
+      "profile": "Go to @{account}",
+      "topic": "Go to #{tag}",
+      "community": "Go to the community {name}",
+      "url": "Open this link on {siteName}"
+    },
+    "person": {
+      "followers": "{formatted} {count, plural, one {follower} other {followers}}",
+      "recentPosts": "{formatted} recent {count, plural, one {post} other {posts}}"
+    },
+    "topic": {
+      "posts": "{formatted} recent {count, plural, one {post} other {posts}}"
+    },
+    "suggest": {
+      "searchFor": "Search for “{query}”",
+      "searching": "Searching…",
+      "failed": "Suggestions are unavailable right now.",
+      "rateLimited": "Too many searches. Wait a minute.",
+      "groups": {
+        "go": "Go to",
+        "communities": "Communities",
+        "people": "People",
+        "topics": "Topics",
+        "search": "Search"
+      }
+    },
+    "sheet": {
+      "title": "Search",
+      "open": "Search"
     }
   }
 }

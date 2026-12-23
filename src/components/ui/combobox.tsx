@@ -21,10 +21,13 @@ import { MENU_ITEM, POPUP_SURFACE } from "@/components/ui/popup";
 export const Combobox = ComboboxPrimitive.Root;
 
 export type ComboboxInputProps = Omit<ComboboxPrimitive.Input.Props, "className" | "size"> & {
-  /** Something shown at the start of the field (the selected item's picture). */
+  /** Something shown at the start of the field (the selected item's picture, the search icon). */
   leading?: ReactNode;
-  /** Accessible name of the "open the list" button. */
-  triggerLabel: string;
+  /**
+   * Accessible name of the "open the list" chevron button. Leave it out for a field whose list
+   * only follows typing (the header search), which then has no chevron.
+   */
+  triggerLabel?: string;
   /** Placement only (margins, flex, width). */
   className?: string;
 };
@@ -34,15 +37,23 @@ export function ComboboxInput({ leading, triggerLabel, className, ...props }: Co
     <ComboboxPrimitive.InputGroup data-slot="combobox" className={cn("relative flex w-full min-w-0 items-center", className)}>
       {leading ? <span className="pointer-events-none absolute left-3 flex items-center">{leading}</span> : null}
       <ComboboxPrimitive.Input
-        className={cn(FIELD_SURFACE, CONTROL_SIZE.md.height, "rounded-full pr-10", leading ? "pl-10" : "pl-4")}
+        className={cn(
+          FIELD_SURFACE,
+          CONTROL_SIZE.md.height,
+          "rounded-full [&::-webkit-search-cancel-button]:hidden",
+          triggerLabel ? "pr-10" : "pr-4",
+          leading ? "pl-10" : "pl-4",
+        )}
         {...props}
       />
-      <ComboboxPrimitive.Trigger
-        aria-label={triggerLabel}
-        className="focus-ring absolute right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
-      >
-        <ChevronDownIcon aria-hidden className="size-4" />
-      </ComboboxPrimitive.Trigger>
+      {triggerLabel ? (
+        <ComboboxPrimitive.Trigger
+          aria-label={triggerLabel}
+          className="focus-ring absolute right-1.5 flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
+        >
+          <ChevronDownIcon aria-hidden className="size-4" />
+        </ComboboxPrimitive.Trigger>
+      ) : null}
     </ComboboxPrimitive.InputGroup>
   );
 }
@@ -78,6 +89,20 @@ export function ComboboxContent<Item>({ children, status, empty, busy = false }:
         </ComboboxPrimitive.Popup>
       </ComboboxPrimitive.Positioner>
     </ComboboxPrimitive.Portal>
+  );
+}
+
+/**
+ * A labelled group of rows (the header search's Communities / People / Topics). With groups, the
+ * root's `items` is a list of `{ value, items }` and ComboboxContent's children render one group
+ * each; the group renders its rows with `children` for each of `items`.
+ */
+export function ComboboxGroup<Item>({ label, items, children }: { label: ReactNode; items: readonly Item[]; children: (item: Item) => ReactNode }) {
+  return (
+    <ComboboxPrimitive.Group items={items as Item[]} data-slot="combobox-group" className="py-1 first:pt-0 last:pb-0">
+      <ComboboxPrimitive.GroupLabel className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{label}</ComboboxPrimitive.GroupLabel>
+      <ComboboxPrimitive.Collection>{children}</ComboboxPrimitive.Collection>
+    </ComboboxPrimitive.Group>
   );
 }
 

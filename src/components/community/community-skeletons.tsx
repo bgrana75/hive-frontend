@@ -20,11 +20,11 @@ export function PageHeaderSkeleton() {
 
 const SKELETON_ROWS = 8;
 
-/** The directory list while it loads. Announced once. */
-export function CommunityRowsSkeleton() {
+/** The directory list (or another list of rows: search results) while it loads. Announced once, as `label` when given. */
+export function CommunityRowsSkeleton({ label }: { label?: string } = {}) {
   const t = useTranslations("Community");
   return (
-    <Card flushOnPhone role="status" aria-label={t("directory.loading")}>
+    <Card flushOnPhone role="status" aria-label={label ?? t("directory.loading")}>
       <Skeleton className="h-4 w-40" />
       <ul className="flex flex-col">
         {Array.from({ length: SKELETON_ROWS }, (_, index) => (

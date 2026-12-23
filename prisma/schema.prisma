@@ -102,12 +102,17 @@ model Content {
   ingestedAt        DateTime    @default(now()) @map("ingested_at") @db.Timestamptz(3)
   /// Last time the ingest changed this row. Untouched when a pass finds nothing new.
   updatedAt         DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  /// Full-text search document (title A, tags B, body D; `simple` config, accents folded). Written
+  /// ONLY by the database trigger `content_search_vector` (migration 20261224020000_content_search),
+  /// never by the ingest; read only by src/domain/search through *-search.data.ts.
+  searchVector      Unsupported("tsvector")? @map("search_vector")
 
   @@unique([author, permlink])
   @@index([kind, createdAt(sort: Desc)])
   @@index([community, createdAt(sort: Desc)])
   @@index([author, createdAt(sort: Desc)])
   @@index([tags], type: Gin)
+  @@index([searchVector], map: "content_search_vector_idx", type: Gin)
   @@map("content")
 }
 

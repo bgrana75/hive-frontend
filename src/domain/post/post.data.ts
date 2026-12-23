@@ -26,10 +26,9 @@ import {
   rankHot,
   START_CAP_CURSOR,
   type CapCursor,
-  type CapKey,
   type HotBreakdown,
-  type HotInputs,
 } from "@/domain/feed/feed";
+import { HOT_INPUT_COLUMNS, toHotCandidate, type HotCandidate, type HotInputRow } from "@/domain/feed/hot-inputs.data";
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { toUserRef } from "@/domain/user/user";
@@ -82,7 +81,7 @@ const HOT_FEED_CACHE_LIFE = { stale: 30, revalidate: 30, expire: 240 } as const;
 export const POSTS_CACHE_TAG = "posts";
 
 /** `c` = the post, `m` = its community (needed by IS_PUBLIC_POST). */
-const POSTS_WITH_COMMUNITY = Prisma.sql`content c LEFT JOIN community m ON m.name = c.community`;
+export const POSTS_WITH_COMMUNITY = Prisma.sql`content c LEFT JOIN community m ON m.name = c.community`;
 
 /**
  * The ONE rule for which posts a logged-out, public feed may show: root posts, not deleted, not
@@ -92,7 +91,7 @@ const POSTS_WITH_COMMUNITY = Prisma.sql`content c LEFT JOIN community m ON m.nam
  * checks new posts within seconds) is shown. Every feed query has it in its WHERE clause, over
  * POSTS_WITH_COMMUNITY.
  */
-const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
+export const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
   AND NOT c.deleted
   AND NOT ('nsfw' = ANY(c.tags))
   AND m.is_nsfw IS NOT TRUE
@@ -103,7 +102,7 @@ const IS_PUBLIC_POST = Prisma.sql`c.kind = 'POST'
  * `(community, created_at)` index; a topic the GIN index on `tags` (`@>`, not `= ANY`, which no
  * index serves).
  */
-function scopeFilter(scope: PostScope): Prisma.Sql {
+export function scopeFilter(scope: PostScope): Prisma.Sql {
   if (scope.kind === "community") return Prisma.sql`AND c.community = ${scope.name}`;
   if (scope.kind === "topic") return Prisma.sql`AND c.tags @> ARRAY[${scope.tag}]::text[]`;
   return Prisma.empty;
@@ -375,59 +374,22 @@ async function cachedPinnedPosts(community: string, keys: { author: string; perm
   });
 }
 
-/** A Hot candidate: its ranking inputs and what the caps count it against. */
-type HotCandidate = HotInputs & CapKey & { id: number };
-
 interface HotCandidates {
   asOf: string;
   candidates: HotCandidate[];
 }
 
-interface HotCandidateRow {
-  id: number;
-  author: string;
-  community: string | null;
-  created_at: Date;
-  human_repliers: number;
-  engaged_repliers: number | null;
-  human_replies: number | null;
-  one_liner_replies: number | null;
-  series_count: number | null;
-  template_count: number | null;
-  automated_author: boolean;
-  likes: bigint;
-}
-
 /**
- * Every public post of the last HOT_WINDOW_DAYS with its ranking inputs (no bodies; about 8,000
- * small rows). Likes leave out self-likes (LIKES_SPEC §7). Reply stats not measured yet (null,
- * before the first refresh by current code) fall back to the legacy `human_replier_count`.
+ * Every public post of the last HOT_WINDOW_DAYS with its ranking inputs (HOT_INPUT_COLUMNS; no
+ * bodies; about 8,000 small rows).
  */
 async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandidate[]> {
   const since = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
-  const rows = await getDb().$queryRaw<HotCandidateRow[]>`
-    SELECT c.id, c.author, c.community, c.created_at,
-      COALESCE(c.human_repliers, c.human_replier_count) AS human_repliers,
-      c.engaged_repliers, c.human_replies, c.one_liner_replies, c.series_count, c.template_count,
-      EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author) AS automated_author,
-      (SELECT count(*) FROM "like" k
-        WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author) AS likes
+  const rows = await getDb().$queryRaw<HotInputRow[]>`
+    SELECT ${HOT_INPUT_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY}
     WHERE ${IS_PUBLIC_POST} ${scopeFilter(scope)} AND c.created_at > ${since}`;
-  return rows.map((row) => ({
-    id: row.id,
-    author: row.author,
-    community: row.community,
-    createdAt: row.created_at,
-    likes: Number(row.likes),
-    humanRepliers: row.human_repliers,
-    engagedRepliers: row.engaged_repliers,
-    humanReplies: row.human_replies,
-    oneLinerReplies: row.one_liner_replies,
-    seriesCount: row.series_count,
-    templateCount: row.template_count,
-    automatedAuthor: row.automated_author,
-  }));
+  return rows.map(toHotCandidate);
 }
 
 /**
@@ -471,18 +433,9 @@ async function hotPage(cursor: Extract<FeedCursor, { sort: "hot" }> | null, scop
   const page = hotPageOf(snapshot.candidates, asOf, toCapCursor(cursor), POST_PAGE_SIZE, scope);
   if (page.items.length === 0) return { posts: [], nextCursor: null, asOf: asOf.toISOString() };
 
-  const rows = await getDb().$queryRaw<PostRow[]>`
-    SELECT ${POST_COLUMNS}
-    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(page.items.map(({ id }) => id))})`;
-  const byId = new Map(rows.map((row) => [row.id, row]));
   const { after, deferred, recent } = page.cursor;
   return {
-    // A post deleted (or pruned, or muted) since the snapshot is skipped.
-    posts: page.items.flatMap(({ id }) => {
-      const row = byId.get(id);
-      return row ? [toPostSummary(row, asOf)] : [];
-    }),
+    posts: await postSummariesByIds(page.items.map(({ id }) => id), asOf),
     nextCursor:
       page.hasMore && after
         ? encodeCursor({ sort: "hot", asOf: asOf.toISOString(), score: after.score, id: after.id, deferred, recent })
@@ -540,4 +493,22 @@ export async function explainHotFeed(limit: number): Promise<{ asOf: Date; candi
     ];
   });
   return { asOf, candidates: candidates.length, items };
+}
+
+/**
+ * The cards of the public posts among `ids` (mirror row ids), in the order given. A post deleted,
+ * pruned or muted since the ids were chosen is left out. For lists ranked elsewhere: Hot pages and
+ * search results (src/domain/search).
+ */
+export async function postSummariesByIds(ids: readonly number[], asOf: Date): Promise<PostSummary[]> {
+  if (ids.length === 0) return [];
+  const rows = await getDb().$queryRaw<PostRow[]>`
+    SELECT ${POST_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+    WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(ids)})`;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toPostSummary(row, asOf)] : [];
+  });
 }

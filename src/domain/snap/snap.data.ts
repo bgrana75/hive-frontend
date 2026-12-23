@@ -76,7 +76,7 @@ const CONTAINER_POST_MAX_AGE_DAYS = 14;
  * in an auto-generated thread (AUTO_THREADS). A snap not checked for moderation yet (null; the
  * light pass checks it within seconds) is shown.
  */
-const IS_PUBLIC_SNAP = Prisma.sql`c.kind = 'SNAP'
+export const IS_PUBLIC_SNAP = Prisma.sql`c.kind = 'SNAP'
   AND NOT c.deleted
   AND NOT ('nsfw' = ANY(c.tags))
   AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)
@@ -319,4 +319,27 @@ async function newestMirroredContainerPost(container: string): Promise<string | 
     select: { parentPermlink: true },
   });
   return row?.parentPermlink ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lists ranked elsewhere
+
+/**
+ * The timeline cards of the public snaps among `ids` (mirror row ids), in the order given; a snap
+ * no longer public (deleted, pruned, muted) is left out. For search results (src/domain/search).
+ */
+export async function snapSummariesByIds(ids: readonly number[], asOf: Date): Promise<SnapSummary[]> {
+  if (ids.length === 0) return [];
+  const [rows, render] = await Promise.all([
+    getDb().$queryRaw<SnapRow[]>`
+      SELECT ${SNAP_COLUMNS}
+      FROM content c ${LIKE_COUNT_JOIN}
+      WHERE ${IS_PUBLIC_SNAP} AND c.id IN (${Prisma.join(ids)})`,
+    getContentRenderer("comment"),
+  ]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toSnapSummary(row, asOf, render)] : [];
+  });
 }

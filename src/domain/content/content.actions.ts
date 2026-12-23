@@ -3,10 +3,9 @@
 import { z } from "zod";
 
 import { MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
-import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
+import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import type { ActionResult } from "@/domain/session/session";
-import { getSession } from "@/domain/session/session.data";
-import { clientIp, isSameOrigin } from "@/server/request";
+import { isSameOrigin } from "@/server/request";
 
 import { getContentRenderer } from "./content-render";
 import type { RenderVariant } from "./content-renderer";
@@ -26,9 +25,7 @@ export async function previewBody(body: string, variant: RenderVariant = "commen
   const kind = variantSchema.safeParse(variant);
   if (!parsed.success || !kind.success) return { success: false, error: "invalid-input" };
   if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
-  const session = await getSession();
-  const subject = session ? `account:${session.account}` : `ip:${await clientIp()}`;
-  if (!(await hitRateLimit("contentPreview", subject)).allowed) return { success: false, error: "rate-limited" };
+  if (!(await hitRequesterRateLimit("contentPreview")).allowed) return { success: false, error: "rate-limited" };
   const render = await getContentRenderer(kind.data);
   return { success: true, data: { html: render(parsed.data) } };
 }

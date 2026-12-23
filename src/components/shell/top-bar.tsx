@@ -1,4 +1,3 @@
-import Form from "next/form";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
@@ -6,19 +5,18 @@ import { Suspense } from "react";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { CreatePostButton } from "@/components/post/create-post-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Button } from "@/components/ui/button";
-import { SearchIcon } from "@/components/ui/icons";
-import { SearchBox } from "@/components/ui/search-box";
+import { SearchCombobox } from "@/components/search/search-combobox";
+import { SearchSheetButton } from "@/components/search/search-sheet";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 
 import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 
 /**
- * The top bar. From `md` up: site name, Posts / Snaps switch, search, Create post, theme, and the
- * account corner (Log in, or the user's avatar menu).
- * On phones (approved mobile layout): site name, the switch, a search button and the theme toggle;
- * creating and the account live in the bottom tab bar.
+ * The top bar. From `md` up: site name, Posts / Snaps switch, search with suggestions
+ * (SearchCombobox), Create post, theme, and the account corner (Log in, or the user's avatar menu).
+ * On phones (approved mobile layout): site name, the switch, a search button (opening the search
+ * sheet) and the theme toggle; creating and the account live in the bottom tab bar.
  */
 export function TopBar() {
   const t = useTranslations("Shell");
@@ -37,14 +35,12 @@ export function TopBar() {
             <SectionSwitch />
           </Suspense>
         </div>
-        <Form action={routes.search()} role="search" className="hidden max-w-140 flex-1 md:block">
-          <SearchBox name="q" label={t("search.label")} placeholder={t("search.placeholder")} />
-        </Form>
+        <div className="hidden max-w-140 flex-1 md:block">
+          <SearchCombobox />
+        </div>
         <div className="flex shrink-0 items-center gap-1 md:ml-auto md:gap-2">
           <span className="md:hidden">
-            <Button variant="ghost" size="icon" label={t("search.open")} nativeButton={false} render={<Link href={routes.search()} />}>
-              <SearchIcon />
-            </Button>
+            <SearchSheetButton />
           </span>
           <span className="max-md:hidden">
             <CreatePostButton />

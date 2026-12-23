@@ -6,7 +6,7 @@ import { parseDocument } from "htmlparser2";
 import MarkdownIt from "markdown-it";
 import sanitizeHtml from "sanitize-html";
 
-import { HIVE_FRONTEND_HOSTS, localPathOfHiveUrl, routes } from "@/config/routes";
+import { isHiveFrontendUrl, localPathOfHiveUrl, routes } from "@/config/routes";
 import { IMAGE_PROXY_ORIGIN, proxiedImageUrl, sizedImageUrl } from "@/domain/media/media";
 
 import { isImageUrl, scanMentionsAndTags } from "./content";
@@ -151,8 +151,6 @@ const RELATIVE_BASE = "https://relative.invalid";
 /** Relative links were written for a Hive front-end; those we cannot map resolve against hive.blog. */
 const RELATIVE_FALLBACK = "https://hive.blog";
 
-const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/^www\./, "");
-
 /** An in-page anchor: the author's id with our prefix, or null when nothing usable is left. */
 function contentId(value: string): string | null {
   const cleaned = value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
@@ -185,7 +183,7 @@ export function linkTarget(raw: string): LinkTarget | null {
     if (local) return { href: local, kind: "internal" };
     return { href: new URL(`${url.pathname}${url.search}${url.hash}`, RELATIVE_FALLBACK).href, kind: "external" };
   }
-  if (HIVE_FRONTEND_HOSTS.includes(hostOf(url))) {
+  if (isHiveFrontendUrl(url)) {
     const local = localPathOfHiveUrl(url.pathname, url.hash);
     if (local) return { href: local, kind: "internal" };
   }

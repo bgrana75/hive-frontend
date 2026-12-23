@@ -20,11 +20,14 @@ const PLACEMENT = {
     "top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl p-6 transition-[opacity,scale] data-ending-style:scale-95 data-starting-style:scale-95",
   sheet:
     "inset-x-0 bottom-0 max-h-[85dvh] w-full rounded-t-xl border-b-0 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-[opacity,translate] data-ending-style:translate-y-4 data-starting-style:translate-y-4",
+  top:
+    "inset-x-0 top-0 max-h-[100dvh] w-full rounded-b-xl border-t-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-4 transition-[opacity,translate] data-ending-style:-translate-y-4 data-starting-style:-translate-y-4",
 } as const;
 
 /**
- * `placement`: `center` (default) or `sheet`, a bottom sheet for phones (full width, within thumb
- * reach, above the safe area). Pages pick neither directly; `PopoverSheet` uses the sheet.
+ * `placement`: `center` (default); `sheet`, a bottom sheet for phones (full width, within thumb
+ * reach, above the safe area; `PopoverSheet` uses it); or `top`, a full-width panel from the top
+ * edge for a field the keyboard would otherwise cover (the phone search sheet).
  */
 export function DialogContent({
   children,

@@ -1,7 +1,8 @@
 import { useTranslations } from "next-intl";
 
 import { Card } from "@/components/ui/card";
-import { TopicIcon } from "@/components/ui/icons";
+
+import { TopicSign } from "./topic-row";
 
 /**
  * The top of a topic page: the tag as the page's h1, with a line saying what the page lists.
@@ -12,10 +13,7 @@ export function TopicHeader({ tag }: { tag: string }) {
   return (
     <Card as="section" padding="lg" flushOnPhone aria-labelledby="topic-title" data-slot="topic-header">
       <div className="flex items-center gap-4">
-        {/* A tag has no picture: the topic sign, in the size and shape of the community picture. */}
-        <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <TopicIcon className="size-7" />
-        </span>
+        <TopicSign size="xl" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h1 id="topic-title" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
             {t("title", { tag })}
