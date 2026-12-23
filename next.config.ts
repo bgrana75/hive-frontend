@@ -1,10 +1,18 @@
+import { readFileSync } from "node:fs";
+
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { themeTokensOf } from "./src/components/theme/theme-tokens";
 import { PATH_REWRITES } from "./src/config/routes";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // The theme colours the manifest, icons, theme-color and offline page need, read from the one
+  // stylesheet at build time (src/components/theme/theme-tokens.ts → src/config/theme-colours.ts).
+  env: {
+    THEME_COLOURS: JSON.stringify(themeTokensOf(readFileSync("src/app/globals.css", "utf8"))),
+  },
   partialPrefetching: true,
   // CLAUDE.md is the single source of project rules; keep `next dev` from writing AGENTS.md.
   agentRules: false,

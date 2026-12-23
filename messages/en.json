@@ -486,7 +486,8 @@
       "communities": "Communities and topics",
       "wallet": "Wallet",
       "notifications": "Notifications",
-      "profile": "Profile"
+      "profile": "Profile",
+      "install": "Install the app"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -509,7 +510,8 @@
       "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
       "wallet": "The wallet page's cards, history and every money dialog state. A sample account through the real mappers; nothing here is ever sent.",
       "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
-      "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header."
+      "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header.",
+      "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app."
     },
     "labels": {
       "variants": "Variants",
@@ -655,7 +657,11 @@
       "newUsersEmpty": "New users, nothing in the period",
       "composerToolbarFull": "Formatting bar, full set (posts): one Tab stop, arrow keys move between tools, tooltips name the shortcut",
       "composerToolbarCompact": "Formatting bar, compact set (comments, replies, snaps)",
-      "composerPost": "Post composer core with tools: word count and reading time; Side by side appears from 1280 px"
+      "composerPost": "Post composer core with tools: word count and reading time; Side by side appears from 1280 px",
+      "installBannerPrompt": "Banner, browser with an install prompt (Android Chrome)",
+      "installBannerIos": "Banner, iPhone (opens the steps)",
+      "installSettingsPrompt": "Settings card, browser with an install prompt",
+      "installSettingsIos": "Settings card, iPhone"
     },
     "fields": {
       "searchLabel": "Search",
@@ -738,7 +744,8 @@
       "reply": "The reply box would open here.",
       "tip": "The tip dialog would open here.",
       "share": "The share sheet would open here.",
-      "profileSaved": "Profile saved (demo: nothing was sent)."
+      "profileSaved": "Profile saved (demo: nothing was sent).",
+      "installPrompt": "Here the browser's install prompt would open."
     },
     "sample": {
       "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
@@ -2062,5 +2069,38 @@
     "edit": "Edit instead",
     "confirm": "Delete",
     "done": "Deleted. It is gone from Hive."
+  },
+  "Pwa": {
+    "shortcuts": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "create": "Create post",
+      "notifications": "Notifications"
+    },
+    "install": {
+      "title": "Install {siteName}",
+      "body": "Add it to your home screen. It opens full screen, like an app.",
+      "action": "Install",
+      "how": "How to install",
+      "dismiss": "Not now"
+    },
+    "ios": {
+      "title": "Add {siteName} to your Home Screen",
+      "body": "Your browser installs apps from its Share menu.",
+      "share": "Tap Share in the browser's toolbar.",
+      "addToHomeScreen": "Choose Add to Home Screen (scroll down the menu if you don't see it).",
+      "confirm": "Tap Add. The app appears on your Home Screen.",
+      "done": "Got it"
+    },
+    "settings": {
+      "title": "App",
+      "body": "Install {siteName} on this device: it gets its own icon and opens in its own window, without the browser around it.",
+      "bodyIos": "Add {siteName} to your Home Screen: it gets its own icon and opens full screen, without the browser around it."
+    },
+    "offline": {
+      "title": "You're offline",
+      "body": "This page needs a connection. Check your network and try again; the page reloads by itself when you're back online.",
+      "retry": "Try again"
+    }
   }
 }

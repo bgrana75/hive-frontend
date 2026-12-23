@@ -23,7 +23,7 @@ import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 export function TopBar() {
   const t = useTranslations("Shell");
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card">
+    <header className="sticky top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-2 px-3 md:h-16 md:gap-4 md:px-6">
         <Link
           href={routes.home()}

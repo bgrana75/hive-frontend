@@ -34,6 +34,7 @@ import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostSortTabs } from "@/components/post/post-sort-tabs";
+import { InstallDemo } from "@/components/pwa/install-demo";
 import { SnapCard } from "@/components/snap/snap-card";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { TopicHeader } from "@/components/topic/topic-header";
@@ -340,6 +341,29 @@ export default function DevUiPage() {
         <Stack label={t("labels.privacySettingsOff")}>
           <div className="max-w-md">
             <ReadingPrivacyDemo initial={false} />
+          </div>
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.install")} description={t("descriptions.install")}>
+        <Stack label={t("labels.installBannerPrompt")}>
+          <div className="max-w-sm">
+            <InstallDemo offer="prompt" view="banner" installedText={t("toasts.installPrompt")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.installBannerIos")}>
+          <div className="max-w-sm">
+            <InstallDemo offer="ios" view="banner" installedText={t("toasts.installPrompt")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.installSettingsPrompt")}>
+          <div className="max-w-md">
+            <InstallDemo offer="prompt" view="settings" installedText={t("toasts.installPrompt")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.installSettingsIos")}>
+          <div className="max-w-md">
+            <InstallDemo offer="ios" view="settings" installedText={t("toasts.installPrompt")} />
           </div>
         </Stack>
       </Section>

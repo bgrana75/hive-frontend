@@ -2,7 +2,9 @@
 
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 
-import { DEFAULT_THEME, isTheme, readStoredTheme, THEME_ATTRIBUTE, THEME_STORAGE_KEY, type Theme } from "./theme";
+import { THEME_BAR_COLOUR } from "@/config/theme-colours";
+
+import { applyThemeColorMeta, DEFAULT_THEME, isTheme, readStoredTheme, THEME_ATTRIBUTE, THEME_STORAGE_KEY, type Theme } from "./theme";
 
 const CHANGE_EVENT = "themechange";
 
@@ -13,6 +15,7 @@ function currentTheme(): Theme {
 
 function applyTheme(theme: Theme) {
   document.documentElement.setAttribute(THEME_ATTRIBUTE, theme);
+  applyThemeColorMeta(theme, THEME_BAR_COLOUR);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 

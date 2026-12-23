@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { Suspense, type ReactNode } from "react";
 
 import { LanguageSelect } from "@/components/locale/language-select";
+import { InstallBanner } from "@/components/pwa/install-app";
 
 import { MobileTabBar, SideNav, SideNavView, TabBarView } from "./shell-nav";
 import { TopBar } from "./top-bar";
@@ -26,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {t("skipToContent")}
       </a>
       <TopBar />
-      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-20 sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
+      <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
         <div className="sticky top-21 hidden w-57 shrink-0 lg:block">
           <Suspense fallback={<SideNavView pathname={null} />}>
             <SideNav />
@@ -41,6 +42,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 items-start gap-6">{children}</div>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden">
+        {/* "Install HiveBR", once, on phones after some engagement (docs/PWA.md §4); sits on the tab bar. */}
+        <InstallBanner />
         <Suspense fallback={<TabBarView pathname={null} />}>
           <MobileTabBar />
         </Suspense>

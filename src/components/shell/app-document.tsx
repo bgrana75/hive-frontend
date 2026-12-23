@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { LoginDialogProvider } from "@/components/auth/login-dialog";
@@ -9,6 +9,7 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { PostingProvider } from "@/components/content/posting-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import { LocaleSync } from "@/components/locale/locale-sync";
+import { InlineScript } from "@/components/theme/inline-script";
 import { DEFAULT_THEME } from "@/components/theme/theme";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
@@ -16,8 +17,14 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletActionsProvider } from "@/components/wallet/wallet-actions-provider";
 import { WalletApproval } from "@/components/wallet/wallet-approval";
+import { INSTALL_CAPTURE_SCRIPT } from "@/components/pwa/install-state";
+import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar";
+import { StandaloneLinks } from "@/components/pwa/standalone-links";
+import { env } from "@/config/env";
 import { SITE } from "@/config/site";
 import { getViewerForClient } from "@/domain/session/session.data";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/locales";
+import { manifestUrl } from "@/lib/pwa/manifest";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -31,15 +38,31 @@ const inter = Inter({
  * has no layout above it (the global not-found page) passes its own, and gets it in the template.
  */
 export async function siteMetadata(title?: string): Promise<Metadata> {
-  const t = await getTranslations("Metadata");
+  const [t, locale] = await Promise.all([getTranslations("Metadata"), getLocale()]);
   const template = t("titleTemplate", { siteName: SITE.name });
   return {
     metadataBase: new URL(SITE.url),
     title: title === undefined ? { default: t("title", { siteName: SITE.name }), template } : { absolute: template.replace("%s", title) },
     description: t("description"),
     applicationName: SITE.name,
+    // The installable app (docs/PWA.md §2): the manifest in this page's language; on iOS, the home
+    // screen title and a status bar that stays readable in both themes ("default": dark text on a
+    // light bar; "black-translucent" would put white clock text over the Light theme's white top bar).
+    manifest: manifestUrl(isLocale(locale) ? locale : DEFAULT_LOCALE),
+    appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
+    // Hive amounts and block numbers are not phone numbers.
+    formatDetection: { telephone: false },
+    // Next writes the standard `mobile-web-app-capable`; iOS before 17 reads only Apple's name.
+    other: { "apple-mobile-web-app-capable": "yes" },
   };
 }
+
+/**
+ * The viewport of every page: `viewport-fit=cover` lets the page reach under the notch and the home
+ * indicator, and the fixed bars pad themselves with `env(safe-area-inset-*)` (TopBar, TabBar). No
+ * `maximum-scale`: pinch zoom stays; text fields are 16px on phones so iOS does not zoom on focus.
+ */
+export const siteViewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 /**
  * The one HTML document: <html> in `lang`, the pre-paint theme script, the font. The root layout
@@ -55,8 +78,14 @@ export function AppDocument({ lang, children }: { lang: string; children: ReactN
       {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>
         <ThemeScript />
+        <InlineScript html={INSTALL_CAPTURE_SCRIPT} />
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+        {children}
+        {/* Built into the static shell: production builds with the kill switch on register /sw.js. */}
+        <ServiceWorkerRegistrar enabled={env.NODE_ENV === "production" && env.SERVICE_WORKER_ENABLED} />
+        <StandaloneLinks />
+      </body>
     </html>
   );
 }

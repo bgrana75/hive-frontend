@@ -114,9 +114,10 @@ function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Local
 
 /**
  * Where the proxy runs: every page (each needs its language), as the browser names it (before the
- * rewrites in next.config.ts); never API routes, Next.js assets or the app's metadata files. The
+ * rewrites in next.config.ts); never API routes, Next.js assets, the app's metadata files and icons,
+ * or the service worker (docs/PWA.md: a language rewrite would send `/sw.js` to a page that does not exist). The
  * matcher must be literal for Next.js; a test checks it covers LOGIN_REQUIRED_PATHS and entity pages.
  */
 export const config = {
-  matcher: ["/((?!api(?:/|$)|_next/|icon\\.svg$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).*)"],
+  matcher: ["/((?!api(?:/|$)|_next/|app-icon/|icon$|apple-icon$|sw\\.js$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).*)"],
 };

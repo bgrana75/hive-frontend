@@ -108,7 +108,7 @@ export function NavListItem({
 /** The phone bottom bar: equal-width icon + label links. */
 export function TabBar({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav aria-label={label} data-slot="tab-bar" className="border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label={label} data-slot="tab-bar" className="border-t border-border bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <ul className="flex">{children}</ul>
     </nav>
   );

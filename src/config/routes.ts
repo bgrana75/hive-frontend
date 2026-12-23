@@ -138,6 +138,13 @@ export const HIVE_PATH_REWRITES = [
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
 
+/**
+ * First path segments outside the `[locale]` segment that are dynamic routes, so the English rewrite
+ * below must leave them alone (dynamic routes match after the rewrites): API routes, Next.js files,
+ * and the manifest icons (`src/app/app-icon/[variant]`, docs/PWA.md).
+ */
+const LOCALE_FREE_SEGMENTS = ["api", "_next", "app-icon"];
+
 /** The first path segment a locale route takes: `:locale(en|pt-BR)`. */
 const LOCALE_PARAM = `:locale(${LOCALES.join("|")})`;
 
@@ -155,7 +162,7 @@ export const PATH_REWRITES = [
   ...HIVE_PATH_REWRITES.map(({ source, destination }) => ({ source: `/${LOCALE_PARAM}${source}`, destination: `/:locale${destination}` })),
   ...HIVE_PATH_REWRITES.map(({ source, destination }) => ({ source, destination: `/${DEFAULT_LOCALE}${destination}` })),
   { source: "/", destination: `/${DEFAULT_LOCALE}` },
-  { source: `/:path((?!(?:${[...LOCALES, "api", "_next"].join("|")})(?:/|$)).*)`, destination: `/${DEFAULT_LOCALE}/:path` },
+  { source: `/:path((?!(?:${[...LOCALES, ...LOCALE_FREE_SEGMENTS].join("|")})(?:/|$)).*)`, destination: `/${DEFAULT_LOCALE}/:path` },
 ];
 
 /**

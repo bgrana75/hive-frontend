@@ -6,6 +6,7 @@ import { AccountSettings, AccountSettingsSkeleton } from "@/components/auth/acco
 import { ContentSettings } from "@/components/content/content-settings";
 import { LanguageSettings } from "@/components/locale/language-settings";
 import { NotificationSettings } from "@/components/notification/notification-settings";
+import { InstallAppSettings } from "@/components/pwa/install-app";
 import { PageLayout } from "@/components/shell/page-layout";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
@@ -48,6 +49,7 @@ async function Settings() {
     <AccountSettings
       settings={settings}
       language={<LanguageSettings />}
+      install={<InstallAppSettings />}
       voting={voting ? <VoteWeightSettings initial={voting} /> : null}
       notifications={notifications ? <NotificationSettings initial={notifications.settings} /> : null}
       content={content ? <ContentSettings initial={content} /> : null}

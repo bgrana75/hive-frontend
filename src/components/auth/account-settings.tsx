@@ -31,6 +31,7 @@ import { useLogout } from "./use-logout";
 export function AccountSettings({
   settings,
   language = null,
+  install = null,
   voting = null,
   notifications = null,
   content = null,
@@ -38,6 +39,7 @@ export function AccountSettings({
 }: {
   settings: LinkSettings;
   language?: ReactNode;
+  install?: ReactNode;
   voting?: ReactNode;
   notifications?: ReactNode;
   content?: ReactNode;
@@ -104,6 +106,8 @@ export function AccountSettings({
       ) : null}
 
       {language}
+
+      {install}
 
       {voting}
 

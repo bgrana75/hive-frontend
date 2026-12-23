@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
 import { Suspense } from "react";
 
-import { AppDocument, AppProviders, siteMetadata } from "@/components/shell/app-document";
+import { AppDocument, AppProviders, siteMetadata, siteViewport } from "@/components/shell/app-document";
 import { AppShell } from "@/components/shell/app-shell";
 import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 import { missingKindOfRequest } from "@/domain/existence/missing-request.data";
 import { DEFAULT_LOCALE } from "@/i18n/locales";
 
 import "./globals.css";
+
+export const viewport = siteViewport;
 
 export async function generateMetadata(): Promise<Metadata> {
   const missing = await missingMetadata(await missingKindOfRequest());

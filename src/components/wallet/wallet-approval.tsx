@@ -28,7 +28,7 @@ export function WalletApprovalCard({ provider, floating = false }: { provider: W
       data-slot="wallet-approval"
       className={cn(
         "flex w-fit items-center gap-3 rounded-xl border border-border bg-popover px-4 py-3 text-sm text-popover-foreground",
-        floating && "fixed inset-x-0 bottom-20 z-40 mx-auto max-w-[calc(100%-2rem)] lg:bottom-6",
+        floating && "fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[calc(100%-2rem)] lg:bottom-6",
       )}
     >
       <Spinner />

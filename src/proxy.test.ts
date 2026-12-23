@@ -25,7 +25,11 @@ describe("proxy: login", () => {
     for (const path of [...LOGIN_REQUIRED_PATHS, "/", "/snaps", "/@alice", "/@alice.bob/a-post", "/c/hive-1", "/t/x", "/pt-BR/snaps", "/_missing"]) {
       expect(matches(path), path).toBe(true);
     }
-    for (const path of ["/api/viewer/state", "/api", "/_next/static/chunks/a.js", "/icon.svg"]) expect(matches(path), path).toBe(false);
+    for (const path of ["/api/viewer/state", "/api", "/_next/static/chunks/a.js", "/icon", "/apple-icon", "/app-icon/192", "/sw.js"]) {
+      expect(matches(path), path).toBe(false);
+    }
+    // Language-named PWA files go through it like any page (the URL names the language: no rewrite).
+    for (const path of ["/pt-BR/manifest.webmanifest", "/pt-BR/offline", "/@icon", "/icons"]) expect(matches(path), path).toBe(true);
   });
 
   it("sends a visitor without a session cookie to login, with the way back", async () => {

@@ -486,7 +486,8 @@
       "communities": "Comunidades e tópicos",
       "wallet": "Carteira",
       "notifications": "Notificações",
-      "profile": "Perfil"
+      "profile": "Perfil",
+      "install": "Instalar o app"
     },
     "descriptions": {
       "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
@@ -509,7 +510,8 @@
       "communities": "O cabeçalho da página da comunidade, os quadros \"Sobre a comunidade\" (cards da barra lateral, e o painel recolhido dos celulares), linhas do diretório, as listas \"Suas comunidades\" que um usuário logado vê, o cabeçalho do tópico e um card de post fixado.",
       "wallet": "Os cards da página da carteira, o histórico e todos os estados dos diálogos de dinheiro. Uma conta de exemplo pelos mapeadores reais; nada aqui é enviado.",
       "notifications": "Todos os tipos e agrupamentos de notificação nos componentes reais de linha e lista, as abas de filtro, os estados vazio, indisponível e carregando, os selos de Alertas e as opções das configurações. Dados de exemplo: o comportamento logado não é simulado contra o banco de dados real.",
-      "profile": "O cabeçalho do perfil (com capa, e uma conta nova e discreta sem capa), o botão dele (Editar perfil no seu próprio perfil, Seguir nos outros), a barra de abas, linhas de seguidores e o cabeçalho carregando."
+      "profile": "O cabeçalho do perfil (com capa, e uma conta nova e discreta sem capa), o botão dele (Editar perfil no seu próprio perfil, Seguir nos outros), a barra de abas, linhas de seguidores e o cabeçalho carregando.",
+      "install": "A entrada discreta de instalação (docs/PWA.md §4): um aviso único acima da barra de abas no celular a partir da terceira visita, e o cartão em Configurações. Instalar abre o aviso do próprio navegador quando existe; no iPhone e no iPad mostra os passos Compartilhar → Adicionar à Tela de Início. Nunca aparece no app instalado."
     },
     "labels": {
       "variants": "Variantes",
@@ -655,7 +657,11 @@
       "newUsersEmpty": "Novos usuários, nada no período",
       "composerToolbarFull": "Barra de formatação, conjunto completo (posts): uma parada de Tab, as setas movem entre as ferramentas, as dicas mostram o atalho",
       "composerToolbarCompact": "Barra de formatação, conjunto compacto (comentários, respostas, snaps)",
-      "composerPost": "Núcleo do editor de post com ferramentas: contagem de palavras e tempo de leitura; Lado a lado aparece a partir de 1280 px"
+      "composerPost": "Núcleo do editor de post com ferramentas: contagem de palavras e tempo de leitura; Lado a lado aparece a partir de 1280 px",
+      "installBannerPrompt": "Aviso, navegador com instalação própria (Chrome no Android)",
+      "installBannerIos": "Aviso, iPhone (abre os passos)",
+      "installSettingsPrompt": "Cartão de Configurações, navegador com instalação própria",
+      "installSettingsIos": "Cartão de Configurações, iPhone"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -738,7 +744,8 @@
       "reply": "A caixa de resposta abriria aqui.",
       "tip": "O diálogo de gorjeta abriria aqui.",
       "share": "O menu de compartilhar abriria aqui.",
-      "profileSaved": "Perfil salvo (demonstração: nada foi enviado)."
+      "profileSaved": "Perfil salvo (demonstração: nada foi enviado).",
+      "installPrompt": "Aqui abriria o aviso de instalação do navegador."
     },
     "sample": {
       "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
@@ -2062,5 +2069,38 @@
     "edit": "Editar em vez disso",
     "confirm": "Apagar",
     "done": "Apagado. Ele sumiu da Hive."
+  },
+  "Pwa": {
+    "shortcuts": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "create": "Criar post",
+      "notifications": "Notificações"
+    },
+    "install": {
+      "title": "Instalar o {siteName}",
+      "body": "Adicione à tela de início. Ele abre em tela cheia, como um app.",
+      "action": "Instalar",
+      "how": "Como instalar",
+      "dismiss": "Agora não"
+    },
+    "ios": {
+      "title": "Adicione o {siteName} à Tela de Início",
+      "body": "Seu navegador instala apps pelo menu Compartilhar.",
+      "share": "Toque em Compartilhar na barra do navegador.",
+      "addToHomeScreen": "Escolha Adicionar à Tela de Início (role o menu se não aparecer).",
+      "confirm": "Toque em Adicionar. O app aparece na sua Tela de Início.",
+      "done": "Entendi"
+    },
+    "settings": {
+      "title": "App",
+      "body": "Instale o {siteName} neste aparelho: ele ganha um ícone próprio e abre na própria janela, sem o navegador em volta.",
+      "bodyIos": "Adicione o {siteName} à Tela de Início: ele ganha um ícone próprio e abre em tela cheia, sem o navegador em volta."
+    },
+    "offline": {
+      "title": "Você está offline",
+      "body": "Esta página precisa de conexão. Verifique sua rede e tente de novo; a página recarrega sozinha quando a conexão voltar.",
+      "retry": "Tentar de novo"
+    }
   }
 }

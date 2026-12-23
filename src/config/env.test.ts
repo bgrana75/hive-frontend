@@ -32,6 +32,7 @@ describe("parseServerEnv", () => {
       SERVER_SIGNING_ENABLED: false,
       IMAGE_UPLOAD_ENABLED: false,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
+      SERVICE_WORKER_ENABLED: true,
     });
   });
 
@@ -47,6 +48,7 @@ describe("parseServerEnv", () => {
       SERVER_SIGNING_ENABLED: false,
       IMAGE_UPLOAD_ENABLED: false,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
+      SERVICE_WORKER_ENABLED: true,
     });
   });
 
@@ -69,6 +71,11 @@ describe("parseServerEnv", () => {
     ["HIVE_RPC_NODES", " , "],
   ])("rejects %s=%s and names the variable", (name, value) => {
     expect(() => parseServerEnv({ [name]: value })).toThrow(name);
+  });
+
+  it("keeps the service worker on unless its kill switch is set to false", () => {
+    expect(parseServerEnv({}).SERVICE_WORKER_ENABLED).toBe(true);
+    expect(parseServerEnv({ SERVICE_WORKER_ENABLED: "false" }).SERVICE_WORKER_ENABLED).toBe(false);
   });
 
   it("parses the Google client and the server-signing kill switch, which is off unless set", () => {

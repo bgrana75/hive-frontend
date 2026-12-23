@@ -81,6 +81,14 @@ const serverEnvSchema = z.object({
   IMAGE_UPLOAD_ENABLED: z.stringbool().default(false),
   /** The Hive image hoster that stores uploads (openhive-network/imagehoster). */
   IMAGE_HOSTER_URL: z.url().default("https://images.hive.blog"),
+
+  /**
+   * The service worker's kill switch (docs/PWA.md §3). On by default: production pages register
+   * `/sw.js`. Set to false to recall a bad worker: `/sw.js` then serves a worker that clears its
+   * caches and unregisters itself on every device that checks for an update, and pages built with
+   * the flag off stop registering it.
+   */
+  SERVICE_WORKER_ENABLED: z.stringbool().default(true),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

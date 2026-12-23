@@ -83,6 +83,8 @@ import {
   ImagePlus,
   Columns2,
   Upload,
+  Download,
+  SquarePlus,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -168,6 +170,8 @@ export {
   Coins as RewardIcon,
   ArrowDownLeft as IncomingIcon,
   ArrowUpRight as OutgoingIcon,
+  Download as InstallIcon,
+  SquarePlus as AddToHomeScreenIcon,
 };
 
 /**
