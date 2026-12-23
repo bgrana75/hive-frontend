@@ -255,7 +255,8 @@ Rules:
   (`Sec-Fetch-Dest: document`, or a request for HTML; never router fetches or prefetches) of `/@account…`,
   `/@author/permlink`, `/c/…`, `/t/…`: the URL's form first (`formVerdict`, pure, the same rules as the
   pages), then the mirror, then the entity's own chain read (`chainContentPresence`, `accountPresence`), which
-  says "missing" only when HafSQL and the Hive API both do (`missConfirmed`). Answers are remembered in the
+  says "missing" only when HafSQL and the Hive API both do (`missConfirmed`); the page's own read of the same
+  row reuses that answer for 10 s (`shareRecentRead`, `src/domain/source/source.data.ts`). Answers are remembered in the
   process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
   is let through to the page's in-stream not-found (200 + noindex). A missing target is rewritten to
   `/_missing` (root `not-found.tsx`, status 404, `Cache-Control: private, no-store`) with its kind in a

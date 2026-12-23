@@ -27,6 +27,7 @@ import {
   type StreamResult,
 } from "@/domain/ingest/ingest";
 import { CHAIN_REFRESH_NEWEST, CHAIN_REFRESH_ROTATING } from "@/domain/ingest/ingest-source";
+import { shareRecentRead } from "@/domain/source/source.data";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
@@ -1121,6 +1122,14 @@ async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: 
 
 /** The lookup rows of `keys` (at most LOOKUP_MAX_KEYS) with their source: the ONE chain read by key. */
 function readLookupRows(keys: readonly ContentKeys[], freshOnMiss: boolean) {
+  const [only] = keys;
+  // One item by its key (`chainContentByKey`, `chainContentPresence`): the proxy's existence check
+  // and the page read it moments apart, so they share one HafSQL query.
+  if (keys.length === 1 && freshOnMiss) return shareRecentRead(`content.byKey:${contentKey(only.author, only.permlink)}`, () => readLookupRowsNow(keys, true));
+  return readLookupRowsNow(keys, freshOnMiss);
+}
+
+function readLookupRowsNow(keys: readonly ContentKeys[], freshOnMiss: boolean) {
   const shown = keys.slice(0, LOOKUP_MAX_KEYS);
   return readWithFallback<HafsqlLookupRow[]>({
     name: "content.byKeys",

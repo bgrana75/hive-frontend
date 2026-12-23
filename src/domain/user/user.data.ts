@@ -8,7 +8,7 @@ import { BRIDGE_OPTIONS, isUnknownOnChain } from "@/domain/content/bridge.data";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl } from "@/domain/media/media";
 import type { PostingAuthority } from "@/domain/session/challenge";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { shareRecentRead, shortenOnFallback } from "@/domain/source/source.data";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
@@ -128,6 +128,11 @@ export async function accountPresence(account: string): Promise<"exists" | "miss
 
 /** The profile row of `account`, or null when it does not exist: the ONE read behind getUserProfile and accountPresence. */
 function readProfileRow(account: string) {
+  // The proxy's check and the page's header read it moments apart: one HafSQL query for both.
+  return shareRecentRead(`user.profile:${account}`, () => readProfileRowNow(account));
+}
+
+function readProfileRowNow(account: string) {
   return readWithFallback<HafsqlProfileRow | null>({
     name: "user.profile",
     budget: "lookup",

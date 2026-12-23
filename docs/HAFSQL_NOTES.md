@@ -611,24 +611,30 @@ representative.
 - `/snaps`: the compose target is passed to the composer as a promise; the timeline renders without it.
 - Post page: the thread is read in parallel with the post (it hangs under the URL's own key in every case).
 - Profile header kept a day after its last read (stale-while-revalidate; own edits expire it at once).
+- The proxy's existence check and the page read the same profile row or post by key moments apart; the
+  page's read sits in a `use cache` function the proxy cannot reach, so both go through `shareRecentRead`
+  (`src/domain/source/source.data.ts`, 10 s, failures not shared): one HafSQL query instead of two in a row.
 
-**Before → after** (ms from the request; first byte was 20–45 ms in every run, the shell: frame, navigation,
-skeletons). "Main" is what the reader came for; HafSQL steps are on the critical path where named.
+**Before → after** (ms from the request). Before: main at 26a26dd. After: this branch merged with main at
+73e5c81, which added the proxy's existence check for real 404s (src/domain/existence). First byte was 20–45 ms
+before everywhere; after, it includes the proxy's check: 95–200 ms here (one or two mirror lookups through the
+tunnel, a few ms on the server) and ~450 ms for a post outside the mirror (one HafSQL lookup, now shared with
+the page: below). HafSQL steps on the critical path are named.
 
-| Route | Before: main content | Before: full | After: main content | After: full | Critical path after |
-|---|---|---|---|---|---|
-| `/snaps` | timeline 1,416 | 1,426 | timeline 282 | 478 | mirror only; compose target (HafSQL 0.39 s) streams to the composer |
-| `/@acidyo` (posts past the mirror) | header 1,349, posts 2,237 | 2,248 | header 439, posts 2,055 | 2,064 | posts: hivemind keys 0.34 s → `content.byKeys` 1.43 s (incl. a first-use 0.71 s connection) |
-| `/@ecency` (posts past the mirror) | header 1,276, posts 2,927 | 2,937 | header 366, posts 1,616 | 1,628 | posts: keys 0.34 s → `content.byKeys` 0.91 s (node execution, 21 full bodies) |
-| `/@tarazkp` (posts in the mirror) | posts 109, header 1,313 | 1,328 | posts 178, header 370 | 386 | header: profile 0.33 s |
-| `/c/hive-174578` (Hot, 2 pins) | header 1,452, feed 3,493 | 3,507 | header 97, feed 1,344 | 1,356 | feed: extras 0.36 s → pins `content.byKeys` 0.35 s → db (0.46 s tunnel reconnect) |
-| `/c/hive-194913` (no pins) | header 1,204, feed 1,538 | 1,548 | header 96, feed 614 | 624 | feed: extras 0.34 s (Hot needs them to know there are no pins) |
-| `/c/hive-167922` (Hot, 4 pins) | header 1,228, feed 3,660 | 3,666 | header 126, feed 1,802 | 1,809 | feed: extras 0.34 s → pins `content.byKeys` 0.70 s → db (0.48 s tunnel reconnect) |
-| `/c/hive-163521` | header 1,243, feed 1,449 | 1,465 | header 178, feed 525 | 540 | feed: extras 0.34 s |
-| post in the mirror (`/@oflyhigh/duang`) | post 101, comments 1,798 | 1,813 | post 100, comments 863 | 877 | comments: thread 0.37 s (+0.46 s tunnel) |
-| post in the mirror (`/@daveks/goodbye-bugaboo`) | post 129, comments 1,389 | 1,404 | post 103, comments 518 | 533 | comments: thread 0.34 s |
-| post outside the mirror (`/@acidyo/build-and-hope`) | post 1,391, comments 2,753 | 2,763 | post 588, comments 1,086 | 1,096 | post: `content.byKeys` 0.42 s; comments: thread 0.86 s, in parallel |
-| post outside the mirror (`/@ecency/account-recovery-on-hive-the`) | post 1,397, comments 2,079 | 2,093 | post 935, comments 938 | 1,012 | post: `content.byKeys` 0.34 s then db (0.46 s tunnel reconnect); thread 0.36 s in parallel |
+| Route | Before: main content | Before: full | After: first byte | After: main content | After: full | Critical path after |
+|---|---|---|---|---|---|---|
+| `/snaps` | timeline 1,416 | 1,426 | 29 | timeline 226 | 395 | mirror only; compose target (HafSQL 0.39 s) streams to the composer |
+| `/@acidyo` (posts past the mirror) | header 1,349, posts 2,237 | 2,248 | 171 | header 519, posts 2,150 | 2,163 | posts: hivemind keys 0.34 s → `content.byKeys` 1.37 s (incl. a first-use 0.69 s connection) |
+| `/@ecency` (posts past the mirror) | header 1,276, posts 2,927 | 2,937 | 112 | header 456, posts 1,689 | 1,705 | posts: keys 0.43 s → `content.byKeys` 0.87 s (node execution, 21 full bodies) |
+| `/@tarazkp` (posts in the mirror) | posts 109, header 1,313 | 1,328 | 196 | posts 357, header 534 | 546 | header: profile 0.34 s |
+| `/c/hive-174578` (Hot, 2 pins) | header 1,452, feed 3,493 | 3,507 | 95 | header 164, feed 1,417 | 1,430 | feed: extras 0.34 s → pins `content.byKeys` 0.40 s → db (0.42 s tunnel reconnect) |
+| `/c/hive-194913` (no pins) | header 1,204, feed 1,538 | 1,548 | 98 | header 170, feed 529 | 540 | feed: extras 0.34 s (Hot needs them to know there are no pins) |
+| `/c/hive-167922` (Hot, 4 pins) | header 1,228, feed 3,660 | 3,666 | 95 | header 243, feed 1,843 | 1,854 | feed: extras 0.34 s → pins `content.byKeys` 0.68 s → db (0.47 s tunnel reconnect) |
+| `/c/hive-163521` | header 1,243, feed 1,449 | 1,465 | 95 | header 167, feed 843 | 860 | feed: extras 0.67 s (node slow on that run; 0.34 s on others) |
+| post in the mirror (`/@oflyhigh/duang`) | post 101, comments 1,798 | 1,813 | 95 | post 174, comments 934 | 949 | comments: thread 0.43 s (+0.40 s tunnel reconnect) |
+| post in the mirror (`/@daveks/goodbye-bugaboo`) | post 129, comments 1,389 | 1,404 | 97 | post 177, comments 611 | 627 | comments: thread 0.37 s |
+| post outside the mirror (`/@acidyo/build-and-hope`) | post 1,391, comments 2,753 | 2,763 | 445 | post 661, comments 1,647 | 1,655 | proxy: `content.byKeys` 0.34 s (the page reuses it); comments: thread 0.93 s |
+| post outside the mirror (`/@ecency/account-recovery-on-hive-the`) | post 1,397, comments 2,079 | 2,093 | 450 | post 671, comments 945 | 959 | proxy: `content.byKeys` 0.35 s (reused); comments: thread 0.35 s |
 
 Cached repeats stayed at 20–55 ms before and after.
 
@@ -642,6 +648,8 @@ Cached repeats stayed at 20–55 ms before and after.
 - A community's Hot feed waits for its pinned posts: extras, then the pins outside the mirror (two sequential
   HafSQL reads, ~0.7 s on the server).
 - The first reads after a deploy still open connections (0.7 s each) until three are open.
+- A post outside the mirror waits for the proxy's existence check (one HafSQL lookup) before its first byte,
+  and its thread starts after that.
 
 **Budgets (§16):** unchanged. A warm keyed read is now ~0.34 s, but a first-use connection plus a cold
 `content.byKeys` measured 1.4 s, and lowering `lookup` below ~2 s would send those to the Hive API.

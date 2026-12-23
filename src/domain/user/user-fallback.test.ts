@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ query: vi.fn(), call: vi.fn() }));
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
+// Each test reads the same account under other conditions: no sharing of a recent read between them.
+vi.mock("@/domain/source/source.data", async (actual) => ({
+  ...(await actual<typeof import("@/domain/source/source.data")>()),
+  shareRecentRead: <T>(_key: string, run: () => Promise<T>) => run(),
+}));
 vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.query));
 vi.mock("@/server/hive-rpc", async () => {
   const { HiveRpcError } = await vi.importActual<typeof import("@/server/hive-rpc/client")>("@/server/hive-rpc/client");
