@@ -138,6 +138,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Gateway | Entry point | Notes |
 |---|---|---|
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
+| HafSQL → Hive API fallback | `readWithFallback({ name, budget, primary, fallback, isMiss? })` from `@/server/hafsql` (`fallback.ts`) | The ONE way a request-time read falls back to Hive API nodes when HafSQL is unavailable (breaker open, timeout, connection) or slower than its budget (`FALLBACK_BUDGET_MS`); any other error is rethrown. Both readers map to the same row and DTO. Returns `{ value, source, reason? }`; cached callers then call `shortenOnFallback(source)` (`src/domain/source/source.data.ts`), and partial answers set `degraded` (shown by the one `DegradedNotice`). Bridge reads shared by entities live in `src/domain/content/bridge.data.ts`. `HAFSQL_FORCE_FALLBACK` forces it; counts in `/api/health`. Rules and the per-path table: `docs/HAFSQL_NOTES.md` §16. |
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
@@ -390,7 +391,10 @@ Rules:
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
   days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
   (`reading_preference`), sessions, labels.
-- **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
+- **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
+  the **fallback** for request-time HafSQL reads (content, threads, follows, profiles, voters, viewer state,
+  community extras, wallet history) through `readWithFallback`, never scattered try/catch; fallback answers are
+  cached for 30 s and never mirrored. `docs/HAFSQL_NOTES.md` §16.
 - **Notifications** read HafSQL per user at request time (one indexed query for hivemind's notification cache,
   one for incoming transfers and delegations, cached a minute per account), not an ingest stream: they
   concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them
