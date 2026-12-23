@@ -2,11 +2,22 @@
 
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import type { ActionResult } from "@/domain/session/session";
-import { authorizeAction } from "@/domain/session/session.data";
+import { authorizeAction, getSession } from "@/domain/session/session.data";
+import { clientIp, isSameOrigin } from "@/server/request";
 import { createLogger } from "@/server/logger";
 
-import { DEFAULT_VOTE_PREFERENCES, votePreferencesSchema, type VotePower, type VotePreferences } from "./vote";
-import { getVotePower, getVotePreferences, saveVotePreferences as storeVotePreferences } from "./vote.data";
+import {
+  DEFAULT_VOTE_PREFERENCES,
+  votePreferencesSchema,
+  votersQuerySchema,
+  type VotePower,
+  type VotePreferences,
+  type Voter,
+  type VotersPage,
+  type VotersQuery,
+  type VotersSummary,
+} from "./vote";
+import { getVoterOf, getVotePower, getVotePreferences, getVotersPage, getVotersSummary, saveVotePreferences as storeVotePreferences } from "./vote.data";
 
 const log = createLogger("vote.actions");
 
@@ -47,6 +58,42 @@ export async function saveVotePreferences(input: VotePreferences): Promise<Actio
     return { success: true, data: undefined };
   } catch (error) {
     log.error(`saveVotePreferences failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { success: false, error: "unavailable" };
+  }
+}
+
+export interface VotersResult extends VotersPage {
+  /** With the first page only: the count and net rshares of all current votes. */
+  summary: VotersSummary | null;
+  /** With the first page only: the logged-in viewer's own vote (pinned first), or null. */
+  mine: Voter | null;
+  /** The server's time, the reference for "5m ago". */
+  asOf: string;
+}
+
+/**
+ * One page of an item's voters (the list behind the payout amount). Public chain data: no session
+ * needed; the origin is checked and pages are rate-limited per account, or per IP when logged out.
+ * The first page also carries the count and, for a logged-in viewer, their own vote.
+ */
+export async function loadVoters(input: VotersQuery): Promise<ActionResult<VotersResult>> {
+  const parsed = votersQuerySchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "invalid-input" };
+  if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
+  const { author, permlink, sort, cursor } = parsed.data;
+  try {
+    const session = await getSession();
+    const subject = session ? `account:${session.account}` : `ip:${await clientIp()}`;
+    if (!(await hitRateLimit("voters", subject)).allowed) return { success: false, error: "rate-limited" };
+    const first = cursor === null;
+    const [page, summary, mine] = await Promise.all([
+      getVotersPage(author, permlink, sort, cursor),
+      first ? getVotersSummary(author, permlink) : null,
+      first && session ? getVoterOf(author, permlink, session.account) : null,
+    ]);
+    return { success: true, data: { ...page, summary, mine, asOf: new Date().toISOString() } };
+  } catch (error) {
+    log.error(`loadVoters failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };
   }
 }

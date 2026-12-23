@@ -94,10 +94,23 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
 - The viewer's own vote: the voted arrow is a filled circle, green for an upvote and red for a downvote (fixed
   2026-12-23 after the owner did not see an earlier vote: a coloured icon alone was too weak next to the
   green amount, especially in Light).
-- The amount is plain text (no chevron any more: the arrows are the way in). While a vote is pending the
-  amount shows "≈" with the estimate added.
+- The amount has no chevron (the arrows are the way in to voting). While a vote is pending the amount shows "≈"
+  with the estimate added. It opens the voters list (below, built, not yet approved).
 
 **Built, not yet approved** (raise with the owner):
+- Who voted (2026-12-23; `actions-voters-*.jpg`): the payout amount between the arrows is a button. It is plain
+  text in the payout colour with no icon and no border (so it never reads as a third arrow); hover and an open
+  list give it a soft surface, and the keyboard gets the usual focus ring. Clicking it (no hover popups: phones have
+  no hover and the arrows already open the weight control) opens the list in a `PopoverSheet`: a popover under
+  the badge on desktop, a bottom sheet on phones. Its title is the count and the amount ("128 votes · $2.01
+  pending", "… paid" after payout; the count comes from a count query, not from the rows loaded). Inside: Biggest /
+  Newest tabs, then rows of avatar, @name (link to the profile), the weight ("50 %"; a downvote in red with
+  its arrow, "−50 %"), the vote's share of the payout ("$0.42", "−$0.75", "< $0.001" for a tiny vote) and when it
+  was cast. The viewer's own vote is pinned first and marked "You ·". 20 rows per page in a scroll area with a fixed
+  height (320px; half the screen on phones), "Show more" for the next 20. A one-line note under it says the
+  shares are estimates from rshares. Loaded only when opened, never with the feed. The paid-out badge opens it too.
+  Same control on post cards, the post page, snaps and comments. The heart's likers are not part of it: votes
+  and likes stay apart.
 - Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
   mana) before the weight control; "Continue" or "Cancel" ("Downvote" when the downvote was chosen on the
   control's tab). Remembered per device.

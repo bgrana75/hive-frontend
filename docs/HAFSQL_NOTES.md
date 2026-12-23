@@ -17,6 +17,7 @@
 | `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
 | `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
 | `hafsql.comments.id` vs `hivemind_app.hive_posts.id` | Different id spaces | Join on author + permlink, never on id. |
+| `hivemind_app.hive_votes_view WHERE author = $1 AND permlink = $2` | **Timed out** (2026-12-23): the view joins names in, so the filter cannot use an index | Resolve the post's id by its unique key and read `hive_votes` by `post_id` (§12b). |
 
 ## 2. Social graph
 
@@ -342,9 +343,49 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
   fine for a one-off probe, too heavy to repeat. The ingest mirrors replies instead (`reply` table)
   and aggregates in our own database.
 
+## 12b. Who voted on an item (the voters list, probed 2026-12-23)
+
+`hivemind_app.hive_votes` has `hive_votes_post_id_voter_id_idx (post_id, voter_id)`; the post's id comes from
+`hive_posts_ux1 (author_id, permlink_id, counter_deleted)` with `hive_accounts_ux1 (name)` and
+`hive_permlink_data_permlink (permlink)`. A removed vote stays as a row with `vote_percent = 0`: leave it out.
+`vote_percent` is in basis points, signed; `rshares` is signed (bigint, read as text).
+
+```sql
+-- the item's votes (POST_ID as a scalar subquery, so it is one round trip)
+FROM hivemind_app.hive_votes hv JOIN hivemind_app.hive_accounts va ON va.id = hv.voter_id
+WHERE hv.post_id = (SELECT hp.id FROM hivemind_app.hive_posts hp
+    JOIN hivemind_app.hive_accounts a ON a.id = hp.author_id
+    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+    WHERE a.name = $1 AND pd.permlink = $2 AND hp.counter_deleted = 0)
+  AND hv.vote_percent <> 0
+-- biggest first, keyset:  ORDER BY abs(hv.rshares) DESC, va.name DESC LIMIT 21
+--                         AND (abs(hv.rshares), va.name) < ($3::bigint, $4)
+-- newest first, keyset:   ORDER BY hv.last_update DESC, va.name DESC
+--                         AND (hv.last_update, va.name) < ($3::timestamp, $4)   (zone-less, UTC)
+-- count and net rshares:  SELECT count(*)::int, coalesce(sum(hv.rshares), 0)::text …
+```
+
+Measured from the dev machine, with exactly this SQL (round trips, ~165 ms of each is the network and the
+pooler):
+
+| Item | count | biggest p1 / p2 | newest p1 / p2 | one voter | on the node (p1) |
+|---|---|---|---|---|---|
+| 1,495 votes (@monochromes, a daily contest post) | 191 ms (190 warm) | 182 / 193 ms | 175 / 175 ms | 166 ms | 5.7 ms |
+| 1,350 votes (same author, the next day) | 198 ms (177 warm) | 172 / 174 ms | 174 / 174 ms | 166 ms | 5.5 ms |
+| 689 votes (@hiveio, first probe) | 818 ms cold | 194 / 172 ms | 507 ms (cold) | 176 ms | 6 ms |
+
+Plan: three unique index lookups for the post id, an index scan of `hive_votes` on `post_id` (all the item's
+votes, 0.7 ms for 1,495), a primary-key lookup of each voter's name, then a top-N heapsort. The node's time
+grows linearly with the item's votes (about 4 µs a vote), so even 10,000 votes stay near 40 ms on the node:
+the round trip dominates, far under the 4 s timeout. Names sort with `COLLATE "C"`, matching the keyset.
+Used by `getVotersSummary`, `getVotersPage`, `getVoterOf` in `vote.data.ts`: cached 60 s per item under
+`votersTag(author, permlink)`, which our own vote's after-broadcast effect expires; read only when someone opens
+the list, through `loadVoters` (origin check, `voters` rate limit per account or IP, no session needed).
+
 ## 13. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
+- Voters list timing on a post with 10,000+ votes (1,495 measured; the plan is the same index scan, linear).
 - Following timeline with 1,000+ authors.
 - `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` for the wallet.
 - `hivemind_app.hive_accounts_info_view` timing for profile pages.

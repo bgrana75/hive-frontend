@@ -91,6 +91,7 @@ import {
   TagsDemo,
   ToastDemo,
   TooltipDemo,
+  VotersDemo,
   VoteWeightDemo,
 } from "./demos";
 
@@ -478,6 +479,18 @@ export default function DevUiPage() {
           <div className="flex min-h-[30rem] items-start justify-end gap-3" data-demo="vote-weight-open">
             <VoteWeightDemo amount={s("commentPayout")} size="sm" initial={{ direction: "up", percent: 50 }} />
             <VoteWeightDemo amount={s("postPayout")} />
+          </div>
+        </Stack>
+        <Row label={t("labels.voters")}>
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} />
+          <VotersDemo amount={s("commentPayout")} milliHbd={3} size="sm" />
+          <VotersDemo amount={s("finalPayout")} milliHbd={13240} paidOut />
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} status="loading" />
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} status="error" />
+        </Row>
+        <Stack label={t("labels.votersOpen")}>
+          <div className="flex min-h-[34rem] items-start justify-end" data-demo="voters-open">
+            <VotersDemo amount={s("postPayout")} milliHbd={14990} />
           </div>
         </Stack>
         <Stack label={t("labels.voteSettings")}>

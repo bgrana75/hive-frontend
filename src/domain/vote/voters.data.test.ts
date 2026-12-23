@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/** The voters DAL: the post-id query shape, the page size and keyset paging, and the count. HafSQL is replaced. */
+
+const query = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: vi.fn() }));
+vi.mock("@/server/hafsql", () => ({ hafsql: { query } }));
+
+const { getVoterOf, getVotersPage, getVotersSummary } = await import("./vote.data");
+const { VOTERS_PAGE_SIZE } = await import("./vote");
+
+const row = (i: number) => ({ voter: `voter${String(i).padStart(3, "0")}`, percent: i % 5 === 0 ? -5000 : 10000, rshares: String((100 - i) * 1e10 * (i % 5 === 0 ? -1 : 1)), last_update: new Date(Date.UTC(2026, 11, 23, 10, 0, i)) });
+
+beforeEach(() => query.mockReset());
+
+describe("getVotersPage", () => {
+  it("reads by the post's id (the index), biggest first, one row more than a page to know if there is more", async () => {
+    query.mockResolvedValueOnce(Array.from({ length: VOTERS_PAGE_SIZE + 1 }, (_, i) => row(i + 1)));
+    const page = await getVotersPage("bob", "post", "value", null);
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain("hv.post_id = (SELECT hp.id FROM hivemind_app.hive_posts hp");
+    expect(sql).toContain("hv.vote_percent <> 0");
+    expect(sql).toContain("ORDER BY abs(hv.rshares) DESC, va.name DESC");
+    expect(sql).toContain(`LIMIT ${VOTERS_PAGE_SIZE + 1}`);
+    expect(params).toEqual(["bob", "post"]);
+    expect(page.voters).toHaveLength(VOTERS_PAGE_SIZE);
+    expect(page.voters[4]).toEqual({ voter: expect.objectContaining({ name: "voter005" }), weight: -5000, rshares: -95e10, votedAt: "2026-12-23T10:00:05.000Z" });
+    expect(page.next).toBe(`${80 * 1e10}~voter020`);
+  });
+
+  it("the next page continues after the cursor; the last page has no cursor", async () => {
+    query.mockResolvedValueOnce([row(21), row(22)]);
+    const page = await getVotersPage("bob", "post", "value", "800000000000~voter020");
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain("(abs(hv.rshares), va.name) < ($3::bigint, $4)");
+    expect(params).toEqual(["bob", "post", "800000000000", "voter020"]);
+    expect(page.next).toBeNull();
+  });
+
+  it("newest first pages by time", async () => {
+    query.mockResolvedValueOnce([row(1)]);
+    await getVotersPage("bob", "post", "newest", "2026-12-23T10:00:05.000Z~voter005");
+    const [sql, params] = query.mock.calls[0];
+    expect(sql).toContain("ORDER BY hv.last_update DESC, va.name DESC");
+    expect(sql).toContain("(hv.last_update, va.name) < ($3::timestamp, $4)");
+    expect(params).toEqual(["bob", "post", "2026-12-23T10:00:05.000Z", "voter005"]);
+  });
+
+  it("a forged cursor reads nothing", async () => {
+    expect(await getVotersPage("bob", "post", "value", "1;DROP~x")).toEqual({ voters: [], next: null });
+    expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe("getVotersSummary and getVoterOf", () => {
+  it("the count and net rshares of current votes", async () => {
+    query.mockResolvedValueOnce([{ total: 689, net: "648163893417402" }]);
+    expect(await getVotersSummary("hiveio", "p")).toEqual({ total: 689, netRshares: 648163893417402 });
+  });
+
+  it("the viewer's own vote, or null", async () => {
+    query.mockResolvedValueOnce([row(3)]).mockResolvedValueOnce([]);
+    expect((await getVoterOf("bob", "post", "voter003"))?.weight).toBe(10000);
+    expect(query.mock.calls[0][1]).toEqual(["bob", "post", "voter003"]);
+    expect(await getVoterOf("bob", "post", "nobody")).toBeNull();
+  });
+});
