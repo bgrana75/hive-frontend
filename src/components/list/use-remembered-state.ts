@@ -55,34 +55,39 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   );
 
   // The list's own changes since this visit began: valid for this visit (`bfcacheId`) and list only.
-  const [own, setOwn] = useState<{ visit: string; key: string; value: T | null; mounted: boolean }>(() => ({
+  // The reader is part of it: after a logout or another login, a page Next.js kept alive shows the
+  // server's list, never the previous account's (a session still loading matches any reader).
+  const [own, setOwn] = useState<{ visit: string; key: string; viewer: string | null | undefined; value: T | null; mounted: boolean }>(() => ({
     visit: bfcacheId,
     key: listKey,
+    viewer,
     value: null,
     mounted: true,
   }));
-  const sameVisit = own.visit === bfcacheId && own.key === listKey;
+  const sameReader = own.viewer === undefined || own.viewer === viewer;
+  const sameVisit = own.visit === bfcacheId && own.key === listKey && sameReader;
   // A new visit on a page Next.js kept alive (Home clicked again) never shows the old memory.
   const restored: RememberedList<T> | null = sameVisit && own.mounted ? remembered : null;
   const value: T = sameVisit && own.value !== null ? own.value : (restored?.value ?? initial);
   // Once a visit or list changes, the memory read at mount no longer applies to this instance
   // (state adjusted while rendering, as React recommends for state derived from props).
-  if (!sameVisit) setOwn({ visit: bfcacheId, key: listKey, value: null, mounted: false });
+  if (!sameVisit) setOwn({ visit: bfcacheId, key: listKey, viewer, value: null, mounted: false });
+  else if (own.viewer !== viewer) setOwn({ ...own, viewer });
 
   // What is showing, for the stable setter and for saving on the way out.
-  const latest = useRef({ visit: bfcacheId, key: listKey, value, pages, viewer });
+  const latest = useRef({ visit: bfcacheId, key: listKey, viewer, value, pages });
   useLayoutEffect(() => {
-    latest.current = { visit: bfcacheId, key: listKey, value, pages, viewer };
+    latest.current = { visit: bfcacheId, key: listKey, viewer, value, pages };
   });
 
   // Stable, like useState's setter; it applies to the visit and list being shown when it runs.
   const setValue = useCallback((next: T | ((current: T) => T)) => {
     const shown = latest.current;
     setOwn((current) => {
-      const own = current.visit === shown.visit && current.key === shown.key ? current : null;
+      const own = current.visit === shown.visit && current.key === shown.key && current.viewer === shown.viewer ? current : null;
       const base = own?.value ?? shown.value;
       const updated = typeof next === "function" ? (next as (current: T) => T)(base) : next;
-      return { visit: shown.visit, key: shown.key, value: updated, mounted: own?.mounted ?? false };
+      return { visit: shown.visit, key: shown.key, viewer: shown.viewer, value: updated, mounted: own?.mounted ?? false };
     });
   }, []);
 

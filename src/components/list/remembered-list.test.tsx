@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useSetSession } from "@/components/auth/session-provider";
 import type { PostingDeps } from "@/components/content/posting-provider";
 import { PostFeed } from "@/components/post/post-feed";
 import type { PostFeedPage, PostSummary } from "@/domain/post/post";
@@ -142,6 +143,22 @@ describe("a remembered feed", () => {
 
     await renderWithApp(<PostFeed sort="following" initialPage={page([7], "x")} />, { session: testSession("alice") });
     expect(titles()).toEqual(["Post 1", "Post 3"]);
+  });
+
+  it("drops a per-user list kept alive by the router when the reader logs out", async () => {
+    const user = userEvent.setup();
+    loadMoreFollowingPosts.mockResolvedValue({ success: true, data: page([3], null) });
+    let logOut = () => {};
+    function LoggedIn() {
+      const setSession = useSetSession();
+      logOut = () => setSession(null);
+      return <PostFeed sort="following" initialPage={page([1], "c1")} />;
+    }
+    await renderWithApp(<LoggedIn />, { session: testSession("alice") });
+    await user.click(screen.getByRole("button", { name: /load more/i }));
+    await screen.findByText("Post 3");
+    act(() => logOut());
+    expect(titles()).toEqual(["Post 1"]);
   });
 
   it("asks the viewer-state batch about the restored cards", async () => {
