@@ -10,7 +10,7 @@ import { isHiveFrontendUrl, localPathOfHiveUrl, routes } from "@/config/routes";
 import { IMAGE_PROXY_ORIGIN, proxiedImageUrl, sizedImageUrl } from "@/domain/media/media";
 
 import { isImageUrl, scanMentionsAndTags } from "./content";
-import { EMBED_PROVIDER_NAMES, embedOf, type Embed } from "./embed";
+import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
 
 /**
  * THE content renderer (CLAUDE.md §4, §7): the one place a Hive body (markdown mixed with raw
@@ -28,7 +28,9 @@ import { EMBED_PROVIDER_NAMES, embedOf, type Embed } from "./embed";
  *    the author). Here the Hive conventions apply: @mentions and #tags become our links, links to
  *    other Hive front-ends become our pages (src/config/routes.ts), bare image links become
  *    images, every image goes through the Hive image proxy, YouTube and 3Speak links on a line of
- *    their own become click-to-load facades (src/domain/content/embed.ts), legacy classes
+ *    their own, and video files on allow-listed hosts (Skatehive's `<iframe>`, PeakD's `<video>`,
+ *    Liketu's clip links; src/config/video.ts) become click-to-load facades
+ *    (src/domain/content/embed.ts), legacy classes
  *    (`pull-left`, `text-center` …) map to our own.
  * 4. sanitize-html with a strict allow-list as the last word: whatever step 3 produced, only
  *    these tags, attributes, classes and URL schemes leave, and images only from the proxy.
@@ -60,8 +62,7 @@ const MAX_URL_LENGTH = 2_000;
 const MAX_ALT_LENGTH = 300;
 const MAX_IMAGE_DIMENSION = 5_000;
 
-/** `rel` of every link that leaves the site (user content: no endorsement, no opener, no referrer). */
-export const EXTERNAL_REL = "nofollow noopener noreferrer ugc";
+export { EXTERNAL_REL } from "./embed";
 /** Prefix of every id from content, so an author's id can never clobber one of the page's own. */
 export const CONTENT_ID_PREFIX = "hc-";
 
@@ -248,7 +249,7 @@ function embedFacade(embed: Embed, settings: Settings): Element {
       }),
     );
   }
-  const name = EMBED_PROVIDER_NAMES[embed.provider];
+  const name = embed.name;
   children.push(new Element("span", { class: "hc-embed-play" }), new Element("span", { class: "hc-embed-label" }, [new Text(name)]));
   return new Element(
     "a",
@@ -340,8 +341,9 @@ function convertChildren(parent: Element | null, nodes: readonly ChildNode[], ct
   return nodes.flatMap((node, index) => {
     if (lines && !ctx.inLink && isTag(node) && node.name === "a" && aloneOnLine(nodes, index)) {
       const href = (node.attribs.href ?? "").trim();
-      const embed = textOf(node).trim() === href ? embedOf(href) : null;
-      if (embed) return [embedFacade(embed, settings)];
+      const embed = embedOf(href);
+      // A bare link to a video, or a link of any wording to a video file ("[Watch clip](….mp4)").
+      if (embed && (textOf(node).trim() === href || embed.provider === "video")) return [embedFacade(embed, settings)];
     }
     return convert(node, ctx, settings);
   });
@@ -407,7 +409,7 @@ function convertMedia(node: Element, settings: Settings): ChildNode[] {
     node.attribs.src ??
     node.children.find((child): child is Element => isTag(child) && child.name === "source")?.attribs.src ??
     "";
-  const embed = embedOf(source.trim().replace(/^\/\//, "https://"));
+  const embed = embedOf(source.trim().replace(/^\/\//, "https://"), { embedded: true });
   if (embed) return [embedFacade(embed, settings)];
   const target = linkTarget(source);
   if (target === null || target.kind !== "external") return [];

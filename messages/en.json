@@ -529,6 +529,7 @@
       "relativeTime": "Relative time",
       "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)",
       "renderedContent": "Rendered content (torture test)",
+      "videoFiles": "Video files: Skatehive, Liketu, a failing one, and links that stay links (press play: loads from the host)",
       "hiddenPost": "Hidden post notice",
       "hiddenComment": "Hidden comment notice",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
@@ -768,6 +769,8 @@
   "Content": {
     "playVideo": "Play the {provider} video",
     "videoPlayer": "{provider} video player",
+    "videoFailed": "This video could not be played here.",
+    "openVideo": "Open it on {provider}",
     "hidden": {
       "post": {
         "title": "This post is hidden",

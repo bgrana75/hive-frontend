@@ -280,6 +280,16 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   under the pill. A filtered timeline that is empty says why ("No snaps in Draw A Day lately": only apps that tag
   a community count, we keep 30 days). The viewer's own new snap shows at the top only where it belongs (All, or
   the Snaps app without a community).
+- Inline video files (2026-12-23, **built, not yet approved**; screenshots `docs/mockups/built/inline-video-*`):
+  Skatehive snaps (`<iframe>` on ipfs.skatehive.app), PeakD's `<video>` (ipfs.hivetasks.com) and Liketu clip links
+  (media.liketu.social) show the same click-to-load box as YouTube and 3Speak: a 16:9 muted panel, the round play
+  mark and the source's name ("Skatehive") at the bottom left; no still yet. Press play and the browser's own
+  player takes its place and starts (controls, inline on phones), then takes the video's shape, capped at 70% of
+  the screen's height, so a tall phone video is letterboxed and a card never grows past one screen. One video
+  plays at a time; one scrolled mostly out of view pauses. Nothing loads from the video's host before the press
+  (videos cannot go through the image proxy, so the host sees the viewer's address only then). A file that will
+  not play is tried as a picture through the image proxy, then becomes "This video could not be played here.
+  Open it on Skatehive". Snaps timeline, snap page, post page and comments; post cards keep their still image.
 
 ## Search (built 2026-12-23)
 

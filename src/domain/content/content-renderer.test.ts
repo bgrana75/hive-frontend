@@ -197,6 +197,64 @@ describe("renderBody: embeds", () => {
     expect(out).toContain('<a href="https://player.vimeo.com/video/1" rel="nofollow noopener noreferrer ugc" target="_blank">');
   });
 
+  describe("video files (Skatehive, PeakD, Liketu)", () => {
+    const SKATEHIVE = "https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme";
+    const facadesOf = (out: string) => elements(out).filter((el) => el.attribs.class === "hc-embed");
+
+    it("turns Skatehive's iframe (as its app writes it) into a video facade, without the bare link", () => {
+      const body = `Gm Gm família !!\nFlip for restart 🛹\n<iframe src="${SKATEHIVE}" \n    title="Gm Gm família"\n    width="100%" \n    height="400"\n    frameborder="0"\n    loading="lazy"\n    allowfullscreen>\n</iframe>\n`;
+      const out = html(body);
+      const [facade] = facadesOf(out);
+      expect(facade.attribs).toMatchObject({ href: SKATEHIVE, "data-embed": "video", "data-embed-id": SKATEHIVE, "aria-label": "Play the Skatehive video" });
+      expect(facadesOf(out)).toHaveLength(1);
+      // No visible URL text and nothing that loads on page view.
+      expect(out.split(SKATEHIVE).length - 1).toBe(2);
+      expect(out).not.toMatch(/<(iframe|video|img)\b/);
+      expect(out).toContain("Flip for restart");
+    });
+
+    it("turns PeakD's <video> and a <video><source> into facades", () => {
+      const peakd = "https://ipfs.hivetasks.com/ipfs/bafybeighe3arsdenniknnjmv6lnjuolqez6mttey364suq2vddhse5io74";
+      const out = html(`<video src="${peakd}" controls></video>\n\n<video controls><source src="${SKATEHIVE}" type="video/mp4"></video>`);
+      expect(facadesOf(out).map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"], el.attribs["aria-label"]])).toEqual([
+        ["video", peakd, "Play the PeakD video"],
+        ["video", SKATEHIVE, "Play the Skatehive video"],
+      ]);
+    });
+
+    it("turns a link to a video file on its own line into a facade, whatever its wording", () => {
+      const clip = "https://media.liketu.social/liketu/clips/alice/clip-abc/play_480p.mp4";
+      const out = html(`🎬 Clip · 0:44\n[Watch clip](${clip})\nTags: #poetry`);
+      const [facade] = facadesOf(out);
+      expect(facade.attribs["data-embed-id"]).toBe(clip);
+      expect(facade.attribs["aria-label"]).toBe("Play the Liketu video");
+      expect(out).not.toContain("Watch clip");
+    });
+
+    it("keeps a bare gateway link a link: the same gateways serve images by CID", () => {
+      const out = html(`${SKATEHIVE}`);
+      expect(facadesOf(out)).toHaveLength(0);
+      expect(out).toContain(`href="${SKATEHIVE}"`);
+    });
+
+    it("keeps videos on other hosts as links, and a video file inside a sentence as a link", () => {
+      const out = html(
+        '<iframe src="https://gateway.pinata.cloud/ipfs/bafybeiabc"></iframe>\n\n<video src="https://example.com/movie.mp4"></video>\n\nhttps://example.com/clip.mp4\n\nSee https://media.liketu.social/a/play.mp4 here',
+      );
+      expect(facadesOf(out)).toHaveLength(0);
+      expect(out).toContain('href="https://gateway.pinata.cloud/ipfs/bafybeiabc"');
+      expect(out).toContain('href="https://example.com/movie.mp4"');
+      expect(out).toContain('href="https://media.liketu.social/a/play.mp4"');
+    });
+
+    it("refuses lookalike hosts and plain http", () => {
+      const out = html(
+        '<iframe src="https://ipfs.skatehive.app.evil.example/ipfs/x"></iframe>\n\n<iframe src="http://ipfs.skatehive.app/ipfs/x"></iframe>\n\n<iframe src="https://evil.example/?u=ipfs.skatehive.app"></iframe>',
+      );
+      expect(facadesOf(out)).toHaveLength(0);
+    });
+  });
+
   it("never keeps embed attributes an author wrote", () => {
     const out = html('<a href="https://example.com" data-embed="youtube" data-embed-id="x" class="hc-embed">x</a>');
     expect(out).not.toContain("data-embed");

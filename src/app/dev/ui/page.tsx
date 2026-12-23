@@ -78,7 +78,7 @@ import { WalletHistorySkeleton } from "@/components/wallet/wallet-history-skelet
 import { WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
 import { QrCode } from "@/components/ui/qr-code";
 
-import { CONTENT_SAMPLE } from "./content-sample";
+import { CONTENT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
 import { sampleHistory, sampleWallet } from "./wallet-sample";
 import {
   AlertsBadgesDemo,
@@ -351,6 +351,16 @@ export default function DevUiPage() {
               html={renderBody(CONTENT_SAMPLE, { variant: "post", playLabel: (provider) => content("playVideo", { provider }) })}
             />
           </Card>
+        </Stack>
+        <Stack label={t("labels.videoFiles")}>
+          <div data-demo="video-files" className="max-w-xl">
+            <Card padding="lg">
+              <RenderedBody
+                variant="snap"
+                html={renderBody(VIDEO_SAMPLE, { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) })}
+              />
+            </Card>
+          </div>
         </Stack>
         <Stack label={t("labels.hiddenPost")}>
           <HiddenContent visibility={{ hidden: true, reasons: ["communityMute", "nsfw"] }} kind="post">

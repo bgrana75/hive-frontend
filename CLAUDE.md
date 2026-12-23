@@ -360,7 +360,10 @@ Rules:
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
-  own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
+  own host), video files played in place (`videoSourceOf` in `src/domain/media/video.ts` over the host allow-list
+  `VIDEO_HOSTS` in `src/config/video.ts`: Skatehive, PeakD and Liketu; the renderer makes them click-to-load facades
+  through `embedOf` in `src/domain/content/embed.ts`, the browser plays them in the one `VideoPlayer`; they load from
+  their host, never through the image proxy, and only after a press), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
   optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
   rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;

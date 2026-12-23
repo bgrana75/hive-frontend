@@ -84,3 +84,25 @@ const answer: number = 42; // <script>alert("not run")</script>
 <form action="https://evil.example/"><input name="password"></form>
 <svg><script>alert(1)</script></svg>
 `;
+
+/**
+ * Video files as Hive apps write them (real files, checked 2026-12-23): a Skatehive snap's iframe,
+ * a Liketu clip link, and an iframe whose CID is an image (the player falls back to a link). Plus
+ * a bare gateway link and a video on a host outside the allow-list, which both stay links.
+ */
+export const VIDEO_SAMPLE = `Flip for restart 🛹 (Skatehive, as its app writes it)
+<iframe src="https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme"
+    title="Gm Gm família" width="100%" height="400" frameborder="0" loading="lazy" allowfullscreen>
+</iframe>
+
+🎬 Clip · 0:44 (Liketu)
+[Watch clip](https://media.liketu.social/liketu/clips/chireerocks/clip-mxnjvym7-83m1db/play_480p.mp4)
+
+Not a video after all (the CID is a picture): pressing play tries it as a picture through the image proxy, then falls back to a link
+<iframe src="https://ipfs.skatehive.app/ipfs/bafkreihm7hwcrjfkvryegi2phwqpiqqfg3v76iepwv4v7lt2yo53s52wta"></iframe>
+
+A bare gateway link stays a link:
+https://ipfs.skatehive.app/ipfs/bafybeibv5kyztus3tlnlku7yole7aruaj3lsw2ajzsnitl5k2hertmee3y
+
+<iframe src="https://gateway.pinata.cloud/ipfs/bafybeiexample"></iframe>
+`;
