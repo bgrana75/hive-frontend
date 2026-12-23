@@ -465,6 +465,22 @@ Screens: `docs/mockups/built/back-*.jpg` (Night, 1280 and 390).
   position, also after the router dropped the page or after a reload. Opening a list anew (Home in the menu, a
   tab, a link) starts fresh at the top.
 
+## Installable app (built 2026-12-23, branch `feature/pwa`)
+
+Screens: `docs/mockups/built/pwa-*.jpg` and `pwa-icon-*.png` (Night, 390 and 1280). Details: `docs/PWA.md`.
+
+**Built, not yet approved** (raise with the owner):
+- The app icon is a **placeholder**: "HBR" in the text colour on a Night card tile with a short like-coloured bar.
+  No bee, no Hive logo. The owner's logo replaces it in one file (`src/components/brand/app-icon.tsx`).
+- Install entry: a Settings card "App" (Install, or on iPhone "How to install" with the three Share steps) and, on
+  phones only, a one-line banner sitting on the tab bar from the third visit, closable for good. No popup, no
+  banner on a first visit, none in the installed app.
+- Offline page: the site name, "You're offline", one sentence and "Try again" on a card in the reader's theme and
+  language; it reloads by itself when the connection returns.
+- iOS status bar style "default" (dark text on a light bar) rather than translucent: it stays readable in both
+  themes, at the cost of a light strip above the Night top bar in the installed app on iPhone.
+- In the installed app, links to other sites open in the system browser.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

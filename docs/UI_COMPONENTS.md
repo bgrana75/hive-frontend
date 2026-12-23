@@ -32,6 +32,21 @@
 | Focus | 2px outline in `--ring`, 2px offset, keyboard only (`focus-ring` utility) | `src/app/globals.css` |
 | Font | Inter via `next/font/google` (`--font-inter` → `font-sans`) | `src/components/shell/app-document.tsx` |
 
+## Installable app — `src/components/pwa`, `src/components/brand`
+
+Built, not yet approved (docs/PWA.md). Rules in `install-state.ts` (pure, tested); browser facts in `install-store.ts`
+(`useInstallState`, `promptInstall`, `dismissInstallBanner`, `isStandalone`).
+
+| Component | File | Props | Use / not |
+|---|---|---|---|
+| `InstallBanner` / `InstallBannerView` | `install-app.tsx` | view: `offer` (`prompt` · `ios`), `onDismiss`, `onInstall?` | The one-time phone banner on top of the tab bar (mounted in `AppShell`): from the third visit, until installed or closed (remembered). Install opens the browser's prompt, or on iOS the steps. Never in the installed app or a wallet's in-app browser |
+| `InstallAppSettings` / `InstallSettingsView` | `install-app.tsx` | view: `offer`, `onInstall?` | Settings → "App" card (the `install` slot of `AccountSettings`); nothing where no install is possible |
+| `IosInstallDialog` | `install-app.tsx` | `open`, `onOpenChange` | Share → Add to Home Screen → Add, in an adaptive dialog |
+| `InstallDemo` | `install-demo.tsx` | `offer`, `view`, `installedText` | `/dev/ui` only |
+| `ServiceWorkerRegistrar` | `service-worker-registrar.tsx` | `enabled` | Registers `/sw.js` (production, kill switch on) or removes it; sends the page language to the worker; update check on return to the foreground (hourly at most) |
+| `StandaloneLinks` | `standalone-links.tsx` | — | Installed app only: plain clicks on links to other origins open the system browser (`externalLinkTarget`, `standalone-links-rule.ts`) |
+| `appIconResponse` / `APP_ICONS` | `src/components/brand/app-icon.tsx`, `app-icons.ts` | icon name | THE app icon (a placeholder mark until the owner's logo): favicon, Apple touch icon and manifest icons are all drawn here |
+
 ## Themes
 
 A theme is only CSS variables on `<html data-theme="night|light">`, in `src/app/globals.css`. Night is the default
@@ -42,6 +57,9 @@ Switching: `src/components/theme/`. An inline script in `<head>` (`ThemeScript`)
 remount; `useTheme()` (`useSyncExternalStore`) reads and sets it; `ThemeSwitcher` is the Night / Light pill switch.
 This is the pattern of the version-matched Next.js guide `app/guides/preventing-flash-before-hydration.md`. It reads
 no cookies, so pages stay static under `cacheComponents`. (A strict CSP later needs a nonce for the script.)
+The same script and `useTheme` set the `theme-color` meta to the theme's `card` colour (the browser and status bar
+chrome); colours outside CSS come from `THEME_COLOURS` (`src/config/theme-colours.ts`, read from `globals.css` at
+build time).
 
 ### Tokens and measured contrast (WCAG 2.x relative luminance)
 
@@ -258,6 +276,7 @@ mean the parent is a Client Component.
 | `BackLink`, `RouteChangeNote` | `back-link.tsx` | The ONE back arrow of a content page (built, not yet approved): `parent` (a `routes` path). Back in the tab's history when the page before is a page of this site (`goBackWithinSite`, `src/components/list/history-entry.ts`: the Navigation API's same-origin entries, skipping same-page `#hash` entries; without it, a client navigation `RouteChangeNote` saw, mounted once in `AppShell`); otherwise a real link to `parent`. Phones: icon button named "Back"; from `sm`: "‹ Back". Used by `PostPageHeader` and `SnapPageHeader`. |
 | `DegradedNotice` | `degraded-notice.tsx` | The ONE notice for data read from a Hive node because HafSQL could not answer and the answer is partial (`degraded` on the DTO). `area`: `comments` · `following` · `userList` · `subscriptions`; text in the `Degraded` messages namespace; renders `StatusNote`. |
 | `NotBuiltPage`, `NotBuiltNotice`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". `NotBuiltNotice` is the notice alone. |
+| `InstallableHead`, `siteViewport` | `app-document.tsx` | The manifest link in the page's language, the iOS home screen tags and touch icon, `format-detection`; in `<head>` because Next streams dynamic metadata into `<body>` (docs/PWA.md §1). With `ServiceWorkerRegistrar` and `StandaloneLinks` mounted in the body. `siteViewport`: `viewport-fit=cover`. Safe areas: `TopBar` pads the top inset, `TabBar` the bottom and sides, the body the sides. |
 | `MissingPage`, `missingMetadata` | `missing-page.tsx` | The ONE not-found body (`kind`: post, account, community, topic, or null for any URL), over the NotBuilt notice; a missing post is wrapped in `PendingPostSwitch`. Used by every `not-found.tsx`, including the root one that the proxy's 404 rewrite renders (CLAUDE.md §4 "Not found is a real 404"). |
 
 Providers in the root layout (`AppProviders`, `src/components/shell/app-document.tsx`): `SessionProvider` (the viewer promise, never awaited on the

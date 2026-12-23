@@ -27,3 +27,6 @@ export const isManifestIcon = (value: string): value is ManifestIcon => (MANIFES
 
 /** Where each manifest icon is served (`src/app/app-icon/[variant]/route.tsx`). */
 export const appIconUrl = (variant: ManifestIcon) => `/app-icon/${variant}`;
+
+/** The Apple touch icon (`src/app/apple-icon.tsx`), linked from the document head. */
+export const appleIconUrl = () => "/apple-icon";

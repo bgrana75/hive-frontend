@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { LoginDialogProvider } from "@/components/auth/login-dialog";
@@ -24,6 +24,7 @@ import { env } from "@/config/env";
 import { SITE } from "@/config/site";
 import { getViewerForClient } from "@/domain/session/session.data";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/locales";
+import { appleIconUrl } from "@/components/brand/app-icons";
 import { manifestUrl } from "@/lib/pwa/manifest";
 
 const inter = Inter({
@@ -38,22 +39,13 @@ const inter = Inter({
  * has no layout above it (the global not-found page) passes its own, and gets it in the template.
  */
 export async function siteMetadata(title?: string): Promise<Metadata> {
-  const [t, locale] = await Promise.all([getTranslations("Metadata"), getLocale()]);
+  const t = await getTranslations("Metadata");
   const template = t("titleTemplate", { siteName: SITE.name });
   return {
     metadataBase: new URL(SITE.url),
     title: title === undefined ? { default: t("title", { siteName: SITE.name }), template } : { absolute: template.replace("%s", title) },
     description: t("description"),
     applicationName: SITE.name,
-    // The installable app (docs/PWA.md §2): the manifest in this page's language; on iOS, the home
-    // screen title and a status bar that stays readable in both themes ("default": dark text on a
-    // light bar; "black-translucent" would put white clock text over the Light theme's white top bar).
-    manifest: manifestUrl(isLocale(locale) ? locale : DEFAULT_LOCALE),
-    appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
-    // Hive amounts and block numbers are not phone numbers.
-    formatDetection: { telephone: false },
-    // Next writes the standard `mobile-web-app-capable`; iOS before 17 reads only Apple's name.
-    other: { "apple-mobile-web-app-capable": "yes" },
   };
 }
 
@@ -63,6 +55,29 @@ export async function siteMetadata(title?: string): Promise<Metadata> {
  * `maximum-scale`: pinch zoom stays; text fields are 16px on phones so iOS does not zoom on focus.
  */
 export const siteViewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
+/**
+ * What makes the page installable (docs/PWA.md §2), written into <head> here rather than through
+ * metadata: Next streams a dynamic page's metadata into <body>, where Chrome does not look for the
+ * manifest and iOS not for its home screen tags. The manifest is the page's language's. On iOS: the
+ * home screen title and icon, and a status bar that stays readable in both themes ("default": dark
+ * text on a light bar; "black-translucent" would put white clock text over the Light top bar).
+ * `mobile-web-app-capable` is the standard name, Apple's the one iOS before 17 reads. Hive amounts
+ * are not phone numbers (format-detection).
+ */
+function InstallableHead({ lang }: { lang: string }) {
+  return (
+    <>
+      <link rel="manifest" href={manifestUrl(isLocale(lang) ? lang : DEFAULT_LOCALE)} />
+      <meta name="mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-title" content={SITE.name} />
+      <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+      <meta name="format-detection" content="telephone=no" />
+      <link rel="apple-touch-icon" href={appleIconUrl()} />
+    </>
+  );
+}
 
 /**
  * The one HTML document: <html> in `lang`, the pre-paint theme script, the font. The root layout
@@ -79,6 +94,7 @@ export function AppDocument({ lang, children }: { lang: string; children: ReactN
       <head>
         <ThemeScript />
         <InlineScript html={INSTALL_CAPTURE_SCRIPT} />
+        <InstallableHead lang={lang} />
       </head>
       <body className="flex min-h-full flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         {children}

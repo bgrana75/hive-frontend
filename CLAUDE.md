@@ -105,6 +105,9 @@ src/
 │   │               may appear. icons.tsx is the one icon module.
 │   ├── form/       Field wrappers built on ui/ (label + control + hint + error). What forms actually use.
 │   ├── theme/      Theme names, the pre-paint head script, useTheme, the switcher.
+│   ├── brand/      The one app icon (placeholder mark, every generated icon) and its sizes.
+│   ├── pwa/        The installable app's browser side: service worker registration, install entry, external
+│   │               links in the installed app (docs/PWA.md).
 │   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/, like/, vote/ …;
 │                   content/ holds what post, snap and comment share (ActionBar); list/ the remembered
 │                   pages of every Load-more list and the tab's history helpers.
@@ -425,7 +428,14 @@ Rules:
 - **No raw colours.** Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-primary`, `text-like`,
   `text-payout`). Themes are sets of CSS variables on `<html data-theme>` in `src/app/globals.css`, so a theme
   change is one file. Night is the default; the choice is remembered in `localStorage` and applied by a head script
-  before the first paint (`src/components/theme`). Enforced by `boundaries/raw-colours`.
+  before the first paint (`src/components/theme`). Enforced by `boundaries/raw-colours`. Places that cannot use a
+  CSS variable (manifest, icons, theme-color, offline page) read `THEME_COLOURS` from `src/config/theme-colours.ts`,
+  which `next.config.ts` fills from `globals.css` at build time: still one place per colour.
+- **Installable app** (`docs/PWA.md`): the manifest per language, the iOS tags and the theme-color meta are written
+  into `<head>` by `AppDocument` (Next streams a dynamic page's metadata into `<body>`). The service worker
+  (`src/lib/pwa/service-worker.ts`) never answers pages, payloads, `/api/*` or other origins: never make it cache
+  anything per user. Kill switch `SERVICE_WORKER_ENABLED`. Fixed bars pad themselves with
+  `env(safe-area-inset-*)`.
 - **Sizes live in the component.** Control heights and type sizes are in `src/components/ui/control.ts`; a
   component's `className` is for placement only (margin, flex, width).
 - **`docs/UI_COMPONENTS.md` is the catalogue.** Read it before any UI work. Update it in the same change that adds
@@ -548,6 +558,7 @@ Rules:
 | `docs/AUTH.md` | Login and signing: the agreed design and what is built (wallet login §8; Google, linking, signer §9). |
 | `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
+| `docs/PWA.md` | The installable app: manifest, icons, the service worker's rules, update and recall, install entry, wallets in standalone mode, the push design. |
 | `docs/I18N.md` | Languages: how the locale is chosen and cached, the saved choice, guards, adding a language, the pt-BR glossary. |
 
 ---

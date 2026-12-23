@@ -5,7 +5,7 @@ import { MANIFEST_SHORTCUTS, webManifest } from "@/lib/pwa/manifest";
 
 /**
  * The web app manifest in each language (`/en/manifest.webmanifest`, `/pt-BR/manifest.webmanifest`),
- * linked from every page's head in that page's language (`siteMetadata`). A Route Handler rather than
+ * linked from every page's head in that page's language (`AppDocument`). A Route Handler rather than
  * Next's `app/manifest.ts`, which exists only once at the root and cannot know a language
  * (docs/PWA.md §2). Built at build time for every locale.
  */
