@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { contentTargetSchema } from "@/domain/content/content";
 import type { VoteOperation } from "@/lib/hive-operations";
 
 /**
@@ -38,9 +38,7 @@ export const DEFAULT_VOTE_PERCENT = 100;
 // The operation
 
 /** A vote from outside (an action input): the target and the weight in basis points; 0 removes the vote. */
-export const voteInputSchema = z.object({
-  author: z.string().refine(isAccountName),
-  permlink: z.string().refine(isPermlink),
+export const voteInputSchema = contentTargetSchema.extend({
   weight: z.number().int().min(-FULL_WEIGHT).max(FULL_WEIGHT),
 });
 export type VoteInput = z.infer<typeof voteInputSchema>;

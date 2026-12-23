@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { contentTargetSchema } from "@/domain/content/content";
 
 /**
  * After a post is sent: how the author's browser knows it is on chain, and what it shows until
@@ -30,10 +30,8 @@ export async function postDigest(title: string, body: string): Promise<string> {
 export const postDigestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 /** The just-sent post as its author's browser keeps it (sessionStorage), keyed by its URL. */
-export const pendingPostSchema = z.object({
+export const pendingPostSchema = contentTargetSchema.extend({
   mode: z.enum(["create", "edit"]),
-  author: z.string().refine(isAccountName),
-  permlink: z.string().refine(isPermlink),
   title: z.string(),
   body: z.string(),
   tags: z.array(z.string()),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { communityOf, contentKey } from "@/domain/content/content";
-import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { communityOf, contentKey, contentTargetSchema } from "@/domain/content/content";
+import { isAccountName } from "@/domain/content/hive-identifiers";
 
 /**
  * The logged-in viewer's own state on a page, besides likes (which have their own endpoint and
@@ -24,14 +24,12 @@ export const MAX_VIEWER_ACCOUNTS = 40;
 /** A pending action no read has confirmed after this long is ignored (hivemind lags seconds, not minutes). */
 export const PENDING_ACTION_TTL_MS = 10 * 60_000;
 
-const target = z.object({ author: z.string().refine(isAccountName), permlink: z.string().refine(isPermlink) });
-
 export const viewerStateRequestSchema = z.object({
-  votes: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).default([]),
+  votes: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).default([]),
   follows: z.array(z.string().refine(isAccountName)).max(MAX_VIEWER_ACCOUNTS).default([]),
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
   /** Posts whose Save button is shown: whether the viewer saved them (our database, src/domain/bookmark). */
-  saves: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).optional(),
+  saves: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
   /** The unread notification count for the Alerts badge (src/domain/notification). */
   notifications: z.boolean().optional(),
 });

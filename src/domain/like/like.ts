@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { contentKey } from "@/domain/content/content";
-import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { contentKey, contentTargetSchema } from "@/domain/content/content";
 import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
 
 /**
@@ -162,10 +161,7 @@ export interface LikeTarget {
 }
 
 /** A like target from outside (an action or request body), validated by the chain's identifier rules. */
-export const likeTargetSchema = z.object({
-  author: z.string().refine(isAccountName),
-  permlink: z.string().refine(isPermlink),
-});
+export const likeTargetSchema = contentTargetSchema;
 
 /** Most items one viewer-state request may ask about (a feed page, or a comment page with replies). */
 export const MAX_LIKE_STATE_TARGETS = 200;
