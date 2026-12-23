@@ -178,6 +178,34 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
 
+## Notifications (built 2026-12-22)
+
+Screens: `docs/mockups/built/notifications-*.png` (Night 1280 and 390, Light 1280 and 390; the list and states
+from `/dev/ui`, the logged-out redirect from the real page).
+
+**Built, not yet approved** (raise with the owner):
+- `/notifications` ("Alerts"): title, a ghost "Settings" link, filter tabs in the small pill size (All, Replies,
+  Mentions, Likes, Follows, Votes, Wallet; `?filter=`), then one card of rows (edge to edge on phones), newest
+  first, Load more. Logged out: the login page, back here afterwards.
+- A row, X-style: the kind's icon in a left column (heart in the like colour, up arrow in the payout colour,
+  the others muted), up to three overlapping avatars, one sentence with the names in bold ("@a, @b and 5 others
+  liked your post"), the reply / mention / memo text (two lines), the user's own post as a quiet quoted line,
+  the age; unread rows have a dot on the right and a faint tint. The whole row is one link (to the reply in
+  its thread, the post, or the follower's / sender's profile; wallet rows should lead to the wallet page once
+  it exists).
+- Likes, votes and reblogs group per post; replies, mentions, follows and wallet events never group. Votes
+  show their total ("· $0.45 reward") in the payout colour and only from $0.02; they are off in All and the
+  badge until switched on in Settings; the Votes tab explains why.
+- Encrypted memos show "Encrypted memo", never the text. Transfers under 0.01 are left out (memo spam).
+- Opening All marks everything shown as read (the dots stay until the page is left); "Mark all as read" (ghost,
+  top right of the list) appears while any row is unread.
+- Unread badge: a small pill in the primary colours ("99+" past 99) on the phone tab bar's Alerts icon, and on
+  a new bell button in the desktop top bar (from `lg`, logged in only), before the theme toggle. The bell is
+  a new top-bar element: Reddit has one in the same place.
+- Hive data unavailable: a one-line notice above the list, likes still shown. Error, empty (per tab) and loading
+  states from the shared components.
+- Settings: a "Notifications" card on /settings with one switch per kind, applied at once.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

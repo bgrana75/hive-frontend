@@ -79,7 +79,7 @@
 |---|---|---|
 | 7.1 | Label provider interface; CombFlow provider; local language detection; language filter. | 2 |
 | 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. | 3 |
-| 7.3 | Notifications. | 1.5 |
+| 7.3 | Notifications. **Built 2026-12-22** (`feature/notifications`, not merged): `/notifications` with filter tabs (All, Replies, Mentions, Likes, Follows, Votes, Wallet), grouped likes / votes / reblogs, Load more; unread badge on the phone Alerts tab and a desktop bell through the viewer-state batch; auto mark-read on opening All and "Mark all as read"; per-kind settings on /settings (votes off by default). Sources: hivemind's notification cache and incoming transfers / delegations from HafSQL per user (cached a minute), likes from our index. Migration `20261224010000_notifications` (not applied). | 1.5 |
 | 7.4 | Bookmarks and search (full-text index on the mirror). | 2.5 |
 
 ## Later, only with usage data

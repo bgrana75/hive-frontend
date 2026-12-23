@@ -95,8 +95,8 @@ unchanged.
 | `Label` | `label.tsx` | label props | Field wrappers | Forms (wrappers render it) |
 | `Badge` | `badge.tsx` | `variant`: `muted` · `outline` · `primary`; `size`: `sm` (via-app) · `md` (tags); `render` for links | Small pill labels: "via Waves", tags, counts | Actions (use `Button`) |
 | `Tabs`, `TabsList`, `TabsTrigger` (`size` md/sm), `TabsContent` | `tabs.tsx` | Base UI Tabs; panels optional | The pill sort/feed bar (Hot/New, `PostSortTabs`); the theme switch | Site navigation between pages (use `nav.tsx`) |
-| `NavPills` + `NavPill`, `NavList` + `NavListGroup` (`heading`) + `NavListItem` (`icon`, or `leading` for an entry with its own picture, e.g. a joined community's avatar), `TabBar` + `TabBarItem` (`icon`) | `nav.tsx` | Next.js `Link` props plus `active` (sets `aria-current="page"`); containers take the `nav` `label` | Links between pages: the Posts / Snaps switch, the left navigation, the phone bottom tab bar | In-page view switches (use Tabs) |
-| `Card`, `CardTitle`, `CardDescription` | `card.tsx` | `as`: div · article · section · aside; `padding`: `md` (16/18px) · `lg` (22/24px, post page) · `none`; `flushOnPhone` (below `sm`: edge to edge, no radius or side borders, 12px padding: the approved phone feed) | Feed items, sidebar boxes, form panels | Popups (they have their own surface) |
+| `NavPills` + `NavPill`, `NavList` + `NavListGroup` (`heading`) + `NavListItem` (`icon`, or `leading` for an entry with its own picture, e.g. a joined community's avatar), `TabBar` + `TabBarItem` (`badge?`: a `CountBadge` on the icon, read after the label) (`icon`) | `nav.tsx` | Next.js `Link` props plus `active` (sets `aria-current="page"`); containers take the `nav` `label` | Links between pages: the Posts / Snaps switch, the left navigation, the phone bottom tab bar | In-page view switches (use Tabs) |
+| `Card`, `CardTitle`, `CardDescription` | `card.tsx` | `as`: div · article · section · aside; `padding`: `md` (16/18px) · `lg` (22/24px, post page) · `none`; `flushOnPhone` (with `padding="none"` only the radius and side borders go; below `sm`: edge to edge, no radius or side borders, 12px padding: the approved phone feed) | Feed items, sidebar boxes, form panels | Popups (they have their own surface) |
 | `Avatar` | `avatar.tsx` | `name` (required: alt text and initials), `src`, `size`: `xs` 22 · `sm` 32 · `md` 40 · `lg` 44 · `xl` 64 (community and topic page headers), `decorative` | Any picture of an account or community | — (entity components such as `UserAvatar` will wrap it) |
 | `Dialog`, `DialogTrigger`, `DialogContent` (`placement` center / sheet), `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | `dialog.tsx` | Base UI Dialog; close button built in | Short tasks that need focus (tip, confirm) | Long forms or pages |
 | `Toaster`, `toast` | `toast.tsx` | Sonner; `toast()`, `toast.success()`, `toast.error()` from client code | Brief confirmation after an action | Errors the user must act on (show them in place) |
@@ -114,6 +114,7 @@ unchanged.
 | `Pagination` | `pagination.tsx` | `previousHref`, `nextHref`, `status` | URL-based lists (search, profile tabs) | Feeds |
 | `LoadMore` | `load-more.tsx` | `onLoadMore`, `loading`, `done` | The end of a feed | URL-based paging |
 | `QrCode` | `qr-code.tsx` | `value`, `label` (alt text); 220px, dark on white with a quiet zone in both themes | The HiveAuth login request (scannable by a phone) | Decoration |
+| `CountBadge` | `count-badge.tsx` | `count`, `label` (sr-only text), `max` (99: "99+") | The unread pill on a nav icon (Alerts); renders nothing at 0 | Tags and labels (`Badge`) |
 | `Separator` | `separator.tsx` | `orientation` | Dividing content inside a card | Card edges (cards have borders) |
 | Icons | `icons.tsx` | named by meaning; `IconComponent` type | Every icon | — |
 
@@ -189,6 +190,11 @@ mean the parent is a Client Component.
 | `CommunityAvatar`, `CommunityLink`, `PopularCommunities`, `PopularCommunitiesSkeleton`, `CommunityAboutCard` | `src/components/community/` | `community` (CommunityRef / CommunityDetail) / `communities` (CommunitySummary[]) | Community picture, the community link (`variant`: `chip` with picture, strong — phone post header; `quiet`, title only — "in <community>" on a post's meta line), the sidebar boxes (popular list; a post's community: title, about, subscribers, active authors, Join) | — |
 | `TopicLink`, `TopicTags` | `src/components/topic/` | `topic` (TopicRef) / `tags` (TopicRef[]) | "#tag" in the quiet style ("in #tag" on the meta line of a post in no community); a post's tag pills (`Badge` links) | — |
 | `LikesExplainer` | `src/components/like/likes-explainer.tsx` | — | The "Likes and votes" sidebar card | — |
+| `NotificationList`, `NotificationListSkeleton` | `src/components/notification/notification-list.tsx` | `filter`, `initialPage` (NotificationPage), `actions?` (load more, mark read; injected by the `/dev/ui` demo) | The notifications page: auto mark-read on All, "Mark all as read", the unavailable notice, per-tab empty states, Load more |
+| `NotificationRow`, `NotificationRowSkeleton` | `src/components/notification/notification-row.tsx` | `item` (NotificationItem), `unread`, `reference` | One row: kind icon, avatars, the sentence from messages, excerpts, age, unread dot; the whole row is a link |
+| `NotificationsHeader`, `NotificationFilterTabs` | `src/components/notification/` | `filter`, `onChange?` (else navigates) | Title, Settings link, the filter tabs (shared `Tabs`, size sm) |
+| `AlertsButton`, `AlertsButtonView`, `AlertsBadge`, `AlertsCount` | `src/components/notification/alerts-badge.tsx` | `count` for the views | The desktop bell (top bar, from `lg`, logged in) and the phone tab badge, from `useUnreadNotifications()` |
+| `NotificationSettings` | `src/components/notification/notification-settings.tsx` | `initial` (settings), `save?` | /settings "Notifications": one `SwitchField` per kind, saved at once, rolled back on failure |
 | `ThemeToggle` | `src/components/theme/theme-toggle.tsx` | — | One-tap Night/Light icon button in the top bar | Settings pages (ThemeSwitcher) |
 | `ActionBar` | `src/components/content/action-bar.tsx` | `variant`: `card` (feed card and post page: like, comments, tip, save, share) · `snap` (share icon only; on phones tip is icon only and share is left out, so the row is one line) · `comment` (compact like, Reply, Tip, compact vote); `like`, `replies` {count, href?, onReply?}, `vote`, `onTip`, `save` {saved, onToggle}, `onShare` | The one action row for posts, snaps and comments. Vote badge always at the far end; wraps on narrow screens (on phones save/share become icon-only so the row is two lines) |
 
@@ -224,6 +230,8 @@ Hooks:
   authority problems), and the viewer's real state for every heart on the page in one `/api/likes/state` request.
 - `useWalletLogin()`, `useLinkAccount()`, `useLogout()` (`src/components/auth`): the login, link and logout flows
   (one signed-challenge flow underneath). `useAppAuthority(account)`: grant / revoke the app account's authority.
+- `useUnreadNotifications()` (`src/components/content/posting-provider.tsx`): `{ count, refresh, clear }`, the
+  unread count from the viewer-state batch (`notifications: true`), read once per page when a badge shows.
 - `useShare()` (`src/components/content`) opens the share sheet or copies the link.
 
 ## Pure helpers — `src/lib`

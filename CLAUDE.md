@@ -169,7 +169,9 @@ signer's allow-list; the UI sends it with `submitPostingAction(session, action, 
 which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
 (after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
 The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
-(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The list of
+(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The same batch
+carries the unread notification count for the Alerts badges (`notifications: true` →
+`useUnreadNotifications()`). The list of
 communities the viewer joined ("Your communities": left navigation, directory) is one more per-user read,
 `/api/viewer/communities`, loaded lazily by the joined-communities store in `PostingProvider`
 (`useJoinedCommunities()`) and read again after a join or leave.
@@ -267,6 +269,14 @@ Rules:
   the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
   container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
   owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+- **Notifications** are `src/domain/notification/`: `notification.ts` (kinds, filters, per-kind settings and
+  defaults, thresholds, `mergePage` across sources with one time cursor, `groupNotifications`, unread rules)
+  and `notification.data.ts` (hivemind's `hive_notification_cache` and HafSQL's incoming transfers and
+  delegations per user at request time, cached a minute per account with `notificationsTag`; likes from our
+  `like` index; mutes from the follow graph; `automated_account` per kind; the private read marker and
+  settings in `notification_state`). A failed source degrades the page to what it has plus a notice. Hive
+  votes are their own kind, off in "All" and the badge by default, never shown with likes.
+  docs/HAFSQL_NOTES.md §7.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
@@ -319,6 +329,10 @@ Rules:
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
   bookmarks, sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
+- **Notifications** read HafSQL per user at request time (one indexed query for hivemind's notification cache,
+  one for incoming transfers and delegations, cached a minute per account), not an ingest stream: they
+  concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them
+  always come from our own index.
 - **Likes** are on-chain custom JSON, indexed into our DB by the ingest job. The spec lives in `docs/LIKES_SPEC.md`.
 - **Add-ons are removable.** Anything external and optional (CombFlow labels, a future classifier) sits behind a
   provider interface in `src/server/labels`, writes to its own table, and is switched by config. The app must run
