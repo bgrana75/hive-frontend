@@ -17,62 +17,63 @@ export type RememberedStateOptions<T> = {
 };
 
 const noSubscription = () => () => {};
+const currentEntry = () => historyEntryKey();
+const noEntry = () => null;
+
+/** What the list did itself: valid only for the visit, list, reader and history entry it was made on. */
+type Own<T> = { visit: string; key: string; viewer: string | null | undefined; entry: string | null; value: T };
 
 /**
  * `useState` for a list that has loaded pages: what every Load-more list keeps its pages in, so
- * that one mechanism decides what comes back.
+ * that one mechanism decides what comes back. The rule is per browser-history entry:
  *
- * - **Back / forward** to the page shows the list exactly as it was left (the same pages in the
- *   same order, even for a ranked feed that would rank differently now) at the same scroll
- *   position. While Next.js keeps the page alive (React Activity, the last few pages) that is its
- *   own state; after that, or after a reload, it comes from the list memory of that history entry
- *   (`src/lib/list-memory.ts`, the tab's sessionStorage), written whenever the page is left.
- * - **A new visit** (a link, Home in the menu, the tab again) starts from `initial` at the top:
- *   the router's `bfcacheId` changes on every push or replace navigation and a new history entry
- *   has no memory.
+ * - **Back / forward** to an entry shows the list exactly as it was left there (the same pages in
+ *   the same order, even for a ranked feed that would rank differently now) at the same scroll
+ *   position. While Next.js keeps the page alive (React Activity, the last few pages) that is this
+ *   instance's own state; after that, after a reload, or when the kept page was since used on
+ *   another entry, it is the list memory of that entry (`src/lib/list-memory.ts`, the tab's
+ *   sessionStorage), written whenever the page is left.
+ * - **A new visit** (a link, Home in the menu, the tab again) is a new history entry, which has no
+ *   memory, or a replace on the same entry, which changes the router's `bfcacheId`: it starts from
+ *   `initial`, at the top.
  *
- * `key` names the list within its page (kind, scope, sort, filters); the language is added, and the account for
- * `personal` lists, whose memory is never read while the session is unknown or for anyone else.
+ * `key` names the list within its page (kind, scope, sort, filters); the language is added (a
+ * language switch reloads the page), and the account for `personal` lists, whose memory is never
+ * read while the session is unknown or for anyone else, and whose state never outlives its reader.
  */
 export function useRememberedState<T>(key: string, initial: T, { personal = false, pages }: RememberedStateOptions<T>) {
   const { bfcacheId } = useRouter();
-  // The language is part of the identity: switching it reloads the page, which must not bring back
-  // a list written for the other one.
   const listKey = `${useLocale()}:${key}`;
   const session = useSession();
   const viewer = personal ? (session === undefined ? undefined : (session?.account ?? null)) : PUBLIC_LIST;
 
-  // The memory of the entry the tab is on. Read while rendering, so a page coming back after the
-  // router let it go renders the remembered list at once; never while hydrating (the server had
-  // none), which re-renders right after with it.
+  // The entry the tab is on, and that entry's memory of this list. Read while rendering, so a page
+  // coming back renders the remembered list at once; never while hydrating (the server had none),
+  // which re-renders right after with it. (During a push the render still sees the entry being
+  // left; React renders again if it changed by the commit.)
+  const entry = useSyncExternalStore(noSubscription, currentEntry, noEntry);
   const remembered = useSyncExternalStore(
     noSubscription,
-    () => {
-      const entry = historyEntryKey();
-      return entry === null || viewer === undefined ? null : listMemory().read<T>(listId(entry, viewer, listKey));
-    },
+    () => (entry === null || viewer === undefined ? null : listMemory().read<T>(listId(entry, viewer, listKey))),
     () => null,
   );
 
-  // The list's own changes since this visit began: valid for this visit (`bfcacheId`) and list only.
-  // The reader is part of it: after a logout or another login, a page Next.js kept alive shows the
-  // server's list, never the previous account's (a session still loading matches any reader).
-  const [own, setOwn] = useState<{ visit: string; key: string; viewer: string | null | undefined; value: T | null; mounted: boolean }>(() => ({
-    visit: bfcacheId,
-    key: listKey,
-    viewer,
-    value: null,
-    mounted: true,
-  }));
-  const sameReader = own.viewer === undefined || own.viewer === viewer;
-  const sameVisit = own.visit === bfcacheId && own.key === listKey && sameReader;
-  // A new visit on a page Next.js kept alive (Home clicked again) never shows the old memory.
-  const restored: RememberedList<T> | null = sameVisit && own.mounted ? remembered : null;
-  const value: T = sameVisit && own.value !== null ? own.value : (restored?.value ?? initial);
-  // Once a visit or list changes, the memory read at mount no longer applies to this instance
-  // (state adjusted while rendering, as React recommends for state derived from props).
-  if (!sameVisit) setOwn({ visit: bfcacheId, key: listKey, viewer, value: null, mounted: false });
-  else if (own.viewer !== viewer) setOwn({ ...own, viewer });
+  const [own, setOwn] = useState<Own<T> | null>(null);
+  // A replace on this entry (`bfcacheId` changed, e.g. Home pressed on Home) is a new visit: the
+  // entry's memory, written by the old visit, no longer applies until the reader leaves the entry.
+  const [freshOn, setFreshOn] = useState<{ visit: string; entry: string | null } | null>(null);
+  const [seenVisit, setSeenVisit] = useState({ visit: bfcacheId, entry });
+  if (seenVisit.visit !== bfcacheId || seenVisit.entry !== entry) {
+    setSeenVisit({ visit: bfcacheId, entry });
+    if (seenVisit.visit !== bfcacheId && seenVisit.entry === entry) setFreshOn({ visit: bfcacheId, entry });
+  }
+
+  const sameReader = (reader: string | null | undefined) => reader === undefined || viewer === undefined || reader === viewer;
+  const ownValid =
+    own !== null && own.visit === bfcacheId && own.key === listKey && sameReader(own.viewer) && (own.entry === null || entry === null || own.entry === entry);
+  const memoryOff = freshOn !== null && freshOn.visit === bfcacheId && freshOn.entry === entry;
+  const restored: RememberedList<T> | null = ownValid || memoryOff ? null : remembered;
+  const value: T = ownValid ? own.value : (restored?.value ?? initial);
 
   // What is showing, for the stable setter and for saving on the way out.
   const latest = useRef({ visit: bfcacheId, key: listKey, viewer, value, pages });
@@ -80,49 +81,48 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     latest.current = { visit: bfcacheId, key: listKey, viewer, value, pages };
   });
 
-  // Stable, like useState's setter; it applies to the visit and list being shown when it runs.
+  // Stable, like useState's setter; it applies to the visit, list and entry showing when it runs.
   const setValue = useCallback((next: T | ((current: T) => T)) => {
     const shown = latest.current;
+    const now = historyEntryKey(true);
     setOwn((current) => {
-      const own = current.visit === shown.visit && current.key === shown.key && current.viewer === shown.viewer ? current : null;
-      const base = own?.value ?? shown.value;
+      const mine = current !== null && current.visit === shown.visit && current.key === shown.key && current.viewer === shown.viewer && current.entry === now;
+      const base = mine ? current.value : shown.value;
       const updated = typeof next === "function" ? (next as (current: T) => T)(base) : next;
-      return { visit: shown.visit, key: shown.key, viewer: shown.viewer, value: updated, mounted: own?.mounted ?? false };
+      return { visit: shown.visit, key: shown.key, viewer: shown.viewer, entry: now, value: updated };
     });
   }, []);
 
-
-  // The history entry this visit belongs to. Shown again on another entry (a link to a page Next.js
-  // kept alive, which does not always get a new `bfcacheId`) is a new visit: start over at the top,
-  // before the browser paints. On the same entry (back / forward) the visit goes on.
-  const visitEntry = useRef<string | null>(null);
+  // A page Next.js kept alive, shown again on another entry with nothing remembered there (a link
+  // to it): Next.js leaves the scroll where it was when the page is still in view, so go to the top.
+  const shownEntry = useRef<string | null>(null);
   useLayoutEffect(() => {
-    const entry = historyEntryKey(true);
-    if (visitEntry.current === null || entry === null || entry === visitEntry.current) {
-      visitEntry.current = entry;
-      return;
-    }
-    visitEntry.current = entry;
-    const { visit, key, viewer: reader } = latest.current;
-    setOwn({ visit, key, viewer: reader, value: null, mounted: false });
-    window.scrollTo({ top: 0, behavior: "instant" });
+    const now = historyEntryKey(true);
+    const before = shownEntry.current;
+    if (before !== null && now !== null && now !== before && !restored) window.scrollTo({ top: 0, behavior: "instant" });
+    // Runs on mount and on every reveal only (no dependencies are read on purpose).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    shownEntry.current = historyEntryKey(true);
+  });
 
   // Back to where the reader was, once per remembered list, after it has rendered.
   const scrolledFor = useRef<RememberedList<T> | null>(null);
   useLayoutEffect(() => {
-    if (!restored || scrolledFor.current === restored || own.value !== null) return;
+    if (!restored || scrolledFor.current === restored) return;
     scrolledFor.current = restored;
     window.scrollTo({ top: restored.scrollY, behavior: "instant" });
-  }, [restored, own.value]);
+  }, [restored]);
 
   // Remember the list whenever the page is left: hidden by the router (Activity runs effect
-  // clean-ups), unmounted, or the document unloaded. The scroll position is the last one seen
-  // while the page was showing. Layout effects: their clean-up runs in the navigation's commit,
-  // before the next page's scroll to the top can reach the listener.
+  // clean-ups), unmounted, or the document unloaded; also when the list changes in place (a filter
+  // pushed with the scroll kept). The scroll position is the last one seen while it was showing.
+  // Layout effects: their clean-up runs in the navigation's commit, before the next page's scroll
+  // to the top can reach the listener.
   useLayoutEffect(() => {
-    const entry = historyEntryKey(true);
-    if (entry === null) return;
+    const at = historyEntryKey(true);
+    if (at === null) return;
     let scrollY = window.scrollY;
     const onScroll = () => {
       scrollY = window.scrollY;
@@ -130,7 +130,7 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     const save = () => {
       const { value: shown, pages: count, viewer: who } = latest.current;
       if (who === undefined) return;
-      listMemory().write(listId(entry, who, listKey), shown, count(shown), scrollY);
+      listMemory().write(listId(at, who, listKey), shown, count(shown), scrollY);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pagehide", save);

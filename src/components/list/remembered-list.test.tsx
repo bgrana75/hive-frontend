@@ -149,6 +149,15 @@ describe("a remembered feed", () => {
     await act(async () => show(true));
     expect(titles()).toEqual(["Post 1", "Post 2"]);
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    // Back to the first entry: the list left there comes back from its memory, at its scroll position.
+    await act(async () => show(false));
+    await act(async () => {
+      const traversed = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      window.history.back();
+      await traversed;
+    });
+    await act(async () => show(true));
+    expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4"]);
   });
 
   it("is another list for another sort or scope", async () => {
