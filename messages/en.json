@@ -329,6 +329,11 @@
     "share": "Share"
   },
   "DevUi": {
+    "searchDemo": {
+      "query": "photo",
+      "views": "Search page states",
+      "note": "Demo: the newest posts and snaps stand in for post and snap results until the search column exists on this database. Communities, people and topics are real searches."
+    },
     "title": "UI components",
     "intro": "Every shared component in each of its states, in the current theme. Switch the theme to check both. This page is for design review and is not indexed.",
     "sections": {

@@ -198,3 +198,32 @@ their replies are not discussion, but they are people; move one to `human` if th
 - **Hivemind lag**: a brand-new post's own moderation flags (community mute) arrive with the next refresh if
   hivemind had not indexed it during the light pass; its author's standing is checked at once.
 - **The `required_auths` field** of a like is not checked; LIKES_SPEC §3 does not mention it.
+
+## 7. Search column (migration `20261224020000_content_search`, written 2026-12-23, NOT yet applied)
+
+The ingest code is unchanged. Search uses one stored column on `content`, maintained by the database:
+
+- `search_vector tsvector`. Built by `content_search_document(title, tags, body)`. It uses the `simple` config
+  (posts are in many languages, so there is no stemming) over `search_fold()`, which lower-cases and folds
+  accents with a 57-character `translate` map (so `café` matches `cafe`). The weights are: title A, tags B, and
+  the body D. For the body, only the first 10,000 characters are used, with HTML tags, URLs and entities blanked.
+  Both functions are IMMUTABLE SQL. No extension is needed.
+- A trigger, `content_search_vector`: `BEFORE INSERT OR UPDATE OF title, tags, body`. It recomputes only when one
+  of those columns actually changes (or the vector is null). So the refresh's count, payout and moderation
+  updates cost nothing, and the light pass pays about 0.2 ms per new row.
+- A GIN index, `content_search_vector_idx`. The migration backfills the existing rows, then builds the index.
+- **Estimates** (measured read-only on the live database on 2026-12-22: 11,490 posts and 6,545 snaps, 10 days
+  so far):
+  - Computing every vector: 3.3 s.
+  - The backfill with its row writes and the index build: probably 10–20 s in all.
+  - Size: about 40 MB of vectors before TOAST compression, and a GIN index of roughly 10–20 MB.
+  - At the full 30-day retention, everything is about 3x that. Growth is ~1,750 rows a day.
+  - The backfill rewrites every row of `content` once. Run it outside a busy ingest minute; the light pass
+    waits on row locks for those few seconds at most.
+- The query (`src/domain/search/search.data.ts`) works in two steps:
+  - An inner query takes the ids matching `websearch_to_tsquery('simple', search_fold($text))` through the index,
+    under the feeds' public rules, newest first, `LIMIT 1000`.
+  - The outer query computes `ts_rank_cd` and the Hot inputs for those ids only.
+  - The text is always a bound parameter.
+  - EXPLAIN on the real column is still to do after the migration is applied. The verification so far computed
+    the same expression inline over bounded windows: 1.3–3 s per query without the index.

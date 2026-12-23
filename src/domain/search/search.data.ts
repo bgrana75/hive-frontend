@@ -132,6 +132,7 @@ async function cachedSnapPage(text: string, sort: SearchSort, page: number, size
 
 /** Counts one search against the requester's limit. False when they are over it: show the refusal, read nothing. */
 export async function allowSearch(bucket: Extract<RateLimitBucket, "search" | "searchSuggest">): Promise<boolean> {
+  await connection();
   return (await hitRequesterRateLimit(bucket)).allowed;
 }
 
@@ -149,18 +150,21 @@ export async function searchSnaps(text: string, sort: SearchSort, page: number, 
 
 /** Communities by name or title: the directory's own search (same filter, order, NSFW rule). */
 export async function searchCommunities(text: string, page: number, size: number = SEARCH_PAGE_SIZE): Promise<CommunitySearchPage> {
+  await connection();
   const result = await getCommunityDirectory(directoryQuery(text), page, size);
   return { items: result.communities, page, hasNext: result.hasNext, asOf: new Date().toISOString() };
 }
 
 /** People by name, name prefix or display name (`findPeople`), one page. */
 export async function searchPeople(text: string, page: number, size: number = SEARCH_PAGE_SIZE): Promise<PeopleSearchPage> {
+  await connection();
   const slice = pageOfList(await findPeople(text, SEARCH_LIST_LIMIT), page, size);
   return { items: slice.items, page, hasNext: slice.hasNext, asOf: new Date().toISOString() };
 }
 
 /** Topics (tags) matching `text`, with post counts, one page. */
 export async function searchTopics(text: string, page: number, size: number = SEARCH_PAGE_SIZE): Promise<TopicSearchPage> {
+  await connection();
   const slice = pageOfList(await findTopics(text, SEARCH_LIST_LIMIT), page, size);
   return { items: slice.items, page, hasNext: slice.hasNext, asOf: new Date().toISOString() };
 }

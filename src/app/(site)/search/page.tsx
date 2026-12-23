@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
@@ -23,12 +22,11 @@ import {
   TopicResults,
   TopicsSection,
 } from "@/components/search/search-results";
-import { SearchSortTabs, SearchTabs } from "@/components/search/search-tabs";
+import { SearchHeader } from "@/components/search/search-header";
+import { SearchSortTabs } from "@/components/search/search-tabs";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
 import { ErrorBoundary, ErrorState } from "@/components/ui/error-state";
-import { SearchBox } from "@/components/ui/search-box";
-import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import {
   directJumpOf,
@@ -36,7 +34,6 @@ import {
   parseSearchSort,
   parseSearchType,
   searchQueryOf,
-  SEARCH_QUERY_MAX_LENGTH,
   type SearchSort,
   type SearchType,
 } from "@/domain/search/search";
@@ -62,26 +59,10 @@ type Props = PageProps<"/search">;
 export default function SearchPage({ searchParams }: Props) {
   return (
     <PageLayout>
-      <Suspense fallback={<SearchFrame query="" type={null} />}>
+      <Suspense fallback={<SearchHeader query="" type={null} />}>
         <SearchView searchParams={searchParams} />
       </Suspense>
     </PageLayout>
-  );
-}
-
-/** The heading, the page's own search box (pre-filled), and the tabs once the query is known. */
-async function SearchFrame({ query, type }: { query: string; type: SearchType | null }) {
-  const t = await getTranslations("Search");
-  return (
-    <div className="flex flex-col gap-3 px-3 pt-3 sm:px-0 sm:pt-0">
-      <h1 className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
-        {query ? t("resultsFor", { query }) : t("title")}
-      </h1>
-      <Form action={routes.search()} role="search">
-        <SearchBox name="q" defaultValue={query} maxLength={SEARCH_QUERY_MAX_LENGTH} label={t("box.label")} placeholder={t("box.placeholder")} />
-      </Form>
-      {query ? <SearchTabs query={query} type={type} /> : null}
-    </div>
   );
 }
 
@@ -92,7 +73,7 @@ async function SearchView({ searchParams }: Pick<Props, "searchParams">) {
   if (query.status === "empty") {
     return (
       <>
-        <SearchFrame query="" type={null} />
+        <SearchHeader query="" type={null} />
         <SearchStart />
       </>
     );
@@ -100,7 +81,7 @@ async function SearchView({ searchParams }: Pick<Props, "searchParams">) {
   if (query.status === "too-short") {
     return (
       <>
-        <SearchFrame query={query.text} type={null} />
+        <SearchHeader query={query.text} type={null} />
         <SearchTooShort />
       </>
     );
@@ -108,7 +89,7 @@ async function SearchView({ searchParams }: Pick<Props, "searchParams">) {
   const jump = directJumpOf(query.text);
   return (
     <>
-      <SearchFrame query={query.text} type={type} />
+      <SearchHeader query={query.text} type={type} />
       {jump ? <SearchJump jump={jump} /> : null}
       <Suspense key={`${type}:${params.sort}:${params.page}`} fallback={<ResultsSkeleton type={type} />}>
         <Results text={query.text} type={type} sort={parseSearchSort(params.sort)} page={parseSearchPage(params.page)} />

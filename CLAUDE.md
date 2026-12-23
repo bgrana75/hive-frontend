@@ -278,6 +278,24 @@ Rules:
   page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
   `post-source.data.ts`, fresh from Hive RPC), community search for the picker (`findCommunities` in `community.actions.ts`, over the
   directory's `getCommunityDirectory`), `toTopicRef` (`src/domain/post/topic.ts`).
+- **Search** is `src/domain/search/`. It CALLS the other entities' DALs and mappers and owns no table:
+  - `search.ts` (pure):
+    - Query parsing `searchQueryOf`: 2–100 characters, control characters dropped.
+    - Tabs, sorts and pages: `SEARCH_TYPES`, `SEARCH_SORTS`, `parseSearch*`.
+    - Direct jumps `directJumpOf`: `@name`, `#tag`, `hive-NNN`, Hive links via `localPathOfHiveUrl`.
+    - Ranking `explainSearchScore` / `orderSearchResults`: relevance × Hot quality × Hot penalties × freshness
+      with a 168 h half-life, then the feed's per-author cap. Newest is by date only.
+  - `search.data.ts`: posts and snaps from `content.search_vector` (migration `20261224020000_content_search`;
+    `docs/INGEST.md` §7). They use the feeds' public rules (`IS_PUBLIC_POST`, `IS_PUBLIC_SNAP`, `scopeFilter`,
+    so a `PostScope` narrows a search) and are mapped by `postSummariesByIds` / `snapSummariesByIds`.
+    Communities come from `getCommunityDirectory`, people from `findPeople`, topics from `findTopics`.
+    `allowSearch` applies the rate limits.
+  - People: `src/domain/user/user-directory(.data).ts`. Topics: `src/domain/post/topic-directory(.data).ts`.
+  - Suggestions are `GET /api/search/suggest`, a Route Handler so the browser can cancel them.
+  - The Hot inputs' SQL and mapper are shared by the feed and search in `src/domain/feed/hot-inputs.data.ts`.
+- **Rate limit for whoever is asking** (the account, else the IP): `hitRequesterRateLimit(bucket)` in
+  `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview and the
+  community picker. Search queries are never logged.
 
 ---
 

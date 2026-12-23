@@ -178,6 +178,30 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
 
+## Search (built 2026-12-23)
+
+Screens: `docs/mockups/built/search-*.jpg` (Night at 1280 and 390, Light for the All tab).
+
+**Built, not yet approved** (raise with the owner):
+- **Header box:** the top-bar box gives suggestions while you type, after a 200 ms pause:
+  - Groups: "Go to …" (direct jumps), "Search for “…”", then up to 3 communities, 4 people and 3 topics.
+  - Arrows and Enter work; Enter with nothing highlighted searches.
+  - `@name`, `#tag`, `hive-NNN` and a Hive post link from any front-end jump straight to our page.
+- **Phone search sheet:** on phones the search icon opens a sheet from the top with the same box, focused.
+  Choosing an item closes it.
+- **The page `/search?q=`:**
+  - The heading is "Results for “…”", with the page's own search box, pre-filled.
+  - The tabs are All, Posts, Snaps, Communities, People and Topics. Relevant / Newest appears on Posts and Snaps.
+  - Pages use Previous / Next. Shareable URLs; noindex.
+  - The All tab shows titled sections with "See all".
+  - People rows are in the community-row layout: avatar, display name with @name, followers and recent posts,
+    then Follow. Topic rows: the # sign, #tag, and "n recent posts".
+  - A footnote says posts and snaps come from the last 30 days and gives the query syntax.
+- **States:** start, too short, nothing matches (per tab), could not load (per section on All), and too many
+  searches.
+- **Open:** on phones the six tabs wrap onto two lines; a horizontally scrolling tab bar would be a change to
+  the shared Tabs.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

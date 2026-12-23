@@ -80,7 +80,7 @@
 | 7.1 | Label provider interface; CombFlow provider; local language detection; language filter. | 2 |
 | 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. | 3 |
 | 7.3 | Notifications. | 1.5 |
-| 7.4 | Bookmarks and search (full-text index on the mirror). | 2.5 |
+| 7.4 | Bookmarks and search (full-text index on the mirror). **Search built 2026-12-23 on `feature/search`** (results page, header suggestions, phone sheet, migration `20261224020000_content_search` written but not applied); bookmarks not started. | 2.5 |
 
 ## Later, only with usage data
 
