@@ -90,6 +90,8 @@
 
 | 7.6 | **Brazilian Portuguese.** **Built 2026-12-27 on `feature/portuguese`, not yet approved:** the root `[locale]` segment (per-language PPR shells, unchanged English URLs), the proxy picks the language (cookie, Accept-Language, saved choice in `content_preference.locale`, migration `20261227100000_content_preference_locale`, not applied), the language switcher (left column, login page, Settings), `messages/pt-BR.json`, the parity test and inline-text lint, a localised global not-found. `docs/I18N.md`. Not built: hreflang / canonical alternates. | 2 |
 
+| 7.7 | **Back arrow and position restore.** **Built 2026-12-27 on `feature/back-and-restore`, not yet approved:** `BackLink` on post, snap and reply pages (history back within the site, else the parent through `routes`); every Load-more list remembers its pages and scroll per history entry (`usePagedList` / `useRememberedState` over `src/lib/list-memory.ts`: React Activity while Next.js keeps the page, the tab's sessionStorage after it is dropped or reloaded; fresh on a new visit; per account, cleared on logout; bounded). Impressions count once per history entry. Not built: scroll restore after a reload for URL-paged lists (search). | 1 |
+
 ## Later, only with usage data
 
 - Collaborative signal from likes.

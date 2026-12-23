@@ -445,6 +445,26 @@ dialog state from `/dev/ui`, a busy account and a near-empty one).
 - Tip on posts, snaps and comments opens the same Send dialog with the author filled in, quick amounts
   (0.100, 0.500, 1.000, 5.000) and a memo linking to the content.
 
+## Back arrow and going back to a list (built 2026-12-27, branch `feature/back-and-restore`)
+
+Screens: `docs/mockups/built/back-*.jpg` (Night, 1280 and 390).
+
+**Built, not yet approved** (raise with the owner):
+- A back arrow on the post page, the snap page and a reply's permalink (`BackLink`). Phones: the approved row
+  (arrow, community, Join), the arrow alone with the accessible name "Back". From `sm`: a quiet ghost button
+  "‹ Back" above the post card, where the sidebar already shows the community. The label is "Back", not the
+  community's name: most of the time the arrow goes back to wherever the reader came from (a profile, search,
+  notifications), so naming the community would be wrong.
+- What it does: back in the tab's history when the page before is a page of this site (skipping `#comments`
+  jumps); otherwise (shared link, new tab, nothing earlier of ours) it is a link to the parent: the post's
+  community, else the home feed; the Snaps timeline for a snap; the root post or snap for a reply. Never off-site.
+- No sticky compact header on phones: the top bar is already sticky and a second bar would fight it; the arrow
+  stays at the top of the post, and the edge swipe covers thumb use.
+- Going back to any Load-more list (feeds, Snaps, profile tabs, Saved, notifications, followers, wallet history)
+  brings back every page loaded, in the order left (Hot and For you are not re-ranked), at the same scroll
+  position, also after the router dropped the page or after a reload. Opening a list anew (Home in the menu, a
+  tab, a link) starts fresh at the top.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

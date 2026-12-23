@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
 
+import { usePagedList } from "@/components/list/use-paged-list";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { DelegationIcon, IncomingIcon, OutgoingIcon, RewardIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { NavPill, NavPills } from "@/components/ui/nav";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { toast } from "@/components/ui/toast";
 import { UserLink } from "@/components/user/user-link";
 import { routes } from "@/config/routes";
 import { formatAmountWithSymbol, HISTORY_FILTER_NAMES, type HistoryEntry, type HistoryFilter, type HistoryPage } from "@/domain/wallet/wallet";
@@ -27,20 +26,14 @@ const SIGN = { in: "+", out: "−", none: "" } as const;
  */
 export function WalletHistory({ account, filter, initialPage }: { account: string; filter: HistoryFilter; initialPage: HistoryPage }) {
   const t = useTranslations("WalletPage.history");
-  const [pages, setPages] = useState<HistoryPage[]>([initialPage]);
-  const [loading, startLoading] = useTransition();
-  const cursor = pages[pages.length - 1].cursor;
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: `wallet:${account}:${filter}`,
+    initialPage,
+    nextCursor: (page: HistoryPage) => page.cursor,
+    load: (cursor) => loadMoreWalletHistory(account, filter, cursor),
+    errorMessage: t("loadMoreError"),
+  });
   const entries = pages.flatMap((page) => page.entries.map((entry) => ({ entry, reference: page.asOf })));
-
-  const loadMore = () => {
-    if (cursor === null) return;
-    startLoading(async () => {
-      const result = await loadMoreWalletHistory(account, filter, cursor);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
-    });
-  };
 
   return (
     <Card as="section" flushOnPhone aria-labelledby="wallet-history-title" data-slot="wallet-history">
@@ -55,7 +48,7 @@ export function WalletHistory({ account, filter, initialPage }: { account: strin
               <HistoryRow key={entry.id} entry={entry} reference={reference} />
             ))}
           </ul>
-          <LoadMore onLoadMore={loadMore} loading={loading} done={cursor === null} />
+          <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
         </>
       )}
     </Card>

@@ -34,7 +34,8 @@
       "create": "Create",
       "alerts": "Alerts",
       "profile": "Profile"
-    }
+    },
+    "back": "Back"
   },
   "Feed": {
     "heading": "Posts",
@@ -187,7 +188,6 @@
     "editedAt": "Edited {date}",
     "tagsLabel": "Tags",
     "payoutNote": "{days, plural, =0 {Rewards pay out today.} one {Rewards pay out in # day.} other {Rewards pay out in # days.}} After that the arrows go away and the final amount stays.",
-    "back": "Back",
     "loading": "Loading the post",
     "error": {
       "title": "This post could not load",
@@ -661,7 +661,8 @@
       "installBannerPrompt": "Banner, browser with an install prompt (Android Chrome)",
       "installBannerIos": "Banner, iPhone (opens the steps)",
       "installSettingsPrompt": "Settings card, browser with an install prompt",
-      "installSettingsIos": "Settings card, iPhone"
+      "installSettingsIos": "Settings card, iPhone",
+      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title"
     },
     "fields": {
       "searchLabel": "Search",
@@ -1418,7 +1419,6 @@
     },
     "detail": {
       "title": "Snap by @{name}",
-      "back": "Back to Snaps",
       "error": {
         "title": "This snap could not load",
         "description": "Something went wrong on our side. Try again in a moment."

@@ -1,15 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-
+import { usePagedList } from "@/components/list/use-paged-list";
 import { PostCard } from "@/components/post/post-card";
 import { SnapCard } from "@/components/snap/snap-card";
 import { EmptyState } from "@/components/ui/empty";
 import { LikeIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { RelativeTime } from "@/components/ui/relative-time";
-import { toast } from "@/components/ui/toast";
 import type { LikedPage } from "@/domain/like/like";
 import { loadMoreLiked } from "@/domain/like/liked.actions";
 
@@ -20,9 +18,13 @@ import { loadMoreLiked } from "@/domain/like/liked.actions";
  */
 export function LikedFeed({ account, initialPage }: { account: string; initialPage: LikedPage }) {
   const t = useTranslations("Profile");
-  const [pages, setPages] = useState<LikedPage[]>([initialPage]);
-  const [loading, startLoading] = useTransition();
-  const nextCursor = pages[pages.length - 1].nextCursor;
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: `likes:${account}`,
+    initialPage,
+    nextCursor: (page) => page.nextCursor,
+    load: (cursor) => loadMoreLiked(account, cursor),
+    errorMessage: t("loadMoreError"),
+  });
   const seen = new Set<string>();
   const items = pages.flatMap((page) =>
     page.items.flatMap((item) => {
@@ -32,17 +34,7 @@ export function LikedFeed({ account, initialPage }: { account: string; initialPa
     }),
   );
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = await loadMoreLiked(account, nextCursor);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
-    });
-  };
-
-  if (items.length === 0 && nextCursor === null) {
+  if (items.length === 0 && done) {
     return <EmptyState title={t("likes.empty.title")} description={t("likes.empty.description", { name: account })} />;
   }
 
@@ -61,7 +53,7 @@ export function LikedFeed({ account, initialPage }: { account: string; initialPa
           )}
         </div>
       ))}
-      <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
     </div>
   );
 }

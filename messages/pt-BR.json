@@ -34,7 +34,8 @@
       "create": "Criar",
       "alerts": "Alertas",
       "profile": "Perfil"
-    }
+    },
+    "back": "Voltar"
   },
   "Feed": {
     "heading": "Posts",
@@ -187,7 +188,6 @@
     "editedAt": "Editado em {date}",
     "tagsLabel": "Tags",
     "payoutNote": "{days, plural, =0 {As recompensas são pagas hoje.} one {As recompensas são pagas em # dia.} other {As recompensas são pagas em # dias.}} Depois disso as setas somem e o valor final fica.",
-    "back": "Voltar",
     "loading": "Carregando o post",
     "error": {
       "title": "Não foi possível carregar este post",
@@ -661,7 +661,8 @@
       "installBannerPrompt": "Aviso, navegador com instalação própria (Chrome no Android)",
       "installBannerIos": "Aviso, iPhone (abre os passos)",
       "installSettingsPrompt": "Cartão de Configurações, navegador com instalação própria",
-      "installSettingsIos": "Cartão de Configurações, iPhone"
+      "installSettingsIos": "Cartão de Configurações, iPhone",
+      "backLink": "Seta de voltar (páginas de post, snap e resposta): volta nesta aba quando a página anterior é nossa, senão vai para a página-mãe (comunidade ou início, Snaps, a raiz da resposta). No celular: só a seta ao lado da comunidade e do Participar; a partir de sm: “Voltar” acima do título"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1418,7 +1419,6 @@
     },
     "detail": {
       "title": "Snap de @{name}",
-      "back": "Voltar para Snaps",
       "error": {
         "title": "Não foi possível carregar este snap",
         "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."

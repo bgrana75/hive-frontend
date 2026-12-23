@@ -17,7 +17,7 @@ export function SavedPosts({ initialPage }: { initialPage: PostFeedPage }) {
       // Saves are listed newest first; the tab only names the order, Load more is the Saved action.
       sort="new"
       initialPage={initialPage}
-      loadMore={loadMoreSavedPosts}
+      source={{ key: "saved", load: loadMoreSavedPosts, personal: true }}
       empty={{ title: t("empty.title"), description: t("empty.description") }}
     />
   );

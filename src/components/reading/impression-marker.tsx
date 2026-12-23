@@ -2,14 +2,17 @@
 
 import { useEffect, useRef } from "react";
 
+import { historyEntryKey, listMemory } from "@/components/list/history-entry";
 import { IMPRESSION } from "@/domain/reading/reading";
 
 import { readingQueue, useReadingAccount } from "./reading-client";
 
 /**
  * Put inside a post card: reports one impression when the card (its parent element) has been at
- * least IMPRESSION.minVisibleShare on screen for IMPRESSION.minVisibleMs, once per mount. Only
- * for a logged-in reader; logged out it observes nothing. It renders an empty `display: contents`
+ * least IMPRESSION.minVisibleShare on screen for IMPRESSION.minVisibleMs, once per history entry:
+ * a list shown again (back to the page, kept alive by the router or brought back from the list
+ * memory after a reload) does not count its cards a second time; a new visit counts them anew.
+ * Only for a logged-in reader; logged out it observes nothing. It renders an empty `display: contents`
  * element, so it has no box and no layout cost.
  */
 export function ImpressionMarker({ author, permlink }: { author: string; permlink: string }) {
@@ -19,14 +22,16 @@ export function ImpressionMarker({ author, permlink }: { author: string; permlin
   useEffect(() => {
     const card = ref.current?.parentElement;
     if (!account || !card || typeof IntersectionObserver === "undefined") return;
+    const page = historyEntryKey(true);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       ([entry]) => {
         const visible = entry.isIntersecting && entry.intersectionRatio >= IMPRESSION.minVisibleShare;
         if (visible && timer === null) {
           timer = setTimeout(() => {
-            readingQueue().push({ kind: "impression", author, permlink });
             observer.disconnect();
+            if (page !== null && !listMemory().firstSighting(page, account, `${author}/${permlink}`)) return;
+            readingQueue().push({ kind: "impression", author, permlink });
           }, IMPRESSION.minVisibleMs);
         } else if (!visible && timer !== null) {
           clearTimeout(timer);

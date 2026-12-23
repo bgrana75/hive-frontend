@@ -4,13 +4,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useUnreadNotifications } from "@/components/content/posting-provider";
+import { usePagedList } from "@/components/list/use-paged-list";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { AlertsIcon, MarkReadIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { StatusNote } from "@/components/ui/status-note";
-import { toast } from "@/components/ui/toast";
 import { formatPayout } from "@/domain/content/content";
 import { isUnread, VOTE_MIN_USD, type NotificationFilter, type NotificationPage } from "@/domain/notification/notification";
 import { loadMoreNotifications, markNotificationsRead } from "@/domain/notification/notification.actions";
@@ -43,13 +43,18 @@ export function NotificationList({
   const t = useTranslations("Notifications");
   const locale = useLocale();
   const unreadBadge = useUnreadNotifications();
-  const [pages, setPages] = useState([initialPage]);
-  const [loading, setLoading] = useState(false);
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: `notifications:${filter}`,
+    initialPage,
+    nextCursor: (page) => page.nextCursor,
+    load: (cursor) => actions.loadMore(filter, cursor),
+    errorMessage: t("loadMoreFailed"),
+    personal: true,
+  });
   const [allRead, setAllRead] = useState(false);
   const marked = useRef(false);
   const { lastReadAt, asOf } = initialPage;
   const items = pages.flatMap((page, index) => page.items.map((item) => ({ item, key: `${index}:${item.key}` })));
-  const nextCursor = pages[pages.length - 1].nextCursor;
   const anyUnread = !allRead && items.some(({ item }) => isUnread(item.createdAt, lastReadAt));
 
   const { markRead } = actions;
@@ -69,15 +74,6 @@ export function NotificationList({
     const result = await actions.markRead();
     if (result.success) clear();
     else setAllRead(false);
-  };
-
-  const loadMore = async () => {
-    if (!nextCursor) return;
-    setLoading(true);
-    const result = await actions.loadMore(filter, nextCursor);
-    setLoading(false);
-    if (result.success) setPages((current) => [...current, result.data]);
-    else toast.error(t("loadMoreFailed"));
   };
 
   return (
@@ -107,7 +103,7 @@ export function NotificationList({
               ))}
             </ul>
           </Card>
-          <LoadMore onLoadMore={() => void loadMore()} loading={loading} done={!nextCursor} />
+          <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
         </>
       )}
     </div>

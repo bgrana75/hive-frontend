@@ -13,12 +13,12 @@ import { CommunityAboutCard } from "@/components/community/community-about-card"
 import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PendingPostSwitch } from "@/components/post/pending-post";
-import { PostPhoneHeader } from "@/components/post/post-phone-header";
+import { PostPageHeader } from "@/components/post/post-page-header";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { NavLocation } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapDetail } from "@/components/snap/snap-detail";
-import { SnapPhoneHeader } from "@/components/snap/snap-phone-header";
+import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapsAbout } from "@/components/snap/snaps-about";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
@@ -92,7 +92,7 @@ async function PostView({ params, searchParams }: Props) {
     return (
       <>
         <NavLocation path={routes.snaps()} />
-        <SnapPhoneHeader />
+        <SnapPageHeader rootUrl={focus ? snap.url : null} />
         <SnapDetail snap={snap} repliesId={COMMENTS_ID} />
         <CommentSection
           root={root}
@@ -108,7 +108,7 @@ async function PostView({ params, searchParams }: Props) {
   const { post, focus } = found.page;
   return (
     <>
-      <PostPhoneHeader community={post.community} />
+      <PostPageHeader community={post.community} rootUrl={focus ? post.url : null} />
       <PendingPostSwitch state="found" url={post.url}>
         <PostDetail post={post} />
       </PendingPostSwitch>
