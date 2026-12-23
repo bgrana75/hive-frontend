@@ -664,7 +664,7 @@ export default function DevUiPage() {
           <ReblogDemo reblogged={false} count={4} status="error" />
         </Row>
         <Stack label={t("labels.rebloggersOpen")}>
-          <div className="flex min-h-[30rem] items-start gap-3" data-demo="rebloggers-open">
+          <div className="flex min-h-[30rem] items-start justify-end gap-3" data-demo="rebloggers-open">
             <ReblogDemo reblogged count={27} />
           </div>
         </Stack>
