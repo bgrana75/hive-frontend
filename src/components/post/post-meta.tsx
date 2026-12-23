@@ -12,27 +12,45 @@ export type PostMetaProps = {
   reference: string;
   /** ISO time of the last edit, when the post shows "edited". */
   editedAt?: string | null;
+  /** Leave out "in <community>": on the community's own page, whose header already says it. */
+  hideCommunity?: boolean;
 };
 
-/** The line above a post's title: community (or topic), author, age, and "edited". Cards and the post page. */
-export function PostMeta({ post, reference, editedAt = null }: PostMetaProps) {
+/**
+ * The line above a post's title, author first (owner, 2026-12-23): the author's avatar and name in
+ * the strong style, then "in <community>" (or "in #topic") quietly, the age and "edited". One line
+ * that never wraps: a long community name is truncated, the author never is. Cards and the post page.
+ */
+export function PostMeta({ post, reference, editedAt = null, hideCommunity = false }: PostMetaProps) {
   const t = useTranslations("Post");
-  const place = post.community ? (
-    <CommunityLink community={post.community} />
+  const place = hideCommunity ? null : post.community ? (
+    <CommunityLink community={post.community} variant="quiet" />
   ) : post.topic ? (
     <TopicLink topic={post.topic} />
   ) : null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-      {place}
-      {place ? <span aria-hidden>{t("separator")}</span> : null}
-      <UserLink user={post.author} />
-      <span aria-hidden>{t("separator")}</span>
-      <RelativeTime date={post.createdAt} reference={reference} />
-      {editedAt ? (
+    <div className="flex min-w-0 items-center gap-x-2 text-[13px] whitespace-nowrap text-muted-foreground">
+      <UserLink user={post.author} variant="byline" />
+      {place ? (
         <>
           <span aria-hidden>{t("separator")}</span>
-          <span>{t("edited")}</span>
+          <span className="min-w-0 truncate">
+            {t("in")} {place}
+          </span>
+        </>
+      ) : null}
+      <span aria-hidden className="shrink-0">
+        {t("separator")}
+      </span>
+      <span className="shrink-0">
+        <RelativeTime date={post.createdAt} reference={reference} />
+      </span>
+      {editedAt ? (
+        <>
+          <span aria-hidden className="shrink-0">
+            {t("separator")}
+          </span>
+          <span className="shrink-0">{t("edited")}</span>
         </>
       ) : null}
     </div>

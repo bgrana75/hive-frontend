@@ -35,6 +35,11 @@
 - **Remaining screens** (post composer, profile, wallet, notifications, topic page) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
+- **Author before community on posts (owner, 2026-12-23).** A post's meta line (cards and the post page) leads
+  with the author: small avatar and @name in the strong style, then "in <community>" (or "in #topic") in the
+  quiet muted style, then the age. It stays on one line: a long community name is truncated, the author never
+  is. On a community's own page the cards leave the community out (the header already says it).
+
 ## Visual language (owner, 2026-12-19)
 
 **"Night" is the default theme; a light theme ships alongside it.** Both use the same type and shapes, so a theme

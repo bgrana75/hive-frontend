@@ -60,6 +60,7 @@
     "separator": "·",
     "author": "@{name}",
     "topic": "#{tag}",
+    "in": "in",
     "imageAlt": "Image from the post “{title}”",
     "community": "Community: {title}",
     "edited": "edited",

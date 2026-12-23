@@ -16,6 +16,8 @@ export type PostCardProps = {
   reference: string;
   /** Load the image at once (the first cards, above the fold). */
   eagerImage?: boolean;
+  /** Leave the community out of the meta line (the community's own feed). */
+  hideCommunity?: boolean;
 };
 
 /** Phones show the image OR a three-line excerpt (approved); from `sm` up, two lines and the image. */
@@ -26,16 +28,16 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 };
 
 /**
- * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): community or topic, author and age;
+ * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): author, then community or topic, and age;
  * title; excerpt; image; the shared action row (PostActions).
  */
-export function PostCard({ post, reference, eagerImage = false }: PostCardProps) {
+export function PostCard({ post, reference, eagerImage = false, hideCommunity = false }: PostCardProps) {
   const t = useTranslations("Post");
   const titleId = `post-${post.id}`;
 
   return (
     <Card as="article" flushOnPhone aria-labelledby={titleId} data-slot="post-card">
-      <PostMeta post={post} reference={reference} />
+      <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} />
       <h2 id={titleId} className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px]">
         <Link href={post.url} className="focus-ring rounded-sm hover:underline">
           {post.title}
