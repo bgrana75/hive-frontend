@@ -4,10 +4,10 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { getDb, isDbConfigured } from "@/server/db";
-import { HafsqlConfigError, hafsql } from "@/server/hafsql";
+import { HafsqlConfigError, hafsql, fallbackReader } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
-import { overallStatus, type GatewayHealth, type SystemHealth } from "./system";
+import { isFallbackActive, overallStatus, type GatewayHealth, type SystemHealth } from "./system";
 
 /** Each check is bounded so the endpoint answers quickly even when a dependency hangs. */
 const CHECK_TIMEOUT_MS = 5_000;
@@ -74,5 +74,11 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     checkDatabase(),
   ]);
   const gateways = { hafsql: hafsqlHealth, hiveRpc: hiveRpcHealth, database: databaseHealth };
-  return { status: overallStatus(gateways), checkedAt: new Date().toISOString(), gateways };
+  const stats = fallbackReader.stats();
+  return {
+    status: overallStatus(gateways),
+    checkedAt: new Date().toISOString(),
+    gateways,
+    fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()) },
+  };
 }

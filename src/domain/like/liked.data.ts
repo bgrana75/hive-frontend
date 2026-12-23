@@ -4,10 +4,11 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { contentKey } from "@/domain/content/content";
-import { chainContentByKeys } from "@/domain/content/content.data";
+import { chainContentByKeys, type ChainContent } from "@/domain/content/content.data";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { chainPostSummaries, mirroredPostSummaries } from "@/domain/post/post.data";
 import { chainSnapSummaries, mirroredSnapSummaries } from "@/domain/snap/snap.data";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 
@@ -65,7 +66,8 @@ async function cachedLikedContent(account: string, cursor: LikedCursor | null, o
     return !posts.has(key) && !snaps.has(key);
   });
   // Not in the mirror: older than its 30 days (or hidden from this reader, then hidden again here).
-  const chain = missing.length === 0 ? new Map() : await chainContentByKeys(missing);
+  const chain = missing.length === 0 ? new Map<string, ChainContent>() : await chainContentByKeys(missing);
+  shortenOnFallback(...[...chain.values()].map((content) => content.source));
   const [chainPosts, chainSnaps] = await Promise.all([
     chainPostSummaries([...chain.values()], asOf, viewer),
     chainSnapSummaries([...chain.values()], asOf, viewer),

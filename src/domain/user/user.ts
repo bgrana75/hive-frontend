@@ -3,6 +3,7 @@ import { z } from "zod";
 import { routes } from "@/config/routes";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl, proxiedImageUrl } from "@/domain/media/media";
+import type { Degradable } from "@/domain/source/source";
 
 /**
  * Users: the DTOs components receive, and the pure rules about accounts both sides need (profile
@@ -181,6 +182,19 @@ export function reputationScore(raw: string | number | bigint): number {
   return Math.floor(score);
 }
 
+/**
+ * The raw reputation behind a display score (the inverse of `reputationScore`), for accounts read
+ * from the bridge API, which reports only the score (two decimals). Rounded down to the same whole
+ * score; a score within 0.01 of the next whole number may show one higher than HafSQL would.
+ */
+export function rawReputationOf(score: number): string {
+  if (!Number.isFinite(score) || score === 25) return "0";
+  const sign = Math.sign(score - 25);
+  // Nudged toward a higher score, so a whole score (60.00) does not floor to the one below.
+  const level = Math.abs(score - 25) / 9 + 9 + sign * 1e-9;
+  return (sign * Math.round(10 ** level)).toFixed(0);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Lists (followers, following)
 
@@ -188,7 +202,8 @@ export function reputationScore(raw: string | number | bigint): number {
 export const USER_LIST_PAGE_SIZE = 30;
 
 /** One page of a followers or following list. */
-export interface UserListPage {
+/** `degraded`: the Hive API fallback's first page (by name, no further pages). */
+export interface UserListPage extends Degradable {
   users: User[];
   /** Opaque; pass back for the next page. Null at the end. */
   nextCursor: string | null;

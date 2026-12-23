@@ -72,3 +72,23 @@ export function isAtCapacity(error: unknown): boolean {
     code === "53300" || (typeof message === "string" && message.includes("max_client_conn"))
   );
 }
+
+/** Why HafSQL could not answer, when the failure is about availability and not about the query. */
+export type HafsqlOutage = "breaker-open" | "not-configured" | "unavailable" | "timeout";
+
+/** SQLSTATE of a statement cancelled by its `statement_timeout`. */
+const STATEMENT_TIMEOUT = "57014";
+
+/**
+ * Whether `error` means HafSQL is not answering (so another source may answer instead), and why:
+ * the circuit is open, HAFSQL_* is not set, the connection failed or the node is full, or the
+ * statement ran out of time. Null for every other error (bad SQL, a type error, a bug): those must
+ * surface, never be hidden behind a fallback.
+ */
+export function hafsqlOutageOf(error: unknown): HafsqlOutage | null {
+  if (error instanceof HafsqlUnavailableError) return "breaker-open";
+  if (error instanceof HafsqlConfigError) return "not-configured";
+  if (asErrorLike(error).code === STATEMENT_TIMEOUT) return "timeout";
+  if (isRetryable(error) || isAtCapacity(error)) return "unavailable";
+  return null;
+}

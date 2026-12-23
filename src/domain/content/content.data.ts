@@ -25,8 +25,9 @@ import {
 } from "@/domain/ingest/ingest";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
 
+import { bridgeEditedAt, bridgeModerationFacts, bridgePayout, bridgeRoot, bridgeSourceId, bridgeTags, readBridgePosts, type BridgePost } from "./bridge.data";
 import {
   authorStandingColumns,
   HIVEMIND_POST_COLUMNS,
@@ -756,6 +757,11 @@ export interface ChainContent {
   /** Milli-HBD, as the mirror stores them. */
   pendingPayoutHbd: bigint;
   payoutHbd: bigint;
+  /**
+   * Where it was read: HafSQL, or the Hive API fallback (src/server/hafsql/fallback.ts). A fallback read
+   * is never written to the mirror (its `record.sourceId` is a stand-in) and is cached shorter.
+   */
+  source: ReadSource;
 }
 
 interface HafsqlLookupRow extends HafsqlContentRow, HivemindPostFacts, AuthorStandingFacts {
@@ -773,7 +779,7 @@ const CHAIN_LOOKUP_SQL = `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_perml
   ${hivemindPostJoins("c", "ha")}`;
 
 /** The ONE place a lookup row becomes a ChainContent. */
-function toChainContent(row: HafsqlLookupRow): ChainContent {
+function toChainContent(row: HafsqlLookupRow, source: ReadSource): ChainContent {
   return {
     record: toContentRecord(row),
     author: row.author,
@@ -790,11 +796,62 @@ function toChainContent(row: HafsqlLookupRow): ChainContent {
     editedAt: row.last_edited,
     pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
     payoutHbd: toMilliHbd(row.payout),
+    source,
+  };
+}
+
+/**
+ * A bridge post (the Hive API fallback) as the lookup row HafSQL would give, so it goes through
+ * the same mapper. The bridge has no root key for a root post and no id: the root is the post
+ * itself, the id a stand-in (`bridgeSourceId`). A deleted post does not exist for the bridge.
+ */
+export function bridgeLookupRow(post: BridgePost, root: { author: string; permlink: string } | null): HafsqlLookupRow {
+  const parentAuthor = post.parent_author ?? "";
+  return {
+    id: bridgeSourceId(post.author, post.permlink),
+    author: post.author,
+    permlink: post.permlink,
+    parent_author: parentAuthor,
+    parent_permlink: post.parent_permlink ?? post.category,
+    title: post.title,
+    body: post.body,
+    category: post.category,
+    tags: bridgeTags(post),
+    metadata: post.json_metadata,
+    created: post.created,
+    last_edited: bridgeEditedAt(post),
+    deleted: false,
+    ...bridgePayout(post),
+    root_author: root?.author ?? post.author,
+    root_permlink: root?.permlink ?? post.permlink,
+    children: post.children,
+    ...bridgeModerationFacts(post),
   };
 }
 
 /** Keys per request-time lookup: a page's worth (profile tabs ask for 21, likes for 20). */
 const LOOKUP_MAX_KEYS = 100;
+
+async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: { freshOnMiss: boolean }): Promise<Map<string, ChainContent>> {
+  const found = new Map<string, ChainContent>();
+  if (keys.length === 0) return found;
+  const shown = keys.slice(0, LOOKUP_MAX_KEYS);
+  const { value: rows, source } = await readWithFallback<HafsqlLookupRow[]>({
+    name: "content.byKeys",
+    budget: "lookup",
+    primary: () =>
+      hafsql.query<HafsqlLookupRow>(
+        CHAIN_LOOKUP_SQL,
+        [shown.map(({ author }) => author), shown.map(({ permlink }) => permlink), SHARED_MUTE_LISTS],
+        { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+      ),
+    // At most BRIDGE_MAX_KEYS keys (one bridge.get_post each, a few at a time).
+    fallback: async () => (await readBridgePosts(shown)).map((post) => bridgeLookupRow(post, bridgeRoot(post))),
+    isMiss: freshOnMiss ? (found) => found.length === 0 : undefined,
+  });
+  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row, source));
+  return found;
+}
 
 /**
  * Hive comments (posts, snaps or replies) by their keys, straight from HafSQL: comments_table by
@@ -803,23 +860,20 @@ const LOOKUP_MAX_KEYS = 100;
  * the author's standing through unique indexes, in one query (21 keys: 1 ms on the node, about
  * 0.18 s round trip, 2026-12-23). For pages asked for content the mirror does not hold (older than
  * RETENTION_DAYS, newer than the last ingest pass, or a reply). Keyed with `contentKey`; a missing
- * key does not exist. Throws when HafSQL fails; the caller decides what the page shows.
+ * key does not exist. When HafSQL is unavailable, from the Hive API (`bridge.get_post` per key, at
+ * most BRIDGE_MAX_KEYS). Throws when both fail; the caller decides what the page shows.
  */
 export async function chainContentByKeys(keys: readonly ContentKeys[]): Promise<Map<string, ChainContent>> {
-  const found = new Map<string, ChainContent>();
-  if (keys.length === 0) return found;
-  const rows = await hafsql.query<HafsqlLookupRow>(
-    CHAIN_LOOKUP_SQL,
-    [keys.slice(0, LOOKUP_MAX_KEYS).map(({ author }) => author), keys.slice(0, LOOKUP_MAX_KEYS).map(({ permlink }) => permlink), SHARED_MUTE_LISTS],
-    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
-  );
-  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row));
-  return found;
+  return readContentByKeys(keys, { freshOnMiss: false });
 }
 
-/** Any Hive comment by its key (`chainContentByKeys` for one key). Null when it does not exist. */
+/**
+ * Any Hive comment by its key, or null when it does not exist. Also asks the Hive API when HafSQL
+ * does not have it, so content published a moment ago (HafSQL lags the chain by a few blocks) can
+ * be read at once: the post, comment and snap pages and the publish check use this.
+ */
 export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
-  return (await chainContentByKeys([{ author, permlink }])).get(contentKey(author, permlink)) ?? null;
+  return (await readContentByKeys([{ author, permlink }], { freshOnMiss: true })).get(contentKey(author, permlink)) ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------

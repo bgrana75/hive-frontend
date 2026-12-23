@@ -14,25 +14,50 @@ const m = vi.hoisted(() => ({
   pending: [] as { kind: string; target: string; value: number }[],
   summaries: vi.fn(async (names: readonly string[]) => names.map((name) => ({ name }))),
   unread: vi.fn(async (account: string) => (account === "alice" ? 3 : 0)),
+  chainSubscriptions: vi.fn(async (): Promise<{ community: string; role: string | null }[]> => []),
+  chainGraph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; degraded?: true }> => ({ following: [], muted: [] })),
+  rpc: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
 vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.session }));
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: async () => ({ allowed: !m.limited }) }));
-vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.query } }));
+vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.query));
 vi.mock("@/server/db", () => ({ getDb: () => ({ pendingAction: { findMany: async () => m.pending } }) }));
 vi.mock("@/domain/community/community.data", () => ({
   getCommunitySummaries: m.summaries,
   // The shared subscriptions read, over the mocked HafSQL query.
-  readSubscriptions: async (account: string, limit: number) =>
-    ((await m.query("community_subs", [account, limit])) as { community_name: string }[]).map(({ community_name: community }) => ({
+  readSubscriptions: async (account: string, limit: number) => ({
+    value: ((await m.query("community_subs", [account, limit])) as { community_name: string }[]).map(({ community_name: community }) => ({
       community,
       role: null,
     })),
+    source: "primary",
+  }),
+  readChainSubscriptions: m.chainSubscriptions,
 }));
 vi.mock("@/domain/notification/notification.data", () => ({ getUnreadNotificationCount: m.unread }));
+vi.mock("@/domain/feed/following.data", () => ({ readChainFollowGraph: m.chainGraph }));
+vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call: m.rpc } }));
 
 const { getViewerCommunities, getViewerState } = await import("./viewer.data");
+const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
+
+/** account_history_api.get_account_history: `count` vote operations, the oldest `oldestDaysAgo` days back, alice's votes on bob/p1. */
+function voteHistory(count: number, oldestDaysAgo: number) {
+  const time = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 19);
+  const filler = Array.from({ length: count - 3 }, (_, i) => [i, { timestamp: time(oldestDaysAgo), op: { type: "vote_operation", value: { voter: "carol", author: "x", permlink: `y${i}`, weight: 100 } } }]);
+  m.rpc.mockImplementation(async (_method: string, _params: unknown, schema: { parse: (value: unknown) => unknown }) =>
+    schema.parse({
+      history: [
+        ...filler,
+        [count - 3, { timestamp: time(1), op: { type: "vote_operation", value: { voter: "alice", author: "bob", permlink: "p1", weight: 5000 } } }],
+        [count - 2, { timestamp: time(1), op: { type: "effective_comment_vote_operation", value: { voter: "alice", author: "bob", permlink: "p1", rshares: 123 } } }],
+        [count - 1, { timestamp: time(0.5), op: { type: "vote_operation", value: { voter: "bob", author: "alice", permlink: "mine", weight: 10000 } } }],
+      ],
+    }),
+  );
+}
 
 const request = {
   votes: [
@@ -48,6 +73,7 @@ beforeEach(() => {
   m.limited = false;
   m.pending = [];
   m.query.mockReset();
+  m.rpc.mockReset();
   m.query.mockImplementation(async (sql: string) => {
     if (sql.includes("hive_votes_view")) return [{ author: "bob", permlink: "p1", percent: 5000, rshares: "123" }];
     if (sql.includes("follows")) return [{ following_name: "bob" }];
@@ -95,6 +121,44 @@ describe("getViewerState", () => {
     });
     const result = await getViewerState(request);
     expect(result).toMatchObject({ status: "ok", state: { votes: null, follows: { bob: false, carol: false }, communities: { "hive-1": false } } });
+  });
+
+  it("HafSQL down: votes from the account history, follows and joins from the Hive API, the same answer", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    voteHistory(10, 2);
+    m.chainGraph.mockResolvedValueOnce({ following: ["bob", "dave"], muted: [] });
+    m.chainSubscriptions.mockResolvedValueOnce([{ community: "hive-1", role: null }]);
+    expect(await getViewerState(request)).toEqual({
+      status: "ok",
+      state: {
+        votes: { "bob/p1": { weight: 5000, rshares: 123 }, "bob/p2": null },
+        follows: { bob: true, carol: false },
+        communities: { "hive-1": true },
+      },
+    });
+  });
+
+  it("HafSQL down and the history window too short (or the follow list capped) to say 'not voted': unknown, never a wrong no", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    voteHistory(1_000, 2);
+    m.chainGraph.mockResolvedValueOnce({ following: ["bob"], muted: [], degraded: true });
+    const result = await getViewerState(request);
+    expect(result).toMatchObject({ status: "ok", state: { votes: null, follows: null } });
+  });
+
+  it("a history window reaching past the payout window covers every vote that can still count", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    voteHistory(1_000, 8);
+    const result = await getViewerState({ votes: request.votes, follows: [], communities: [] });
+    expect(result).toMatchObject({ state: { votes: { "bob/p1": { weight: 5000, rshares: 123 }, "bob/p2": null } } });
+  });
+
+  it("HafSQL and the Hive API both down: each part unknown, as before", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    m.rpc.mockRejectedValue(new Error("no node answered"));
+    m.chainGraph.mockRejectedValueOnce(new Error("no node answered"));
+    m.chainSubscriptions.mockRejectedValueOnce(new Error("no node answered"));
+    expect(await getViewerState(request)).toEqual({ status: "ok", state: { votes: null, follows: null, communities: null } });
   });
 
   it("puts the viewer's pending actions on top of what HafSQL says", async () => {

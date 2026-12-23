@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encodeCursor, POST_PAGE_SIZE } from "@/domain/post/post";
 import { testSession } from "@/test/app-providers";
-
 import { FOLLOWING_MAX_ACCOUNTS } from "./following";
 
 /**
@@ -17,6 +16,7 @@ const m = vi.hoisted(() => ({
   pending: [] as { kind: string; target: string; value: number }[],
   pendingFails: false,
   hafsql: vi.fn(),
+  rpc: vi.fn(),
   rows: [] as unknown[],
   queries: [] as { sql: string; values: unknown[] }[],
   tags: [] as string[],
@@ -36,7 +36,8 @@ vi.mock("@/domain/viewer/viewer.data", () => ({
     return m.pending;
   },
 }));
-vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.hafsql } }));
+vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.hafsql));
+vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call: m.rpc } }));
 vi.mock("@/server/db", async () => {
   const { Prisma: P } = await import("@/generated/prisma/client");
   return {
@@ -51,6 +52,16 @@ vi.mock("@/server/db", async () => {
 });
 
 const { getFollowingFeed, invalidateFollowedAccounts } = await import("./following.data");
+const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
+
+/** condenser_api.get_following over a sorted list: pages of `limit` from `start` (included), as a node does. */
+function chainFollows(lists: { blog: string[]; ignore: string[] }) {
+  m.rpc.mockImplementation(async (_method: string, [, start, what, limit]: [string, string, "blog" | "ignore", number]) => {
+    const names = [...lists[what]].sort();
+    const from = start === "" ? 0 : names.indexOf(start);
+    return names.slice(from, from + limit).map((following) => ({ following }));
+  });
+}
 
 const created = new Date("2026-12-21T10:00:00Z");
 const row = (id: number, author: string) => ({
@@ -84,6 +95,7 @@ beforeEach(() => {
   m.queries = [];
   m.tags = [];
   m.revalidated = [];
+  m.rpc.mockReset();
   m.hafsql.mockReset();
   m.hafsql.mockImplementation(async () => m.graph);
 });
@@ -159,6 +171,33 @@ describe("getFollowingFeed", () => {
   it("throws when HafSQL cannot give the follow list (the page shows its degraded state)", async () => {
     m.hafsql.mockRejectedValue(new Error("HafSQL is unavailable"));
     await expect(getFollowingFeed(null)).rejects.toThrow("unavailable");
+  });
+
+  it("HafSQL down: the follow list and mutes from a Hive API node, the same feed", async () => {
+    m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
+    chainFollows({ blog: ["bob", "carol"], ignore: ["carol"] });
+    m.rows = [row(1, "bob")];
+    const result = await getFollowingFeed(null);
+    expect(result).toMatchObject({ status: "ok", followingCount: 1 });
+    expect(result).not.toHaveProperty("degraded");
+    expect(m.queries[0].values).toContainEqual(["bob"]);
+  });
+
+  it("HafSQL down and a list longer than the fallback reads: the first 5,000 follows, degraded", async () => {
+    m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
+    const many = Array.from({ length: 6_000 }, (_, i) => `user${String(i).padStart(5, "0")}`);
+    chainFollows({ blog: many, ignore: [] });
+    m.rows = [row(1, "user00001")];
+    const result = await getFollowingFeed(null);
+    expect(result).toMatchObject({ status: "ok", followingCount: 4_996, degraded: true });
+    // Pages overlap by one name (start is included), so 5 pages of 1,000 give 4,996 distinct names.
+    expect(m.rpc).toHaveBeenCalledTimes(5 + 1);
+  });
+
+  it("HafSQL and the Hive API both down: throws (the page shows its error state)", async () => {
+    m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
+    m.rpc.mockRejectedValue(new Error("no node answered"));
+    await expect(getFollowingFeed(null)).rejects.toBeInstanceOf(HafsqlUnavailableError);
   });
 
   it("keeps working when pending actions cannot be read", async () => {

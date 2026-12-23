@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { fromChainTime } from "@/lib/hive-time";
+
 import type { HiveRpcClient } from "./client";
 
 /**
@@ -32,7 +34,7 @@ export function headBlockRef(props: z.infer<typeof headSchema>): HeadBlock {
   return {
     refBlockNum: props.head_block_number & 0xffff,
     refBlockPrefix: id.readUInt32LE(4),
-    time: new Date(`${props.time}Z`),
+    time: fromChainTime(props.time),
   };
 }
 

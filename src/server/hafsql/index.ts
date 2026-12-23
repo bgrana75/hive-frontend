@@ -10,7 +10,7 @@ import { HafsqlConfigError } from "./errors";
 import { hafsqlTypes } from "./type-parsers";
 
 export type { HafsqlClient, QueryOptions } from "./client";
-export { HafsqlConfigError, HafsqlUnavailableError } from "./errors";
+export { HafsqlConfigError, HafsqlUnavailableError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
 
 const REQUIRED = ["HAFSQL_HOST", "HAFSQL_DB", "HAFSQL_USER", "HAFSQL_PASSWORD"] as const;
 
@@ -59,3 +59,14 @@ function createPool(): Pool {
 export const hafsql: HafsqlClient = singleton("hafsql", () =>
   createHafsqlClient({ createPool }),
 );
+export {
+  FALLBACK_BUDGET_MS,
+  fallbackReader,
+  readWithFallback,
+  type FallbackBudget,
+  type FallbackRead,
+  type FallbackReason,
+  type FallbackStats,
+  type ReadSource,
+  type Sourced,
+} from "./fallback";

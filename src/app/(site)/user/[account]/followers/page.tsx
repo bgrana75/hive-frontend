@@ -1,8 +1,8 @@
 import { getTranslations } from "next-intl/server";
 
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
-import { UserList, UserListSkeleton } from "@/components/user/user-list";
-import { getUserList } from "@/domain/user/user.data";
+import { UserListSkeleton } from "@/components/user/user-list";
+import { UserListSection } from "@/components/user/user-list-section";
 
 type Props = PageProps<"/user/[account]/followers">;
 
@@ -19,12 +19,5 @@ export default async function ProfileFollowersPage({ params }: Props) {
 }
 
 async function List({ params }: Pick<Props, "params">) {
-  const account = await profileAccount(params, "followers");
-  const t = await getTranslations("Profile");
-  return (
-    <>
-      <h2 className="px-3 text-base font-semibold sm:px-0">{t("lists.followers.title", { name: account })}</h2>
-      <UserList account={account} list="followers" initialPage={await getUserList(account, "followers", null)} />
-    </>
-  );
+  return <UserListSection account={await profileAccount(params, "followers")} list="followers" />;
 }

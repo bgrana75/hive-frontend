@@ -4,11 +4,14 @@ import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { z } from "zod";
 
 import { assetSchema } from "@/domain/asset/asset";
+import { BRIDGE_OPTIONS } from "@/domain/content/bridge.data";
 import { contentKey } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
+import { chainTimeSchema } from "@/lib/hive-time";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import {
@@ -162,9 +165,12 @@ const POST_ID = `SELECT hp.id FROM hivemind_app.hive_posts hp
   JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
   WHERE a.name = $1 AND pd.permlink = $2 AND hp.counter_deleted = 0`;
 
-/** Current votes (a removed vote stays in hive_votes with weight 0). */
-/** A current vote: a removed vote stays in hive_votes with weight 0. The one rule for lists and counts. */
+/**
+ * A current vote: a removed vote stays in hive_votes (and in get_active_votes) with weight 0. The one
+ * rule for lists, counts and the Hive API fallback: SQL and its in-memory twin, kept side by side.
+ */
 const CURRENT_VOTE = "hv.vote_percent <> 0";
+const isCurrentVote = (percent: number) => percent !== 0;
 
 /** Current votes. */
 const VOTES_OF_POST = `FROM hivemind_app.hive_votes hv
@@ -173,7 +179,7 @@ const VOTES_OF_POST = `FROM hivemind_app.hive_votes hv
 
 const VOTER_COLUMNS = `SELECT va.name AS voter, hv.vote_percent AS percent, hv.rshares::text AS rshares, hv.last_update`;
 
-type VoterRow = { voter: string; percent: number; rshares: string; last_update: Date };
+export type VoterRow = { voter: string; percent: number; rshares: string; last_update: Date };
 
 const toVoter = (row: VoterRow): Voter => ({
   voter: toUserRef(row.voter),
@@ -188,17 +194,67 @@ const ORDER: Record<VoterSort, { by: string; after: string }> = {
   newest: { by: "hv.last_update DESC, va.name DESC", after: "(hv.last_update, va.name) < ($3::timestamp, $4)" },
 };
 
+/** `condenser_api.get_active_votes`: every vote on an item, with its weight, rshares and time. */
+const activeVotesSchema = z.array(
+  z.object({
+    voter: z.string(),
+    percent: z.number().int(),
+    rshares: z.union([z.number(), z.string()]).transform(String),
+    time: chainTimeSchema,
+  }),
+);
+
+/**
+ * The item's current votes from a Hive API node (the fallback; one call returns them all), as the
+ * rows the HafSQL query gives. A removed vote (weight 0) is left out, as in hive_votes.
+ */
+async function chainVoterRows(author: string, permlink: string): Promise<VoterRow[]> {
+  const votes = await hiveRpc.call("condenser_api.get_active_votes", [author, permlink], activeVotesSchema, BRIDGE_OPTIONS);
+  return votes.filter(({ percent }) => isCurrentVote(percent)).map(({ voter, percent, rshares, time }) => ({ voter, percent, rshares, last_update: time }));
+}
+
+/** The sort key ORDER uses, for rows sorted in memory (the fallback): bigger first, then name descending. */
+const sortKeyOf = (sort: VoterSort, row: VoterRow): bigint => (sort === "value" ? absBigInt(BigInt(row.rshares)) : BigInt(row.last_update.getTime()));
+const absBigInt = (value: bigint) => (value < BigInt(0) ? -value : value);
+const compareKeys = (a: [bigint, string], b: [bigint, string]) => (a[0] !== b[0] ? (a[0] > b[0] ? -1 : 1) : a[1] > b[1] ? -1 : a[1] < b[1] ? 1 : 0);
+
+/**
+ * One page of `rows` in `sort` order after the keyset `after`, exactly as ORDER does it in SQL
+ * (names compared by code unit, as `COLLATE "C"`). Pure; for the fallback, which has every vote.
+ */
+export function voterRowsPage(rows: readonly VoterRow[], sort: VoterSort, after: { key: string; voter: string } | null, size: number): VoterRow[] {
+  const keyed = rows.map((row) => ({ row, key: [sortKeyOf(sort, row), row.voter] as [bigint, string] }));
+  const start: [bigint, string] | null = after ? [sort === "value" ? BigInt(after.key) : BigInt(new Date(after.key).getTime()), after.voter] : null;
+  return keyed
+    .filter(({ key }) => start === null || compareKeys(key, start) > 0)
+    .sort((a, b) => compareKeys(a.key, b.key))
+    .slice(0, size)
+    .map(({ row }) => row);
+}
+
 /** How many current votes the item has and their net rshares (the base of each vote's share). */
 export async function getVotersSummary(author: string, permlink: string): Promise<VotersSummary> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(votersTag(author, permlink));
-  const [row] = await hafsql.query<{ total: number; net: string }>(
-    `SELECT count(*)::int AS total, coalesce(sum(hv.rshares), 0)::text AS net ${VOTES_OF_POST}`,
-    [author, permlink],
-    VOTERS_READ,
-  );
-  return { total: row?.total ?? 0, netRshares: Number(row?.net ?? 0) };
+  const { value, source } = await readWithFallback<VotersSummary>({
+    name: "vote.votersSummary",
+    budget: "list",
+    primary: async () => {
+      const [row] = await hafsql.query<{ total: number; net: string }>(
+        `SELECT count(*)::int AS total, coalesce(sum(hv.rshares), 0)::text AS net ${VOTES_OF_POST}`,
+        [author, permlink],
+        VOTERS_READ,
+      );
+      return { total: row?.total ?? 0, netRshares: Number(row?.net ?? 0) };
+    },
+    fallback: async () => {
+      const rows = await chainVoterRows(author, permlink);
+      return { total: rows.length, netRshares: Number(rows.reduce((sum, row) => sum + BigInt(row.rshares), BigInt(0))) };
+    },
+  });
+  shortenOnFallback(source);
+  return value;
 }
 
 /** One page of voters in `sort` order, after `cursor` (keyset); `next` is null at the end. */
@@ -209,11 +265,18 @@ export async function getVotersPage(author: string, permlink: string, sort: Vote
   const order = ORDER[sort];
   const after = cursor ? parseVotersCursor(sort, cursor) : null;
   if (cursor && !after) return { voters: [], next: null };
-  const rows = await hafsql.query<VoterRow>(
-    `${VOTER_COLUMNS} ${VOTES_OF_POST} ${after ? `AND ${order.after}` : ""} ORDER BY ${order.by} LIMIT ${VOTERS_PAGE_SIZE + 1}`,
-    after ? [author, permlink, after.key, after.voter] : [author, permlink],
-    VOTERS_READ,
-  );
+  const { value: rows, source } = await readWithFallback<VoterRow[]>({
+    name: "vote.votersPage",
+    budget: "list",
+    primary: () =>
+      hafsql.query<VoterRow>(
+        `${VOTER_COLUMNS} ${VOTES_OF_POST} ${after ? `AND ${order.after}` : ""} ORDER BY ${order.by} LIMIT ${VOTERS_PAGE_SIZE + 1}`,
+        after ? [author, permlink, after.key, after.voter] : [author, permlink],
+        VOTERS_READ,
+      ),
+    fallback: async () => voterRowsPage(await chainVoterRows(author, permlink), sort, after, VOTERS_PAGE_SIZE + 1),
+  });
+  shortenOnFallback(source);
   const voters = rows.slice(0, VOTERS_PAGE_SIZE).map(toVoter);
   return { voters, next: rows.length > VOTERS_PAGE_SIZE ? votersCursor(sort, voters[voters.length - 1]) : null };
 }
@@ -223,7 +286,13 @@ export async function getVoterOf(author: string, permlink: string, account: stri
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(votersTag(author, permlink));
-  const [row] = await hafsql.query<VoterRow>(`${VOTER_COLUMNS} ${VOTES_OF_POST} AND va.name = $3`, [author, permlink, account], VOTERS_READ);
+  const { value: row, source } = await readWithFallback<VoterRow | null>({
+    name: "vote.voterOf",
+    budget: "list",
+    primary: async () => (await hafsql.query<VoterRow>(`${VOTER_COLUMNS} ${VOTES_OF_POST} AND va.name = $3`, [author, permlink, account], VOTERS_READ))[0] ?? null,
+    fallback: async () => (await chainVoterRows(author, permlink)).find(({ voter }) => voter === account) ?? null,
+  });
+  shortenOnFallback(source);
   return row ? toVoter(row) : null;
 }
 
@@ -239,6 +308,8 @@ export function invalidateVoters(author: string, permlink: string): void {
  * per item so our own vote expires it. Measured 2026-12-23 (docs/HAFSQL_NOTES.md §12b): 40 of the
  * most-voted recent posts (57,767 votes) 350 ms cold / 207 ms warm; 200 recent items 174–183 ms.
  * `targets` must be sorted by the caller (the cache key) and at most MAX_VOTE_COUNT_TARGETS.
+ * No Hive API fallback on purpose: it would be one get_active_votes per item (up to the whole
+ * list, each returning every vote); when HafSQL is down the route answers 503 and badges show no number.
  */
 export async function getVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts> {
   "use cache";

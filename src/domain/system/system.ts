@@ -7,6 +7,27 @@ export interface GatewayHealth {
   latencyMs: number | null;
 }
 
+/**
+ * Reads answered by the Hive API fallback instead of HafSQL since the process started
+ * (src/server/hafsql/fallback.ts). Read names and counts only: no accounts, keys or errors.
+ */
+export interface FallbackHealth {
+  /** True while HAFSQL_FORCE_FALLBACK is on (local testing). */
+  forced: boolean;
+  /** True when a read fell back within the last FALLBACK_ACTIVE_WINDOW_MS. */
+  active: boolean;
+  total: number;
+  lastAt: string | null;
+  reads: Record<string, { count: number; lastAt: string; lastReason: string }>;
+}
+
+/** A fallback this recent marks the site as running on fallback. */
+export const FALLBACK_ACTIVE_WINDOW_MS = 5 * 60_000;
+
+/** Whether the latest fallback (`lastAt`, ISO) is recent enough to call the fallback active at `now`. */
+export const isFallbackActive = (lastAt: string | null, now: number): boolean =>
+  lastAt !== null && now - new Date(lastAt).getTime() < FALLBACK_ACTIVE_WINDOW_MS;
+
 export interface SystemHealth {
   /** "degraded" when any gateway is failing. A gateway that is not configured is not a failure. */
   status: "ok" | "degraded";
@@ -16,6 +37,7 @@ export interface SystemHealth {
     hiveRpc: GatewayHealth;
     database: GatewayHealth;
   };
+  fallback: FallbackHealth;
 }
 
 export function overallStatus(gateways: SystemHealth["gateways"]): SystemHealth["status"] {

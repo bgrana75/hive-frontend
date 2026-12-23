@@ -483,3 +483,65 @@ the float `vests_per_hive`.
 - Notification `type_id` meanings.
 - `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` (a balance chart for the wallet, if ever wanted).
 - `hivemind_app.hive_accounts_info_view` timing for profile pages.
+
+## 16. Hive API fallback (2026-12-23, `src/server/hafsql/fallback.ts`)
+
+When HafSQL cannot answer, request-time reads are served from Hive API nodes (`bridge.*`, `condenser_api`,
+`account_history_api`) through the hive-rpc gateway (its own node failover), mapped to the **same row** and so
+the same DTO by the same mapper.
+
+**The rule (one helper, `readWithFallback({ name, budget, primary, fallback, isMiss? })`):**
+
+- The primary (HafSQL) is raced against a budget. The fallback runs only on an **availability** failure,
+  classified once by `hafsqlOutageOf` (`errors.ts`): breaker open, not configured, statement timeout (57014),
+  connection / capacity errors; or when the budget runs out (the late primary result is dropped). Any other
+  error (bad SQL, a zod failure, a bug) is rethrown and never hidden.
+- Both down: the **primary's** error is thrown, so pages keep their existing error / empty states.
+- `isMiss`: the primary answered but does not have the item (content published seconds ago, not yet in
+  HafSQL). The fallback is tried; it wins only if it has the item.
+- `HAFSQL_FORCE_FALLBACK=true` (env, read once in `src/config/env.ts`) skips HafSQL entirely, to click through
+  the fallback locally.
+- Each fallback is logged (`fallback` logger: name, reason, ms) and counted per name; `/api/health` shows
+  `fallback { forced, total, lastAt, reads, active }` (active = forced or a fallback in the last 5 minutes;
+  counts are per process).
+- Cache: a cached DAL function whose result came from the fallback calls `shortenOnFallback(source)`
+  (`src/domain/source/source.data.ts`), i.e. `cacheLife(FALLBACK_CACHE_LIFE)` = stale 15 s, revalidate 30 s,
+  expire 120 s. Next.js keeps the shortest of several `cacheLife` calls. A thrown error is never cached.
+- A partial answer carries `degraded: true` on the DTO (`Degradable`, `src/domain/source/source.ts`) and the page
+  shows the one `DegradedNotice`.
+- Fallback content is never written to our mirror (`post-publish.data.ts` mirrors only `source: "primary"`).
+
+**Budgets (`FALLBACK_BUDGET_MS`):** lookup 2.5 s (keyed single-row reads; HafSQL normally answers in
+50–300 ms), viewer 2 s (the viewer-state batch must not hold the page's buttons), list 3.5 s (follow graph,
+voters, community extras), thread 4 s (comment trees: the recursive walk is the slowest normal read), history
+6 s (wallet history pages scan the account's operations). Each is several times the measured normal time, so
+a slow-but-working HafSQL is not abandoned, but a hung one does not cost more than one budget plus the node call.
+
+**Per path:**
+
+| Read (name) | Primary | Fallback | Complete? |
+|---|---|---|---|
+| Content by key (`content.byKeys`): post page outside the mirror, comment and snap permalinks, pinned posts, likes tab, profile archive bodies | hivemind posts by key | `bridge.get_post`, up to 25 keys, 5 at a time | Yes, except `listed` (shared mute lists, unknown: false) and the grey split when `stats.muted_reasons` is absent (approximated from `author_role` and reputation) |
+| Just published (`isMiss` on `chainContentByKey`, thread, snap ancestor) | as above | `bridge.get_post` | Yes |
+| Comment thread (`comment.thread`) | recursive walk, capped | `bridge.get_post` then `bridge.get_discussion`, BFS by parent, oldest sibling first | Yes up to 1,000 replies; above, the post alone + `degraded` (get_discussion is unbounded) |
+| Snap ancestor / compose target (`snap.ancestor`, `snap.composeTarget`) | hivemind | `get_post` walk (8 levels) / `get_account_posts` of the container | Yes |
+| Following follow graph (`follow.graph`) | hivemind follows | `condenser_api.get_following` pages of 1,000 (start name included again) | First 5,000 follows / 2,000 mutes, else `degraded` |
+| Profile header (`user.profile`) | accounts view | `bridge.get_profile` (reputation turned back into raw by `rawReputationOf`) | Yes |
+| Followers / following list (`user.list`) | hivemind, by date | `get_followers` / `get_following` (30) + `bridge.get_profiles` | First page only, sorted by name, `degraded`; later pages need HafSQL |
+| Community extras (`community.extras`) | one query | `bridge.get_community` + `get_ranked_posts` (created, 20; pinned are first) | Yes |
+| Subscriptions (`community.subscriptions`) | hivemind | `bridge.list_all_subscriptions` | Yes, but in the node's order, not join order |
+| Viewer votes (`viewer.votes`) | votes view | `account_history_api` (vote + effective vote ops, 1,000) | Exact when the window covers the payout window; else unknown (null), never a wrong "not voted" |
+| Viewer follows / joins | as above | follow graph / subscriptions | Unknown when the graph is degraded |
+| Voters summary, page, own vote (`vote.*`) | votes view | `condenser_api.get_active_votes`, keyset paging in memory (`voterRowsPage`) | Yes |
+| Vote counts on cards (`getVoteCounts`) | one batched count query | none on purpose: one `get_active_votes` per item, each returning every vote | Not wired: the route answers 503 and badges show no number |
+| Wallet history (`wallet.history`) | `haf_operations` by account sequence | `account_history_api.get_account_history` with the op-type bitmask | Yes, assuming the node's history index equals HafSQL's `account_op_seq_no` (not verified) |
+
+**Not wired (and why):** notifications (`bridge.account_notifications` lacks reply targets, excerpts and
+moderation; incoming transfers would need history parsing; the page already degrades with a notice); author
+tabs past the mirror (`authorChainPage`: hivemind id cursors do not map onto `get_account_posts` paging);
+incoming delegations (no RPC lists them by delegatee); people search and the user directory; ingest jobs.
+
+**Ingest fallback (design note, not built):** the ingest job could read new posts by block from
+`block_api.get_block_range` / `account_history_api.enum_virtual_ops` when HafSQL is down, keeping the same
+cursor (block number). It is cheap to wait instead: the mirror is minutes behind at worst, and request-time
+reads already fall back. Revisit if HafSQL outages last hours.

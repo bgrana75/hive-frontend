@@ -118,6 +118,7 @@ unchanged.
 | `LoadMore` | `load-more.tsx` | `onLoadMore`, `loading`, `done` | The end of a feed | URL-based paging |
 | `QrCode` | `qr-code.tsx` | `value`, `label` (alt text); 220px, dark on white with a quiet zone in both themes | The HiveAuth login request (scannable by a phone) | Decoration |
 | `CountBadge` | `count-badge.tsx` | `count`, `label` (sr-only text), `max` (99: "99+") | The unread pill on a nav icon (Alerts); renders nothing at 0 | Tags and labels (`Badge`) |
+| `StatusNote` | `status-note.tsx` | `children` (the message); warning icon, muted surface, `role="status"`, `data-slot="status-note"` | A short in-place notice that a view is incomplete or degraded (notifications with a failed source, `DegradedNotice`) | Errors (`ErrorState`), confirmations (`toast`) |
 | `Separator` | `separator.tsx` | `orientation` | Dividing content inside a card | Card edges (cards have borders) |
 | Icons | `icons.tsx` | named by meaning; `IconComponent` type | Every icon | — |
 
@@ -243,6 +244,7 @@ mean the parent is a Client Component.
 | `TopBar` | `top-bar.tsx` | Site name, Posts / Snaps, search (GET `/search` via `next/form`), Create post, theme, `AccountMenu`; compact on phones. |
 | `MobileTabBar` | `shell-nav.tsx` | Phone tab bar; "Profile" goes to the user's profile when logged in (and stays selected on its tabs and lists, not on the account's posts), else to `/login?next=<this page>`. |
 | Navigation entries | `nav-items.ts` | The one list of hrefs, icons and labels for the section switch, left nav and tab bar. |
+| `DegradedNotice` | `degraded-notice.tsx` | The ONE notice for data read from a Hive node because HafSQL could not answer and the answer is partial (`degraded` on the DTO). `area`: `comments` · `following` · `userList` · `subscriptions`; text in the `Degraded` messages namespace; renders `StatusNote`. |
 | `NotBuiltPage`, `NotBuiltNotice`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". `NotBuiltNotice` is the notice alone (the post 404 wraps it in `PendingPostSwitch`). |
 
 Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the viewer promise, never awaited on the

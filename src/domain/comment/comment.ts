@@ -1,5 +1,6 @@
 import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content";
 import type { UserRef } from "@/domain/user/user";
+import type { Degradable } from "@/domain/source/source";
 
 /**
  * Comments (replies in a post's thread): the DTOs a thread receives, its sort orders, and the pure
@@ -84,8 +85,8 @@ export interface CommentNode extends Comment {
   humanReplies: number;
 }
 
-/** A page of a thread. */
-export interface CommentPage {
+/** A page of a thread. `degraded`: the Hive API fallback could not read the replies (src/domain/source). */
+export interface CommentPage extends Degradable {
   threads: CommentNode[];
   /** Offset of the next page of top-level comments, or null at the end. */
   nextOffset: number | null;

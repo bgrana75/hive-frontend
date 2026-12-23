@@ -16,7 +16,7 @@ import { syncPublishedPost } from "./post-publish.data";
 /** "Is my post on chain yet?": only the chain's own data counts, and only once it matches what was sent. */
 
 const record = { title: "My trip", body: "Day one" };
-const chain = (extra: Record<string, unknown> = {}) => ({ parentAuthor: "", deleted: false, record, ...extra });
+const chain = (extra: Record<string, unknown> = {}) => ({ parentAuthor: "", deleted: false, record, source: "primary", ...extra });
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockClear();
@@ -44,5 +44,12 @@ describe("syncPublishedPost", () => {
     expect(mocks.mirrorChainRecord).toHaveBeenCalledWith(record);
     expect(mocks.updateTag).toHaveBeenCalledWith("post:alice/my-trip");
     expect(mocks.revalidateTag).toHaveBeenCalledWith("posts", "max");
+  });
+
+  it("read from the Hive API (HafSQL lags or is down): published and the page expired, but nothing is mirrored", async () => {
+    mocks.chainContentByKey.mockResolvedValueOnce(chain({ source: "fallback" }));
+    expect(await syncPublishedPost("alice", "my-trip", await postDigest("My trip", "Day one"))).toBe(true);
+    expect(mocks.mirrorChainRecord).not.toHaveBeenCalled();
+    expect(mocks.updateTag).toHaveBeenCalledWith("post:alice/my-trip");
   });
 });

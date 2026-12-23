@@ -14,6 +14,7 @@ import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPhoneHeader } from "@/components/post/post-phone-header";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { NavLocation } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapDetail } from "@/components/snap/snap-detail";
@@ -169,13 +170,16 @@ async function FirstComments({
     return <EmptyState title={t("empty.title")} description={t("empty.description")} />;
   }
   return (
-    <CommentThreadView
-      key={sort}
-      anchor={{ author: anchor.author, permlink: anchor.permlink }}
-      sort={sort}
-      initialPage={page}
-      focus={focusKey ? { key: focusKey, postUrl } : null}
-    />
+    <>
+      {page.degraded ? <DegradedNotice area="comments" /> : null}
+      <CommentThreadView
+        key={sort}
+        anchor={{ author: anchor.author, permlink: anchor.permlink }}
+        sort={sort}
+        initialPage={page}
+        focus={focusKey ? { key: focusKey, postUrl } : null}
+      />
+    </>
   );
 }
 
