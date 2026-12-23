@@ -94,7 +94,8 @@ Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them in
 
 ```
 src/
-├── proxy.ts        Optimistic auth redirects only (the Next.js request proxy).
+├── proxy.ts        The Next.js request proxy: optimistic auth redirects, and the 404 status for unknown
+│                   posts, accounts, communities and topics (src/domain/existence).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 ├── components/
 │   ├── ui/         Primitives (shadcn base-nova on Base UI). The only place a raw <input>, <select>, <button>
@@ -249,6 +250,18 @@ Rules:
     `await connection()` from `next/server` first (as `getSystemHealth` does), so it is never prerendered.
 - **Authorisation lives in the DAL and in each Server Action** (`verifySession()` from `session.data.ts`).
   `proxy.ts` does optimistic redirects only and is never the only check.
+- **Not found is a real 404** (`src/domain/existence/`): with Cache Components the static shell starts the
+  response with 200, so a page's own `notFound()` cannot change the status. The proxy checks page loads
+  (`Sec-Fetch-Dest: document`, or a request for HTML; never router fetches or prefetches) of `/@account…`,
+  `/@author/permlink`, `/c/…`, `/t/…`: the URL's form first (`formVerdict`, pure, the same rules as the
+  pages), then the mirror, then the entity's own chain read (`chainContentPresence`, `accountPresence`), which
+  says "missing" only when HafSQL and the Hive API both do (`missConfirmed`). Answers are remembered in the
+  process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
+  is let through to the page's in-stream not-found (200 + noindex). A missing target is rewritten to
+  `/_missing` (root `not-found.tsx`, status 404, `Cache-Control: private, no-store`) with its kind in a
+  request header; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
+  and the app are separate bundles sharing the gateway singletons, so gateway error classes are branded
+  (`brandErrorClass`, `src/lib/branded-error.ts`) for `instanceof` to work across them.
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
   Nothing else renders a user.
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module
@@ -261,9 +274,14 @@ Rules:
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
-  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you); `feedTabsOf(scope)` gives
-  Hot and New everywhere and Following and For you on home only. The Following feed is
-  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you, New users); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following, For you and New users on home only. **New users**
+  (`src/domain/feed/new-users.ts` / `new-users.data.ts`, `docs/RECOMMENDER.md` §12): public posts by accounts
+  created in the last 1 / 3 / 6 months (`?joined=`, `routes.newUsersFeed`), newest first, cached per window;
+  account ages are our `account_age` table (`src/domain/user/account-age(.data).ts`, the `account-ages` ingest
+  stream), never HafSQL at request time. The Following feed is
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list, mutes and the accounts
+  muted by the mute lists they follow (`listMuted`, hivemind's `follow_muted`) from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
   plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks

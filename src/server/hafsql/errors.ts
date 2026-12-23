@@ -1,5 +1,7 @@
 import "server-only";
 
+import { brandErrorClass } from "@/lib/branded-error";
+
 /** HAFSQL_* connection settings are missing. Thrown by the first query, never at import. */
 export class HafsqlConfigError extends Error {
   readonly missing: readonly string[];
@@ -18,6 +20,10 @@ export class HafsqlUnavailableError extends Error {
     this.name = "HafsqlUnavailableError";
   }
 }
+
+// The hafsql client is a process singleton shared with the proxy bundle (src/lib/branded-error.ts).
+brandErrorClass(HafsqlConfigError, "HafsqlConfigError");
+brandErrorClass(HafsqlUnavailableError, "HafsqlUnavailableError");
 
 interface ErrorLike {
   code?: unknown;

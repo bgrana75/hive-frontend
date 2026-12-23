@@ -31,6 +31,7 @@ import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
 
+import { detectLanguage } from "./language";
 import {
   BRIDGE_MAX_KEYS,
   bridgeEditedAt,
@@ -155,6 +156,35 @@ export async function commentCreatedAt(
 }
 
 /**
+ * What the mirror says of one post or snap by key, by the unique index: `live`, `deleted`, or null
+ * when it does not hold it (a reply, older than RETENTION_DAYS, or newer than the last pass). For
+ * the proxy's existence check (src/domain/existence); pages read their full rows instead.
+ */
+export async function mirroredContentState(author: string, permlink: string): Promise<"live" | "deleted" | null> {
+  const row = await getDb().content.findUnique({ where: { author_permlink: { author, permlink } }, select: { deleted: true } });
+  return row ? (row.deleted ? "deleted" : "live") : null;
+}
+
+/**
+ * Hides a post or snap its own author just deleted (after a successful `delete_comment` broadcast),
+ * so feeds stop showing it before the next refresh pass, which re-reads the flag from HafSQL for
+ * REFRESH_WINDOW_HOURS (longer than the chain allows a delete). Only the author's own row, by the
+ * unique key. The kind of the mirrored row, or null when the mirror does not hold it (a reply).
+ */
+export async function markOwnContentDeleted(author: string, permlink: string): Promise<ContentKind | null> {
+  const where = { author_permlink: { author, permlink } };
+  const row = await getDb().content.findUnique({ where, select: { kind: true, deleted: true } });
+  if (!row) return null;
+  if (!row.deleted) await getDb().content.update({ where, data: { deleted: true } });
+  return row.kind;
+}
+
+/** Whether the mirror holds any post or snap by `author` (an account that surely exists), by the author index. */
+export async function isMirroredAuthor(author: string): Promise<boolean> {
+  return (await getDb().content.findFirst({ where: { author }, select: { id: true } })) !== null;
+}
+
+/**
  * `commentCreatedAt` without HafSQL, for the chain source: the mirror's own rows first, then
  * bridge.get_post for the rest (`calls` counts them). Missing keys do not exist on chain.
  */
@@ -193,6 +223,8 @@ export interface ContentRecord {
   tags: string[];
   /** Snaps: the community their tags name, "" when none (`taggedCommunityOf`); null for posts. */
   snapCommunity: string | null;
+  /** "pt" | "en" | "es" | "und" (`detectLanguage`); display and filters only, never ranking. */
+  language: string;
   app: string | null;
   appName: string | null;
   images: string[];
@@ -238,6 +270,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     community: communityOf(category),
     tags: normaliseTags(row.tags),
     snapCommunity: kind === "SNAP" ? (taggedCommunityOf(row.tags) ?? "") : null,
+    language: detectLanguage(kind === "SNAP" ? "" : withoutNul(row.title), body),
     app,
     appName,
     images: contentImages(row.metadata, body),
@@ -271,6 +304,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "community", type: "text" },
     { name: "tags", type: "text[]" },
     { name: "snap_community", type: "text" },
+    { name: "language", type: "text" },
     { name: "app", type: "text" },
     { name: "app_name", type: "text" },
     { name: "images", type: "text[]" },
@@ -300,6 +334,7 @@ const toContentColumns = (record: ContentRecord) => ({
   community: record.community,
   tags: record.tags,
   snap_community: record.snapCommunity,
+  language: record.language,
   app: record.app,
   app_name: record.appName,
   images: record.images,
@@ -878,6 +913,58 @@ export async function backfillSnapCommunities(): Promise<StreamResult> {
   return { stream: "snap-communities", read, written, hafsql: stats };
 }
 
+/** Rows per `languages` batch, and batches per pass: a bounded pass (10,000 rows), the rest next pass. */
+const LANGUAGE_BATCH_SIZE = 500;
+const LANGUAGE_BATCHES_PER_PASS = 20;
+
+const LANGUAGE_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "language", type: "text" },
+  ],
+};
+
+/**
+ * Fills `content.language` for stored rows that lack it (null): rows mirrored before the mapper
+ * detected it. From the stored title and body (`detectLanguage`), no HafSQL. At most
+ * LANGUAGE_BATCHES_PER_PASS batches per pass, so the first passes after deploy stay short; new
+ * rows get it from the mapper, so this is a no-op once the backlog is done.
+ */
+export async function backfillLanguages(): Promise<StreamResult> {
+  const started = performance.now();
+  let written = 0;
+  let read = 0;
+  let done = false;
+  for (let afterId = 0, batch = 0; batch < LANGUAGE_BATCHES_PER_PASS; batch += 1) {
+    const rows = await getDb().content.findMany({
+      where: { id: { gt: afterId }, language: null },
+      select: { id: true, kind: true, author: true, permlink: true, title: true, body: true },
+      orderBy: { id: "asc" },
+      take: LANGUAGE_BATCH_SIZE,
+    });
+    read += rows.length;
+    if (rows.length > 0) {
+      afterId = rows[rows.length - 1].id;
+      const updates = rows.map(({ kind, author, permlink, title, body }) => ({
+        author,
+        permlink,
+        language: detectLanguage(kind === "SNAP" ? "" : title, body),
+      }));
+      written += await inTransaction((tx) => bulkUpdate(tx, LANGUAGE_WRITE, updates));
+    }
+    if (rows.length < LANGUAGE_BATCH_SIZE) {
+      done = true;
+      break;
+    }
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("languages", { completed: done, count: written, durationMs });
+  return { stream: "languages", read, written, hafsql: emptyQueryStats() };
+}
+
 /**
  * Recurring-series and template counts for posts in the refresh window (RECOMMENDER §6), one SQL
  * statement on our own database: for each post, how many posts by the same author with the same
@@ -1027,8 +1114,15 @@ const LOOKUP_MAX_KEYS = 100;
 async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: { freshOnMiss: boolean }): Promise<Map<string, ChainContent>> {
   const found = new Map<string, ChainContent>();
   if (keys.length === 0) return found;
+  const { value: rows, source } = await readLookupRows(keys, freshOnMiss);
+  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row, source));
+  return found;
+}
+
+/** The lookup rows of `keys` (at most LOOKUP_MAX_KEYS) with their source: the ONE chain read by key. */
+function readLookupRows(keys: readonly ContentKeys[], freshOnMiss: boolean) {
   const shown = keys.slice(0, LOOKUP_MAX_KEYS);
-  const { value: rows, source } = await readWithFallback<HafsqlLookupRow[]>({
+  return readWithFallback<HafsqlLookupRow[]>({
     name: "content.byKeys",
     budget: "lookup",
     primary: () =>
@@ -1041,8 +1135,6 @@ async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: 
     fallback: async () => (await readBridgePosts(shown)).map((post) => bridgeLookupRow(post, bridgeRoot(post))),
     isMiss: freshOnMiss ? (found) => found.length === 0 : undefined,
   });
-  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row, source));
-  return found;
 }
 
 /**
@@ -1066,6 +1158,22 @@ export async function chainContentByKeys(keys: readonly ContentKeys[]): Promise<
  */
 export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
   return (await readContentByKeys([{ author, permlink }], { freshOnMiss: true })).get(contentKey(author, permlink)) ?? null;
+}
+
+/**
+ * Whether one Hive comment exists on chain, for the proxy's existence check (src/domain/existence):
+ * `live` or `deleted` when found, `missing` only when HafSQL and the Hive API both do not have it
+ * (`missConfirmed`), `unknown` when only one source could answer. Never throws.
+ */
+export async function chainContentPresence(author: string, permlink: string): Promise<"live" | "deleted" | "missing" | "unknown"> {
+  try {
+    const { value: rows, missConfirmed } = await readLookupRows([{ author, permlink }], true);
+    const [row] = rows;
+    if (row) return row.deleted ? "deleted" : "live";
+    return missConfirmed ? "missing" : "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

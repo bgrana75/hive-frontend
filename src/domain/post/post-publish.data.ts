@@ -1,10 +1,8 @@
 import "server-only";
 
-import { revalidateTag, updateTag } from "next/cache";
-
 import { chainContentByKey, mirrorChainRecord } from "@/domain/content/content.data";
 
-import { POSTS_CACHE_TAG, postCacheTag } from "./post.data";
+import { invalidatePost } from "./post.data";
 import { postDigest } from "./post-publish";
 
 /**
@@ -21,7 +19,6 @@ export async function syncPublishedPost(author: string, permlink: string, digest
   // Read from the Hive API (HafSQL does not have it yet, or is down): its page can show it (it reads
   // the same way), but the mirror takes only HafSQL's row; the next ingest pass writes it.
   if (chain.source === "primary") await mirrorChainRecord(chain.record);
-  updateTag(postCacheTag(author, permlink));
-  revalidateTag(POSTS_CACHE_TAG, "max");
+  invalidatePost(author, permlink, "soon");
   return true;
 }

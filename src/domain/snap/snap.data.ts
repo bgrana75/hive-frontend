@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
@@ -70,6 +70,12 @@ const COMPOSE_TARGET_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3_600 } 
 export const SNAPS_CACHE_TAG = "snaps";
 /** Tag of one snap's page. */
 export const snapCacheTag = (author: string, permlink: string) => `snap:${author}/${permlink}`;
+
+/** Expires one snap's page and the snap timelines at once (its author deleted it). Server Actions only (updateTag). */
+export function invalidateSnap(author: string, permlink: string): void {
+  updateTag(snapCacheTag(author, permlink));
+  updateTag(SNAPS_CACHE_TAG);
+}
 
 /** A request waits at most this long on the shared HafSQL node. */
 const LOOKUP_TIMEOUT_MS = 5_000;

@@ -5,6 +5,7 @@ import {
   CommunitiesIcon,
   FollowingIcon,
   ForYouIcon,
+  NewUsersIcon,
   HomeIcon,
   PlusIcon,
   PopularIcon,
@@ -25,6 +26,7 @@ export interface NavItem {
     | "nav.popular"
     | "nav.forYou"
     | "nav.following"
+    | "nav.newUsers"
     | "nav.communities"
     | "nav.snaps"
     | "tabs.home"
@@ -57,10 +59,10 @@ export const FEED_ITEMS: readonly NavItem[] = [
     href: routes.home(),
     label: "nav.popular",
     icon: PopularIcon,
-    // Hot and New are the public feed; Following and For you have their own entries.
+    // Hot and New are the public feed; Following, For you and New users have their own entries.
     matches: (pathname, sort) => {
       const tab = homeTab(pathname, sort);
-      return tab !== null && tab !== "following" && tab !== "for-you";
+      return tab !== null && tab !== "following" && tab !== "for-you" && tab !== "new-users";
     },
   },
   {
@@ -74,6 +76,12 @@ export const FEED_ITEMS: readonly NavItem[] = [
     label: "nav.following",
     icon: FollowingIcon,
     matches: (pathname, sort) => pathname === routes.following() || homeTab(pathname, sort) === "following",
+  },
+  {
+    href: routes.newUsersFeed(),
+    label: "nav.newUsers",
+    icon: NewUsersIcon,
+    matches: (pathname, sort) => homeTab(pathname, sort) === "new-users",
   },
 ];
 

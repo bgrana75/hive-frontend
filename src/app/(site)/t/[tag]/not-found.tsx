@@ -1,8 +1,8 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 
-export const generateMetadata = () => notBuiltMetadata("topicNotFound");
+export const generateMetadata = () => missingMetadata("topic");
 
-/** A topic URL that is not a tag: the shell, a plain statement and a way back. */
+/** A topic URL that is not a tag. */
 export default function TopicNotFound() {
-  return <NotBuiltPage feature="topicNotFound" />;
+  return <MissingPage kind="topic" />;
 }

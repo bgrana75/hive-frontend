@@ -186,7 +186,8 @@ describe("wallet connection", () => {
     chainMock.connectWallet.mockResolvedValue({ ok: false, error: "wrong-account" });
     const { user, dialog } = await openDialog({ kind: "transfer" }, testServerSession("alice"));
     expect(await within(dialog).findByText("This needs your Hive wallet")).toBeTruthy();
-    const keychain = within(dialog).getAllByRole("button", { name: /connect/i })[0];
+    // Wallet rows get their buttons a task after mount (availability check): wait for them.
+    const keychain = (await within(dialog).findAllByRole("button", { name: /connect/i }))[0];
     await user.click(keychain);
     expect(chainMock.connectWallet).toHaveBeenCalledWith("keychain", "alice");
     expect(await within(dialog).findByText(/Only @alice can do this here/)).toBeTruthy();
@@ -197,7 +198,7 @@ describe("wallet connection", () => {
     chainMock.isWalletConnected.mockResolvedValue(false);
     chainMock.connectWallet.mockResolvedValue({ ok: true, value: undefined });
     const { user, dialog } = await openDialog({ kind: "power-up" }, testServerSession("alice"));
-    await user.click(within(await within(dialog).findByRole("list")).getAllByRole("button", { name: /connect/i })[0]);
+    await user.click((await within(await within(dialog).findByRole("list")).findAllByRole("button", { name: /connect/i }))[0]);
     expect(await within(dialog).findByLabelText("Power up for")).toBeTruthy();
   });
 });

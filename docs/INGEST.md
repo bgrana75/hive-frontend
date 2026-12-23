@@ -32,7 +32,7 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 | Mode | Command | Runs | Recommended interval |
 |---|---|---|---|
 | Full | `pnpm ingest` | every stream | every 5 minutes |
-| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `likes`, `series`, `profiles` | every 30 seconds |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `series`, `profiles` | every 30 seconds |
 
 The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
 derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
@@ -74,12 +74,14 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `communities` | | `hivemind_app.hive_communities`, all rows, paged by id | last id of a sync in progress, null between syncs | `community.data.ts` `syncCommunities` |
 | `content` | ✓ | `hafsql.comments_table`: root posts and snaps, paged by id | last comments_table id stored | `content.data.ts` `ingestContent` |
 | `moderation` | ✓ | hivemind, for mirrored rows with `moderation IS NULL` (new ones) | none | `content.data.ts` `moderateNewContent` |
+| `account-ages` | ✓ | `hivemind_app.hive_accounts` by name (`created_at`); chain passes: `condenser_api.get_accounts` (`created`) | none (authors of mirrored content without an `account_age` row) | `user/account-age.data.ts` `ingestAccountAges` / `ingestAccountAgesFromChain` |
 | `replies` | | `hafsql.comments_table`: replies (not posts, not snaps), paged by id; bodies become a fingerprint and a word count | last comments_table id stored | `comment.data.ts` `ingestReplies` |
 | `automated` | | our `reply` table | none (rewritten every pass) | `comment.data.ts` `detectAutomatedAccounts` |
 | `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
+| `languages` | | our `content` table (stored titles and bodies) | none (rows with a NULL `language`; at most 10,000 a pass) | `content.data.ts` `backfillLanguages` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
@@ -196,8 +198,8 @@ their replies are not discussion, but they are people; move one to `human` if th
 
 ## 6. Known gaps
 
-- **Language** is not available from HafSQL cheaply; `content.language` stays null until detection (PLAN 7.1).
-  Communities carry a declared `lang`, which is not the post's language.
+- **Language** is not available from HafSQL cheaply, so the mapper detects it (§10). Communities carry a declared
+  `lang`, which is not the post's language.
 - **Edits after the refresh window** are not picked up (rare; such content leaves the feed after 7 days anyway).
 - **Deeper replies to snaps** are not in a snap's reply count (direct replies only).
 - **Snaps timeline (2026-12-23):** reads the existing `content` rows with `kind = 'SNAP'` (index
@@ -256,6 +258,25 @@ The ingest code is unchanged. Search uses one stored column on `content`, mainta
   - EXPLAIN on the real column is still to do once it exists. Before that, the Posts and Snaps tabs show their
     error state, and nothing else depends on the column.
 
+## 7b. Account ages (migration `20261225100000_account_age`, 2026-12-23)
+
+Table `account_age (account PK, created_at, fetched_at)`: when each author of mirrored content created their
+Hive account, for the New users feed (RECOMMENDER.md §12). Public chain data that never changes, so a row is
+written once and never refreshed or pruned (a few thousand short rows; authors who leave the mirror keep theirs).
+
+- **One stream, two readers, one mapper, one writer.** `account-ages` (light) takes the authors of mirrored
+  posts and snaps with no row, those with the newest content first, at most `ACCOUNT_AGE_INGEST.maxPerPass`
+  (2,000) per pass (`src/domain/user/account-age.ts`). HafSQL passes read `hive_accounts` by its unique name
+  index in batches of 1,000 (`name = ANY`); chain passes call `condenser_api.get_accounts` 100 names at a time.
+  Both go through `toAccountAgeRows` and one `bulkUpsert`. A name the source does not know yet (hivemind trails
+  the chain by a few blocks) gets no row and is asked again next pass; `details.notFound` counts them.
+- **No separate backfill**: on an empty table the same query is the backfill. Measured on the live mirror
+  (2,724 authors): 3 HafSQL queries of 1,000 names, 182 / 191 / 506 ms, every name found, so two light passes
+  fill it. Afterwards a pass asks only for the few new authors (zero queries when there are none).
+- hivemind's `created_at` was 3 s earlier than the chain's `created` on the 5 accounts checked: negligible.
+- Index `account_age_created_at_idx` (`created_at DESC`): the feed reads "accounts created since X" (the young
+  accounts are a few hundred of the few thousand).
+
 ## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)
 
 `content.snap_community`: the community a snap names in its `json_metadata.tags` (`taggedCommunityOf`: the first
@@ -300,7 +321,7 @@ then reads Hive API nodes instead, through the hive-rpc gateway (its node failov
 | `replies` | `comments_table` replies by id | comments_table id | the blocks have them, but our `reply` key is HafSQL's id, which the chain does not give | skipped: its cursor waits and catches up |
 | `communities` | `hive_communities`, all | id during a sync | `bridge.list_communities`, ~45 pages of 100 | skipped: re-synced every 6 h anyway; the directory changes slowly |
 | `snap-communities` | `comments_table` tags of old snaps, by key | none | not needed: chain rows get `snap_community` from the mapper (the bridge's metadata tags) | skipped: only the HafSQL backlog needs it |
-| `automated`, `derived`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
+| `automated`, `derived`, `languages`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
 
 **Why blocks plus `get_post`, and not `bridge.get_ranked_posts` / `get_account_posts`:** the blocks are complete
 and ordered (no listing quirks: hivemind's ranked lists leave out some muted or deleted content and page by
@@ -408,3 +429,31 @@ api.hive.blog without a database (numbers above), the rest is covered by unit te
 - `replies` and `communities` have no chain path (above).
 - Snap reply counts on the chain include deeper replies; the human reply stats freeze until HafSQL is back.
 - Edits and payouts of items outside the refresh's newest-plus-rotation slice lag by up to the rotation time.
+
+## 10. Language (2026-12-23)
+
+`content.language`: `pt`, `en`, `es` or `und` (undetermined), null = not derived yet. Detected by
+`detectLanguage` (`src/domain/content/language.ts`, pure, no dependency): a vote of each language's most frequent
+function words over the plain text of the title and body (`toPlainText`), plus a few spelling marks (ã, -ção; ñ, ¿,
+-ción). Italian, French, German and Polish vote too, so their posts are `und`, not a wrong guess; other scripts,
+under 40 letters or a close call are `und`. A bilingual post with English (`[ESP/ENG]`, `[PT-BR/EN]`) gets its
+Portuguese or Spanish part's language. Display and filters only; **not used in ranking**.
+
+- New and edited rows get it from the mapper (`toContentRecord`), in the light pass. No migration: the column was
+  in the first schema.
+- Rows stored before: the `languages` stream (full pass only) detects it from the stored title and body, no HafSQL,
+  500 a batch, at most 20 batches (10,000 rows) a pass, then is a no-op. About 0.2 ms a post.
+
+Measured on 2026-12-23 (1,500 recent root posts and 400 snaps from HafSQL; 100 posts from the top Portuguese and
+Spanish communities from a Hive API node), checked by reading them:
+
+| Sample | pt | es | en | und |
+|---|---|---|---|---|
+| 1,500 recent posts | 18 (all right) | 251 (21 read, all right; most are bilingual es/en) | 1,045 (21 read, all right) | 186 (mostly Chinese, Korean, Arabic, Cyrillic, German, Italian, Polish; 2 of 21 read were English product or photo posts) |
+| 400 snaps | 0 | 5 | 122 | 273 (too short) |
+| 20 posts in `pt` communities | 20 | | | |
+| 80 posts in `es` communities | 1 | 51 | 28 (monolingual English posts in Hive Food, Writing Club, Aliento, whose declared `lang` is `es`) | |
+
+So precision is high on the read samples; the cost is recall on short text (most snaps are `und`). A
+dependency would not change that much for snaps: n-gram detectors (`franc` and its smaller builds, pure JS; `cld3` /
+`fastText` lid.176, native or WASM with a model of megabytes) are also unreliable on a sentence or two. Not added.

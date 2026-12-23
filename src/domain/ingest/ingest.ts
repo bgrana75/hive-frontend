@@ -34,6 +34,9 @@ export type IngestStream =
   | "refresh"
   | "derived"
   | "snap-communities"
+  | "languages"
+  /** Authors' account creation times (the New users feed). */
+  | "account-ages"
   | "series"
   | "profiles"
   | "retention"

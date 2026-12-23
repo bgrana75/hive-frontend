@@ -145,7 +145,9 @@ describe("Settings: the app account's authority", () => {
     await renderSettings(googleSettings("granted"), googleSession("switched-off"));
     await user.click(removeButtons()[0]);
     await screen.findByText("Choose the wallet that holds the active key of @alice.");
-    expect(screen.getByRole("button", { name: "Connect HiveAuth" })).toBeTruthy();
+    // The wallet rows get their buttons once availability is checked, a task after mount
+    // (useWalletAvailability), so the intro can be on screen before them: wait for the button.
+    expect(await screen.findByRole("button", { name: "Connect HiveAuth" })).toBeTruthy();
     expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
   });
 });

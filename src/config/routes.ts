@@ -10,6 +10,7 @@
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
+import { NEW_USERS_WINDOWS, type NewUsersWindow } from "../domain/feed/new-users";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
 import { PROFILE_SEGMENTS, type ProfileList, type ProfileTab } from "../domain/user/profile-tabs";
 
@@ -22,6 +23,9 @@ export const routes = {
   home: () => "/",
   /** The Posts home feed on a tab (Hot, New, Following, For you). The default sort has the bare URL. */
   postsFeed: (tab?: FeedTab) => sorted("/", tab),
+  /** The home feed's New users tab for an account-age window (`?joined=3m`); the default window has no parameter. */
+  newUsersFeed: (window: NewUsersWindow = NEW_USERS_WINDOWS[0]) =>
+    window === NEW_USERS_WINDOWS[0] ? sorted("/", "new-users") : `${sorted("/", "new-users")}&joined=${window}`,
   /**
    * Any posts feed (home, a community, a topic) on one of its tabs: what the tabs link to. A tab the
    * scope does not offer (Following outside home) gives the scope's default.

@@ -12,6 +12,10 @@ const m = vi.hoisted(() => ({
   invalidateVoters: vi.fn(),
   invalidateWallet: vi.fn(),
   invalidateProfile: vi.fn(),
+  markDeleted: vi.fn(),
+  forgetExistence: vi.fn(),
+  invalidatePost: vi.fn(),
+  invalidateSnap: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
@@ -21,13 +25,20 @@ vi.mock("@/domain/feed/following.data", () => ({ invalidateFollowedAccounts: m.i
 vi.mock("@/domain/vote/vote.data", () => ({ invalidateVoters: m.invalidateVoters }));
 vi.mock("@/domain/wallet/wallet.data", () => ({ invalidateWallet: m.invalidateWallet }));
 vi.mock("@/domain/user/profile-edit.data", () => ({ invalidateUserProfile: m.invalidateProfile }));
+vi.mock("@/domain/content/content.data", () => ({ markOwnContentDeleted: m.markDeleted }));
+vi.mock("@/domain/existence/existence.data", () => ({ forgetExistence: m.forgetExistence }));
+vi.mock("@/domain/post/post.data", () => ({ invalidatePost: m.invalidatePost }));
+vi.mock("@/domain/snap/snap.data", () => ({ invalidateSnap: m.invalidateSnap }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
 const TX = "a".repeat(40);
 const root = { author: "bob", permlink: "post" };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.markDeleted.mockResolvedValue(null);
+});
 
 describe("afterBroadcast", () => {
   it("claimRewards: the claimer's own cached wallet is expired, nothing else", async () => {
@@ -59,11 +70,32 @@ describe("afterBroadcast", () => {
     expect(m.signal).toHaveBeenCalledWith("alice", "comment", "bob/post");
   });
 
-  it("edit and delete: invalidation only", async () => {
+  it("edit and delete of a reply: thread invalidation only", async () => {
     await afterBroadcast("alice", "comment", { mode: "edit", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-1", body: "fixed", root }, TX);
     await afterBroadcast("alice", "deleteComment", { permlink: "re-bob-1", root }, TX);
     expect(m.invalidate).toHaveBeenLastCalledWith([root, { author: "alice", permlink: "re-bob-1" }]);
     expect(m.signal).not.toHaveBeenCalled();
+    expect(m.invalidatePost).not.toHaveBeenCalled();
+    expect(m.invalidateSnap).not.toHaveBeenCalled();
+  });
+
+  it("delete of a root post: hidden in the mirror, its page and the feeds expired now, the proxy forgets it", async () => {
+    m.markDeleted.mockResolvedValue("POST");
+    await afterBroadcast("alice", "deleteComment", { permlink: "my-post", root: { author: "alice", permlink: "my-post" } }, TX);
+    expect(m.markDeleted).toHaveBeenCalledWith("alice", "my-post");
+    expect(m.invalidatePost).toHaveBeenCalledWith("alice", "my-post", "now");
+    expect(m.forgetExistence).toHaveBeenCalledWith({ kind: "post", author: "alice", permlink: "my-post" });
+    // Not mirrored (older than the mirror), still its own root: its page is expired.
+    m.markDeleted.mockResolvedValue(null);
+    await afterBroadcast("alice", "deleteComment", { permlink: "old", root: { author: "alice", permlink: "old" } }, TX);
+    expect(m.invalidatePost).toHaveBeenLastCalledWith("alice", "old", "now");
+  });
+
+  it("delete of a snap: hidden in the mirror, its page and the timelines expired", async () => {
+    m.markDeleted.mockResolvedValue("SNAP");
+    await afterBroadcast("alice", "deleteComment", { permlink: "s1", root: { author: "peak.snaps", permlink: "container" } }, TX);
+    expect(m.invalidateSnap).toHaveBeenCalledWith("alice", "s1");
+    expect(m.invalidatePost).not.toHaveBeenCalled();
   });
 
   it("follow and join: pending state plus an affinity signal; leaving removes it", async () => {

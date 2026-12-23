@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
@@ -218,6 +218,17 @@ export function toPostDetail(row: PostDetailRow, asOf: Date, render: (body: stri
 const POST_PAGE_CACHE_LIFE = { stale: 60, revalidate: 120, expire: 3_600 } as const;
 /** Tag for on-demand invalidation of one post page (e.g. after its author edits it here). */
 export const postCacheTag = (author: string, permlink: string) => `post:${author}/${permlink}`;
+
+/**
+ * Expires one post's page at once, and every posts feed: `soon` serves the old feeds once more
+ * while they refresh (a new or edited post can wait a moment), `now` waits for fresh ones (a
+ * deleted post must not be shown again). Server Actions only (updateTag).
+ */
+export function invalidatePost(author: string, permlink: string, feeds: "soon" | "now"): void {
+  updateTag(postCacheTag(author, permlink));
+  if (feeds === "now") updateTag(POSTS_CACHE_TAG);
+  else revalidateTag(POSTS_CACHE_TAG, "max");
+}
 
 /**
  * What `/@author/permlink` shows, or null for an unknown or deleted post: the root post, read from

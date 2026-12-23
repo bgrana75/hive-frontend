@@ -1,8 +1,8 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 
-export const generateMetadata = () => notBuiltMetadata("userNotFound");
+export const generateMetadata = () => missingMetadata("account");
 
-/** An unknown account (`/@nobody`): the shell, a plain statement and a way back (like an unknown community). */
+/** An unknown account (`/@nobody`). */
 export default function UserNotFound() {
-  return <NotBuiltPage feature="userNotFound" />;
+  return <MissingPage kind="account" />;
 }

@@ -1,20 +1,8 @@
-import { PendingPostSwitch } from "@/components/post/pending-post";
-import { NotBuiltNotice, notBuiltMetadata } from "@/components/shell/not-built";
-import { PageLayout } from "@/components/shell/page-layout";
+import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 
-export const generateMetadata = () => notBuiltMetadata("postNotFound");
+export const generateMetadata = () => missingMetadata("post");
 
-/**
- * An unknown or deleted post: the shell, a plain statement and a way back to the feed. Right after
- * its author posted it from this tab, the post is not on chain or in HafSQL yet: they see it as
- * pending instead (PendingPostSwitch), until the page can show it.
- */
+/** An unknown or deleted post (or a pending one, right after its author posted it). */
 export default function PostNotFound() {
-  return (
-    <PageLayout>
-      <PendingPostSwitch state="missing">
-        <NotBuiltNotice feature="postNotFound" />
-      </PendingPostSwitch>
-    </PageLayout>
-  );
+  return <MissingPage kind="post" />;
 }

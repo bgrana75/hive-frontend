@@ -1,8 +1,8 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 
-export const generateMetadata = () => notBuiltMetadata("communityNotFound");
+export const generateMetadata = () => missingMetadata("community");
 
-/** An unknown community: the shell, a plain statement and a way back (like an unknown post). */
+/** An unknown community. */
 export default function CommunityNotFound() {
-  return <NotBuiltPage feature="communityNotFound" />;
+  return <MissingPage kind="community" />;
 }

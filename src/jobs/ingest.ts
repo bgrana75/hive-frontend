@@ -25,6 +25,7 @@ import { detectAutomatedAccounts, ingestReplies } from "@/domain/comment/comment
 import { syncCommunities } from "@/domain/community/community.data";
 import {
   backfillDerived,
+  backfillLanguages,
   backfillSnapCommunities,
   computeSeries,
   ingestContent,
@@ -39,6 +40,7 @@ import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource
 import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
 import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
+import { ingestAccountAges, ingestAccountAgesFromChain } from "@/domain/user/account-age.data";
 import { createLogger } from "@/server/logger";
 
 type Run = () => Promise<StreamResult>;
@@ -64,6 +66,8 @@ const STREAMS: readonly Stream[] = [
   { name: "content", run: ingestContent, light: true, onChain: ({ head }) => ingestChainBlocks(head) },
   // A new post is checked against moderation and series before its first feed appearance.
   { name: "moderation", run: moderateNewContent, light: true, onChain: { skip: "set from the bridge with each chain row" } },
+  // A newcomer's first post gets its author's account age in the same light pass (the New users feed).
+  { name: "account-ages", run: ingestAccountAges, light: true, onChain: () => ingestAccountAgesFromChain() },
   { name: "replies", run: ingestReplies, light: false, onChain: { skip: "HafSQL only; catches up from its cursor" } },
   { name: "automated", run: detectAutomatedAccounts, light: false, onChain: "same" },
   { name: "likes", run: ingestLikes, light: true, onChain: () => expirePendingLikesOnly() },
@@ -71,6 +75,7 @@ const STREAMS: readonly Stream[] = [
   { name: "derived", run: backfillDerived, light: false, onChain: "same" },
   // Chain rows get snap_community from the mapper; only the HafSQL backlog needs this.
   { name: "snap-communities", run: backfillSnapCommunities, light: false, onChain: { skip: "HafSQL only; chain rows have it from the mapper" } },
+  { name: "languages", run: backfillLanguages, light: false, onChain: "same" },
   { name: "series", run: computeSeries, light: true, onChain: "same" },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },

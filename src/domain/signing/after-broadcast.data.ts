@@ -2,7 +2,11 @@ import "server-only";
 
 import { invalidateCommentThreads } from "@/domain/comment/comment.data";
 import { contentKey } from "@/domain/content/content";
+import { markOwnContentDeleted } from "@/domain/content/content.data";
+import { forgetExistence } from "@/domain/existence/existence.data";
 import { invalidateFollowedAccounts } from "@/domain/feed/following.data";
+import { invalidatePost } from "@/domain/post/post.data";
+import { invalidateSnap } from "@/domain/snap/snap.data";
 import { invalidateUserProfile } from "@/domain/user/profile-edit.data";
 import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-profile/interest-profile.data";
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
@@ -40,8 +44,16 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   // (checkPostPublished, src/domain/post/post-publish.data.ts). Nothing to do before the chain.
   post: async () => {},
   editPost: async () => {},
+  // A reply leaves its thread. A root post or a snap also leaves the mirror's feeds and its page
+  // at once (the refresh pass re-reads the flag from HafSQL); the proxy forgets it existed.
   deleteComment: async (account, { permlink, root }) => {
     invalidateCommentThreads([root, { author: account, permlink }]);
+    const mirrored = await markOwnContentDeleted(account, permlink);
+    const rootPost = mirrored === "POST" || (root.author === account && root.permlink === permlink);
+    if (mirrored === null && !rootPost) return;
+    forgetExistence({ kind: "post", author: account, permlink });
+    if (mirrored === "SNAP") invalidateSnap(account, permlink);
+    else invalidatePost(account, permlink, "now");
   },
   follow: async (account, { following, follow }, txId) => {
     await recordPendingAction(account, "follow", following, follow ? 1 : 0, txId);

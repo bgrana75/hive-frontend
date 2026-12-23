@@ -105,7 +105,30 @@ async function cachedUserProfile(account: string): Promise<UserProfile | null> {
   "use cache";
   cacheLife(PROFILE_CACHE_LIFE);
   cacheTag(userTag(account));
-  const { value: row, source } = await readWithFallback<HafsqlProfileRow | null>({
+  const { value: row, source } = await readProfileRow(account);
+  shortenOnFallback(source);
+  return row ? toUserProfile(row) : null;
+}
+
+/**
+ * Whether `account` exists, by the same read as its profile (hivemind, else `bridge.get_profile`),
+ * uncached: for the proxy's existence check (src/domain/existence), which keeps its own memo.
+ * `missing` only when both sources say so (`missConfirmed`); `unknown` when one could not answer.
+ * Never throws.
+ */
+export async function accountPresence(account: string): Promise<"exists" | "missing" | "unknown"> {
+  try {
+    const { value, missConfirmed } = await readProfileRow(account);
+    if (value) return "exists";
+    return missConfirmed ? "missing" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** The profile row of `account`, or null when it does not exist: the ONE read behind getUserProfile and accountPresence. */
+function readProfileRow(account: string) {
+  return readWithFallback<HafsqlProfileRow | null>({
     name: "user.profile",
     budget: "lookup",
     primary: async () => {
@@ -127,9 +150,10 @@ async function cachedUserProfile(account: string): Promise<UserProfile | null> {
         throw error;
       }
     },
+    // An account created a moment ago is on chain before hivemind has it; an unknown one is a
+    // 404 only when the Hive API does not know it either.
+    isMiss: (row) => row === null,
   });
-  shortenOnFallback(source);
-  return row ? toUserProfile(row) : null;
 }
 
 /** What we read of `bridge.get_profile` / `get_profiles`: hivemind's account row as JSON. */

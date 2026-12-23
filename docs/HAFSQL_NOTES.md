@@ -346,9 +346,16 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
 
 **What we do not mirror:**
 
-- Observer-based filtering: a logged-in user's own mutes and the mute / blacklists they follow
-  (`muted_accounts_by_id_view` per observer). That needs a session (PLAN phase 1), and is a per-user
-  filter at read time, not a mirror column.
+- Observer-based filtering: a logged-in user's own mutes and the mute lists they follow
+  (`muted_accounts_by_id_view` per observer: `muted` ∪ `follow_muted` joined to `muted`; blacklists are not
+  part of it). A per-user filter at read time, not a mirror column: the Following feed reads it with the
+  follow graph (`readFollowGraph`, below); other surfaces do not yet (RECOMMENDER.md §12).
+- **Followed mute lists per user** (2026-12-23): `follow_muted fm JOIN muted m ON m.follower = fm.following
+  JOIN hive_accounts a ON a.id = m.following WHERE fm.follower = (id of the user)`, all unique indexes
+  (`follow_muted_pkey`, `muted_pkey`, `hive_accounts_pkey`), LIMIT 10,000. 2 lists / 1,870 accounts: ~0.5 s round
+  trip in the same statement as the follows and mutes. At most 12 lists per user on the node; the biggest list
+  (`hive.blog`) mutes ~960. Fallback: `bridge.get_follow_list` (`follow_muted`, then `muted` per list; each answer
+  is the whole list, no `limit` argument), up to 10 lists, degraded when more or a list fails.
 - Moderation changes after the refresh window (7.5 days): such posts have left the feed by then.
 - Downvote-driven hiding: condenser greys posts with heavily negative net rshares. That is a vote
   signal, which we do not use (CLAUDE.md §6).
@@ -500,7 +507,10 @@ the same DTO by the same mapper.
   error (bad SQL, a zod failure, a bug) is rethrown and never hidden.
 - Both down: the **primary's** error is thrown, so pages keep their existing error / empty states.
 - `isMiss`: the primary answered but does not have the item (content published seconds ago, not yet in
-  HafSQL). The fallback is tried; it wins only if it has the item.
+  HafSQL). The fallback is tried; it wins only if it has the item. When the fallback answers and has nothing
+  either, the result carries `missConfirmed: true`: both sources agree it does not exist. Only that (never a
+  fallback-only answer, never a miss whose fallback failed) may become a 404 status (`src/domain/existence`,
+  the proxy's existence check: `chainContentPresence`, `accountPresence`).
 - `HAFSQL_FORCE_FALLBACK=true` (env, read once in `src/config/env.ts`) skips HafSQL entirely, to click through
   the fallback locally.
 - Each fallback is logged (`fallback` logger: name, reason, ms) and counted per name; `/api/health` shows
@@ -528,8 +538,8 @@ a slow-but-working HafSQL is not abandoned, but a hung one does not cost more th
 | Just published (`isMiss` on `chainContentByKey`, thread, snap ancestor) | as above | `bridge.get_post` | Yes |
 | Comment thread (`comment.thread`) | recursive walk, capped | `bridge.get_post` then `bridge.get_discussion`, BFS by parent, oldest sibling first | Yes up to 1,000 replies; above, the post alone + `degraded` (get_discussion is unbounded) |
 | Snap ancestor / compose target (`snap.ancestor`, `snap.composeTarget`) | hivemind | `get_post` walk (8 levels) / `get_account_posts` of the container | Yes |
-| Following follow graph (`follow.graph`) | hivemind follows | `condenser_api.get_following` pages of 1,000 (start name included again) | First 5,000 follows / 2,000 mutes, else `degraded` |
-| Profile header (`user.profile`) | accounts view | `bridge.get_profile` (reputation turned back into raw by `rawReputationOf`) | Yes |
+| Following follow graph (`follow.graph`) | hivemind follows, mutes and followed mute lists | `condenser_api.get_following` pages of 1,000 (start name included again); `bridge.get_follow_list` for the mute lists | First 5,000 follows / 2,000 mutes / 10 mute lists, else `degraded` |
+| Profile header (`user.profile`), also the proxy's account existence check | accounts view | `bridge.get_profile` (reputation turned back into raw by `rawReputationOf`); also on a miss (`isMiss`), so a new account is found and an unknown one is confirmed | Yes |
 | Followers / following list (`user.list`) | hivemind, by date | `get_followers` / `get_following` (30) + `bridge.get_profiles` | First page only, sorted by name, `degraded`; later pages need HafSQL |
 | Community extras (`community.extras`) | one query | `bridge.get_community` + `get_ranked_posts` (created, 20; pinned are first) | Yes |
 | Subscriptions (`community.subscriptions`) | hivemind | `bridge.list_all_subscriptions` | Yes, but in the node's order, not join order |
