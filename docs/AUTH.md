@@ -130,6 +130,13 @@ must be worth exactly one Hive account, so it cannot be farmed.
 - A user who loses access to their Google account is not locked out of Hive: wallet login always works.
   A Hive account that was unlinked may be linked by another Google account, subject to the same proof (§3).
 
+**Resource Credits (verified on chain 2026-12-23).** A transaction the server signs is charged to the acting
+user, not to `hivebrapp`: the app account's credits were untouched by the first server-signed like. So a user's
+own RC is the natural cap on what they can do through the app, and the signer's rate limits exist to protect the
+app's name and server, not its credits (owner, 2026-12-23: no extra daily caps for now). The reverse applies to
+account creation: new accounts have almost no RC, so the app would delegate RC to them, and per-user limits on
+*that* budget must be designed with the feature.
+
 What this does **not** stop, to be solved before account creation is switched on: someone who owns a domain with
 a catch-all mailbox, or who simply registers several real Google accounts. Likely answers then: limit creation to
 Gmail addresses, a daily cap, and a cost or delay per created account. Not needed for linking existing accounts.
