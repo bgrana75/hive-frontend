@@ -18,7 +18,6 @@ const m = vi.hoisted(() => ({
   endSession: vi.fn(),
   endAllSessions: vi.fn(),
   currentSessionOwner: vi.fn(),
-  recordPendingLikes: vi.fn(),
   hits: [] as string[],
 }));
 
@@ -38,10 +37,8 @@ vi.mock("./session.data", () => ({
   currentSessionOwner: m.currentSessionOwner,
   getViewerForClient: vi.fn(),
 }));
-vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.recordPendingLikes }));
 
 const { startWalletLogin, completeWalletLogin, logoutEverywhere } = await import("./session.actions");
-const { recordLikes } = await import("@/domain/like/like.actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -110,36 +107,5 @@ describe("logoutEverywhere", () => {
     expect(await logoutEverywhere()).toEqual({ success: false, error: "not-logged-in" });
     m.sameOrigin = false;
     expect(await logoutEverywhere()).toEqual({ success: false, error: "forbidden-origin" });
-  });
-});
-
-describe("recordLikes", () => {
-  const intents = [{ author: "bob", permlink: "post", action: "like" }];
-
-  it("records for the session's account, rate-limited per account", async () => {
-    expect(await recordLikes({ intents, txId: "a".repeat(40) })).toEqual({ success: true, data: undefined });
-    expect(m.recordPendingLikes).toHaveBeenCalledWith("alice", intents, "a".repeat(40));
-    expect(m.hits).toEqual(["likeRecord:account:alice"]);
-  });
-
-  it("refuses bad input: unknown actions, invalid names, too many items, malformed tx ids", async () => {
-    for (const input of [
-      { intents: [{ author: "bob", permlink: "post", action: "dislike" }], txId: null },
-      { intents: [{ author: "Bob!", permlink: "post", action: "like" }], txId: null },
-      { intents: Array.from({ length: 6 }, (_, i) => ({ author: "bob", permlink: `p${i}`, action: "like" })), txId: null },
-      { intents, txId: "not-a-tx" },
-      { intents: [], txId: null },
-    ]) {
-      expect(await recordLikes(input)).toEqual({ success: false, error: "invalid-input" });
-    }
-    expect(m.recordPendingLikes).not.toHaveBeenCalled();
-  });
-
-  it("refuses without a session or over the limit", async () => {
-    m.authorizeAction.mockResolvedValueOnce({ ok: false, error: "forbidden-origin" });
-    expect(await recordLikes({ intents, txId: null })).toEqual({ success: false, error: "forbidden-origin" });
-    m.limited.add("likeRecord");
-    expect(await recordLikes({ intents, txId: null })).toEqual({ success: false, error: "rate-limited" });
-    expect(m.recordPendingLikes).not.toHaveBeenCalled();
   });
 });

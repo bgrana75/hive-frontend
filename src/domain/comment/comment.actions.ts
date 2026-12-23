@@ -2,11 +2,14 @@
 
 import { z } from "zod";
 
-import { ACCOUNT_NAME_MAX_LENGTH } from "@/domain/content/hive-identifiers";
+import { ACCOUNT_NAME_MAX_LENGTH, isPermlink } from "@/domain/content/hive-identifiers";
+import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
+import type { ActionResult } from "@/domain/session/session";
+import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
 import { COMMENT_FETCH_LIMIT, COMMENT_SORTS, type CommentPage } from "./comment";
-import { getComments } from "./comment.data";
+import { getComments, getCommentSource } from "./comment.data";
 
 const log = createLogger("comment.actions");
 
@@ -34,6 +37,21 @@ export async function loadMoreComments(
     return page ? { success: true, data: page } : { success: false, error: "not-found" };
   } catch (error) {
     log.error(`loadMoreComments failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { success: false, error: "unavailable" };
+  }
+}
+
+/** The markdown of one of the session account's own comments, for Edit (the author is the session's account). */
+export async function loadCommentSource(permlink: string): Promise<ActionResult<{ body: string }>> {
+  if (typeof permlink !== "string" || !isPermlink(permlink)) return { success: false, error: "invalid-input" };
+  const auth = await authorizeAction();
+  if (!auth.ok) return { success: false, error: auth.error };
+  try {
+    if (!(await hitRateLimit("contentPreview", `account:${auth.session.account}`)).allowed) return { success: false, error: "rate-limited" };
+    const body = await getCommentSource(auth.session.account, permlink);
+    return body === null ? { success: false, error: "not-found" } : { success: true, data: { body } };
+  } catch (error) {
+    log.error(`loadCommentSource failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };
   }
 }

@@ -26,9 +26,10 @@ function comment(author: string, permlink: string, parentKey: string, extra: Par
     depth: 1,
     replyCount: 0,
     likeCount: 0,
-    payout: { amount: "$0.00", paidOut: false },
+    payout: { amount: "$0.00", paidOut: false, milliHbd: 0 },
     visibility: { hidden: false, reasons: [] },
     automated: false,
+    canDelete: false,
     ...extra,
   };
 }

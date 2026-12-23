@@ -65,6 +65,11 @@ export interface Comment {
   visibility: ContentVisibility;
   /** Written by an automated account (src/domain/feed/feed.ts): de-emphasised, collapsed by default. */
   automated: boolean;
+  /**
+   * Whether the chain would let its author delete it now (`canDeleteComment`: no replies, no net
+   * positive votes, not paid out). The UI offers Delete to the author only when true.
+   */
+  canDelete: boolean;
 }
 
 /** A comment in a built tree. */

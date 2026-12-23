@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
-import { LoginRequiredButton } from "@/components/auth/login-required-button";
 import { Card, CardDescription } from "@/components/ui/card";
 import type { CommunityDetail } from "@/domain/community/community";
 
 import { CommunityAvatar } from "./community-avatar";
+import { JoinButton } from "./join-button";
 
 /** The community box in a post page's sidebar: title, about line, subscribers, active authors, Join. */
 export function CommunityAboutCard({ community }: { community: CommunityDetail }) {
@@ -30,9 +30,7 @@ export function CommunityAboutCard({ community }: { community: CommunityDetail }
           <dd className="text-base font-semibold">{format.number(community.activeAuthors)}</dd>
         </div>
       </dl>
-      <LoginRequiredButton action="join" variant="primary">
-        {t("join")}
-      </LoginRequiredButton>
+      <JoinButton community={community.name} variant="primary" />
     </Card>
   );
 }

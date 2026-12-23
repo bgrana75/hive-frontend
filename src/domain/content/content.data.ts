@@ -649,16 +649,10 @@ export async function computeSeries(): Promise<StreamResult> {
 }
 
 /** Deletes mirrored posts and snaps older than RETENTION_DAYS. */
-export async function pruneContent(): Promise<StreamResult> {
-  const started = performance.now();
-  const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000);
+export async function pruneContent(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - RETENTION_DAYS * 86_400_000);
   const { count } = await getDb().content.deleteMany({ where: { createdAt: { lt: cutoff } } });
-  await finishRun("retention", {
-    completed: true,
-    count,
-    durationMs: Math.round(performance.now() - started),
-  });
-  return { stream: "retention", read: 0, written: count, hafsql: emptyQueryStats() };
+  return count;
 }
 
 // ---------------------------------------------------------------------------------------------

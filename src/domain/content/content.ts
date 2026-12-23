@@ -1,5 +1,7 @@
 import { parseAsset } from "@/domain/asset/asset";
 
+import { isAccountName } from "./hive-identifiers";
+
 /**
  * Shared behaviour of Hive "comments": root posts, snaps and (later) replies are all Hive comments
  * (CLAUDE.md §4). Their mappers call these pure functions instead of keeping copies. No I/O; runs
@@ -136,6 +138,12 @@ export function contentKindOf(parentAuthor: string): ContentKind | null {
 /** The identity of a Hive comment as one string, for maps and sets: `author/permlink`. */
 export const contentKey = (author: string, permlink: string) => `${author}/${permlink}`;
 
+/** A `contentKey` back to its parts. */
+export function parseContentKey(key: string): { author: string; permlink: string } {
+  const slash = key.indexOf("/");
+  return { author: key.slice(0, slash), permlink: key.slice(slash + 1) };
+}
+
 /** The community name when a category is one (`hive-NNNNNN`), else null. */
 export function communityOf(category: string): string | null {
   return COMMUNITY_NAME.test(category) ? category : null;
@@ -223,7 +231,7 @@ export function bodyImages(body: string): string[] {
   return [...new Set(found.map(({ url }) => url))];
 }
 
-const isStorableImageUrl = (value: unknown): value is string =>
+export const isStorableImageUrl = (value: unknown): value is string =>
   typeof value === "string" && /^https?:\/\//i.test(value) && value.length <= MAX_URL_LENGTH;
 
 /**
@@ -237,6 +245,75 @@ export function contentImages(metadata: unknown, body: string): string[] {
   const listed = fromMetadata.filter(isStorableImageUrl);
   const images = listed.length > 0 ? listed : bodyImages(body).filter(isStorableImageUrl);
   return [...new Set(images)].slice(0, MAX_IMAGES);
+}
+
+/** Links kept in a comment's json_metadata (`links`); Hive front-ends list a handful. */
+export const MAX_METADATA_LINKS = 10;
+/** Mentions kept in a comment's json_metadata (`users`). */
+export const MAX_METADATA_USERS = 10;
+
+const MARKDOWN_LINK = /(?<!!)\[[^\]]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+["'][^)]*["'])?\s*\)/gi;
+const HTML_LINK = /<a\b[^>]*?\bhref\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi;
+const BARE_URL = /(?<![("'=<])\bhttps?:\/\/[^\s<>"')\]]+/gi;
+
+/**
+ * Distinct http(s) links in a body that are not pictures, in order of appearance: markdown links,
+ * `<a href>` and bare URLs. For `json_metadata.links` of what this app writes.
+ */
+export function bodyLinks(body: string): string[] {
+  const found: { index: number; url: string }[] = [];
+  for (const pattern of [MARKDOWN_LINK, HTML_LINK, BARE_URL]) {
+    for (const match of body.matchAll(pattern)) found.push({ index: match.index, url: match[1] ?? match[0] });
+  }
+  found.sort((a, b) => a.index - b.index);
+  const links = found.map(({ url }) => url.replace(/[.,;:!?]+$/, "")).filter((url) => !isImageUrl(url) && isStorableImageUrl(url));
+  return [...new Set(links)];
+}
+
+/**
+ * @mentions and #tags in plain text, the one rule (the renderer links them, json_metadata lists
+ * them). A mention must be a valid account name; trailing dots and hyphens are punctuation
+ * ("thanks @alice."). A tag starts with a letter (so "#1" stays text) and is at most 24
+ * characters, Hive's limit. Neither may be glued to a following letter or digit.
+ */
+const MENTION_OR_TAG = /(^|[\s([{"'“‘,;:!?¡¿*_~])(?:@([a-z0-9][a-z0-9.-]{1,24})|#(\p{L}[\p{L}\p{N}-]{0,40}))/giu;
+
+export interface MentionOrTag {
+  kind: "mention" | "tag";
+  /** The account name (lower case) or the tag as written, without `@` / `#`. */
+  value: string;
+  /** Where the `@` or `#` is, and how many characters the mention or tag takes, marker included. */
+  start: number;
+  length: number;
+}
+
+export function scanMentionsAndTags(text: string): MentionOrTag[] {
+  const found: MentionOrTag[] = [];
+  for (const match of text.matchAll(MENTION_OR_TAG)) {
+    const [, lead, rawName, rawTag] = match;
+    const start = match.index + lead.length;
+    if (rawName !== undefined) {
+      const name = rawName.replace(/[.-]+$/, "");
+      const next = text[start + 1 + name.length];
+      const glued = next !== undefined && /[\p{L}\p{N}_@]/u.test(next);
+      if (isAccountName(name.toLowerCase()) && !glued) found.push({ kind: "mention", value: name.toLowerCase(), start, length: 1 + name.length });
+    } else if (rawTag !== undefined && rawTag.length <= MAX_TAG_LENGTH) {
+      const next = text[start + 1 + rawTag.length];
+      if (!next || !/[\p{L}\p{N}_]/u.test(next)) found.push({ kind: "tag", value: rawTag, start, length: 1 + rawTag.length });
+    }
+  }
+  return found;
+}
+
+/** Accounts a body mentions (distinct, lower case, in order), from its readable text. */
+export function bodyMentions(body: string): string[] {
+  const names = scanMentionsAndTags(toPlainText(body)).filter(({ kind }) => kind === "mention").map(({ value }) => value);
+  return [...new Set(names)];
+}
+
+/** Hashtags in a body as normalised topic tags (`normaliseTags`), from its readable text. */
+export function bodyHashtags(body: string): string[] {
+  return normaliseTags(scanMentionsAndTags(toPlainText(body)).filter(({ kind }) => kind === "tag").map(({ value }) => value));
 }
 
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
@@ -506,6 +583,8 @@ export function formatPayout(milliHbd: bigint, locale: string): string {
 export interface PayoutDisplay {
   amount: string;
   paidOut: boolean;
+  /** The amount shown, in milli-HBD: the base of an optimistic vote estimate (display only, never ranking). */
+  milliHbd: number;
 }
 
 export function payoutDisplay(
@@ -514,7 +593,8 @@ export function payoutDisplay(
   locale: string,
 ): PayoutDisplay {
   const paidOut = isPaidOut(content.createdAt, asOf);
-  return { amount: formatPayout(paidOut ? content.payoutHbd : content.pendingPayoutHbd, locale), paidOut };
+  const milliHbd = paidOut ? content.payoutHbd : content.pendingPayoutHbd;
+  return { amount: formatPayout(milliHbd, locale), paidOut, milliHbd: Number(milliHbd) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

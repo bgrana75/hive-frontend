@@ -5,14 +5,17 @@ import { Suspense } from "react";
 import { AccountSettings, AccountSettingsSkeleton } from "@/components/auth/account-settings";
 import { PageLayout } from "@/components/shell/page-layout";
 import { routes } from "@/config/routes";
+import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { verifyLinkSettings } from "@/domain/session/session.data";
+import { DEFAULT_VOTE_PREFERENCES } from "@/domain/vote/vote";
+import { getVotePreferences } from "@/domain/vote/vote.data";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Settings");
   return { title: t("title"), robots: { index: false } };
 }
 
-/** Account settings: sign-in and link, how actions are signed, devices. Static shell; the user's part streams in. */
+/** Account settings: sign-in and link, how actions are signed, voting, devices. Static shell; the user's part streams in. */
 export default function SettingsPage() {
   return (
     <PageLayout>
@@ -24,5 +27,7 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  return <AccountSettings settings={await verifyLinkSettings(routes.settings())} />;
+  const settings = await verifyLinkSettings(routes.settings());
+  const voting = settings.account ? await getVotePreferences(settings.account).catch(() => DEFAULT_VOTE_PREFERENCES) : null;
+  return <AccountSettings settings={settings} voting={voting ? <VoteWeightSettings initial={voting} /> : null} />;
 }

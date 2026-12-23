@@ -34,3 +34,22 @@ describe("VoteBadge", () => {
     expect(screen.getByText("Final payout")).toBeTruthy();
   });
 });
+
+describe("VoteBadge with the weight control", () => {
+  it("the amount opens the weight panel; an estimated amount says so", async () => {
+    const onOpenChange = vi.fn();
+    renderWithIntl(
+      <VoteBadge amount="$1.20" estimated vote="up" votePercent={50} weightPanel={<p>panel</p>} weightOpen={false} onWeightOpenChange={onOpenChange} />,
+    );
+    const trigger = screen.getByRole("button", { name: "Pending payout $1.20. Choose your vote weight" });
+    await userEvent.click(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(screen.getByText("Pending payout, including the estimated value of your vote")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upvote with your Hive stake" }).getAttribute("aria-description")).toBe("You upvoted at 50 %");
+  });
+
+  it("shows the panel when open", () => {
+    renderWithIntl(<VoteBadge amount="$1.20" weightPanel={<p>the panel</p>} weightOpen />);
+    expect(screen.getByText("the panel")).toBeTruthy();
+  });
+});

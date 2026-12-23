@@ -1,21 +1,36 @@
 import { z } from "zod";
 
 import { SITE } from "@/config/site";
+import { commentInputSchema, deleteCommentInputSchema, deleteCommentOperation, replyOperation } from "@/domain/comment/comment-operation";
+import { communityMembershipInputSchema, communityMembershipOperation } from "@/domain/community/community";
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
+import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
+import { followInputSchema, followOperation } from "@/domain/user/follow";
+import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
+import type { ChainRule } from "@/lib/hive-errors";
 import type { PostingOperation } from "@/lib/hive-operations";
 
 /**
- * The allow-list of what the server signs (docs/AUTH.md §4): one typed builder per posting-level
- * action the app offers. A builder validates the input it is given and builds the operations itself
- * for the session's account; the server never signs an operation the browser supplies. Pure.
+ * The registry of posting-level actions (docs/AUTH.md §4): one entry per action the app offers,
+ * with the input it accepts and the ONE builder of its operations. Pure, shared by both routes:
+ * - the browser builds the operations for the user's wallet with `build` (posting.chain.ts);
+ * - the server signer builds them with the same `build`, from the same validated input, for the
+ *   session's account (signing.data.ts). The server never signs an operation the browser supplies.
+ * So the wallet and the server send byte-identical operations.
  *
- * Adding an action (vote, comment, follow, reblog, community subscribe) is one entry here, the
- * matching shape in the signer's own allow-list (src/server/signer), and the action's Server
- * Action. Nothing else changes.
+ * Adding an action: its input schema and builder in the entity's pure module, an entry here (with
+ * its rate limits, rate-limit.ts), the operation's shape in the signer's own allow-list
+ * (src/server/signer/signer.ts), and, if it changes what the user sees before the chain does, an
+ * entry in the after-broadcast effects (after-broadcast.data.ts). The UI calls
+ * `submitPostingAction(session, action, input)`.
  */
 interface SigningBuilder<Schema extends z.ZodType> {
   input: Schema;
   build(account: string, input: z.infer<Schema>): PostingOperation[];
+  /** Per-account limits on what the server signs for this action, checked with the shared ones (rate-limit.ts). */
+  limits: readonly RateLimitBucket[];
+  /** Limit on recording what the user's own wallet broadcast (the wallet route's after-broadcast effects). */
+  recordLimit: RateLimitBucket;
 }
 
 const builder = <Schema extends z.ZodType>(definition: SigningBuilder<Schema>) => definition;
@@ -25,11 +40,62 @@ export const SIGNING_BUILDERS = {
   like: builder({
     input: z.object({ intents: likeIntentsSchema }),
     build: (account, { intents }) => likeOperations(account, intents, SITE.hiveApp),
+    limits: [],
+    recordLimit: "likeRecord",
+  }),
+  /** An upvote, downvote or vote removal (weight 0). */
+  vote: builder({
+    input: voteInputSchema,
+    build: (account, input) => [voteOperation(account, input)],
+    limits: ["voteMinute", "voteDay"],
+    recordLimit: "postingRecord",
+  }),
+  /** A reply to a post or comment, or an edit of the user's own reply. */
+  comment: builder({
+    input: commentInputSchema,
+    build: (account, input) => [replyOperation(account, input, SITE.hiveApp)],
+    limits: ["commentMinute", "commentDay"],
+    recordLimit: "postingRecord",
+  }),
+  /** Deleting the user's own comment. */
+  deleteComment: builder({
+    input: deleteCommentInputSchema,
+    build: (account, input) => [deleteCommentOperation(account, input)],
+    limits: ["deleteCommentMinute"],
+    recordLimit: "postingRecord",
+  }),
+  /** Following or unfollowing an account (custom_json `follow`). */
+  follow: builder({
+    input: followInputSchema,
+    build: (account, input) => [followOperation(account, input)],
+    limits: ["socialMinute", "socialDay"],
+    recordLimit: "postingRecord",
+  }),
+  /** Joining or leaving a community (custom_json `community`). */
+  community: builder({
+    input: communityMembershipInputSchema,
+    build: (account, input) => [communityMembershipOperation(account, input)],
+    limits: ["socialMinute", "socialDay"],
+    recordLimit: "postingRecord",
   }),
 } as const;
 
 export type SigningAction = keyof typeof SIGNING_BUILDERS;
 export type SigningInput<Action extends SigningAction> = z.infer<(typeof SIGNING_BUILDERS)[Action]["input"]>;
+
+export const SIGNING_ACTIONS = Object.keys(SIGNING_BUILDERS) as SigningAction[];
+export const isSigningAction = (value: unknown): value is SigningAction =>
+  typeof value === "string" && Object.hasOwn(SIGNING_BUILDERS, value);
+
+/** The registry entry of `action`, typed for code that handles every action alike. */
+export const signingBuilder = (action: SigningAction): SigningBuilder<z.ZodType> => SIGNING_BUILDERS[action];
+
+/** The operations of `action` for `account`, or null when the input is not valid for it. Both routes call this. */
+export function buildPostingOperations(account: string, action: SigningAction, input: unknown): PostingOperation[] | null {
+  const definition = signingBuilder(action);
+  const parsed = definition.input.safeParse(input);
+  return parsed.success ? definition.build(account, parsed.data) : null;
+}
 
 /**
  * Why the server did not sign, as stable codes the browser maps to messages (src/chain/errors.ts):
@@ -38,6 +104,7 @@ export type SigningInput<Action extends SigningAction> = z.infer<(typeof SIGNING
  * - `authority-missing`: the app account is not in the account's posting authority now;
  * - `rate-limited`, `invalid-input`;
  * - `rc-exhausted`: the account has too few Resource Credits;
+ * - a chain rule (`too-soon`, `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`, `cannot-delete`);
  * - `failed`: the chain refused for another reason; `unavailable`: no node answered.
  */
 export type SigningError =
@@ -47,6 +114,7 @@ export type SigningError =
   | "rate-limited"
   | "invalid-input"
   | "rc-exhausted"
+  | ChainRule
   | "failed"
   | "unavailable";
 

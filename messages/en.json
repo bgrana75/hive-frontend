@@ -86,7 +86,9 @@
     "join": "Join",
     "activeAuthors": "{count, plural, one {active author} other {active authors}}",
     "subscribersShort": "{count, plural, one {subscriber} other {subscribers}}",
-    "communityError": "This community could not load."
+    "communityError": "This community could not load.",
+    "following": "Following",
+    "joined": "Joined"
   },
   "Time": {
     "now": "just now",
@@ -210,29 +212,47 @@
     "switchToNight": "Switch to the night theme"
   },
   "Like": {
-    "label": "Like",
-    "reconnect": "Log in",
-    "errors": {
-      "cancelled": "Like cancelled in your wallet.",
-      "timeout": "Your wallet did not answer. The like was not sent.",
-      "not-installed": "Your wallet is not available in this browser. The like was not sent.",
-      "wrong-account": "Your wallet is logged in to another account. Log in again to like.",
-      "not-connected": "Your wallet is not connected in this browser. Log in again to like.",
-      "unsupported": "Your wallet cannot send likes.",
-      "failed": "The like could not be sent. Try again.",
-      "rate-limited": "Too many likes in a short time. Wait a minute and try again.",
-      "rc-exhausted": "Your account is out of Resource Credits, so the like was not sent. They recharge over a few days; powering up HIVE adds more.",
-      "authority-missing": "This site can no longer sign for your account (its posting authority was removed). Grant it again in Settings, or connect your wallet.",
-      "server-signing-off": "Signing by this site is paused right now. Connect your wallet to like."
-    },
-    "openSettings": "Settings"
+    "label": "Like"
   },
   "Vote": {
     "group": "Hive vote",
     "upvote": "Upvote with your Hive stake",
     "downvote": "Downvote with your Hive stake",
     "payout": "Pending payout",
-    "paidOut": "Final payout"
+    "paidOut": "Final payout",
+    "payoutEstimated": "Pending payout, including the estimated value of your vote",
+    "paidOutHint": "Paid out: votes after 7 days no longer change the reward",
+    "upvoted": "You upvoted at {percent} %",
+    "downvoted": "You downvoted at {percent} %",
+    "weightOpen": "Pending payout {amount}. Choose your vote weight",
+    "weight": {
+      "title": "Vote weight",
+      "direction": "Vote direction",
+      "up": "Upvote",
+      "down": "Downvote",
+      "percent": "{percent} %",
+      "slider": "Vote weight",
+      "presets": "Quick weights",
+      "estimating": "Estimating…",
+      "noEstimate": "Value unavailable",
+      "estimateUp": "≈ {amount} to the author",
+      "estimateDown": "≈ −{amount} from the reward",
+      "manaUp": "Voting power {percent} %",
+      "manaDown": "Downvote power {percent} %",
+      "remove": "Remove vote",
+      "submitUp": "Upvote {percent} %",
+      "submitDown": "Downvote {percent} %",
+      "remembered": "Your choice becomes your one-click weight for this direction. Change it any time in Settings."
+    },
+    "downvoteExplainer": {
+      "title": "Downvote with your Hive stake?",
+      "body": "A downvote lowers this content's pending reward. It is meant for plagiarism, spam, abuse or rewards you think are too high.",
+      "pool": "It uses your downvote power first, a separate pool (a quarter of your voting power) that refills over 5 days.",
+      "notLike": "It is not the opposite of a like: likes are free and private to your feed; votes are public, on chain.",
+      "undo": "You can remove or change it until payout, a limited number of times.",
+      "cancel": "Cancel",
+      "confirm": "Downvote"
+    }
   },
   "Tip": {
     "label": "Tip"
@@ -515,7 +535,31 @@
     "viewFullDiscussion": "View the full discussion",
     "parentComment": "Show the parent comment",
     "truncated": "Showing {loaded, number} of {total, number} comments. The rest are not loaded here; open a comment to see more of its thread.",
-    "permalink": "Link to this comment"
+    "permalink": "Link to this comment",
+    "owner": {
+      "menu": "Your comment's options, @{name}",
+      "edit": "Edit",
+      "delete": "Delete",
+      "cannotDelete": "Not possible once it has replies or votes, or after payout",
+      "confirmTitle": "Delete this comment?",
+      "confirmBody": "It is removed from Hive. This cannot be undone.",
+      "cancel": "Keep it",
+      "confirm": "Delete"
+    },
+    "change": {
+      "added": {
+        "sending": "Posting…",
+        "sent": "Posted, appearing shortly"
+      },
+      "edited": {
+        "sending": "Saving edit…",
+        "sent": "Edit saved"
+      },
+      "deleted": {
+        "sending": "Deleting…",
+        "sent": "Deleted"
+      }
+    }
   },
   "Login": {
     "title": "Log in",
@@ -743,6 +787,77 @@
     "devices": {
       "title": "Devices",
       "body": "Log out on this device, or everywhere you are signed in (with Google or a wallet)."
+    },
+    "voting": {
+      "title": "Voting",
+      "description": "The weight one click on a vote arrow uses. The weight control on each vote remembers your last choice here too.",
+      "up": "Upvote weight",
+      "down": "Downvote weight",
+      "save": "Save",
+      "saved": "Voting weights saved",
+      "saveFailed": "Your voting weights could not be saved. Try again."
     }
+  },
+  "Posting": {
+    "reconnect": "Log in",
+    "openSettings": "Settings",
+    "what": {
+      "like": "the like",
+      "vote": "your vote",
+      "comment": "your comment",
+      "edit": "your edit",
+      "delete": "the deletion",
+      "follow": "the follow",
+      "community": "the change to your communities"
+    },
+    "errors": {
+      "cancelled": "Cancelled in your wallet: {what} was not sent.",
+      "timeout": "Your wallet did not answer, so {what} was not sent.",
+      "not-installed": "Your wallet is not available in this browser, so {what} was not sent.",
+      "wrong-account": "Your wallet is logged in to another account, so {what} was not sent. Log in again and retry.",
+      "not-connected": "Your wallet is not connected in this browser, so {what} was not sent. Log in again and retry.",
+      "unsupported": "Your wallet cannot send this, so {what} was not sent.",
+      "failed": "Something went wrong and {what} was not sent. Try again.",
+      "rate-limited": "Too many actions in a short time, so {what} was not sent. Wait a minute and try again.",
+      "rc-exhausted": "Your account is out of Resource Credits, so {what} was not sent. They recharge over a few days; powering up HIVE adds more.",
+      "authority-missing": "This site can no longer sign for your account (its posting authority was removed), so {what} was not sent. Grant it again in Settings, or connect your wallet.",
+      "server-signing-off": "Signing by this site is paused right now, so {what} was not sent. Connect your wallet to try again.",
+      "too-soon": "Hive allows one comment or vote every few seconds, so {what} was not sent. Wait a moment and try again.",
+      "vote-unchanged": "You have already voted this way on this post.",
+      "vote-changes-exhausted": "Hive lets you change a vote on one post only a few times, and this one has reached the limit.",
+      "payout-lockout": "This post pays out within 12 hours, and Hive does not allow raising its payout now.",
+      "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted."
+    }
+  },
+  "Composer": {
+    "mode": "Write or preview",
+    "write": "Write",
+    "preview": "Preview",
+    "toolbar": "Formatting",
+    "tools": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "link": "Link",
+      "quote": "Quote",
+      "image": "Image by URL"
+    },
+    "placeholderText": "text",
+    "previewEmpty": "Nothing to preview yet.",
+    "previewLoading": "Rendering the preview…",
+    "previewError": "The preview could not load. Your text is safe.",
+    "tooLong": "Too long: Hive allows {max, number} bytes.",
+    "counter": "{used, number} / {max, number} bytes",
+    "markdownHint": "Markdown supported. Ctrl+Enter to post.",
+    "cancel": "Cancel",
+    "submitReply": "Reply",
+    "loginToReply": "Log in to reply",
+    "submitEdit": "Save edit",
+    "placeholderPost": "What are your thoughts?",
+    "placeholderReply": "Reply to @{name}",
+    "labelPost": "Your comment",
+    "labelReply": "Your reply to @{name}",
+    "labelEdit": "Edit your comment",
+    "failed": "Your comment was not posted. The text is still here.",
+    "editLoadFailed": "Your comment could not be loaded for editing."
   }
 }

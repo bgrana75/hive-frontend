@@ -1,8 +1,9 @@
 /**
  * `pnpm ingest`: one ingest pass, then exit (docs/INGEST.md). Mirrors communities, new posts and
  * snaps, replies and likes from HafSQL into our database, refreshes recent content, derives the
- * feed's quality facts, and prunes old content. Every stream resumes from its cursor, so an
- * interrupted pass loses nothing.
+ * feed's quality facts, and prunes what is kept only for a while (old content, signing audit rows,
+ * expired pending actions). Every stream resumes from its cursor, so an interrupted pass loses
+ * nothing.
  *
  * Two modes over ONE stream list: the full pass (`pnpm ingest`, every 5 minutes) runs every
  * stream; the light pass (`pnpm ingest:light`, `--light`, every 30 seconds) runs only the streams
@@ -20,11 +21,11 @@ import {
   computeSeries,
   ingestContent,
   moderateNewContent,
-  pruneContent,
   refreshContent,
 } from "@/domain/content/content.data";
 import { describeResult, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
 import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
+import { pruneRetention } from "@/domain/ingest/retention.data";
 import { ingestLikes } from "@/domain/like/like.data";
 import { createLogger } from "@/server/logger";
 
@@ -47,7 +48,7 @@ const STREAMS: readonly Stream[] = [
   { name: "refresh", run: refreshContent, light: false },
   { name: "derived", run: backfillDerived, light: false },
   { name: "series", run: computeSeries, light: true },
-  { name: "retention", run: pruneContent, light: false },
+  { name: "retention", run: () => pruneRetention(), light: false },
 ];
 
 const light = process.argv.includes("--light");

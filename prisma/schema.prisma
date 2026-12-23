@@ -229,10 +229,10 @@ model IngestState {
 /// that browser out; deleting every row of an account is "log out everywhere".
 model Session {
   /// SHA-256 (hex) of the cookie token.
-  id         String    @id
+  id         String          @id
   /// The token's hash before the last rotation, accepted for ROTATION_GRACE_MS so requests already
   /// in flight with the old cookie do not log the user out.
-  previousId String?   @unique @map("previous_id")
+  previousId String?         @unique @map("previous_id")
   /// The Hive account a wallet session acts for. Null for Google sessions: their account is the
   /// CURRENT link of `googleSub` (account_link), read on every request, so an unlink applies at once.
   account    String?
@@ -244,12 +244,12 @@ model Session {
   /// The wallet used to log in (keychain, hiveauth, peakvault, ledger); null for non-wallet logins.
   provider   String?
   /// Google sessions: the Google account (`sub`) that signed in.
-  googleSub  String?   @map("google_sub")
+  googleSub  String?         @map("google_sub")
   google     GoogleIdentity? @relation(fields: [googleSub], references: [sub], onDelete: Cascade)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   /// When the token was last replaced (login counts as the first).
-  rotatedAt  DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(3)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt  DateTime        @default(now()) @map("rotated_at") @db.Timestamptz(3)
+  expiresAt  DateTime        @map("expires_at") @db.Timestamptz(3)
 
   @@index([account])
   @@index([googleSub])
@@ -364,4 +364,57 @@ model SigningAudit {
   @@index([account, createdAt])
   @@index([createdAt])
   @@map("signing_audit")
+}
+
+/// A posting action this app broadcast for a user (vote, follow, community join) that HafSQL may not
+/// show yet: hivemind trails the chain by a few blocks, and the viewer-state reads are cached
+/// briefly. It only changes what THAT user sees (their own arrow, Follow or Join button) until it
+/// expires; a newer action on the same target replaces it. Comments are not here: the thread
+/// keeps a just-posted comment in the browser until the tree shows it.
+model PendingAction {
+  account   String
+  /// "vote", "follow" or "community".
+  kind      String
+  /// What it acts on: "author/permlink" for a vote, the account for a follow, the community name.
+  target    String
+  /// Vote weight in basis points (0 = removed); 1 or 0 for follow / join.
+  value     Int
+  /// The broadcast transaction id when known; informational.
+  txId      String?  @map("tx_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@id([account, kind, target])
+  @@index([expiresAt])
+  @@map("pending_action")
+}
+
+/// Interest signals from posting actions, for the recommender (docs/RECOMMENDER.md §2): commenting
+/// on a post (+3), following an author and joining a community (affinity +5). Personal data: tied
+/// to the account, never exposed beyond what the chain already shows. One row per account, kind
+/// and target; unfollowing or leaving deletes the row. Votes are never signals (CLAUDE.md §6).
+model InterestSignal {
+  account String
+  /// "comment" (target = the root post, "author/permlink"), "follow" (the account), "community" (its name).
+  kind    String
+  target  String
+  /// Times the action happened (comments on the same post).
+  count   Int      @default(1)
+  firstAt DateTime @default(now()) @map("first_at") @db.Timestamptz(3)
+  lastAt  DateTime @default(now()) @map("last_at") @db.Timestamptz(3)
+
+  @@id([account, kind, target])
+  @@index([account, lastAt(sort: Desc)])
+  @@map("interest_signal")
+}
+
+/// The weight a one-click vote uses, per account and direction (owner decision 2026-12-23): set on
+/// /settings, and remembered from the vote weight control. Percent, 1–100. No row = 100 % both ways.
+model VotePreference {
+  account     String   @id
+  upPercent   Int      @map("up_percent")
+  downPercent Int      @map("down_percent")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("vote_preference")
 }

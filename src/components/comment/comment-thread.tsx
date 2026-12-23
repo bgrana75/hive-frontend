@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useSession } from "@/components/auth/session-provider";
 import { ActionBar } from "@/components/content/action-bar";
 import { useContentActions } from "@/components/content/use-content-actions";
 import { HiddenContent } from "@/components/content/hidden-content";
@@ -14,6 +15,11 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { UserLink } from "@/components/user/user-link";
 import { COMMENT_MAX_DEPTH, type CommentNode } from "@/domain/comment/comment";
+import { changeOf, NO_CHANGES, visibleChildren } from "@/domain/comment/comment-edits";
+
+import { CommentComposer, EditCommentComposer } from "./comment-composer";
+import { CommentOwnerMenu } from "./comment-owner-menu";
+import { useThreadWriting } from "./comment-thread-context";
 
 export type CommentListProps = {
   comments: CommentNode[];
@@ -23,15 +29,19 @@ export type CommentListProps = {
   level?: number;
   /** Key of the comment whose permalink is open: highlighted. */
   focusKey?: string | null;
+  /** Key of what these comments reply to: the viewer's new replies to it are added at the end. */
+  parentKey?: string | null;
 };
 
 /**
  * A list of sibling comments, Reddit style. Comments by automated accounts come last (the DAL sorts
  * them there) and are folded behind one "N automated comments hidden · Show" row.
  */
-export function CommentList({ comments, reference, level = 0, focusKey = null }: CommentListProps) {
+export function CommentList({ comments: loaded, reference, level = 0, focusKey = null, parentKey = null }: CommentListProps) {
   const t = useTranslations("Comments");
+  const writing = useThreadWriting();
   const [showAutomated, setShowAutomated] = useState(false);
+  const comments = parentKey ? visibleChildren(loaded, parentKey, writing?.changes ?? NO_CHANGES) : loaded;
   const people = comments.filter(({ automated }) => !automated);
   const automated = comments.filter((comment) => comment.automated && comment.key !== focusKey);
   const focusedBot = comments.find((comment) => comment.automated && comment.key === focusKey);
@@ -73,7 +83,13 @@ function CommentItem({
 }) {
   const t = useTranslations("Comments");
   const p = useTranslations("Post");
-  const actions = useContentActions({ author: comment.author.name, permlink: comment.permlink }, comment.likeCount);
+  const actions = useContentActions({ author: comment.author.name, permlink: comment.permlink }, comment.likeCount, comment.payout);
+  const session = useSession();
+  const writing = useThreadWriting();
+  const change = writing ? changeOf(writing.changes, comment.key) : null;
+  const own = session?.account === comment.author.name;
+  const replying = writing?.replyingTo === comment.key;
+  const editing = writing?.editing === comment.key;
   const [collapsed, setCollapsed] = useState(false);
   const headingId = `comment-${comment.key.replace(/[^a-z0-9-]/gi, "-")}`;
   const focused = comment.key === focusKey;
@@ -105,10 +121,24 @@ function CommentItem({
               <span>{p("edited")}</span>
             </>
           ) : null}
+          {change && change.kind !== "deleted" ? (
+            <>
+              <span aria-hidden>{p("separator")}</span>
+              <span role="status">{t(`change.${change.kind}.${change.status}`)}</span>
+            </>
+          ) : null}
           {collapsed ? (
             <span className="truncate">{t("collapsedReplies", { count: comment.replyCount })}</span>
           ) : null}
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center">
+            {own && writing && !change ? (
+              <CommentOwnerMenu
+                name={comment.author.name}
+                canDelete={comment.canDelete}
+                onEdit={() => writing.setEditing(comment.key)}
+                onDelete={() => session && void writing.remove(session, comment)}
+              />
+            ) : null}
             <Button
               variant="ghost"
               size="icon-sm"
@@ -123,26 +153,32 @@ function CommentItem({
         </div>
         {collapsed ? null : (
           <div className="ml-4 flex flex-col gap-1.5 border-l border-border pl-5 max-sm:pl-3">
-            <HiddenContent visibility={comment.visibility} kind="comment">
-              <RenderedBody html={comment.bodyHtml} variant="comment" />
-            </HiddenContent>
+            {editing && writing ? (
+              <EditCommentComposer comment={comment} onClose={() => writing.setEditing(null)} />
+            ) : change?.body !== undefined ? (
+              <p className="text-sm whitespace-pre-wrap">{change.body}</p>
+            ) : (
+              <HiddenContent visibility={comment.visibility} kind="comment">
+                <RenderedBody html={comment.bodyHtml} variant="comment" />
+              </HiddenContent>
+            )}
             <ActionBar
               variant="comment"
               like={actions.like}
-              replies={{ count: comment.replyCount, onReply: actions.onReply }}
-              vote={{
-                amount: comment.payout.amount,
-                paidOut: comment.payout.paidOut,
-                onUpvote: actions.onVote,
-                onDownvote: actions.onVote,
-              }}
+              replies={{ count: comment.replyCount, onReply: writing ? actions.requireLogin("reply", () => writing.setReplyingTo(comment.key)) : actions.onReply }}
+              vote={actions.vote}
               onTip={actions.onTip}
             />
-            {comment.children.length > 0 ? (
-              <div className="pt-1">
-                <CommentList comments={comment.children} reference={reference} level={level + 1} focusKey={focusKey} />
-              </div>
+            {replying && writing ? (
+              <CommentComposer
+                parent={{ author: comment.author.name, permlink: comment.permlink, depth: comment.depth }}
+                onClose={() => writing.setReplyingTo(null)}
+                autoFocus
+              />
             ) : null}
+            <div className="pt-1 empty:hidden">
+              <CommentList comments={comment.children} reference={reference} level={level + 1} focusKey={focusKey} parentKey={comment.key} />
+            </div>
             {comment.moreReplies > 0 ? (
               <Link
                 href={comment.url}

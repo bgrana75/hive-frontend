@@ -66,7 +66,7 @@ describe("signAndBroadcast", () => {
     const { deps, signer } = setup();
     const refused: HiveOperation[][] = [
       [["transfer", { from: "alice", to: "mallory", amount: "1.000 HIVE", memo: "" }]],
-      [["vote", { voter: "alice", author: "bob", permlink: "p", weight: 10000 }]],
+      [["vote", { voter: "alice", author: "bob", permlink: "p", weight: 10001 }]],
       [["custom_json", { required_auths: [], required_posting_auths: ["alice"], id: "sm_market_sale", json: "{}" }]],
       [["custom_json", { required_auths: ["alice"], required_posting_auths: [], id: "like", json: "[]" }]],
       [["custom_json", { required_auths: [], required_posting_auths: ["alice", "bob"], id: "like", json: "[]" }]],
@@ -161,8 +161,88 @@ describe("signAndBroadcast", () => {
   });
 });
 
-describe("isSignableOperation", () => {
-  it("accepts a like custom_json for one account", () => {
-    expect(isSignableOperation(like())).toBe(true);
+const customJson = (id: string, payload: unknown, account = "alice"): HiveOperation => [
+  "custom_json",
+  { required_auths: [], required_posting_auths: [account], id, json: JSON.stringify(payload) },
+];
+const vote = (extra: Record<string, unknown> = {}): HiveOperation => ["vote", { voter: "alice", author: "bob", permlink: "p", weight: 5000, ...extra }];
+const comment = (extra: Record<string, unknown> = {}): HiveOperation => [
+  "comment",
+  { parent_author: "bob", parent_permlink: "p", author: "alice", permlink: "re-bob-x1", title: "", body: "hi", json_metadata: '{"app":"x"}', ...extra },
+];
+const follow = (what: unknown, extra: Record<string, unknown> = {}) => customJson("follow", ["follow", { follower: "alice", following: "bob", what, ...extra }]);
+
+describe("isSignableOperation (the signer's own allow-list)", () => {
+  it("accepts exactly the posting actions the app offers", () => {
+    for (const operation of [
+      like(),
+      vote(),
+      vote({ weight: -10_000 }),
+      vote({ weight: 0 }),
+      comment(),
+      ["delete_comment", { author: "alice", permlink: "re-bob-x1" }] as HiveOperation,
+      follow(["blog"]),
+      follow([]),
+      customJson("community", ["subscribe", { community: "hive-193552" }]),
+      customJson("community", ["unsubscribe", { community: "hive-1" }]),
+    ]) {
+      expect(isSignableOperation(operation)).toBe(true);
+    }
+  });
+
+  it("refuses every other shape: extra keys, out-of-range weights, root posts, reward-moving fields", () => {
+    for (const operation of [
+      vote({ weight: 10_001 }),
+      vote({ weight: 1.5 }),
+      vote({ extra: 1 }),
+      vote({ voter: "Alice" }),
+      comment({ parent_author: "" }), // a root post: not offered yet
+      comment({ body: "" }),
+      comment({ body: "x".repeat(50_001) }),
+      comment({ json_metadata: "[]" }),
+      comment({ json_metadata: JSON.stringify({ app: "x".repeat(9000) }) }),
+      comment({ title: "t".repeat(256) }),
+      comment({ beneficiaries: [] }),
+      ["comment_options", { author: "alice", permlink: "p", max_accepted_payout: "0.000 HBD", percent_hbd: 0, allow_votes: true, allow_curation_rewards: true, extensions: [] }] as HiveOperation,
+      ["delete_comment", { author: "alice", permlink: "p", extra: true }] as HiveOperation,
+      follow(["ignore"]), // mute: not offered
+      follow(["blog", "ignore"]),
+      follow(["blog"], { following: "alice" }), // following yourself
+      customJson("follow", ["follow", { follower: "mallory", following: "bob", what: ["blog"] }]), // another follower
+      customJson("follow", ["reblog", { account: "alice", author: "bob", permlink: "p" }]),
+      customJson("community", ["setRole", { community: "hive-1", account: "bob", role: "admin" }]),
+      customJson("community", ["subscribe", { community: "photography" }]),
+      customJson("community", ["subscribe", { community: "hive-1", extra: 1 }]),
+      customJson("notify", ["setLastRead", { date: "2026-12-22T00:00:00" }]),
+      ["transfer", { from: "alice", to: "mallory", amount: "1.000 HIVE", memo: "" }] as HiveOperation,
+    ]) {
+      expect(isSignableOperation(operation)).toBe(false);
+    }
+  });
+
+  it("signs each new action and the signature verifies against the app key (hive-tx)", async () => {
+    for (const operation of [vote(), comment(), ["delete_comment", { author: "alice", permlink: "re-bob-x1" }] as HiveOperation, follow(["blog"]), customJson("community", ["subscribe", { community: "hive-1" }])]) {
+      const { key, sent, signer } = setup();
+      const { txId } = await signer.signAndBroadcast([operation]);
+      expect(sent[0].operations).toEqual([operation]);
+      expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+    }
+  });
+
+  it("refuses a batch mixing accounts, even of allowed shapes", async () => {
+    const { deps, signer } = setup();
+    await expect(signer.signAndBroadcast([vote(), vote({ voter: "bob" })])).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("names the chain rule behind a refusal", async () => {
+    const refuse = (message: string) =>
+      setup({
+        broadcast: async () => {
+          throw new FakeRpcError(message);
+        },
+      }).signer.signAndBroadcast([vote()]);
+    await expect(refuse("Voter has used the maximum number of vote changes on this comment.")).rejects.toMatchObject({ kind: "rejected", rule: "vote-changes-exhausted" });
+    await expect(refuse("Can only vote once every 3 seconds.")).rejects.toMatchObject({ kind: "rejected", rule: "too-soon" });
   });
 });

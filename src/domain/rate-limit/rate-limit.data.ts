@@ -2,7 +2,7 @@ import "server-only";
 
 import { getDb } from "@/server/db";
 
-import { RATE_LIMITS, retryAfterSeconds, windowStart, type RateLimitBucket } from "./rate-limit";
+import { LONGEST_WINDOW_MS, RATE_LIMITS, retryAfterSeconds, windowStart, type RateLimitBucket } from "./rate-limit";
 
 export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -28,7 +28,7 @@ export async function hitRateLimit(bucket: RateLimitBucket, subject: string, now
   return row.count <= limit ? { allowed: true } : { allowed: false, retryAfterSeconds: retryAfterSeconds(now, windowMs) };
 }
 
-/** Deletes counters whose window ended over an hour ago (longer than every policy's window). */
+/** Deletes counters whose window started longer ago than the longest policy window (so it has ended). */
 async function sweepRateLimits(now: Date) {
-  await getDb().rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - 3_600_000) } } });
+  await getDb().rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - LONGEST_WINDOW_MS) } } });
 }

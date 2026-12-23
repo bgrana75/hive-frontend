@@ -105,7 +105,7 @@ export default function DevUiPage() {
     createdAt: SAMPLE_CREATED,
     replyCount: 22,
     likeCount: 86,
-    payout: { amount: s("postPayout"), paidOut: false },
+    payout: { amount: s("postPayout"), paidOut: false, milliHbd: 14_990 },
     mobileMedia: "image",
   };
 
@@ -119,7 +119,7 @@ export default function DevUiPage() {
 
       <Section title={t("sections.composed")} description={t("descriptions.composed")}>
         <PostCard post={samplePost} reference={SAMPLE_NOW} />
-        <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true } }} reference={SAMPLE_NOW} />
+        <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
         <Card as="article" className="flex-row gap-3">
           <Avatar name={s("snapAuthor")} size="lg" decorative />
@@ -527,9 +527,10 @@ function sampleThread(s: (key: "commentA" | "commentB" | "commentC" | "commentBo
     depth: 1,
     replyCount: 0,
     likeCount: 9,
-    payout: { amount: "$0.003", paidOut: false },
+    payout: { amount: "$0.003", paidOut: false, milliHbd: 3 },
     visibility: { hidden: false, reasons: [] },
     automated: false,
+    canDelete: false,
     ...extra,
   });
   const root = `${op}/almost-winter`;

@@ -1,7 +1,8 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { connection } from "next/server";
+import { z } from "zod";
 
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
@@ -52,7 +53,9 @@ import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 import { hafsql } from "@/server/hafsql";
+import { hiveRpc } from "@/server/hive-rpc";
 
+import { canDeleteComment } from "./comment-operation";
 import {
   buildCommentTree,
   COMMENT_FETCH_LIMIT,
@@ -380,6 +383,16 @@ export async function humanReplyStats(): Promise<{ byRoot: Map<string, ReplyStat
 const COMMENTS_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 600 } as const;
 /** Tag for on-demand invalidation of one thread (e.g. after a reply is posted here). */
 export const commentsCacheTag = (author: string, permlink: string) => `comments:${author}/${permlink}`;
+/**
+ * Marks the cached threads under these anchors (the post, and the comment replied to, whose own
+ * page has its own tree) stale after a reply, edit or deletion made here. Stale-while-revalidate,
+ * not an immediate expiry: the chain needs a few seconds before HafSQL has the comment, and an
+ * immediate refetch would cache the thread without it for a minute. The author's browser keeps
+ * the new comment shown (pending) until the tree has it. Server Actions only.
+ */
+export function invalidateCommentThreads(anchors: readonly { author: string; permlink: string }[]): void {
+  for (const { author, permlink } of anchors) revalidateTag(commentsCacheTag(author, permlink), "max");
+}
 /** The walk never goes deeper than this many levels below the anchor (a guard; real threads are shallower). */
 const WALK_MAX_LEVELS = 50;
 /** A page waits at most this long for a thread; then it shows the error state with a retry. */
@@ -403,6 +416,8 @@ interface HafsqlThreadRow extends HivemindPostFacts, AuthorStandingFacts {
   /** hivemind's depth in the discussion (1 = a reply to the post) and reply count; null when not indexed yet. */
   depth: number | null;
   children: number | null;
+  /** hivemind's net rshares (`hive_posts.vote_rshares`, the sum of all votes' rshares; checked 2026-12-22), as text. */
+  net_rshares: string | null;
 }
 
 /**
@@ -431,7 +446,7 @@ WITH RECURSIVE t AS (
 SELECT p.id, p.author, p.permlink, p.parent_author, p.parent_permlink, p.level,
   CASE WHEN p.level = 0 AND p.parent_author = '' THEN NULL ELSE c.body END AS body,
   c.created, c.last_edited, c.pending_payout_value, c.payout,
-  hp.depth, hp.children, ${HIVEMIND_POST_COLUMNS}, ha.is_grayed, ha.listed
+  hp.depth, hp.children, hp.vote_rshares::text AS net_rshares, ${HIVEMIND_POST_COLUMNS}, ha.is_grayed, ha.listed
 FROM page p
 JOIN hafsql.comments_table c ON c.id = p.id
 LEFT JOIN authors ha ON ha.name = p.author
@@ -448,6 +463,16 @@ interface ThreadContext {
 /** The ONE place a HafSQL thread row becomes a Comment. Add a comment field or rule here and nowhere else. */
 export function toComment(row: HafsqlThreadRow, { asOf, render, automated, likes }: ThreadContext): Comment {
   const key = contentKey(row.author, row.permlink);
+  const replyCount = row.children ?? 0;
+  const payout = payoutDisplay(
+    {
+      createdAt: row.created,
+      pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
+      payoutHbd: toMilliHbd(row.payout),
+    },
+    asOf,
+    SITE.defaultLocale,
+  );
   return {
     key,
     parentKey: contentKey(row.parent_author, row.parent_permlink),
@@ -458,19 +483,12 @@ export function toComment(row: HafsqlThreadRow, { asOf, render, automated, likes
     createdAt: row.created.toISOString(),
     editedAt: displayedEditTime(row.created, row.last_edited),
     depth: row.depth ?? row.level,
-    replyCount: row.children ?? 0,
+    replyCount,
     likeCount: likes.get(key) ?? 0,
-    payout: payoutDisplay(
-      {
-        createdAt: row.created,
-        pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
-        payoutHbd: toMilliHbd(row.payout),
-      },
-      asOf,
-      SITE.defaultLocale,
-    ),
+    payout,
     visibility: visibilityOf(moderationOfFacts(row, row), false),
     automated: automated.has(row.author),
+    canDelete: canDeleteComment({ replyCount, netRshares: Number(row.net_rshares ?? 0), paidOut: payout.paidOut }),
   };
 }
 
@@ -550,4 +568,16 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
     parentUrl: !isPost && (anchor.depth ?? 0) > 1 ? routes.post(anchor.parent_author, anchor.parent_permlink) : null,
     asOf: asOf.toISOString(),
   };
+}
+
+const contentSourceSchema = z.object({ author: z.string(), permlink: z.string(), body: z.string() });
+
+/**
+ * A comment's current markdown, for its author's Edit: read from a Hive API node (fresh right
+ * after an edit, which HafSQL may not have yet). Null when it does not exist.
+ */
+export async function getCommentSource(author: string, permlink: string): Promise<string | null> {
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  const content = await hiveRpc.call("condenser_api.get_content", [author, permlink], contentSourceSchema, { timeoutMs: 6_000 });
+  return content.author === author && content.permlink === permlink ? content.body : null;
 }

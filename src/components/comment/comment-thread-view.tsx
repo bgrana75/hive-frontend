@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
-import type { CommentPage, CommentSort } from "@/domain/comment/comment";
+import type { CommentNode, CommentPage, CommentSort } from "@/domain/comment/comment";
+import { contentKey } from "@/domain/content/content";
 import { loadMoreComments } from "@/domain/comment/comment.actions";
 
 import { CommentList } from "./comment-thread";
+import { useThreadWriting } from "./comment-thread-context";
 
 export type CommentThreadViewProps = {
   /** What the thread hangs from: the post, or the comment whose permalink is open. */
@@ -32,6 +34,18 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
   const [pages, setPages] = useState<CommentPage[]>([initialPage]);
   const [loading, startLoading] = useTransition();
   const nextOffset = pages[pages.length - 1].nextOffset;
+  const writing = useThreadWriting();
+  const prune = writing?.prune;
+  const anchorKey = contentKey(anchor.author, anchor.permlink);
+
+  // The viewer's new replies leave the pending list once the loaded tree contains them.
+  useEffect(() => {
+    if (!prune) return;
+    const keys = new Set<string>();
+    const walk = (nodes: CommentNode[]) => nodes.forEach((node) => (keys.add(node.key), walk(node.children)));
+    pages.forEach((page) => walk(page.threads));
+    prune(keys);
+  }, [pages, prune]);
 
   const loadMore = () => {
     if (nextOffset === null) return;
@@ -58,12 +72,18 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
           ) : null}
         </div>
       ) : null}
-      {initialPage.threads.length === 0 ? (
+      {initialPage.threads.length === 0 && !writing?.changes.added.some((entry) => entry.node.parentKey === anchorKey) ? (
         <EmptyState title={t("empty.title")} description={t("empty.description")} />
       ) : (
         <>
           {pages.map((page, index) => (
-            <CommentList key={index} comments={page.threads} reference={page.asOf} focusKey={focus?.key ?? null} />
+            <CommentList
+              key={index}
+              comments={page.threads}
+              reference={page.asOf}
+              focusKey={focus?.key ?? null}
+              parentKey={index === pages.length - 1 ? anchorKey : null}
+            />
           ))}
           {nextOffset !== null ? <LoadMore onLoadMore={loadMore} loading={loading} /> : null}
           {initialPage.loaded < initialPage.total && nextOffset === null ? (
