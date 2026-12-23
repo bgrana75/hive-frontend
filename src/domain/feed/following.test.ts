@@ -7,6 +7,10 @@ describe("followedAuthors", () => {
     expect(followedAuthors({ following: ["carol", "bob", "carol"], muted: [] }, [])).toEqual(["bob", "carol"]);
   });
 
+  it("drops the user's own mutes and the accounts their followed mute lists mute", () => {
+    expect(followedAuthors({ following: ["bob", "carol", "dave"], muted: ["carol"], listMuted: ["dave", "eve"] }, [])).toEqual(["bob"]);
+  });
+
   it("adds follows made here before HafSQL has them, drops unfollows made here", () => {
     const pending = [
       { kind: "follow" as const, target: "dave", value: 1 },

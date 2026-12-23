@@ -165,7 +165,14 @@ the accounts the logged-in user follows on Hive (their on-chain list from HafSQL
 indexed), newest first with New's query and cursor. The same `IS_PUBLIC_POST` filter applies, plus the user's own
 mutes; no Hot score, no caps and no series / templated / automated-author / chat-room penalties, because the user
 chose these accounts. Only root posts by the followed authors: reblogs are not shown in this version (a toggle may
-come later). Shared mute lists the user subscribes to (`follow_muted`) are not applied yet.
+come later). Mute lists the user follows (`follow_muted`) are applied too (built 2026-12-23), as hivemind's own feed
+does (`muted_accounts_by_id_view` = own mutes ∪ the lists' mutes), even to accounts the user follows; blacklists
+(`follow_blacklisted`) are labels in Hive front-ends, never a filter, so they are not read. Where the same set should
+apply next (not built; owner decision): **comments** (the thread hides or collapses replies by those accounts, as
+hive.blog and PeakD do for a logged-in observer; the cached thread is public, so it would be a client-side collapse from
+the viewer batch), **snaps** (the timeline and snap threads, same shape), **For you** (`viewer.muted` in
+`for-you.data.ts` takes `graph.muted` only: adding `graph.listMuted` is one line) and **notifications** (they apply
+`graph.muted` only).
 
 **Deliberate deviations from §6–7:**
 

@@ -6,7 +6,8 @@ import type { Degradable } from "@/domain/source/source";
  * The Following feed (home tab `?sort=following`): posts by the accounts the logged-in user follows
  * on Hive, newest first. Pure; the DAL is `following.data.ts`. It is deliberately unranked: no Hot
  * score, no caps, no bot / series / chat-room penalties (the user chose these accounts); only the
- * public-post rule (moderation, NSFW, deleted) and the user's own mutes apply (RECOMMENDER.md §12).
+ * public-post rule (moderation, NSFW, deleted), the user's own mutes and the mute lists they follow
+ * apply (RECOMMENDER.md §12).
  */
 
 /**
@@ -19,17 +20,31 @@ export const FOLLOWING_MAX_ACCOUNTS = 10_000;
 /** The cache tag of an account's follow list; invalidated when they follow or unfollow here. */
 export const followingTag = (account: string) => `following:${account}`;
 
-/** Whom an account follows and mutes on chain (HafSQL), as read. */
-/** `degraded`: read from the Hive API fallback, which reads only the first few thousand of each list. */
+/**
+ * Whom an account follows and mutes on chain (HafSQL), as read. `degraded`: read from the Hive API
+ * fallback, which reads only the first few thousand of each list (or could not read a mute list).
+ */
 export interface FollowGraph extends Degradable {
   following: string[];
+  /** The account's own mutes. */
   muted: string[];
+  /**
+   * Accounts muted by the mute lists the account follows (`follow_muted`): with `muted`, what
+   * hivemind calls the observer's muted accounts (`muted_accounts_by_id_view`), which Hive
+   * front-ends' feeds leave out. Blacklists (`follow_blacklisted`) are labels there, never a filter,
+   * so they are not read. Absent where the caller did not ask for them.
+   */
+  listMuted?: string[];
 }
+
+/** Most accounts read from followed mute lists per user: the largest list is ~1,000 (2026-12-23), at most 12 lists per user. */
+export const FOLLOWING_MAX_LIST_MUTED = 10_000;
 
 /**
  * The authors whose posts the Following feed shows: the on-chain follows, plus follows made here
  * that HafSQL has not indexed yet (pending value 1), minus unfollows made here (pending value 0),
- * minus anyone the user mutes. Sorted and unique, so the query is the same for the same list.
+ * minus anyone the user mutes or a mute list they follow mutes (as hivemind's own feed does, even
+ * for someone they follow). Sorted and unique, so the query is the same for the same list.
  */
 export function followedAuthors(graph: FollowGraph, pending: readonly PendingActionRecord[]): string[] {
   const authors = new Set(graph.following);
@@ -39,6 +54,7 @@ export function followedAuthors(graph: FollowGraph, pending: readonly PendingAct
     else authors.add(target);
   }
   for (const name of graph.muted) authors.delete(name);
+  for (const name of graph.listMuted ?? []) authors.delete(name);
   return [...authors].sort();
 }
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { encodeCursor, POST_PAGE_SIZE } from "@/domain/post/post";
 import { testSession } from "@/test/app-providers";
-import { FOLLOWING_MAX_ACCOUNTS } from "./following";
+import { FOLLOWING_MAX_ACCOUNTS, FOLLOWING_MAX_LIST_MUTED } from "./following";
 
 /**
  * The Following feed DAL: the session's account only; one HafSQL read (follows and mutes) cached
@@ -12,7 +12,7 @@ import { FOLLOWING_MAX_ACCOUNTS } from "./following";
 
 const m = vi.hoisted(() => ({
   session: null as unknown,
-  graph: [] as { name: string; muted: boolean }[],
+  graph: [] as { name: string; rel: "follow" | "mute" | "list" }[],
   pending: [] as { kind: string; target: string; value: number }[],
   pendingFails: false,
   hafsql: vi.fn(),
@@ -56,7 +56,10 @@ const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 
 /** condenser_api.get_following over a sorted list: pages of `limit` from `start` (included), as a node does. */
 function chainFollows(lists: { blog: string[]; ignore: string[] }) {
-  m.rpc.mockImplementation(async (_method: string, [, start, what, limit]: [string, string, "blog" | "ignore", number]) => {
+  m.rpc.mockImplementation(async (method: string, params: unknown) => {
+    // No followed mute lists.
+    if (method === "bridge.get_follow_list") return [];
+    const [, start, what, limit] = params as [string, string, "blog" | "ignore", number];
     const names = [...lists[what]].sort();
     const from = start === "" ? 0 : names.indexOf(start);
     return names.slice(from, from + limit).map((following) => ({ following }));
@@ -85,9 +88,9 @@ const row = (id: number, author: string) => ({
 beforeEach(() => {
   m.session = testSession("alice");
   m.graph = [
-    { name: "bob", muted: false },
-    { name: "carol", muted: false },
-    { name: "carol", muted: true },
+    { name: "bob", rel: "follow" },
+    { name: "carol", rel: "follow" },
+    { name: "carol", rel: "mute" },
   ];
   m.pending = [];
   m.pendingFails = false;
@@ -114,7 +117,10 @@ describe("getFollowingFeed", () => {
     const [sql, params] = m.hafsql.mock.calls[0];
     expect(sql).toContain("hafsql.follows WHERE follower_name = $1");
     expect(sql).toContain("hafsql.mutes WHERE muter_name = $1");
-    expect(params).toEqual(["alice", FOLLOWING_MAX_ACCOUNTS]);
+    // The mute lists the user follows, by hivemind's unique indexes (muted_accounts_by_id_view's second half).
+    expect(sql).toContain("hivemind_app.follow_muted fm");
+    expect(sql).toContain("JOIN hivemind_app.muted m ON m.follower = fm.following");
+    expect(params).toEqual(["alice", FOLLOWING_MAX_ACCOUNTS, FOLLOWING_MAX_LIST_MUTED]);
     expect(m.tags).toEqual(["following:alice"]);
   });
 
@@ -137,6 +143,18 @@ describe("getFollowingFeed", () => {
     expect(values).toContain(POST_PAGE_SIZE + 1);
     // Unranked: no Hot ranking inputs, no automated-account penalty.
     expect(sql).not.toContain("automated_account");
+  });
+
+  it("leaves out accounts muted by a mute list the user follows, even ones they follow", async () => {
+    m.graph = [
+      { name: "bob", rel: "follow" },
+      { name: "phisher", rel: "follow" },
+      { name: "phisher", rel: "list" },
+      { name: "spammer", rel: "list" },
+    ];
+    m.rows = [row(1, "bob")];
+    expect(await getFollowingFeed(null)).toMatchObject({ status: "ok", followingCount: 1 });
+    expect(m.queries[0].values).toContainEqual(["bob"]);
   });
 
   it("pages with New's keyset cursor", async () => {
@@ -162,7 +180,7 @@ describe("getFollowingFeed", () => {
   });
 
   it("asks our database nothing for someone who follows nobody (or only people they mute)", async () => {
-    m.graph = [{ name: "zed", muted: true }];
+    m.graph = [{ name: "zed", rel: "mute" }];
     const result = await getFollowingFeed(null);
     expect(result).toMatchObject({ status: "ok", followingCount: 0, page: { posts: [], nextCursor: null } });
     expect(m.queries).toHaveLength(0);
@@ -183,6 +201,38 @@ describe("getFollowingFeed", () => {
     expect(m.queries[0].values).toContainEqual(["bob"]);
   });
 
+  it("HafSQL down: the followed mute lists from bridge.get_follow_list, applied the same way", async () => {
+    m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
+    const followed = { blog: ["bob", "phisher"], ignore: [] as string[] };
+    m.rpc.mockImplementation(async (method: string, params: unknown) => {
+      if (method === "bridge.get_follow_list") {
+        const { observer, follow_type: type } = params as { observer: string; follow_type: string };
+        if (type === "follow_muted") return [{ name: "hive.blog" }];
+        return observer === "hive.blog" ? [{ name: "phisher" }] : [];
+      }
+      const [, start, what, limit] = params as [string, string, "blog" | "ignore", number];
+      const names = [...followed[what]].sort();
+      const from = start === "" ? 0 : names.indexOf(start);
+      return names.slice(from, from + limit).map((following) => ({ following }));
+    });
+    m.rows = [row(1, "bob")];
+    const result = await getFollowingFeed(null);
+    expect(result).toMatchObject({ status: "ok", followingCount: 1 });
+    expect(result).not.toHaveProperty("degraded");
+  });
+
+  it("HafSQL down and a mute list the node cannot give: the feed still shows, degraded", async () => {
+    m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
+    chainFollows({ blog: ["bob"], ignore: [] });
+    const follows = m.rpc.getMockImplementation()!;
+    m.rpc.mockImplementation(async (method: string, params: unknown) => {
+      if (method === "bridge.get_follow_list") throw new Error("no node answered");
+      return follows(method, params);
+    });
+    m.rows = [row(1, "bob")];
+    expect(await getFollowingFeed(null)).toMatchObject({ status: "ok", followingCount: 1, degraded: true });
+  });
+
   it("HafSQL down and a list longer than the fallback reads: the first 5,000 follows, degraded", async () => {
     m.hafsql.mockRejectedValue(new HafsqlUnavailableError());
     const many = Array.from({ length: 6_000 }, (_, i) => `user${String(i).padStart(5, "0")}`);
@@ -190,8 +240,9 @@ describe("getFollowingFeed", () => {
     m.rows = [row(1, "user00001")];
     const result = await getFollowingFeed(null);
     expect(result).toMatchObject({ status: "ok", followingCount: 4_996, degraded: true });
-    // Pages overlap by one name (start is included), so 5 pages of 1,000 give 4,996 distinct names.
-    expect(m.rpc).toHaveBeenCalledTimes(5 + 1);
+    // Pages overlap by one name (start is included), so 5 pages of 1,000 give 4,996 distinct names;
+    // plus one mute page and the (empty) list of followed mute lists.
+    expect(m.rpc).toHaveBeenCalledTimes(5 + 1 + 1);
   });
 
   it("HafSQL and the Hive API both down: throws (the page shows its error state)", async () => {

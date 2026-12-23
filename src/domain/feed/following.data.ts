@@ -13,13 +13,21 @@ import { Prisma } from "@/generated/prisma/client";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
-import { FOLLOWING_MAX_ACCOUNTS, followedAuthors, followingTag, type FollowGraph, type FollowingFeedResult } from "./following";
+import {
+  FOLLOWING_MAX_ACCOUNTS,
+  FOLLOWING_MAX_LIST_MUTED,
+  followedAuthors,
+  followingTag,
+  type FollowGraph,
+  type FollowingFeedResult,
+} from "./following";
 
 /**
  * The Following feed's DAL (see following.ts for the rules).
  *
  * - The follow list is the user's on-chain list from HafSQL (`hafsql.follows`, plus their mutes from
- *   `hafsql.mutes` in the same round trip), so everyone they already follow appears from day one.
+ *   `hafsql.mutes` and the accounts muted by the mute lists they follow, hivemind's `follow_muted`
+ *   joined to `muted`, in the same round trip), so everyone they already follow appears from day one.
  *   Cached per account (`followingTag`), revalidated every 2 minutes, and marked stale when they
  *   follow or unfollow here (`invalidateFollowedAccounts`, from the posting action's effects).
  *   Because HafSQL lags the chain by a block or more, a follow made here is also applied at once
@@ -62,16 +70,49 @@ async function readChainFollows(account: string, what: "blog" | "ignore"): Promi
   return { names, capped: true };
 }
 
-/** The follow graph from a Hive API node (the fallback; uncached), degraded when a list is longer than it reads. */
-export async function readChainFollowGraph(account: string): Promise<FollowGraph> {
-  const [following, muted] = await Promise.all([readChainFollows(account, "blog"), readChainFollows(account, "ignore")]);
-  return { following: following.names, muted: muted.names, ...(following.capped || muted.capped ? { degraded: true } : {}) };
+const followListSchema = z.array(z.object({ name: z.string() }));
+/** Mute lists the fallback reads per user (hivemind had at most 12 per user on 2026-12-23); more: degraded. */
+const MUTE_LISTS_MAX = 10;
+
+/**
+ * The accounts muted by the mute lists `account` follows, from a Hive API node: `bridge.get_follow_list`
+ * (`follow_muted` for the lists, then `muted` of each; each answer is the whole list). Never throws:
+ * a list it cannot read leaves the result `capped` (degraded), the feed still shows.
+ */
+async function readChainListMutes(account: string): Promise<{ names: string[]; capped: boolean }> {
+  try {
+    const lists = await hiveRpc.call("bridge.get_follow_list", { observer: account, follow_type: "follow_muted" }, followListSchema, FOLLOW_RPC_OPTIONS);
+    const read = lists.slice(0, MUTE_LISTS_MAX);
+    const muted = await Promise.all(
+      read.map(({ name }) => hiveRpc.call("bridge.get_follow_list", { observer: name, follow_type: "muted" }, followListSchema, FOLLOW_RPC_OPTIONS)),
+    );
+    const names = [...new Set(muted.flat().map(({ name }) => name))].slice(0, FOLLOWING_MAX_LIST_MUTED);
+    return { names, capped: lists.length > read.length };
+  } catch {
+    return { names: [], capped: true };
+  }
 }
 
 /**
- * Whom `account` follows and mutes on chain. Both by the views' unique (follower, following) index;
- * measured 170–390 ms for lists of 70 to 1,950 rows (2026-12-22). When HafSQL is unavailable, from
- * a Hive API node (`readChainFollows`), degraded when the list is longer than the fallback reads.
+ * The follow graph from a Hive API node (the fallback; uncached), degraded when a list is longer
+ * than it reads. `muteLists`: also the accounts muted by the mute lists the account follows.
+ */
+export async function readChainFollowGraph(account: string, { muteLists = false }: { muteLists?: boolean } = {}): Promise<FollowGraph> {
+  const [following, muted, lists] = await Promise.all([
+    readChainFollows(account, "blog"),
+    readChainFollows(account, "ignore"),
+    muteLists ? readChainListMutes(account) : null,
+  ]);
+  const degraded = following.capped || muted.capped || lists?.capped;
+  return { following: following.names, muted: muted.names, ...(lists ? { listMuted: lists.names } : {}), ...(degraded ? { degraded: true } : {}) };
+}
+
+/**
+ * Whom `account` follows and mutes on chain, and whom the mute lists it follows mute. All by unique
+ * (follower, following) indexes; measured 170–390 ms for lists of 70 to 1,950 rows (2026-12-22),
+ * and 0.5–0.7 s with two followed mute lists (1,870 accounts, 2026-12-23). When HafSQL is
+ * unavailable, from a Hive API node (`readChainFollowGraph`), degraded when a list is longer than
+ * the fallback reads or a mute list could not be read.
  */
 export async function readFollowGraph(account: string): Promise<FollowGraph> {
   "use cache";
@@ -81,19 +122,24 @@ export async function readFollowGraph(account: string): Promise<FollowGraph> {
     name: "follow.graph",
     budget: "list",
     primary: async () => {
-      const rows = await hafsql.query<{ name: string; muted: boolean }>(
-        `(SELECT following_name AS name, false AS muted FROM hafsql.follows WHERE follower_name = $1 LIMIT $2)
+      const rows = await hafsql.query<{ name: string; rel: "follow" | "mute" | "list" }>(
+        `(SELECT following_name AS name, 'follow' AS rel FROM hafsql.follows WHERE follower_name = $1 LIMIT $2)
          UNION ALL
-         (SELECT muted_name, true FROM hafsql.mutes WHERE muter_name = $1 LIMIT $2)`,
-        [account, FOLLOWING_MAX_ACCOUNTS],
+         (SELECT muted_name, 'mute' FROM hafsql.mutes WHERE muter_name = $1 LIMIT $2)
+         UNION ALL
+         (SELECT a.name, 'list'
+          FROM hivemind_app.follow_muted fm
+          JOIN hivemind_app.muted m ON m.follower = fm.following
+          JOIN hivemind_app.hive_accounts a ON a.id = m.following
+          WHERE fm.follower = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
+          LIMIT $3)`,
+        [account, FOLLOWING_MAX_ACCOUNTS, FOLLOWING_MAX_LIST_MUTED],
         READ_OPTIONS,
       );
-      return {
-        following: rows.filter(({ muted }) => !muted).map(({ name }) => name),
-        muted: rows.filter(({ muted }) => muted).map(({ name }) => name),
-      };
+      const names = (rel: string) => rows.filter((row) => row.rel === rel).map(({ name }) => name);
+      return { following: names("follow"), muted: names("mute"), listMuted: [...new Set(names("list"))] };
     },
-    fallback: () => readChainFollowGraph(account),
+    fallback: () => readChainFollowGraph(account, { muteLists: true }),
   });
   shortenOnFallback(source);
   return value;

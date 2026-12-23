@@ -274,7 +274,8 @@ Rules:
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
   `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you); `feedTabsOf(scope)` gives
   Hot and New everywhere and Following and For you on home only. The Following feed is
-  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list, mutes and the accounts
+  muted by the mute lists they follow (`listMuted`, hivemind's `follow_muted`) from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
   plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
