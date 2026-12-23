@@ -7,7 +7,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import type { Session } from "@/domain/session/session";
 import { CommunityLink } from "@/components/community/community-link";
-import { CommunityPicker } from "@/components/community/community-picker";
+import { CommunityPicker, type CommunityPickerProps } from "@/components/community/community-picker";
+import { useJoinedCommunities } from "@/components/content/posting-provider";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { usePostingErrorMessage } from "@/components/content/use-posting-error";
 import { StackedField } from "@/components/form/field-parts";
@@ -179,7 +180,7 @@ function PostComposerForm(props: PostComposerProps) {
         ) : (
           <StackedField label={t("postTo")}>
             {(field) => (
-              <CommunityPicker
+              <PostToPicker
                 id={field.controlId}
                 account={account}
                 value={community}
@@ -254,4 +255,10 @@ export function PostComposerSkeleton() {
       </div>
     </Card>
   );
+}
+
+/** "Post to": the community picker over the author's joined communities (loaded only while it is shown). */
+function PostToPicker(props: Omit<Extract<CommunityPickerProps, { account: string }>, "joined">) {
+  const joined = useJoinedCommunities();
+  return <CommunityPicker {...props} joined={joined} />;
 }

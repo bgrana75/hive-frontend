@@ -96,12 +96,14 @@ import {
   ComposerUploadDemo,
   ProfileEditDemo,
   SnapComposerDemo,
+  JoinedCommunitiesPickerDemo,
   DialogDemo,
   DropdownDemo,
   LikeDemo,
   LoadMoreDemo,
   OwnerMenuDemo,
   ReadingPrivacyDemo,
+  ContentSettingsDemo,
   RelationDemo,
   SliderDemo,
   TagsDemo,
@@ -296,6 +298,16 @@ export default function DevUiPage() {
         <Stack label={t("labels.savedEmpty")}>
           <EmptyState title={saved("empty.title")} description={saved("empty.description")} />
         </Stack>
+        <Stack label={t("labels.contentSettings")}>
+          <div className="max-w-md">
+            <ContentSettingsDemo hideAutomated />
+          </div>
+        </Stack>
+        <Stack label={t("labels.contentSettingsOff")}>
+          <div className="max-w-md">
+            <ContentSettingsDemo hideAutomated={false} />
+          </div>
+        </Stack>
         <Stack label={t("labels.privacySettings")}>
           <div className="max-w-md">
             <ReadingPrivacyDemo initial />
@@ -371,6 +383,21 @@ export default function DevUiPage() {
         <Stack label={t("labels.postComposer")}>
           <div data-demo="post-composer">
             <PostComposer mode="create" account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerManyJoined")}>
+          <div data-demo="picker-many-joined" className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={36} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerJoinedLoading")}>
+          <div className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={undefined} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerNoneJoined")}>
+          <div className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={0} />
           </div>
         </Stack>
         <Stack label={t("labels.postComposerEdit")}>

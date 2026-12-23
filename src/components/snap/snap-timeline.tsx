@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+
+import { useContentPreferences } from "@/components/content/posting-provider";
 
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -22,6 +24,11 @@ import { useSnapCompose } from "./snap-compose-provider";
  * With `filter`, the timeline narrowed to one app and/or community (later pages under the same
  * filter; the viewer's new snaps only where they belong); `communityTitle` names the community
  * in the empty state.
+ *
+ * The first page is the shared public one, without automated accounts' snaps. A viewer who turned
+ * "Hide automated comments and snaps" off (Settings → Content, read through the viewer batch) gets
+ * the timeline's other public variant once their setting is known: its first page replaces the
+ * shared one, and Load more continues in it. Profiles show every snap of their author anyway.
  */
 export function SnapTimeline({
   initialPage,
@@ -39,9 +46,28 @@ export function SnapTimeline({
   // A new snap goes to SNAP_COMPOSE_CONTAINER and names no community: show it only where it belongs.
   const showsOwnSnaps = !author && filter.community === null && (filter.container === null || filter.container === SNAP_COMPOSE_CONTAINER);
   const compose = showsOwnSnaps ? composeContext : null;
-  const [pages, setPages] = useState<SnapTimelinePage[]>([initialPage]);
+  const { preferences, known } = useContentPreferences();
+  const hideAutomated = Boolean(author) || !known || preferences.hideAutomated;
+  // The pages shown and whether they hide automated accounts' snaps (the server's page does).
+  const [timeline, setTimeline] = useState<{ hideAutomated: boolean; pages: SnapTimelinePage[] }>({ hideAutomated: true, pages: [initialPage] });
+  // Back to hiding (rare: the setting changed in another tab): the shared page again, at once.
+  const shown = hideAutomated && !timeline.hideAutomated ? { hideAutomated: true, pages: [initialPage] } : timeline;
+  const pages = shown.pages;
   const [loading, startLoading] = useTransition();
   const nextCursor = pages[pages.length - 1].nextCursor;
+  const { container, community } = filter;
+
+  useEffect(() => {
+    if (hideAutomated || !timeline.hideAutomated) return;
+    let current = true;
+    void loadMoreSnaps(null, snapFilterParams({ container, community }), false).then((result) => {
+      // Not switched when it fails: the shared page stays, which is the default anyway.
+      if (current && result.success && result.data) setTimeline({ hideAutomated: false, pages: [result.data] });
+    });
+    return () => {
+      current = false;
+    };
+  }, [hideAutomated, timeline.hideAutomated, container, community]);
 
   const seen = new Set<string>();
   const items = pages.flatMap((page) =>
@@ -81,9 +107,9 @@ export function SnapTimeline({
   const loadMore = () => {
     if (nextCursor === null) return;
     startLoading(async () => {
-      const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor, snapFilterParams(filter));
+      const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor, snapFilterParams(filter), shown.hideAutomated);
       const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
+      if (result.success && page) setTimeline({ hideAutomated: shown.hideAutomated, pages: [...shown.pages, page] });
       else toast.error(t("loadMoreError"));
     });
   };

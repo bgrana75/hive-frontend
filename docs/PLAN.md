@@ -85,6 +85,8 @@
 | 7.3 | Notifications. **Built 2026-12-22** (`feature/notifications`, not merged): `/notifications` with filter tabs (All, Replies, Mentions, Likes, Follows, Votes, Wallet), grouped likes / votes / reblogs, Load more; unread badge on the phone Alerts tab and a desktop bell through the viewer-state batch; auto mark-read on opening All and "Mark all as read"; per-kind settings on /settings (votes off by default). Sources: hivemind's notification cache and incoming transfers / delegations from HafSQL per user (cached a minute), likes from our index. Migration `20261224050000_notifications` (not applied). | 1.5 |
 | 7.4 | Bookmarks and search (full-text index on the mirror). **Bookmarks built 2026-12-24 (branch `feature/for-you-feed`):** Save on every post card and page, the Saved page (`/saved`, account menu). **Search built 2026-12-23 (branch `feature/search`):** results page, header suggestions, phone sheet; migration `20261224080000_content_search`. | 2.5 |
 
+| 7.5 | **Setting "Hide automated comments and snaps"** (owner request 2026-12-23). **Built 2026-12-23 on `feature/automated-filter-setting`, not yet approved:** Settings → Content, stored in `content_preference` (migration `20261226090000_content_preference`), delivered with the viewer batch; threads fold or show automated comments in the browser, the Snaps timeline has a second public variant (RECOMMENDER §12). Not built: notifications, search, post feeds. | 1 |
+
 ## Later, only with usage data
 
 - Collaborative signal from likes.

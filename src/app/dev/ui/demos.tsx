@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { SessionProvider } from "@/components/auth/session-provider";
 
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
+import { CommunityPicker } from "@/components/community/community-picker";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { ComposerToolbar } from "@/components/content/composer-toolbar";
 import type { ToolSet } from "@/components/content/composer-tools";
@@ -21,6 +22,7 @@ import { TextField } from "@/components/form/text-field";
 import { LikeControl } from "@/components/like/like-control";
 import { LikersPanel } from "@/components/like/likers-panel";
 import { ProfileEditForm, type ProfileEditDeps } from "@/components/user/profile-edit-form";
+import { ContentSettings } from "@/components/content/content-settings";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +52,7 @@ import { Slider } from "@/components/ui/slider";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
+import { toCommunityRef, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
 import { LIKERS_PAGE_SIZE, withViewerLike, type Liker } from "@/domain/like/like";
@@ -405,6 +408,22 @@ export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
   return <ComposerToolbar set={set} disabled={false} mac={false} onAction={() => toast(toasts("reply"))} />;
 }
 
+/** "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all. */
+export function JoinedCommunitiesPickerDemo({ account, joined }: { account: string; joined: number | undefined }) {
+  const s = useTranslations("DevUi.sample");
+  const [value, setValue] = useState<CommunityRef | null>(null);
+  const topics = s("pickerTopics").split("|");
+  // Made-up communities, newest subscription first (as the joined store delivers them), not by title.
+  const communities: CommunitySummary[] | undefined =
+    joined === undefined
+      ? undefined
+      : Array.from({ length: joined }, (_, index) => ({
+          ...toCommunityRef(`hive-${100001 + index}`, s("pickerCommunity", { topic: topics[index % topics.length], n: Math.floor(index / topics.length) + 1 })),
+          subscribers: 5000 - index * 100,
+        }));
+  return <CommunityPicker account={account} joined={communities} value={value} onChange={setValue} />;
+}
+
 /** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */
 export function SnapComposerDemo({ initial = "" }: { initial?: string }) {
   const t = useTranslations("Snaps.composer");
@@ -481,6 +500,11 @@ export function TagsDemo({ initial = [] }: { initial?: string[] }) {
       }}
     />
   );
+}
+
+/** Settings → Content with a demo action: the switch answers at once, nothing is stored. */
+export function ContentSettingsDemo({ hideAutomated }: { hideAutomated: boolean }) {
+  return <ContentSettings initial={{ hideAutomated }} actions={{ save: async () => ({ success: true }) }} />;
 }
 
 /** Settings → Privacy with demo actions: the switch and "Clear" answer at once, nothing is stored. */

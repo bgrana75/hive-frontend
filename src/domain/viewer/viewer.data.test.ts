@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   chainSubscriptions: vi.fn(async (): Promise<{ community: string; role: string | null }[]> => []),
   chainGraph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; degraded?: true }> => ({ following: [], muted: [] })),
   rpc: vi.fn(),
+  preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice" })),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -37,6 +38,7 @@ vi.mock("@/domain/community/community.data", () => ({
   readChainSubscriptions: m.chainSubscriptions,
 }));
 vi.mock("@/domain/notification/notification.data", () => ({ getUnreadNotificationCount: m.unread }));
+vi.mock("@/domain/content/content-preference.data", () => ({ getContentPreferences: m.preferences }));
 vi.mock("@/domain/feed/following.data", () => ({ readChainFollowGraph: m.chainGraph }));
 vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call: m.rpc } }));
 
@@ -92,6 +94,19 @@ describe("getViewerState", () => {
     expect(failed.status === "ok" && failed.state.notifications).toBeNull();
     const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
     expect(unasked.status === "ok" && "notifications" in unasked.state).toBe(false);
+  });
+
+  it("adds the session account's content choices only when asked, null when they cannot be read", async () => {
+    const asked = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });
+    expect(asked).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, preferences: { hideAutomated: false } } });
+    expect(m.preferences).toHaveBeenLastCalledWith("alice");
+    m.preferences.mockRejectedValueOnce(new Error("db down"));
+    const failed = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });
+    expect(failed.status === "ok" && failed.state.preferences).toBeNull();
+    const calls = m.preferences.mock.calls.length;
+    const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
+    expect(unasked.status === "ok" && "preferences" in unasked.state).toBe(false);
+    expect(m.preferences.mock.calls.length).toBe(calls);
   });
 
   it("reads each part in one query for the session's account and answers every item asked for", async () => {

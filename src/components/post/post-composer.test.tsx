@@ -90,6 +90,29 @@ describe("creating a post", () => {
     expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
   });
 
+  it("Post to lists the author's joined communities (from the joined store) after the blog, and keeps a preselected one", async () => {
+    const user = userEvent.setup();
+    const fetchJoined = vi.fn(async () => [
+      { ...toCommunityRef("hive-100002", "Zoo Keepers"), subscribers: 10 },
+      { ...toCommunityRef("hive-100001", "Bird Watchers"), subscribers: 20 },
+    ]);
+    await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, {
+      session: testSession(),
+      postingDeps: { joined: { fetchJoined } },
+    });
+    expect(screen.getByRole<HTMLInputElement>("combobox").value).toBe("Travel Hive");
+    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await waitFor(async () =>
+      expect((await screen.findAllByRole("option")).map((option) => option.querySelector(".font-medium")?.textContent)).toEqual([
+        "My blog",
+        "Travel Hive",
+        "Bird Watchers",
+        "Zoo Keepers",
+      ]),
+    );
+    expect(fetchJoined).toHaveBeenCalledTimes(1);
+  });
+
   it("a server-signing session goes through the same switch (no wallet), and a community post is filed under the community", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, { session: testServerSession() });

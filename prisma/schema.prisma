@@ -535,6 +535,16 @@ model ReadingPreference {
   @@map("reading_preference")
 }
 
+/// Per-account choices about what content the user sees (Settings → Content, src/domain/content/content-preference.ts).
+/// No row = the defaults. `hideAutomated` false: comments and snaps by automated accounts are shown.
+model ContentPreference {
+  account       String   @id
+  hideAutomated Boolean  @map("hide_automated")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("content_preference")
+}
+
 /// A user's private notification state (docs/HAFSQL_NOTES.md §7, src/domain/notification): when they last
 /// read their notifications, and which kinds they want in "All" and the unread count. Off-chain, tied to the
 /// account, never shown to anyone else. No row = never read, default kinds (NOTIFICATION_DEFAULTS).

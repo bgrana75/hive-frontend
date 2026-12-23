@@ -176,7 +176,12 @@ which picks the route and records the result through the generic Server Actions 
 The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
 (`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The same batch
 carries the unread notification count for the Alerts badges (`notifications: true` →
-`useUnreadNotifications()`). The list of
+`useUnreadNotifications()`) and the viewer's content choices (`preferences: true` → `useContentPreferences()`:
+"Hide automated comments and snaps", Settings → Content, `src/domain/content/content-preference(.data|.actions).ts`,
+table `content_preference`, no row = hide). Threads fold automated comments in the browser from that choice; the
+Snaps timeline has two public cached variants (`publicSnapRule(hideAutomated)` in `snap.data.ts`, keyed by that
+boolean, never by user), the second fetched by the browser only for viewers who show them. Scoring rules about
+automated accounts (`AUTOMATED_REPLIER`, the automated-author penalty) never follow the choice. The list of
 communities the viewer joined ("Your communities": left navigation, directory) is one more per-user read,
 `/api/viewer/communities`, loaded lazily by the joined-communities store in `PostingProvider`
 (`useJoinedCommunities()`) and read again after a join or leave.
@@ -429,7 +434,7 @@ Rules:
   Timings and the method to measure a cold load per read: `docs/HAFSQL_NOTES.md` §17.
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
   days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
-  (`reading_preference`), sessions, labels.
+  (`reading_preference`), content choices (`content_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
   the **fallback** for request-time HafSQL reads (content, threads, follows, profiles, voters, viewer state,
   community extras, wallet history) through `readWithFallback`, never scattered try/catch; fallback answers are

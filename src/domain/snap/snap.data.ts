@@ -106,12 +106,21 @@ const IS_OWN_SNAP = Prisma.sql`c.kind = 'SNAP' AND NOT c.deleted`;
  * in an auto-generated thread (AUTO_THREADS). A snap not checked for moderation yet (null; the
  * light pass checks it within seconds) is shown.
  */
-export const IS_PUBLIC_SNAP = Prisma.sql`${IS_VISIBLE_SNAP}
-  AND NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author)
+export const IS_PUBLIC_SNAP = publicSnapRule(true);
+
+/**
+ * IS_PUBLIC_SNAP with or without its automated-account part: `hideAutomated` false keeps the snaps of
+ * automated accounts, for a viewer who turned "Hide automated comments and snaps" off (Settings →
+ * Content). Every other part, auto threads included, is the same.
+ */
+export function publicSnapRule(hideAutomated: boolean): Prisma.Sql {
+  return Prisma.sql`${IS_VISIBLE_SNAP}
+  ${hideAutomated ? Prisma.sql`AND NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author)` : Prisma.empty}
   AND NOT EXISTS (
     SELECT 1 FROM unnest(${AUTO_THREADS.map(({ container }) => container)}::text[],
                          ${AUTO_THREADS.map(({ permlinkPrefix }) => permlinkPrefix)}::text[]) AS t(container, prefix)
     WHERE c.parent_author = t.container AND starts_with(c.parent_permlink, t.prefix))`;
+}
 
 /** A timeline row. */
 interface SnapRow {
@@ -179,10 +188,12 @@ export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: (body: stri
 /**
  * One page of the public snaps timeline, newest first, after `cursor` (null for the first page),
  * narrowed by `filter` (one container and/or one community; `NO_SNAP_FILTER` for everything).
+ * `hideAutomated` false (a viewer's setting) keeps automated accounts' snaps: a second public
+ * variant of the same cache, keyed by that one boolean, never by who asks.
  */
-export async function getSnapTimeline(cursor: string | null, filter: SnapFilter = NO_SNAP_FILTER): Promise<SnapTimelinePage> {
+export async function getSnapTimeline(cursor: string | null, filter: SnapFilter = NO_SNAP_FILTER, hideAutomated = true): Promise<SnapTimelinePage> {
   await connection();
-  return cachedTimeline(decodeSnapCursor(cursor), filter.container, filter.community);
+  return cachedTimeline(decodeSnapCursor(cursor), filter.container, filter.community, hideAutomated);
 }
 
 /**
@@ -195,7 +206,12 @@ function snapFilterSql(container: string | null, community: string | null): Pris
     ${community ? Prisma.sql`AND c.snap_community = ${community}` : Prisma.empty}`;
 }
 
-async function cachedTimeline(cursor: SnapCursor | null, container: string | null, community: string | null): Promise<SnapTimelinePage> {
+async function cachedTimeline(
+  cursor: SnapCursor | null,
+  container: string | null,
+  community: string | null,
+  hideAutomated: boolean,
+): Promise<SnapTimelinePage> {
   "use cache";
   cacheLife(TIMELINE_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG);
@@ -205,7 +221,7 @@ async function cachedTimeline(cursor: SnapCursor | null, container: string | nul
     getDb().$queryRaw<SnapRow[]>`
       SELECT ${SNAP_COLUMNS}
       FROM content c ${LIKE_COUNT_JOIN}
-      WHERE ${IS_PUBLIC_SNAP} ${snapFilterSql(container, community)} ${after}
+      WHERE ${publicSnapRule(hideAutomated)} ${snapFilterSql(container, community)} ${after}
       ORDER BY c.created_at DESC, c.id DESC
       LIMIT ${SNAP_PAGE_SIZE + 1}`,
     getContentRenderer("comment"),

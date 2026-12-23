@@ -77,7 +77,7 @@ export function ComboboxContent<Item>({ children, status, empty, busy = false }:
           aria-busy={busy || undefined}
           className={cn(POPUP_SURFACE, "w-(--anchor-width) max-w-(--available-width)")}
         >
-          <div className="max-h-[min(var(--available-height),22rem)] overflow-y-auto overscroll-contain">
+          <div className="max-h-[min(var(--available-height),24rem)] overflow-y-auto overscroll-contain max-sm:max-h-[min(var(--available-height),70dvh)]">
             <ComboboxPrimitive.Status className="empty:hidden">
               {status ? <p className="flex items-center gap-2 px-2.5 py-2 text-[13px] text-muted-foreground">{status}</p> : null}
             </ComboboxPrimitive.Status>
@@ -93,14 +93,15 @@ export function ComboboxContent<Item>({ children, status, empty, busy = false }:
 }
 
 /**
- * A labelled group of rows (the header search's Communities / People / Topics). With groups, the
+ * A group of rows (the header search's Communities / People / Topics; the community picker's
+ * sections), with an optional label; a divider separates it from the group above. With groups, the
  * root's `items` is a list of `{ value, items }` and ComboboxContent's children render one group
  * each; the group renders its rows with `children` for each of `items`.
  */
-export function ComboboxGroup<Item>({ label, items, children }: { label: ReactNode; items: readonly Item[]; children: (item: Item) => ReactNode }) {
+export function ComboboxGroup<Item>({ label, items, children }: { label?: ReactNode; items: readonly Item[]; children: (item: Item) => ReactNode }) {
   return (
-    <ComboboxPrimitive.Group items={items as Item[]} data-slot="combobox-group" className="py-1 first:pt-0 last:pb-0">
-      <ComboboxPrimitive.GroupLabel className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{label}</ComboboxPrimitive.GroupLabel>
+    <ComboboxPrimitive.Group items={items as Item[]} data-slot="combobox-group" className="py-1 first:pt-0 last:pb-0 not-first:border-t not-first:border-border">
+      {label ? <ComboboxPrimitive.GroupLabel className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">{label}</ComboboxPrimitive.GroupLabel> : null}
       <ComboboxPrimitive.Collection>{children}</ComboboxPrimitive.Collection>
     </ComboboxPrimitive.Group>
   );

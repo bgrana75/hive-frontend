@@ -4,9 +4,9 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { UserAvatar } from "@/components/user/user-avatar";
-import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
+import { Combobox, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
 import { CommunitiesIcon, SpinnerIcon } from "@/components/ui/icons";
-import type { CommunityRef, CommunitySummary } from "@/domain/community/community";
+import { sortCommunitiesByTitle, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
 import { findCommunities } from "@/domain/community/community.actions";
 import { toUserRef } from "@/domain/user/user";
 
@@ -14,6 +14,9 @@ import { CommunityAvatar } from "./community-avatar";
 
 /** Wait this long after the last keystroke before searching. */
 const SEARCH_DELAY_MS = 250;
+
+/** Input changes that come from the author typing or clearing, not from Base UI echoing a label. */
+const TYPED_REASONS = new Set<string>(["input-change", "input-clear", "clear-press"]);
 
 /** A community the picker offers before typing, with its second line ("12 snaps", "Joined"). */
 export type CommunitySuggestion = CommunityRef & { detail: string };
@@ -24,7 +27,13 @@ type Choice =
   | { kind: "all" }
   | ({ kind: "community" } & CommunityRef & { subscribers?: number; detail?: string });
 
+const BLOG_CHOICE: Choice = { kind: "blog" };
+const ALL_CHOICE: Choice = { kind: "all" };
+
 const choiceKey = (choice: Choice) => (choice.kind === "community" ? choice.name : choice.kind);
+
+/** The list's sections, in order; a divider separates them. */
+type ChoiceGroup = { value: "top" | "joined" | "popular" | "found" | "selected"; items: Choice[] };
 
 type CommonProps = {
   /** The chosen community, or null for the null choice (the blog, or all). */
@@ -42,6 +51,11 @@ export type CommunityPickerProps = CommonProps &
     | {
         /** "Post to": null is the author's blog, shown with their name and picture. */
         account: string;
+        /**
+         * The communities the author joined (`useJoinedCommunities()`): undefined while loading,
+         * null when unavailable. All of them are listed before typing, by title.
+         */
+        joined: readonly CommunitySummary[] | null | undefined;
         all?: undefined;
         suggestions?: undefined;
       }
@@ -49,6 +63,7 @@ export type CommunityPickerProps = CommonProps &
         /** A filter: null is "all", with this label and second line. */
         all: { label: string; detail: string };
         account?: undefined;
+        joined?: undefined;
         /** What the list offers before typing (instead of the most subscribed communities). */
         suggestions?: readonly CommunitySuggestion[];
       }
@@ -56,11 +71,13 @@ export type CommunityPickerProps = CommonProps &
 
 /**
  * One community from a searchable list, built on the shared Combobox (keyboard, pointer and touch
- * alike). Typing searches by name or title (our community mirror, `findCommunities`).
- * - "Post to" (`account`): the author's own blog first; before typing, the most subscribed communities.
+ * alike; the list scrolls past about nine rows). Typing searches every community by name or title
+ * (our community mirror, `findCommunities`).
+ * - "Post to" (`account`): the author's own blog first, then every community they joined, A to Z
+ *   (`sortCommunitiesByTitle`); with none joined, a hint and the most subscribed communities.
  * - A filter (`all`): "All communities" first; before typing, `suggestions` (or the most subscribed).
  */
-export function CommunityPicker({ account, all, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
+export function CommunityPicker({ account, joined, all, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
   const t = useTranslations("PostComposer");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommunitySummary[] | null>(null);
@@ -69,8 +86,17 @@ export function CommunityPicker({ account, all, suggestions, value, onChange, id
   const opened = useRef(false);
   const request = useRef(0);
 
-  const nullChoice: Choice = all ? { kind: "all" } : { kind: "blog" };
-  const selected: Choice = value === null ? nullChoice : { kind: "community", ...value };
+  const typing = query.trim() !== "";
+  const postTo = account !== undefined;
+  const joinedLoading = postTo && joined === undefined;
+  const noneJoined = postTo && joined !== undefined && (joined === null || joined.length === 0);
+  // Before typing, the most subscribed communities fill the list when nothing else does.
+  const wantsPopular = postTo ? noneJoined : !suggestions;
+
+  // Stable objects: Base UI treats a new selected value as a new choice and writes its label back
+  // into the input, which would wipe what the author is typing on every render.
+  const nullChoice = all ? ALL_CHOICE : BLOG_CHOICE;
+  const selected = useMemo<Choice>(() => (value === null ? nullChoice : { kind: "community", ...value }), [nullChoice, value?.name, value?.title, value?.avatarUrl]); // eslint-disable-line react-hooks/exhaustive-deps -- by content, not identity
   const search = (text: string) => {
     const ticket = ++request.current;
     setSearching(true);
@@ -95,15 +121,32 @@ export function CommunityPicker({ account, all, suggestions, value, onChange, id
     return () => clearTimeout(timer);
   }, [query]);
 
-  const items = useMemo<Choice[]>(() => {
-    const typing = query.trim() !== "";
-    const offered = !typing && suggestions ? suggestions : (results ?? []);
-    const found: Choice[] = offered.map((community) => ({ kind: "community", ...community }));
-    const list = typing ? found : [nullChoice, ...found];
-    // Keep the selection available while new results stream in.
-    return list.some((item) => choiceKey(item) === choiceKey(selected)) ? list : [...list, selected];
+  // Joined communities that arrive empty after the popup opened: offer the most subscribed.
+  useEffect(() => {
+    if (opened.current && postTo && noneJoined && results === null && !searching) search("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the joined list settles
+  }, [noneJoined]);
+
+  const groups = useMemo<ChoiceGroup[]>(() => {
+    const toChoices = (communities: readonly (CommunityRef & { subscribers?: number; detail?: string })[]): Choice[] =>
+      communities.map((community) => ({ kind: "community", ...community }));
+    const list: ChoiceGroup[] = typing
+      ? [{ value: "found", items: toChoices(results ?? []) }]
+      : [
+          { value: "top", items: [nullChoice] },
+          postTo && joined && joined.length > 0
+            ? { value: "joined", items: toChoices(sortCommunitiesByTitle(joined)) }
+            : wantsPopular
+              ? { value: postTo ? "popular" : "found", items: toChoices(results ?? []) }
+              : { value: "found", items: toChoices(suggestions ?? []) },
+        ];
+    // Keep the selection available (a preselected community the author never joined, or one from a search).
+    const key = choiceKey(selected);
+    if (list.some((group) => group.items.some((item) => choiceKey(item) === key))) return list.filter((group) => group.items.length > 0);
+    const withSelected = typing ? [...list, { value: "selected" as const, items: [selected] }] : list.map((group) => (group.value === "top" ? { ...group, items: [...group.items, selected] } : group));
+    return withSelected.filter((group) => group.items.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` and `nullChoice` are derived from props
-  }, [results, query, value, suggestions, all]);
+  }, [results, typing, value, suggestions, all, joined, wantsPopular]);
 
   const status = searching ? (
     <>
@@ -112,11 +155,20 @@ export function CommunityPicker({ account, all, suggestions, value, onChange, id
     </>
   ) : failed ? (
     t("searchFailed")
+  ) : typing ? null : joinedLoading ? (
+    <>
+      <SpinnerIcon aria-hidden className="size-3.5 animate-spin" />
+      {t("loadingJoined")}
+    </>
+  ) : noneJoined ? (
+    t("noJoined")
   ) : null;
+
+  const groupLabel = (group: ChoiceGroup["value"]) => (group === "joined" ? t("yourCommunities") : group === "popular" ? t("popularCommunities") : undefined);
 
   return (
     <Combobox<Choice>
-      items={items}
+      items={groups}
       value={selected}
       filter={null}
       disabled={disabled}
@@ -125,12 +177,14 @@ export function CommunityPicker({ account, all, suggestions, value, onChange, id
       onOpenChange={(open) => {
         if (open && !opened.current) {
           opened.current = true;
-          if (!suggestions) search("");
+          if (wantsPopular) search("");
         }
         if (!open) setQuery("");
       }}
       onInputValueChange={(text, details) => {
-        if (details.reason !== "item-press") setQuery(text);
+        // Only what the author types is a query; Base UI also writes the chosen label back into the
+        // input (on close, after a pick, while arrowing), which must not turn into a search.
+        if (TYPED_REASONS.has(details.reason)) setQuery(text);
       }}
       onValueChange={(choice) => {
         if (choice === null) return;
@@ -144,27 +198,25 @@ export function CommunityPicker({ account, all, suggestions, value, onChange, id
         leading={<ChoicePicture choice={selected} account={account} size="xs" />}
         {...aria}
       />
-      <ComboboxContent<Choice>
-        busy={searching}
-        status={status}
-        empty={query.trim() !== "" && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}
-      >
-        {(choice) => (
-          <ComboboxItem key={choiceKey(choice)} value={choice}>
-            <ChoicePicture choice={choice} account={account} size="sm" />
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate font-medium">
-                {choice.kind === "blog" ? t("myBlog") : choice.kind === "all" ? all?.label : choice.title}
-              </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {choice.kind === "blog"
-                  ? t("myBlogDetail", { account: account ?? "" })
-                  : choice.kind === "all"
-                    ? all?.detail
-                    : (choice.detail ?? (choice.subscribers === undefined ? choice.name : t("members", { count: choice.subscribers })))}
-              </span>
-            </span>
-          </ComboboxItem>
+      <ComboboxContent<ChoiceGroup> busy={searching || joinedLoading} status={status} empty={typing && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}>
+        {(group) => (
+          <ComboboxGroup key={group.value} label={groupLabel(group.value)} items={group.items}>
+            {(choice: Choice) => (
+              <ComboboxItem key={choiceKey(choice)} value={choice}>
+                <ChoicePicture choice={choice} account={account} size="sm" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">{choice.kind === "blog" ? t("myBlog") : choice.kind === "all" ? all?.label : choice.title}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {choice.kind === "blog"
+                      ? t("myBlogDetail", { account: account ?? "" })
+                      : choice.kind === "all"
+                        ? all?.detail
+                        : (choice.detail ?? (choice.subscribers === undefined ? choice.name : t("members", { count: choice.subscribers })))}
+                  </span>
+                </span>
+              </ComboboxItem>
+            )}
+          </ComboboxGroup>
         )}
       </ComboboxContent>
     </Combobox>
