@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
@@ -13,7 +14,6 @@ import {
 import { createUnreadStore, type UnreadStore } from "@/components/notification/unread-store";
 import { createVoteCountStore, fetchVoteCounts, type VoteCountStore, type VoteCountStoreDeps } from "@/components/vote/vote-count-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
-import { SITE } from "@/config/site";
 import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
 import { DEFAULT_CONTENT_PREFERENCES, type ContentPreferences } from "@/domain/content/content-preference";
 import { contentKey, formatPayout, parseContentKey } from "@/domain/content/content";
@@ -140,6 +140,7 @@ export function useVoteContext(): { context: VoteContext | null; ensure: () => P
  */
 export function useVote(target: { author: string; permlink: string }, basePayout: number) {
   const { votes, voteCounts } = usePostingStores();
+  const locale = useLocale();
   const { author, permlink } = target;
   const key = contentKey(author, permlink);
   useEffect(() => votes.register({ author, permlink }, basePayout), [votes, author, permlink, basePayout]);
@@ -158,7 +159,7 @@ export function useVote(target: { author: string; permlink: string }, basePayout
   return {
     ...shown,
     count: shownVoteCount(liveCount, shown.countDelta),
-    amount: formatPayout(BigInt(Math.round(shown.payout)), SITE.defaultLocale),
+    amount: formatPayout(BigInt(Math.round(shown.payout)), locale),
     pending: item?.phase === "sending",
     vote: (weight: number, sender: VoteSender) => votes.vote(key, weight, sender),
   };
@@ -206,9 +207,9 @@ export function useUnreadNotifications(): { count: number | null | undefined; re
  * The viewer's content choices (Settings → Content): the defaults while unknown and logged out;
  * `known` once read (or logged out); `set` after Settings saved a change.
  */
-export function useContentPreferences(): { preferences: ContentPreferences; known: boolean; set: (preferences: ContentPreferences) => void } {
+export function useContentPreferences(): { preferences: ContentPreferences; known: boolean; update: ContentPreferenceStore["update"] } {
   const { preferences } = usePostingStores();
   useEffect(() => preferences.ensure(), [preferences]);
   const value = useSyncExternalStore(preferences.subscribe, preferences.get, () => undefined);
-  return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, set: preferences.set };
+  return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, update: preferences.update };
 }

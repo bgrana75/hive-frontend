@@ -14,9 +14,10 @@ import {
 } from "@/domain/existence/existence";
 import { targetExists } from "@/domain/existence/existence.data";
 import { SESSION_COOKIE } from "@/domain/session/session";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocaleOf, withoutLocale, type Locale } from "@/i18n/locales";
 
 /**
- * The Next.js request proxy. Two jobs, both before the page's shell starts the response:
+ * The Next.js request proxy. Three jobs, all before the page's shell starts the response:
  *
  * 1. Optimistic auth redirects (CLAUDE.md §3; Next.js authentication guide, "Optimistic checks
  *    with Proxy"): a page that needs login, opened without a session cookie, goes to the login page
@@ -28,21 +29,47 @@ import { SESSION_COOKIE } from "@/domain/session/session";
  *    "Status codes"); this check runs before it. Only page loads (not client navigations or
  *    prefetches) are checked, a lookup is bounded by EXISTENCE.proxyBudgetMs and remembered, and
  *    anything uncertain is let through: the page then shows its not-found in the stream (200, noindex).
+ * 3. The reader's language (docs/I18N.md §2). Every page lives under `src/app/[locale]`; a URL that
+ *    names no locale is served in the reader's choice (LOCALE_COOKIE, else Accept-Language, else
+ *    English) by an internal rewrite to `/<locale>/…`. English needs none (next.config.ts maps
+ *    unprefixed paths to `/en`), and a URL that starts with a locale is served in that locale.
  */
 export async function proxy(request: NextRequest) {
   const { cookies, nextUrl } = request;
-  if (LOGIN_REQUIRED_PATHS.includes(nextUrl.pathname)) {
-    if (cookies.has(SESSION_COOKIE.secure) || cookies.has(SESSION_COOKIE.insecure)) return NextResponse.next();
+  const named = pathLocale(nextUrl.pathname);
+  const pathname = withoutLocale(nextUrl.pathname);
+  if (LOGIN_REQUIRED_PATHS.includes(pathname) && !cookies.has(SESSION_COOKIE.secure) && !cookies.has(SESSION_COOKIE.insecure)) {
     return NextResponse.redirect(new URL(routes.login(`${nextUrl.pathname}${nextUrl.search}`), request.url));
   }
-  const missing = await missingKind(request);
-  return missing ? notFoundResponse(request, missing) : NextResponse.next();
+  const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
+  const missing = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await missingKind(request, pathname);
+  if (missing) return notFoundResponse(request, missing, locale);
+  return named || locale === DEFAULT_LOCALE ? NextResponse.next({ request: { headers: withLocale(request, locale) } }) : localeResponse(request, locale);
+}
+
+/** The request's headers plus the chosen language, for the global not-found page (it has no locale segment). */
+function withLocale(request: NextRequest, locale: Locale): Headers {
+  const headers = new Headers(request.headers);
+  headers.set(LOCALE_HEADER, locale);
+  return headers;
+}
+
+/**
+ * The page in the reader's language: an internal rewrite of `/x` to `/<locale>/x` (the Hive-style
+ * rewrites in next.config.ts then apply to it). Where a rewrite cannot stay internal the page is
+ * served in English instead of failing.
+ */
+function localeResponse(request: NextRequest, locale: Locale) {
+  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next({ request: { headers: withLocale(request, DEFAULT_LOCALE) } });
+  const target = request.nextUrl.clone();
+  target.pathname = `/${locale}${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}`;
+  return NextResponse.rewrite(target, { request: { headers: withLocale(request, locale) } });
 }
 
 /** The kind of a page load whose target surely does not exist, else null. */
-async function missingKind(request: NextRequest): Promise<MissingKind | null> {
+async function missingKind(request: NextRequest, pathname: string): Promise<MissingKind | null> {
   if (!isDocumentRequest(request.method, request.headers)) return null;
-  const target = routeTargetOf(request.nextUrl.pathname);
+  const target = routeTargetOf(pathname);
   if (!target) return null;
   const verdict = formVerdict(target);
   if (verdict === "missing") return target.kind;
@@ -73,12 +100,12 @@ async function withinBudget<T>(lookup: Promise<T>, budgetMs: number): Promise<T 
  * was started on a loopback IP) the request goes on to the page instead, which shows its own
  * not-found (200, noindex) rather than failing.
  */
-function notFoundResponse(request: NextRequest, kind: MissingKind) {
+function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Locale) {
   if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next();
-  const headers = new Headers(request.headers);
+  const headers = withLocale(request, locale);
   headers.set(MISSING_HEADER, kind);
   const target = request.nextUrl.clone();
-  target.pathname = MISSING_PATH;
+  target.pathname = `/${locale}${MISSING_PATH}`;
   target.search = "";
   const response = NextResponse.rewrite(target, { request: { headers } });
   response.headers.set("Cache-Control", "private, no-store");
@@ -86,23 +113,10 @@ function notFoundResponse(request: NextRequest, kind: MissingKind) {
 }
 
 /**
- * Where the proxy runs: the pages that need login (LOGIN_REQUIRED_PATHS; a test keeps them equal)
- * and the entity pages whose target may not exist, as the browser names them (before the Hive-style
- * rewrites). The matcher must be literal for Next.js.
+ * Where the proxy runs: every page (each needs its language), as the browser names it (before the
+ * rewrites in next.config.ts); never API routes, Next.js assets or the app's metadata files. The
+ * matcher must be literal for Next.js; a test checks it covers LOGIN_REQUIRED_PATHS and entity pages.
  */
 export const config = {
-  matcher: [
-    "/submit",
-    "/notifications",
-    "/settings",
-    "/settings/profile",
-    "/saved",
-    "/wallet",
-    "/(@[^/]+)",
-    "/(@[^/]+)/:segment",
-    "/user/:account/:section?",
-    "/post/:author/:permlink",
-    "/c/:name",
-    "/t/:tag",
-  ],
+  matcher: ["/((?!api(?:/|$)|_next/|icon\\.svg$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).*)"],
 };

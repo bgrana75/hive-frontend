@@ -327,6 +327,10 @@
     & :where(.hc-embed-label) {
       @apply absolute start-3 bottom-3 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-foreground;
     }
+    /* The small link under an iframe video to its own site ("Open on 3Speak"). */
+    & :where(.hc-embed-source) {
+      @apply mt-1.5 inline-block text-xs text-muted-foreground;
+    }
     & :where(.hc-embed-frame iframe) {
       @apply absolute inset-0 size-full border-0;
     }

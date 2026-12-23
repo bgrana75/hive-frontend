@@ -88,6 +88,8 @@
 
 | 7.5 | **Setting "Hide automated comments and snaps"** (owner request 2026-12-23). **Built 2026-12-23 on `feature/automated-filter-setting`, not yet approved:** Settings → Content, stored in `content_preference` (migration `20261226090000_content_preference`), delivered with the viewer batch; threads fold or show automated comments in the browser, the Snaps timeline has a second public variant (RECOMMENDER §12). Not built: notifications, search, post feeds. | 1 |
 
+| 7.6 | **Brazilian Portuguese.** **Built 2026-12-27 on `feature/portuguese`, not yet approved:** the root `[locale]` segment (per-language PPR shells, unchanged English URLs), the proxy picks the language (cookie, Accept-Language, saved choice in `content_preference.locale`, migration `20261227100000_content_preference_locale`, not applied), the language switcher (left column, login page, Settings), `messages/pt-BR.json`, the parity test and inline-text lint, a localised global not-found. `docs/I18N.md`. Not built: hreflang / canonical alternates. | 2 |
+
 ## Later, only with usage data
 
 - Collaborative signal from likes.

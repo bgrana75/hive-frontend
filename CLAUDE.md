@@ -59,7 +59,7 @@ read and formatted inline everywhere.)
 | Login | Wallet login: a one-time challenge signed with the posting key, verified on the server with `hive-tx` (`src/server/hive-crypto`). Optional Google login: OpenID Connect written out in `src/server/google`, ID tokens verified with `jose`; a Hive account is linked by the same signed challenge (purpose `link`). Our own database sessions, no auth library. `docs/AUTH.md` §8, §9 |
 | UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
 | Validation | zod (env, action inputs, external API responses) |
-| Text | All UI strings in a messages file (next-intl), English first |
+| Text | All UI strings in messages files (next-intl): `messages/en.json` first, `messages/pt-BR.json`; the language is the root route segment `[locale]`, chosen by the proxy, never in the URL for readers (`docs/I18N.md`) |
 | Tests | Vitest, for domain and ranking logic, pure helpers and component behaviour |
 | Package manager | pnpm |
 
@@ -94,9 +94,12 @@ Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them in
 
 ```
 src/
-├── proxy.ts        The Next.js request proxy: optimistic auth redirects, and the 404 status for unknown
-│                   posts, accounts, communities and topics (src/domain/existence).
+├── proxy.ts        The Next.js request proxy: the reader's language (rewrite to /<locale>/…), optimistic auth
+│                   redirects, and the 404 status for unknown posts, accounts, communities and topics (src/domain/existence).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
+│                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
+├── i18n/           Locales and their negotiation (locales.ts, pure), message loading with the English fallback,
+│                   next-intl's request config, the message-shape reader used by the parity test.
 ├── components/
 │   ├── ui/         Primitives (shadcn base-nova on Base UI). The only place a raw <input>, <select>, <button>
 │   │               may appear. icons.tsx is the one icon module.
@@ -264,8 +267,8 @@ Rules:
   row reuses that answer for 10 s (`shareRecentRead`, `src/domain/source/source.data.ts`). Answers are remembered in the
   process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
   is let through to the page's in-stream not-found (200 + noindex). A missing target is rewritten to
-  `/_missing` (root `not-found.tsx`, status 404, `Cache-Control: private, no-store`) with its kind in a
-  request header; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
+  `/<locale>/_missing` (the global not-found page `src/app/global-not-found.tsx`, status 404,
+  `Cache-Control: private, no-store`) with its kind and language in request headers; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
   and the app are separate bundles sharing the gateway singletons, so gateway error classes are branded
   (`brandErrorClass`, `src/lib/branded-error.ts`) for `instanceof` to work across them. **Deploy note:** start
   `next start` with `-H localhost` (or no `-H`), never a loopback IP such as `127.0.0.1`: Next.js renames a loopback
@@ -337,7 +340,7 @@ Rules:
   after `ensureWalletFor(session account)`, and are never in the signing registry or the signer's allow-list.
   The only wallet action the server may sign is `claimRewards` (`docs/AUTH.md` §9). Amount text input is parsed
   only by `parseAmountInput`, asset texts written only by `formatAsset` (`src/domain/asset/asset.ts`).
-- **Profiles** (`/@account`, `src/app/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
+- **Profiles** (`/@account`, `src/app/[locale]/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
   `getUserProfile` (hivemind, cached 10 min; metadata rules `profileMetadata`, `profileWebsite`, `reputationScore`
@@ -423,7 +426,13 @@ Rules:
 - **`docs/UI_COMPONENTS.md` is the catalogue.** Read it before any UI work. Update it in the same change that adds
   or alters a shared component.
 - **`/dev/ui` shows every shared component** in all its states, so a change can be checked in one place.
-- **All user-facing text comes from the messages file**, never inline string literals.
+- **All user-facing text comes from the messages files**, never inline string literals (`pnpm lint`:
+  `react/jsx-no-literals`, `boundaries/ui-text`). A new string is a key in `messages/en.json` **and** its
+  translation in every other `messages/*.json` (the parity test in `pnpm test` fails otherwise; same
+  placeholders, plurals and tags). Numbers, dates and money are formatted in the component with the reader's
+  locale (`useFormatter`, or the pure helpers that take one); a DAL or `"use cache"` function returns data,
+  never display text. Never translate user content, account names, tags or community names. A new language
+  is `LOCALES` + one messages file (`docs/I18N.md` §6, glossary §7).
 - Server Components by default. `"use client"` only where interactivity or wallet access needs it.
 - Loading, empty and error states are required for every data view, built from the shared components.
 
@@ -526,6 +535,7 @@ Rules:
 | `docs/AUTH.md` | Login and signing: the agreed design and what is built (wallet login §8; Google, linking, signer §9). |
 | `docs/RECOMMENDER.md` | Signals, scoring and feed rules. |
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
+| `docs/I18N.md` | Languages: how the locale is chosen and cached, the saved choice, guards, adding a language, the pt-BR glossary. |
 
 ---
 

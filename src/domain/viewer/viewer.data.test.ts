@@ -17,7 +17,7 @@ const m = vi.hoisted(() => ({
   chainSubscriptions: vi.fn(async (): Promise<{ community: string; role: string | null }[]> => []),
   chainGraph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; degraded?: true }> => ({ following: [], muted: [] })),
   rpc: vi.fn(),
-  preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice" })),
+  preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice", locale: null })),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -98,7 +98,7 @@ describe("getViewerState", () => {
 
   it("adds the session account's content choices only when asked, null when they cannot be read", async () => {
     const asked = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });
-    expect(asked).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, preferences: { hideAutomated: false } } });
+    expect(asked).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, preferences: { hideAutomated: false, locale: null } } });
     expect(m.preferences).toHaveBeenLastCalledWith("alice");
     m.preferences.mockRejectedValueOnce(new Error("db down"));
     const failed = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });

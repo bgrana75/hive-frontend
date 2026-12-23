@@ -12,7 +12,7 @@ import { getUserProfile } from "@/domain/user/user.data";
 
 /**
  * What every profile page shares (`/@account` and its tabs and lists, under
- * `src/app/(site)/user/[account]`): the account from the URL, the metadata, the viewer check, and
+ * `src/app/[locale]/(site)/user/[account]`): the account from the URL, the metadata, the viewer check, and
  * the frame a tab streams into. The header and tab bar are the layout's.
  */
 

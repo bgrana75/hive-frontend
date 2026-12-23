@@ -1,12 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { useVote, useVoteContext } from "@/components/content/posting-provider";
-import { SITE } from "@/config/site";
 import { formatPayout, type PayoutDisplay } from "@/domain/content/content";
 import type { Session } from "@/domain/session/session";
 import { DEFAULT_VOTE_PREFERENCES, estimateVoteMilliHbd, FULL_WEIGHT, manaPercent, percentToWeight } from "@/domain/vote/vote";
@@ -18,7 +17,6 @@ import { VotersPanel } from "./voters-panel";
 import { VoteWeightPanel } from "./vote-weight-panel";
 
 const weightToPercent = (weight: number) => Math.round((Math.abs(weight) / FULL_WEIGHT) * 100);
-const formatHbd = (milliHbd: number) => formatPayout(BigInt(Math.round(Math.abs(milliHbd))), SITE.defaultLocale);
 
 /** The first-downvote explanation, before the control opens or before a downvote chosen in it is sent. */
 type Explaining = { then: "open" } | { then: "vote"; weight: number; session: Session };
@@ -45,6 +43,7 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
   const voters = useVoters(target, votersOpen);
   const session = useSession();
   const tv = useTranslations("Vote.voters");
+  const locale = useLocale();
 
   const show = (dir: VoteDirection) => {
     const current = vote.direction === dir ? weightToPercent(vote.weight) : null;
@@ -70,7 +69,7 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
   const percent = draft[direction] ?? (direction === "up" ? preferences.upPercent : preferences.downPercent);
   const weight = percentToWeight(percent, direction);
   const power = context?.power ?? null;
-  const estimate = power ? formatHbd(estimateVoteMilliHbd(power, weight)) : null;
+  const estimate = power ? formatPayout(BigInt(Math.round(Math.abs(estimateVoteMilliHbd(power, weight)))), locale) : null;
   const mana = power ? (direction === "up" ? manaPercent(power.upMana, power.upMax) : manaPercent(power.downMana, power.downMax)) : null;
 
   // The count in the list's title and the button's name: the list's own count once loaded, else the live one.

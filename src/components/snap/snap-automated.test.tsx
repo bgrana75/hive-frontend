@@ -59,7 +59,7 @@ describe("the snaps timeline and the automated filter", () => {
 
   it("filter on (the default): the shared page, and Load more stays in the hiding variant", async () => {
     const user = userEvent.setup();
-    const fetchPreferences = await renderTimeline({ preferences: { hideAutomated: true } });
+    const fetchPreferences = await renderTimeline({ preferences: { hideAutomated: true, locale: null } });
     await waitFor(() => expect(fetchPreferences).toHaveBeenCalled());
     expect(loadMoreSnaps).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Load more" }));
@@ -68,7 +68,7 @@ describe("the snaps timeline and the automated filter", () => {
 
   it("filter off: the other variant's first page replaces the shared one, and Load more continues in it", async () => {
     const user = userEvent.setup();
-    await renderTimeline({ preferences: { hideAutomated: false } });
+    await renderTimeline({ preferences: { hideAutomated: false, locale: null } });
     expect(await screen.findByText("Beep, a bot's snap")).toBeTruthy();
     expect(loadMoreSnaps).toHaveBeenCalledWith(null, {}, false);
     await user.click(screen.getByRole("button", { name: "Load more" }));

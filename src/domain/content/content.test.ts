@@ -297,8 +297,8 @@ describe("payout display", () => {
 
   it("shows the pending amount before payout and the final amount after", () => {
     const content = { createdAt: created, pendingPayoutHbd: BigInt(2500), payoutHbd: BigInt(13240) };
-    expect(payoutDisplay(content, new Date("2026-12-02T00:00:00Z"), "en")).toEqual({ amount: "$2.50", paidOut: false, milliHbd: 2500 });
-    expect(payoutDisplay(content, new Date("2026-12-09T00:00:00Z"), "en")).toEqual({ amount: "$13.24", paidOut: true, milliHbd: 13240 });
+    expect(payoutDisplay(content, new Date("2026-12-02T00:00:00Z"))).toEqual({ paidOut: false, milliHbd: 2500 });
+    expect(payoutDisplay(content, new Date("2026-12-09T00:00:00Z"))).toEqual({ paidOut: true, milliHbd: 13240 });
   });
 });
 

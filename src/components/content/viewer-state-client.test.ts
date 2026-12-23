@@ -55,7 +55,7 @@ describe("the batched viewer-state client", () => {
       votes: {},
       follows: Object.fromEntries(query.follows.map((name) => [name, true])),
       communities: {},
-      ...(query.preferences ? { preferences: { hideAutomated: false } } : {}),
+      ...(query.preferences ? { preferences: { hideAutomated: false, locale: null } } : {}),
     }));
     const { client, run } = setup(fetchState);
     const follows = Array.from({ length: MAX_VIEWER_ACCOUNTS + 1 }, (_, i) => `user${i}`);
@@ -65,7 +65,7 @@ describe("the batched viewer-state client", () => {
     const [state] = await Promise.all([thread, card]);
     expect(fetchState).toHaveBeenCalledTimes(2);
     expect(fetchState.mock.calls.map(([query]) => query.preferences)).toEqual([true, undefined]);
-    expect(state.preferences).toEqual({ hideAutomated: false });
+    expect(state.preferences).toEqual({ hideAutomated: false, locale: null });
     const { client: plain, run: runPlain } = setup(fetchState);
     const unasked = plain.request({ follows: ["bob"] });
     runPlain();

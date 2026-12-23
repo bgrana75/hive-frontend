@@ -62,8 +62,8 @@ describe("NotificationList", () => {
         actions={actions}
         initialPage={page([
           item("a", { actors: ["bob", "carol", "dave"].map(toUserRef), actorCount: 7 }),
-          item("b", { kind: "vote", actors: [toUserRef("erin")], amount: "$0.25", createdAt: "2026-12-20T09:00:00.000Z" }),
-          item("c", { kind: "transfer", actors: [toUserRef("finn")], target: null, amount: "5.000 HBD", memoEncrypted: true, url: "/@finn", createdAt: "2026-12-20T08:00:00.000Z" }),
+          item("b", { kind: "vote", actors: [toUserRef("erin")], amount: { kind: "payout", milliHbd: 250 }, createdAt: "2026-12-20T09:00:00.000Z" }),
+          item("c", { kind: "transfer", actors: [toUserRef("finn")], target: null, amount: { kind: "asset", amount: { units: "5000", symbol: "HBD" } }, memoEncrypted: true, url: "/@finn", createdAt: "2026-12-20T08:00:00.000Z" }),
         ])}
       />,
       app,

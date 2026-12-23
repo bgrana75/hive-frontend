@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
 import type { ChainErrorCode } from "@/chain";
@@ -54,10 +54,11 @@ export function WalletActionDialog({
   onClose: () => void;
 }) {
   const open = request !== null && account !== null;
+  const locale = useLocale();
   const { state, wallet, connect, review, back, confirm } = useWalletAction(account, open, seed);
 
   // Cancel, remove: no form, straight to the review.
-  const direct = open && wallet && state.step === "form" ? directPlan(request, wallet, account) : null;
+  const direct = open && wallet && state.step === "form" ? directPlan(request, wallet, account, locale) : null;
   useEffect(() => {
     if (direct) review(direct);
   }, [direct, review]);

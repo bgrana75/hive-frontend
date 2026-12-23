@@ -32,7 +32,7 @@ const post = (id: number, title: string): PostSummary => ({
   createdAt: "2026-12-18T12:00:00.000Z",
   replyCount: 0,
   likeCount: 0,
-  payout: { amount: "$1.00", paidOut: false, milliHbd: 1000 },
+  payout: { paidOut: false, milliHbd: 1000 },
   mobileMedia: "none",
 });
 

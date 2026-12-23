@@ -1,7 +1,7 @@
 import { hpToVests, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import { describe, expect, it } from "vitest";
 
-import { amountOf, historyOpTypes, isHistoryCursor, isHistoryFilter, manaDisplay, memoOf, POWER_DOWN_WEEKS, powerDownInstalments, powerDownSchedule } from "./wallet";
+import { amountOf, formatAmount, formatAmountWithSymbol, historyOpTypes, isHistoryCursor, isHistoryFilter, manaDisplay, memoOf, POWER_DOWN_WEEKS, powerDownInstalments, powerDownSchedule } from "./wallet";
 
 /** The chain's totals on 2026-12-09 (hafsql-hive skill §4): 221 098 810.164 HIVE over 353 670 023 313.251247 VESTS. */
 const RATIO: VestingRatio = { fundUnits: "221098810164", sharesUnits: "353670023313251247" };
@@ -36,9 +36,11 @@ describe("VESTS ↔ HP", () => {
 });
 
 describe("amountOf", () => {
-  it("carries exact units and a grouped display with 3 places", () => {
-    expect(amountOf(BigInt(1234567), "HIVE", "en")).toEqual({ units: "1234567", symbol: "HIVE", display: "1,234.567" });
-    expect(amountOf(BigInt(0), "HP", "en").display).toBe("0.000");
+  it("carries exact units; the text is grouped with 3 places in the reader's locale", () => {
+    expect(amountOf(BigInt(1234567), "HIVE")).toEqual({ units: "1234567", symbol: "HIVE" });
+    expect(formatAmount(amountOf(BigInt(1234567), "HIVE"), "en")).toBe("1,234.567");
+    expect(formatAmount(amountOf(BigInt(1234567), "HIVE"), "pt-BR")).toBe("1.234,567");
+    expect(formatAmountWithSymbol(amountOf(BigInt(0), "HP"), "en")).toBe("0.000 HP");
   });
 });
 
@@ -66,9 +68,9 @@ describe("power-down", () => {
   });
 
   it("schedules weekly payments from a week after the start, in HP", () => {
-    const schedule = powerDownSchedule(BigInt(26_000_000_000), EVEN, new Date("2026-12-22T00:00:00Z"), "en");
+    const schedule = powerDownSchedule(BigInt(26_000_000_000), EVEN, new Date("2026-12-22T00:00:00Z"));
     expect(schedule).toHaveLength(13);
-    expect(schedule[0]).toEqual({ at: "2026-12-29T00:00:00.000Z", hp: { units: "1000", symbol: "HP", display: "1.000" } });
+    expect(schedule[0]).toEqual({ at: "2026-12-29T00:00:00.000Z", hp: { units: "1000", symbol: "HP" } });
     expect(schedule[12].at).toBe("2027-03-23T00:00:00.000Z");
   });
 });

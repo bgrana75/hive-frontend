@@ -33,7 +33,7 @@ const post = {
   title: "p1",
   likeCount: 5,
   replyCount: 0,
-  payout: { amount: "$1.00", paidOut: false, milliHbd: 1000 },
+  payout: { paidOut: false, milliHbd: 1000 },
 };
 const intents = [{ author: "bob", permlink: "p1", action: "like" }];
 type Fn<K extends keyof LikeStoreDeps> = NonNullable<LikeStoreDeps[K]>;

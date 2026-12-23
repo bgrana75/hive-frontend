@@ -26,7 +26,7 @@ vi.mock("@/domain/like/likers.actions", () => ({ loadLikers: m.loadLikers }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
 const power: VotePower = { upMana: 1e14, upMax: 1e14, downMana: 2.5e13, downMax: 2.5e13, rcPercent: 90, reserveRate: 10, hbdPerRshare: 1e-12, asOf: "" };
-const post = { author: toUserRef("bob"), permlink: "p1", url: "/@bob/p1", title: "p1", likeCount: 3, replyCount: 0, payout: { amount: "$1.00", paidOut: false, milliHbd: 1000 } };
+const post = { author: toUserRef("bob"), permlink: "p1", url: "/@bob/p1", title: "p1", likeCount: 3, replyCount: 0, payout: { paidOut: false, milliHbd: 1000 } };
 const OK = { ok: true as const, value: { txId: "a".repeat(40), recorded: true } };
 const liker = (name: string, likedAt: string) => ({ liker: toUserRef(name), likedAt });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));

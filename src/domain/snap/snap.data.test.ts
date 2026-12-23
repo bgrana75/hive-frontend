@@ -41,7 +41,7 @@ describe("toSnapSummary", () => {
       bodyHtml: "<p>Have a lovely Wednesday. Good morning.</p>",
       replyCount: 3,
       likeCount: 12,
-      payout: { amount: "$0.03", paidOut: false, milliHbd: 30 },
+      payout: { paidOut: false, milliHbd: 30 },
     });
   });
 });

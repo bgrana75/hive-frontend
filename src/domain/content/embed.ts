@@ -46,6 +46,10 @@ const THREESPEAK_HOSTS = new Set(["3speak.tv", "play.3speak.tv", "3speak.online"
 /** An embed id as the browser receives it in `data-embed-id`; checked again before building a player URL. */
 const YOUTUBE_EMBED_ID = /^([A-Za-z0-9_-]{11})(?:\?start=(\d{1,6}))?$/;
 
+/** 3Speak's player host: embeds and the plain watch page for a video id. */
+const THREESPEAK_PLAYER = "https://play.3speak.tv";
+const threeSpeakWatchUrl = (author: string, id: string) => `${THREESPEAK_PLAYER}/watch?v=${author}/${id}`;
+
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/^www\./, "");
 
 /** Seconds from a YouTube `t` / `start` value: "90", "90s", "1m30s", "1h2m3s". */
@@ -99,7 +103,7 @@ export function embedOf(href: string, { embedded = false }: { embedded?: boolean
     return {
       provider: "3speak",
       id: `${author}/${permlink}`,
-      url: `https://3speak.tv/watch?v=${author}/${permlink}`,
+      url: threeSpeakWatchUrl(author, permlink),
       thumbnail: null,
       name: EMBED_PROVIDER_NAMES["3speak"],
     };
@@ -116,8 +120,11 @@ export function embedName(provider: EmbedProvider, id: string): string {
 /**
  * The player URL for an embed id from the page (`data-embed-id`), or null when the id is not
  * well-formed: the id is page content, so it is validated here, not trusted. YouTube plays from
- * youtube-nocookie.com; 3Speak from its embed page (the URL Hive's own content renderer uses); a
- * video file from its allow-listed host.
+ * youtube-nocookie.com; 3Speak from its player (`play.3speak.tv/embed`, the host its app writes
+ * into posts since 2026; the old `3speak.tv/embed` now serves the site's home page, checked
+ * 2026-12-23), which plays new video ids and old `author/permlink` ids alike, with `mode=iframe`
+ * (the bare player, no page chrome) and `autoplay=1` (it starts after our press); a video file from
+ * its allow-listed host.
  */
 export function embedPlayerUrl(provider: string, id: string): string | null {
   if (provider === "youtube") {
@@ -129,7 +136,7 @@ export function embedPlayerUrl(provider: string, id: string): string | null {
   if (provider === "3speak") {
     const [author, permlink, ...rest] = id.split("/");
     if (rest.length > 0 || !author || !permlink || !isAccountName(author) || !isPermlink(permlink)) return null;
-    return `https://3speak.tv/embed?v=${author}/${permlink}&autoplay=true`;
+    return `${THREESPEAK_PLAYER}/embed?v=${author}/${permlink}&mode=iframe&autoplay=1`;
   }
   // A video file: played by the browser's own player, only from an allow-listed host.
   if (provider === "video") return videoSourceOf(id, { embedded: true })?.url ?? null;

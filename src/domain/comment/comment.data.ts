@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import {
   contentKey,
   contentKindOf,
@@ -480,7 +479,6 @@ export function toComment(row: HafsqlThreadRow, { asOf, render, automated, likes
       payoutHbd: toMilliHbd(row.payout),
     },
     asOf,
-    SITE.defaultLocale,
   );
   return {
     key,

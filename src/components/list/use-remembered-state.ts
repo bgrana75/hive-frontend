@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
@@ -30,11 +31,14 @@ const noSubscription = () => () => {};
  *   the router's `bfcacheId` changes on every push or replace navigation and a new history entry
  *   has no memory.
  *
- * `listKey` names the list within its page (kind, scope, sort, filters); the account is added for
+ * `key` names the list within its page (kind, scope, sort, filters); the language is added, and the account for
  * `personal` lists, whose memory is never read while the session is unknown or for anyone else.
  */
-export function useRememberedState<T>(listKey: string, initial: T, { personal = false, pages }: RememberedStateOptions<T>) {
+export function useRememberedState<T>(key: string, initial: T, { personal = false, pages }: RememberedStateOptions<T>) {
   const { bfcacheId } = useRouter();
+  // The language is part of the identity: switching it reloads the page, which must not bring back
+  // a list written for the other one.
+  const listKey = `${useLocale()}:${key}`;
   const session = useSession();
   const viewer = personal ? (session === undefined ? undefined : (session?.account ?? null)) : PUBLIC_LIST;
 

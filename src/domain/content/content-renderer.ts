@@ -40,10 +40,13 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
 
 export type RenderVariant = "post" | "comment";
 
+/**
+ * The output holds no words of the site's own: it is cached once for every reader whatever their
+ * language (docs/I18N.md §3). A video facade's accessible name ("Play the YouTube video") is set in
+ * the browser by RenderedBody, from the messages file.
+ */
 export interface RenderOptions {
   variant: RenderVariant;
-  /** The accessible name of a video facade, from the messages file ("Play the YouTube video"). */
-  playLabel: (provider: string) => string;
 }
 
 /** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
@@ -85,6 +88,7 @@ const CONTENT_CLASSES = [
   "hc-embed-thumb",
   "hc-embed-play",
   "hc-embed-label",
+  "hc-embed-source",
 ];
 
 /** Elements kept as they are (with the attributes `attributesOf` allows). */
@@ -204,7 +208,10 @@ function dimension(value: string | undefined): string | null {
   return n > 0 && n <= MAX_IMAGE_DIMENSION ? String(n) : null;
 }
 
-type Settings = (typeof VARIANTS)[RenderVariant] & { playLabel: RenderOptions["playLabel"] };
+type Settings = (typeof VARIANTS)[RenderVariant] & {
+  /** Providers whose facade this body has shown so far (document order). */
+  shown: Set<Embed["provider"]>;
+};
 
 /**
  * An `<img>` through the Hive image proxy (src and a 1x/2x srcset), lazy, with the author's width
@@ -234,8 +241,23 @@ function imageElement(source: string, attribs: Record<string, string | undefined
   return new Element("img", out);
 }
 
-/** The click-to-load facade of a video: a link to it, with a proxied still and a play mark. */
-function embedFacade(embed: Embed, settings: Settings): Element {
+/**
+ * The click-to-load facade of a video: a link to it, with a proxied still and a play mark. An
+ * iframe video (YouTube, 3Speak) also gets a small link to its own site under it, which stays when
+ * the player replaces the facade. That link holds only the provider's name: the cached HTML has no
+ * words of the site's own, and `RenderedBody` words it in the reader's language ("Open on 3Speak").
+ */
+function embedFacade(embed: Embed, settings: Settings): ChildNode[] {
+  settings.shown.add(embed.provider);
+  const facade = facadeLink(embed, settings);
+  if (embed.provider === "video") return [facade];
+  const source = new Element("a", { href: embed.url, class: "hc-embed-source", rel: EXTERNAL_REL, target: "_blank" }, [
+    new Text(embed.name),
+  ]);
+  return [facade, source];
+}
+
+function facadeLink(embed: Embed, settings: Settings): Element {
   const children: ChildNode[] = [];
   const still = embed.thumbnail === null ? null : proxiedImageUrl(embed.thumbnail);
   if (still) {
@@ -258,7 +280,6 @@ function embedFacade(embed: Embed, settings: Settings): Element {
       class: "hc-embed",
       "data-embed": embed.provider,
       "data-embed-id": embed.id,
-      "aria-label": settings.playLabel(name),
       rel: EXTERNAL_REL,
       target: "_blank",
     },
@@ -336,17 +357,52 @@ interface Context {
   depth: number;
 }
 
-function convertChildren(parent: Element | null, nodes: readonly ChildNode[], ctx: Context, settings: Settings): ChildNode[] {
+function convertChildren(parent: Element | null, given: readonly ChildNode[], ctx: Context, settings: Settings): ChildNode[] {
   const lines = parent === null || LINE_CONTAINERS.has(parent.name);
+  const nodes = lines && !ctx.inLink ? withoutThreeSpeakWatchLine(given, settings) : given;
   return nodes.flatMap((node, index) => {
     if (lines && !ctx.inLink && isTag(node) && node.name === "a" && aloneOnLine(nodes, index)) {
       const href = (node.attribs.href ?? "").trim();
       const embed = embedOf(href);
       // A bare link to a video, or a link of any wording to a video file ("[Watch clip](….mp4)").
-      if (embed && (textOf(node).trim() === href || embed.provider === "video")) return [embedFacade(embed, settings)];
+      if (embed && (textOf(node).trim() === href || embed.provider === "video")) return embedFacade(embed, settings);
     }
     return convert(node, ctx, settings);
   });
+}
+
+/** The line 3Speak's app appends under its video ("▶ [Watch on 3speak.tv](https://3speak.tv/@…)"). */
+const THREESPEAK_WATCH_LINE = /^▶?\s*watch on 3speak(?:\.tv)?$/i;
+const THREESPEAK_SITE = /^https:\/\/(?:www\.)?3speak\.tv\//i;
+
+/**
+ * Drops 3Speak's "▶ Watch on 3speak.tv" line once the body has shown a 3Speak player: the player
+ * and its "Open on 3Speak" link already say it. A line is the nodes between two <br> (or the edges).
+ */
+function withoutThreeSpeakWatchLine(nodes: readonly ChildNode[], settings: Settings): readonly ChildNode[] {
+  if (!settings.shown.has("3speak")) return nodes;
+  const out: ChildNode[] = [];
+  let line: ChildNode[] = [];
+  const flush = (separator: ChildNode | null) => {
+    const links = line.filter((node): node is Element => isTag(node) && node.name === "a");
+    const others = line.filter((node) => isTag(node) && node.name !== "a");
+    const duplicate =
+      links.length === 1 && others.length === 0 && THREESPEAK_SITE.test(links[0].attribs.href ?? "") && THREESPEAK_WATCH_LINE.test(line.map(textOf).join("").trim());
+    if (duplicate) {
+      // The line goes with one of its breaks: the one before it, else the one after it.
+      const last = out.at(-1);
+      if (last && isTag(last) && last.name === "br") out.pop();
+      else separator = null;
+    } else out.push(...line);
+    if (separator) out.push(separator);
+    line = [];
+  };
+  for (const node of nodes) {
+    if (isTag(node) && node.name === "br") flush(node);
+    else line.push(node);
+  }
+  flush(null);
+  return out;
 }
 
 function convert(node: ChildNode, ctx: Context, settings: Settings): ChildNode[] {
@@ -410,7 +466,7 @@ function convertMedia(node: Element, settings: Settings): ChildNode[] {
     node.children.find((child): child is Element => isTag(child) && child.name === "source")?.attribs.src ??
     "";
   const embed = embedOf(source.trim().replace(/^\/\//, "https://"), { embedded: true });
-  if (embed) return [embedFacade(embed, settings)];
+  if (embed) return embedFacade(embed, settings);
   const target = linkTarget(source);
   if (target === null || target.kind !== "external") return [];
   return [new Element("a", linkAttributes(target), [new Text(target.href)])];
@@ -452,8 +508,8 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * A Hive body as safe HTML for `variant`. The result is meant for `dangerouslySetInnerHTML` inside
  * the `.hive-content` wrapper (RenderedBody); nothing else may be done to it.
  */
-export function renderBody(body: string, { variant, playLabel }: RenderOptions): string {
-  const settings: Settings = { ...VARIANTS[variant], playLabel };
+export function renderBody(body: string, { variant }: RenderOptions): string {
+  const settings: Settings = { ...VARIANTS[variant], shown: new Set() };
   const html = markdown.render(prepareSource(body));
   const document = parseDocument(html);
   const rebuilt = convertChildren(null, document.children, { inLink: false, inCode: false, depth: 0 }, settings);

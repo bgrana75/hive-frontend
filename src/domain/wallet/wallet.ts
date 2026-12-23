@@ -37,18 +37,28 @@ const ZERO = BigInt(0);
 
 export type AmountSymbol = "HIVE" | "HBD" | "HP";
 
-/** An exact amount as the UI needs it: integer units (decimal text), its symbol and a display text. */
+/**
+ * An exact amount as the UI needs it: integer units (decimal text) and its symbol. Data only: the
+ * component writes it in the reader's locale with `formatAmount`, so a cached wallet serves every
+ * language (docs/I18N.md §3).
+ */
 export interface Amount {
   units: string;
   symbol: AmountSymbol;
-  /** "1,234.567": grouped, always 3 places. */
-  display: string;
 }
 
 /** The ONE place integer units become an `Amount`. */
-export function amountOf(units: bigint, symbol: AmountSymbol, locale: string): Amount {
-  return { units: units.toString(), symbol, display: formatUnitsForDisplay(units, LIQUID_PRECISION, locale) };
+export function amountOf(units: bigint, symbol: AmountSymbol): Amount {
+  return { units: units.toString(), symbol };
 }
+
+/** The ONE place an amount becomes text: grouped, always 3 places, in `locale` ("1,234.567"; pt-BR "1.234,567"). */
+export function formatAmount(amount: Pick<Amount, "units">, locale: string): string {
+  return formatUnitsForDisplay(BigInt(amount.units), LIQUID_PRECISION, locale);
+}
+
+/** An amount with its symbol: "1,234.567 HP". */
+export const formatAmountWithSymbol = (amount: Amount, locale: string): string => `${formatAmount(amount, locale)} ${amount.symbol}`;
 
 export const isZero = (amount: Pick<Amount, "units">) => BigInt(amount.units) === ZERO;
 
@@ -84,10 +94,10 @@ export interface PowerDownWeek {
 }
 
 /** The schedule of a new power-down starting at `start` (the first payment comes a week later). */
-export function powerDownSchedule(totalVests: bigint, ratio: VestingRatio, start: Date, locale: string): PowerDownWeek[] {
+export function powerDownSchedule(totalVests: bigint, ratio: VestingRatio, start: Date): PowerDownWeek[] {
   return powerDownInstalments(totalVests).map((vests, index) => ({
     at: new Date(start.getTime() + (index + 1) * POWER_DOWN_INTERVAL_MS).toISOString(),
-    hp: amountOf(vestsToHp(vests, ratio), "HP", locale),
+    hp: amountOf(vestsToHp(vests, ratio), "HP"),
   }));
 }
 
@@ -203,10 +213,10 @@ export interface WalletBalances {
   downvote: ManaDisplay;
   /** Null when the chain did not say. */
   rc: ManaDisplay | null;
-  /** Estimated value at the internal median price feed, as "$1,234.56"; null without a feed. */
-  estimatedValue: string | null;
-  /** HBD per HIVE of the median feed, 3 decimals ("0.250 HBD"); null without a feed. */
-  feedPrice: string | null;
+  /** Estimated value at the internal median price feed, in milli-HBD (decimal text; shown with `formatPayout`); null without a feed. */
+  estimatedValueMilliHbd: string | null;
+  /** HBD per HIVE of the median feed ("0.250 HBD"); null without a feed. */
+  feedPrice: Amount | null;
   /** The share price, for HP ↔ VESTS in the forms. */
   ratio: VestingRatio;
   /** Pending savings withdrawal request ids, so a new one gets a free id. */
@@ -266,10 +276,8 @@ export type HistoryKind =
   | "beneficiary-reward"
   | "producer-reward";
 
-export interface HistoryAmount {
-  /** "1,000.000 HIVE" (HP amounts converted at today's share price). */
-  display: string;
-  symbol: AmountSymbol;
+/** An amount of a history row (HP converted at today's share price). */
+export interface HistoryAmount extends Amount {
   /** +: money in, −: money out, none: neither (a delegation, a request). */
   sign: "in" | "out" | "none";
 }

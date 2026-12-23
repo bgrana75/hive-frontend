@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sampleWallet } from "@/app/dev/ui/wallet-sample";
+import { sampleWallet } from "@/app/[locale]/dev/ui/wallet-sample";
 import { AuthorCommentCard } from "@/components/comment/author-comment-card";
 import { CommentList } from "@/components/comment/comment-thread";
 import { CommentThreadProvider } from "@/components/comment/comment-thread-context";
@@ -42,7 +42,7 @@ vi.mock("@/domain/wallet/wallet.actions", () => ({
 }));
 
 const NOW = "2026-12-22T12:00:00.000Z";
-const payout = { amount: "$1.20", paidOut: false, milliHbd: 1200 };
+const payout = { paidOut: false, milliHbd: 1200 };
 const visible = { hidden: false, reasons: [] };
 
 const post: PostDetailDto = {

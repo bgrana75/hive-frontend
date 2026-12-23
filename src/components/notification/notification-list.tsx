@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
 import { useUnreadNotifications } from "@/components/content/posting-provider";
@@ -11,7 +11,6 @@ import { EmptyState } from "@/components/ui/empty";
 import { AlertsIcon, MarkReadIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { StatusNote } from "@/components/ui/status-note";
-import { SITE } from "@/config/site";
 import { formatPayout } from "@/domain/content/content";
 import { isUnread, VOTE_MIN_USD, type NotificationFilter, type NotificationPage } from "@/domain/notification/notification";
 import { loadMoreNotifications, markNotificationsRead } from "@/domain/notification/notification.actions";
@@ -42,6 +41,7 @@ export function NotificationList({
   actions?: NotificationListActions;
 }) {
   const t = useTranslations("Notifications");
+  const locale = useLocale();
   const unreadBadge = useUnreadNotifications();
   const { pages, loading, done, loadMore } = usePagedList({
     listKey: `notifications:${filter}`,
@@ -86,7 +86,7 @@ export function NotificationList({
       ) : null}
       {filter === "votes" ? (
         <p className="text-[13px] leading-relaxed text-muted-foreground max-sm:px-3">
-          {t("votesNote", { amount: formatPayout(BigInt(Math.round(VOTE_MIN_USD * 1000)), SITE.defaultLocale) })}
+          {t("votesNote", { amount: formatPayout(BigInt(Math.round(VOTE_MIN_USD * 1000)), locale) })}
         </p>
       ) : null}
       {initialPage.unavailable.length > 0 ? (

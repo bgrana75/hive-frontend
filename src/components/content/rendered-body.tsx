@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { embedName, embedPlayerUrl, isEmbedProvider } from "@/domain/content/embed";
@@ -24,7 +24,8 @@ type StartedVideo = { key: number; frame: HTMLElement; src: string; name: string
  * turns a video facade into its player when the reader clicks it (click to load: no third-party
  * request before that). The player URL is rebuilt from the provider and id, never taken from the
  * HTML. YouTube and 3Speak play in their iframe; video files in the shared VideoPlayer, mounted in
- * place of the facade.
+ * place of the facade. The cached HTML holds no words of the site's own (docs/I18N.md §3), so each
+ * facade gets its accessible name here, in the reader's language.
  */
 export function RenderedBody({ html, variant = "post" }: RenderedBodyProps) {
   const t = useTranslations("Content");
@@ -36,6 +37,20 @@ export function RenderedBody({ html, variant = "post" }: RenderedBodyProps) {
     setShownHtml(html);
     setVideos([]);
   }
+
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    for (const facade of body.current?.querySelectorAll<HTMLAnchorElement>("a[data-embed]") ?? []) {
+      const provider = facade.dataset.embed;
+      const name = isEmbedProvider(provider) ? embedName(provider, facade.dataset.embedId ?? "") : "";
+      if (name) facade.setAttribute("aria-label", t("playVideo", { provider: name }));
+    }
+    // The link to the video's own site holds only the provider's name in the cached HTML.
+    for (const source of body.current?.querySelectorAll<HTMLAnchorElement>("a.hc-embed-source:not([data-worded])") ?? []) {
+      source.textContent = t("openOn", { provider: source.textContent ?? "" });
+      source.dataset.worded = "";
+    }
+  }, [shownHtml, t]);
 
   const loadEmbed = (event: MouseEvent<HTMLDivElement>) => {
     if (!(event.target instanceof Element)) return;
@@ -73,7 +88,7 @@ export function RenderedBody({ html, variant = "post" }: RenderedBodyProps) {
   return (
     <>
       {/* The click handler only upgrades links inside, which work by keyboard already (Enter clicks them). */}
-      <div className="hive-content" data-variant={variant} onClick={loadEmbed} dangerouslySetInnerHTML={{ __html: html }} />
+      <div ref={body} className="hive-content" data-variant={variant} onClick={loadEmbed} dangerouslySetInnerHTML={{ __html: html }} />
       {videos.map((video) => createPortal(<VideoPlayer src={video.src} name={video.name} autoPlay />, video.frame, video.key))}
     </>
   );

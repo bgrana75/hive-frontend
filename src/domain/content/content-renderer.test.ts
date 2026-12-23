@@ -6,8 +6,7 @@ import { IMAGE_PROXY_ORIGIN, proxiedImageUrl } from "@/domain/media/media";
 
 import { EXTERNAL_REL, linkTarget, linkifyText, prepareSource, renderBody, type RenderVariant } from "./content-renderer";
 
-const playLabel = (provider: string) => `Play the ${provider} video`;
-const html = (body: string, variant: RenderVariant = "post") => renderBody(body, { variant, playLabel });
+const html = (body: string, variant: RenderVariant = "post") => renderBody(body, { variant });
 
 /** Every element of a rendered body, for structural assertions. */
 function elements(output: string): Element[] {
@@ -171,7 +170,8 @@ describe("renderBody: embeds", () => {
     expect(facade.name).toBe("a");
     expect(facade.attribs["data-embed"]).toBe("youtube");
     expect(facade.attribs["data-embed-id"]).toBe("dQw4w9WgXcQ");
-    expect(facade.attribs["aria-label"]).toBe("Play the YouTube video");
+    // No words of the site's own: the browser names the facade in the reader's language.
+    expect(facade.attribs["aria-label"]).toBeUndefined();
     expect(facade.attribs.href).toBe(YOUTUBE);
     // The still comes through the image proxy, never from YouTube on page view.
     const [still] = elements(out).filter((el) => el.name === "img");
@@ -205,7 +205,7 @@ describe("renderBody: embeds", () => {
       const body = `Gm Gm família !!\nFlip for restart 🛹\n<iframe src="${SKATEHIVE}" \n    title="Gm Gm família"\n    width="100%" \n    height="400"\n    frameborder="0"\n    loading="lazy"\n    allowfullscreen>\n</iframe>\n`;
       const out = html(body);
       const [facade] = facadesOf(out);
-      expect(facade.attribs).toMatchObject({ href: SKATEHIVE, "data-embed": "video", "data-embed-id": SKATEHIVE, "aria-label": "Play the Skatehive video" });
+      expect(facade.attribs).toMatchObject({ href: SKATEHIVE, "data-embed": "video", "data-embed-id": SKATEHIVE });
       expect(facadesOf(out)).toHaveLength(1);
       // No visible URL text and nothing that loads on page view.
       expect(out.split(SKATEHIVE).length - 1).toBe(2);
@@ -216,9 +216,9 @@ describe("renderBody: embeds", () => {
     it("turns PeakD's <video> and a <video><source> into facades", () => {
       const peakd = "https://ipfs.hivetasks.com/ipfs/bafybeighe3arsdenniknnjmv6lnjuolqez6mttey364suq2vddhse5io74";
       const out = html(`<video src="${peakd}" controls></video>\n\n<video controls><source src="${SKATEHIVE}" type="video/mp4"></video>`);
-      expect(facadesOf(out).map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"], el.attribs["aria-label"]])).toEqual([
-        ["video", peakd, "Play the PeakD video"],
-        ["video", SKATEHIVE, "Play the Skatehive video"],
+      expect(facadesOf(out).map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"]])).toEqual([
+        ["video", peakd],
+        ["video", SKATEHIVE],
       ]);
     });
 
@@ -227,7 +227,6 @@ describe("renderBody: embeds", () => {
       const out = html(`🎬 Clip · 0:44\n[Watch clip](${clip})\nTags: #poetry`);
       const [facade] = facadesOf(out);
       expect(facade.attribs["data-embed-id"]).toBe(clip);
-      expect(facade.attribs["aria-label"]).toBe("Play the Liketu video");
       expect(out).not.toContain("Watch clip");
     });
 
@@ -252,6 +251,58 @@ describe("renderBody: embeds", () => {
         '<iframe src="https://ipfs.skatehive.app.evil.example/ipfs/x"></iframe>\n\n<iframe src="http://ipfs.skatehive.app/ipfs/x"></iframe>\n\n<iframe src="https://evil.example/?u=ipfs.skatehive.app"></iframe>',
       );
       expect(facadesOf(out)).toHaveLength(0);
+    });
+  });
+
+  describe("3Speak", () => {
+    // As 3Speak's app writes a post today (2026-12): the player URL on its own line, a footer below.
+    const POST = [
+      "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef",
+      "",
+      "Olá sejam bem vindo ao canal",
+      "",
+      "---",
+      "▶ [Watch on 3speak.tv](https://3speak.tv/@vitorinov1deos/relquia-78)",
+      "",
+      "[![](https://3speak.tv/banners/vitorinov1deos.png)](https://3speak.tv/user/vitorinov1deos)",
+    ].join("\n");
+
+    it("makes the player line a facade with an Open on 3Speak link, and drops the duplicate Watch line", () => {
+      const out = html(POST);
+      const [facade] = elements(out).filter((el) => el.attribs.class === "hc-embed");
+      expect(facade.attribs["data-embed"]).toBe("3speak");
+      expect(facade.attribs["data-embed-id"]).toBe("vitorinov1deos/oinu4gef");
+      expect(facade.attribs.href).toBe("https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef");
+      const [source] = elements(out).filter((el) => el.attribs.class === "hc-embed-source");
+      expect(source.attribs).toMatchObject({ href: "https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef", rel: EXTERNAL_REL, target: "_blank" });
+      // Only the provider's name: RenderedBody words the link in the reader's language.
+      expect(out).toContain(">3Speak</a>");
+      expect(out).not.toMatch(/Watch on 3speak/i);
+      expect(out).not.toContain("play.3speak.tv/embed");
+      expect(out).toContain("Olá sejam bem vindo ao canal");
+      // The channel banner stays.
+      expect(out).toContain('href="https://3speak.tv/user/vitorinov1deos"');
+    });
+
+    it("plays old forms too: a 3speak.tv/watch link and an iframe", () => {
+      const out = html(
+        "https://3speak.tv/watch?v=ahmadmanga/getting-good-monsters-with-642\n\n<iframe src=\"https://3speak.tv/embed?v=alice/abcd1234\"></iframe>",
+      );
+      expect(elements(out).filter((el) => el.attribs.class === "hc-embed").map((el) => el.attribs["data-embed-id"])).toEqual([
+        "ahmadmanga/getting-good-monsters-with-642",
+        "alice/abcd1234",
+      ]);
+    });
+
+    it("keeps a Watch on 3speak line when the body has no 3Speak player, and a Watch line inside other text", () => {
+      expect(html("▶ [Watch on 3speak.tv](https://3speak.tv/@a/b)")).toContain("Watch on 3speak.tv");
+      const out = html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nI said: [Watch on 3speak.tv](https://3speak.tv/@a/b) please");
+      expect(out).toContain("Watch on 3speak.tv");
+    });
+
+    it("drops the Watch line inside a paragraph without leaving a stray break", () => {
+      const out = html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nFirst line\n▶ [Watch on 3speak.tv](https://3speak.tv/@alice/x)\nLast line");
+      expect(out).toContain("<p>First line<br />\nLast line</p>");
     });
   });
 

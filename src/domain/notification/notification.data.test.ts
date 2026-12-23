@@ -143,9 +143,9 @@ describe("getNotificationPage", () => {
     expect(m.hafsqlCalls[0].params[1]).toEqual([12, 13, 14, 15, 16]);
     expect(items.map(({ kind }) => kind)).toEqual(["reply", "transfer", "delegation"]);
     expect(items[0]).toMatchObject({ url: "/@bob/re-3", excerpt: "Great post!", target: { kind: "post", excerpt: "My post" }, sourceKind: "comment" });
-    expect(items[1]).toMatchObject({ amount: "1.500 HBD", memo: null, memoEncrypted: true, url: "/@alice/wallet?history=transfers" });
+    expect(items[1]).toMatchObject({ amount: { kind: "asset", amount: { units: "1500", symbol: "HBD" } }, memo: null, memoEncrypted: true, url: "/@alice/wallet?history=transfers" });
     // 2,000,000 VESTS at 2,000 VESTS per HIVE, exactly (no float on the way).
-    expect(items[2]).toMatchObject({ kind: "delegation", amount: "1,000.000 HP", url: "/@alice/wallet?history=delegations" });
+    expect(items[2]).toMatchObject({ kind: "delegation", amount: { kind: "asset", amount: { units: "1000000", symbol: "HP" } }, url: "/@alice/wallet?history=delegations" });
     expect(unavailable).toEqual([]);
     expect(nextCursor).toBeNull();
     expect(m.tags).toContain("notifications:alice");
@@ -158,7 +158,7 @@ describe("getNotificationPage", () => {
     expect(m.hafsqlCalls).toHaveLength(1);
     expect(m.hafsqlCalls[0].params[1]).toEqual([17]);
     expect(result.page.items).toHaveLength(1);
-    expect(result.page.items[0]).toMatchObject({ kind: "vote", actorCount: 2, amount: "$0.25" });
+    expect(result.page.items[0]).toMatchObject({ kind: "vote", actorCount: 2, amount: { kind: "payout", milliHbd: 250 } });
   });
 
   it("drops deleted and moderated replies, muted accounts and replying bots, but keeps a bot's transfer", async () => {

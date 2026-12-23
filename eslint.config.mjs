@@ -33,6 +33,7 @@ const BOUNDARY_RULES = {
   icons: "no-restricted-imports",
   "inline-svg": "no-restricted-syntax",
   "raw-colours": "no-restricted-syntax",
+  "ui-text": "no-restricted-syntax",
 };
 
 const boundaries = {
@@ -54,6 +55,14 @@ const boundary = (name, allowed, options) => ({
 const restrictImports = (patterns, message) => [
   { patterns: patterns.map((pattern) => ({ ...pattern, message })) },
 ];
+
+/** Text attributes people read or hear; a literal in them must come from the messages file. */
+const UI_TEXT_ATTRIBUTES = "aria-label|aria-description|aria-valuetext|title|placeholder|alt|label|hint|description|heading|emptyText";
+/** Two letters in a row: a word. Hive units and a bare URL scheme ("https://") are not words of ours. */
+const UI_WORD = "^(?!(?:https?:..|HIVE|HBD|HP)$).*[A-Za-z]{2,}";
+const UI_TEXT_MESSAGE = "User-facing text comes from the messages file (useTranslations / getTranslations), never a literal. docs/I18N.md.";
+/** Characters and Hive units that may stand as JSX text without a message. */
+const UI_SYMBOLS = ["·", "@", "/", "—", "–", "−", "+", "%", "#", "(", ")", ",", ":", "…", "×", "|", "*", "≈", "HIVE", "HBD", "HP"];
 
 const DATA_IMPORT = /\.data(\.tsx?)?$/.source;
 const ICON_MODULE = "src/components/ui/icons.tsx";
@@ -287,5 +296,23 @@ export default defineConfig([
   boundary("raw-colours", [], [
     { selector: `Literal[value=/${RAW_COLOUR}/]`, message: RAW_COLOUR_MESSAGE },
     { selector: `TemplateElement[value.raw=/${RAW_COLOUR}/]`, message: RAW_COLOUR_MESSAGE },
+  ]),
+
+  // All user-facing text comes from the messages file (CLAUDE.md §5, docs/I18N.md §5): no words as
+  // JSX text, as a `{"literal"}` child, in a text attribute or in a toast. Symbols and units (HIVE,
+  // HBD, HP) are not words of ours.
+  {
+    files: ["src/app/**/*.tsx", "src/components/**/*.tsx"],
+    ignores: ["**/*.test.tsx"],
+    rules: {
+      "react/jsx-no-literals": ["error", { noStrings: false, ignoreProps: true, allowedStrings: UI_SYMBOLS }],
+    },
+  },
+  boundary("ui-text", ["**/*.test.ts", "**/*.test.tsx", "src/test/**"], [
+    { selector: `JSXAttribute[name.name=/^(${UI_TEXT_ATTRIBUTES})$/] > Literal[value=/${UI_WORD}/]`, message: UI_TEXT_MESSAGE },
+    { selector: `JSXAttribute[name.name=/^(${UI_TEXT_ATTRIBUTES})$/] > JSXExpressionContainer > Literal[value=/${UI_WORD}/]`, message: UI_TEXT_MESSAGE },
+    { selector: `JSXElement > JSXExpressionContainer > Literal[value=/${UI_WORD}/]`, message: UI_TEXT_MESSAGE },
+    { selector: `JSXElement > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=/${UI_WORD}/]`, message: UI_TEXT_MESSAGE },
+    { selector: `CallExpression[callee.object.name="toast"] > Literal.arguments[value=/${UI_WORD}/]`, message: UI_TEXT_MESSAGE },
   ]),
 ]);
