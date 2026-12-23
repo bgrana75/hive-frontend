@@ -1,8 +1,8 @@
 # Recommender — signals, scoring and feed rules
 
 > **Status: direction agreed with the owner 2026-12-19. The logged-out Hot feed's quality rules are built
-> (2026-12-20, §12); nothing personal is.** Every number is a starting value to tune. Decisions and the remaining
-> open choices are in §9.
+> (2026-12-20, §12), and "For you" v1 is built on the `feature/for-you-feed` branch, not yet approved (§12 "For
+> you").** Every number is a starting value to tune. Decisions and the remaining open choices are in §9.
 
 The feed is the product's differentiator. It ranks by **what a person is interested in**, never by payout.
 
@@ -38,7 +38,7 @@ Not used: Hive votes, payout, reputation, stake.
 routes after a broadcast (`src/domain/signing/after-broadcast.data.ts`): `comment` (target: the post commented
 on, counted per comment), `follow` (target: the author; removed on unfollow), `community` (target: the community;
 removed on leaving). Votes record nothing. Mute will slot in next to follow (same operation, `what: ["ignore"]`)
-as a filter. Nothing reads these rows yet; "For you" (Phase 6) will.
+as a filter. "For you" (§12) reads the `comment` rows; follows and joins it reads live from the chain instead.
 
 ## 3. Reading time
 
@@ -181,3 +181,83 @@ in a narrow band (about 2.5–5), so freshness decides most of the order and the
 people answered". Reply counts cannot tell a thoughtful thread from a friendly one. Weekly series (less than
 three in 7 days) are not penalised. Curation-notice comments by community accounts are excluded only when
 templated enough to be detected. Reading time and likes, once collected, are the real fix.
+
+### For you (built 2026-12-24 on `feature/for-you-feed`, not yet approved)
+
+**Where:** the home feed's fourth tab, `/?sort=for-you` (Hot, New, Following, For you; `FEED_TABS`). `/for-you`
+redirects there and the left navigation's "For you" links there and is highlighted on it. Logged out the tab
+invites to log in. It is per user and never enters a shared cache (like Following); the public pages stay ◐.
+
+**Score** (`src/domain/feed/for-you.ts`, every weight in `FOR_YOU`; the profile in
+`src/domain/interest-profile/interest-profile.ts`, weights in `PROFILE` and `READING`):
+
+```
+score        = interest × hot × seen
+hot          = Hot's quality × penalty × freshness, unchanged (above), so quality never uses payout or votes
+interest     = 1 + confidence × (1.0 × topic_match + 0.6 × author_match)
+topic_match  = max(community affinity ÷ strongest community, best tag affinity ÷ strongest tag)   0–1
+author_match = author affinity ÷ strongest author                                                 0–1
+confidence   = min(1, signals ÷ 5)       a thin profile bends Hot only a little (§5 "about five signals")
+seen         = 0.7 ^ (times shown and not opened)
+```
+
+Left out: the viewer's own posts, authors they mute on Hive, posts they opened, posts shown 3 times without being
+opened, and everything `IS_PUBLIC_POST` already removes. Candidates are Hot's (the last 7 days, the same snapshot).
+
+**Exploration:** every 8th slot (positions 8, 16, 24 … before the caps) takes the best waiting post that matches
+nothing in the profile (no topic, no author) and is well received (Hot quality ≥ 1 + ln 7: two engaged repliers or
+two likes). **Caps:** the same `capPage` as Hot (2 per author, 3 per community in any 20) runs over that
+interleaved order, so a capped post can move an exploration post by a slot or two. The cursor carries the first
+page's clock, the keyset position in the ranked order, the cap state and up to 30 explored ids, so Load more
+continues one sequence with no repeats, even if the profile changes in between (tested for page sizes 1–100).
+
+**Profile:** one row per account in `interest_profile` (authors, communities, tags as JSON maps; signal count),
+built by `buildInterestProfile` from:
+
+| Signal | Points | Source |
+|---|---|---|
+| Like | 3 | the like index (`like`) |
+| Save | 4 | `bookmark` |
+| Comment on a post | 3, once per post | `interest_signal` kind `comment` |
+| Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
+| Shown, never opened | −0.2, once per post | `reading_event` impressions |
+| Follow an author | author +5 | HafSQL follow list + pending follows, added at request time |
+| Join a community | community +5 | HafSQL subscriptions + pending joins, added at request time |
+
+Each signal goes to the post's author and community and is split evenly over its first 5 tags, decays with a
+30-day half-life, and is read back 180 days at most. The viewer's own posts count for nothing. Only positive
+affinities are kept, at most 200 per map. Follows and joins are not stored, so an unfollow is reflected at once.
+
+**When the profile is rebuilt:** a like seen by the ingest, a save, a comment, a report with opens or dwell, or
+turning personalisation back on marks it dirty; the ingest stream `profiles` (light pass, docs/INGEST.md) rebuilds
+up to 50 dirty or day-old profiles per pass. A user with no row yet gets one built inside their first For-you
+request. Impressions alone do not mark it (the seen factor reads them live).
+
+**Cold start and off:** a logged-in user with no signals gets exactly Hot with exploration slots and a quiet hint
+("Like and save posts you enjoy …"). With personalisation off (Settings → Privacy) the tab is Hot with exploration
+and a note linking to Settings; nothing is collected.
+
+**Measured (2026-12-24, `pnpm feed:report --for-you src/jobs/for-you-fixture.example.json`, live mirror, from a
+laptop over an SSH tunnel):** 7,436 candidates; loading them 546–1,011 ms (in the app this is Hot's cached
+snapshot, `getHotCandidates`, shared with Hot, so a request does not pay it); ranking, exploration and caps for the
+first page 14–22 ms in memory. The per-user reads (profile row, reading events by the (account, created_at) index,
+saved state) could not be measured: the tables exist only in the migration, which was not applied to the live
+database.
+
+**Deliberate deviations from §2–7 in v1:**
+
+- Reblogs, tips and "Not interested" are not signals yet (no data or UI for them); language (§4) is not used.
+- §5's browser-side profile for logged-out visitors and the seeding from posting history are not built: logged out
+  the tab invites to log in; a new account starts from its follows, joins, likes and comments.
+- An unlike is reflected at the next rebuild (at most a day; the like index marks dirty only on new likes).
+- Profiles are rebuilt whole (they are small), not updated incrementally.
+- §11's per-feed metrics are not recorded: events do not say which feed they came from. Adding a `source` field
+  to impressions is the next step if the owner wants open rate per tab.
+
+**What is stored, in plain words (shown to the user in Settings → Privacy):** which posts were shown to you in a
+feed, which you opened, and how long you read them while the page was in front of you (at most 10 minutes per
+post). It is kept on our server, never on the blockchain, tied to your account and never shown to anyone. Raw
+records are deleted after 90 days; the summary of your interests is kept until you clear it. Logged out nothing is
+recorded. You can turn personalisation off (nothing more is recorded, For you becomes the same for everyone) and
+clear your reading history (every record and the summary are deleted; likes and saves stay, they are yours).
+

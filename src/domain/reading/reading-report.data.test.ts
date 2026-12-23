@@ -45,7 +45,8 @@ vi.mock("@/server/db", () => ({
   }),
 }));
 
-const { clearReadingHistory, pruneReadingEvents, recordReadingReport } = await import("./reading.data");
+const { clearReadingHistory, pruneReadingEvents } = await import("./reading.data");
+const { recordReadingReport } = await import("./reading-report.data");
 
 const target = { author: "alice", permlink: "p" };
 

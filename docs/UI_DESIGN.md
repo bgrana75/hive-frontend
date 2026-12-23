@@ -161,6 +161,27 @@ Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populate
 - Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
 - Reblogs are not shown yet.
 
+## For you, Saved and privacy (built 2026-12-24, branch `feature/for-you-feed`)
+
+Screens: `docs/mockups/built/for-you-*.jpg`, `saved-page-*.jpg`, `settings-privacy-*.jpg` (Night; 1280 and 390;
+the logged-out tab from the real home page, the rest from `/dev/ui` because they need a session).
+
+**Built, not yet approved** (raise with the owner):
+- A fourth home tab, **For you**, after Following (`/?sort=for-you`, the same pill tabs), shown logged out too. The
+  left navigation's "For you" entry links to it and is highlighted there; `/for-you` redirects to it. Open: should it
+  come before Following, and should it be the default tab for logged-in users?
+- Logged out: EmptyState "Posts picked for you" with a primary "Log in" that returns to the tab.
+- No signals yet: a quiet one-line card above the feed ("This is Hot for now. Like and save posts you enjoy, and this
+  feed will follow your interests."). Personalisation off: a one-line card with "Change it in Settings". Nothing left
+  to show: "Nothing new for you right now", "Browse Hot". Error: "For you could not load", "Try again".
+- Exploration posts look like every other card (no badge).
+- **Save** in the action row now works (it was coming soon): optimistic, rolls back on failure, logged out it opens
+  login ("Log in to save posts.").
+- **Saved page** (`/saved`, "Saved" in the account menu, login required): heading, "Only you can see this list.",
+  the normal PostCards newest saved first, Load more, an EmptyState when empty.
+- **Settings → Privacy**: a card after the voting card with what is stored in plain words, a "Personalise my feed"
+  switch (saved at once), and "Clear my reading history" behind a confirmation dialog.
+
 ## Snaps (built 2026-12-23)
 
 Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).

@@ -31,7 +31,7 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 | Mode | Command | Runs | Recommended interval |
 |---|---|---|---|
 | Full | `pnpm ingest` | every stream | every 5 minutes |
-| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `likes`, `series` | every 30 seconds |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `likes`, `series`, `profiles` | every 30 seconds |
 
 The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
 derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
@@ -81,7 +81,8 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
-| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `pending_action` (expired) | none | `ingest/retention.data.ts` `pruneRetention` |
+| `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
+| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 
 (`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 
@@ -120,7 +121,14 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 - **Series**: one UPDATE over posts of the refresh window: `series_count` (same author, same title fingerprint, in
   the `SERIES.windowDays` ending at the post, itself included) and `template_count` (same for the body fingerprint;
   bodies under `TEMPLATE.minWords` words count 1). Only changed rows are written. 0.3 s.
-- **Retention** deletes content older than `RETENTION_DAYS` (30). Likes are kept: a like never expires.
+- **Profiles** (light, For you, docs/RECOMMENDER.md §12): marks `interest_profile.dirty_at` for every account with a
+  like the likes stream indexed since this stream's cursor (the likes cursor it last saw; its first run only takes
+  that cursor), then rebuilds up to `PROFILE_REBUILDS_PER_PASS` (50) profiles that are dirty or older than
+  `PROFILE_MAX_AGE_HOURS` (24), each from its likes, saves, comments and reading events of the last 180 days. Only
+  accounts that already have a profile row are rebuilt (a row is created on the first For-you request). No HafSQL
+  query. Not measured: the tables are not on the live database yet.
+- **Retention** deletes content older than `RETENTION_DAYS` (30) and raw reading events (impressions, opens,
+  dwell) older than 90 days; the interest profiles built from them are kept. Likes are kept: a like never expires.
 
 All ingest constants are in `src/domain/ingest/ingest.ts`; the container and shared mute lists in
 `src/domain/content/content.ts`; every feed threshold (bot detector, series, penalties, caps) in

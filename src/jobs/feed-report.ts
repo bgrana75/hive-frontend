@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 
 import { z } from "zod";
 
-import { explainForYouFeed, storedReportInput, type ForYouReportInput, type ForYouReportItem } from "@/domain/feed/for-you.data";
+import { explainForYouFeed, storedReportInput, type ForYouReportInput, type ForYouReportItem } from "@/domain/feed/for-you-report.data";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
 import { explainHotFeed, type HotReportItem } from "@/domain/post/post.data";

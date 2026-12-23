@@ -365,6 +365,7 @@
     "sections": {
       "composed": "Composed examples",
       "following": "Following feed",
+      "forYou": "For you, Saved and privacy",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -383,6 +384,7 @@
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
       "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
+      "forYou": "The home feed's For you tab (ranked by the logged-in user's interests), its hint while there are no signals, the note when personalisation is off, the logged-out and empty states; the Saved page; Settings → Privacy. Logged-in pages need a session, so they are checked here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -490,7 +492,16 @@
       "followingFeed": "Following, with posts",
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
-      "followingNoPosts": "No recent posts"
+      "followingNoPosts": "No recent posts",
+      "forYouFeed": "For you, with posts",
+      "forYouCold": "For you, no signals yet (Hot, with a hint)",
+      "forYouOff": "For you, personalisation off",
+      "forYouLoggedOut": "For you, logged out",
+      "forYouNoPosts": "For you, nothing left",
+      "savedPage": "Saved page",
+      "savedEmpty": "Saved page, nothing saved",
+      "privacySettings": "Settings → Privacy",
+      "privacySettingsOff": "Settings → Privacy, personalisation off"
     },
     "fields": {
       "searchLabel": "Search",

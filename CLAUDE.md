@@ -78,7 +78,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One full ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
-| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. |
+| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 
 `pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
@@ -254,13 +254,26 @@ Rules:
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
-  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following); `feedTabsOf(scope)` gives
-  Hot and New everywhere and Following on home only. The Following feed is
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following, For you); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following and For you on home only. The Following feed is
   `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
   plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
   origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
+- **For you** (`docs/RECOMMENDER.md` §12): the rules and every weight in `src/domain/feed/for-you.ts` (`FOR_YOU`,
+  pure: score = interest × Hot × seen, exploration, the pager over `capPage`, the cursor); the per-user read in
+  `for-you.data.ts` (session, Hot's cached candidates, profile, reading history, follows and joins; uncached), the
+  offline report in `for-you-report.data.ts` (no session, so jobs can load it). The profile is `interest-profile`:
+  `interest-profile.ts` (pure: `PROFILE`, `READING` reading-time points, decay, `buildInterestProfile`,
+  `withRelations`) and `interest-profile.data.ts` (the stored row, rebuilds, the `profiles` ingest stream). Reading
+  signals are `src/domain/reading/`: `reading.ts` (event schema, limits, retention), `reading.data.ts` (preference,
+  history, seen stats, pruning; no session), `reading-report.data.ts` (storing a browser report: origin, session,
+  rate limit, preference), `reading.actions.ts` (Settings → Privacy). The browser side is `src/components/reading`
+  (one batching queue; `ImpressionMarker` in PostCard, `ReadingTracker` on the post page). Bookmarks are
+  `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
+  batch; the Saved page `getSavedPage`). A `*.data.ts` that a job imports must not import `session.data.ts`
+  (it pulls in `next/navigation`, which fails outside Next.js).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
   `snap.data.ts` (`getSnapTimeline` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule, `getSnapPage` for
@@ -316,8 +329,9 @@ Rules:
   Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
   mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
   (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
-- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
-  bookmarks, sessions, labels.
+- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
+  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
+  (`reading_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.
 - **Likes** are on-chain custom JSON, indexed into our DB by the ingest job. The spec lives in `docs/LIKES_SPEC.md`.
 - **Add-ons are removable.** Anything external and optional (CombFlow labels, a future classifier) sits behind a
@@ -352,7 +366,9 @@ Rules:
 ## 8. Security and privacy
 
 - Secrets are never printed, committed or pasted. Refer to keys by name. `.env` files are never committed.
-- Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly.
+- Reading history and dwell data are personal data: stored off-chain, tied to the session, never exposed publicly,
+  never logged. Only logged-in readers are recorded; raw events are deleted after 90 days; the user can turn
+  personalisation off and clear the history (Settings → Privacy). Saved posts are private to their owner.
 - A user's keys never reach our server; the server signs only allow-listed posting operations with the app
   account's key for users who granted it authority. Everything else is signed in the user's own wallet, and the
   server only verifies signatures over texts it issued, against public keys read from the chain

@@ -26,6 +26,8 @@ import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
+import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
+import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
@@ -76,6 +78,7 @@ import {
   LikeDemo,
   LoadMoreDemo,
   OwnerMenuDemo,
+  ReadingPrivacyDemo,
   RelationDemo,
   SliderDemo,
   TagsDemo,
@@ -125,6 +128,7 @@ export default function DevUiPage() {
   const s = useTranslations("DevUi.sample");
   const content = useTranslations("Content");
   const sidebar = useTranslations("Sidebar");
+  const saved = useTranslations("Saved");
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
@@ -191,6 +195,47 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.followingNoPosts")}>
           <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.forYou")} description={t("descriptions.forYou")}>
+        <Stack label={t("labels.forYouFeed")}>
+          <PostSortTabs sort="for-you" />
+          <PostCard post={{ ...samplePost, id: 5 }} reference={SAMPLE_NOW} />
+          <PostCard post={{ ...samplePost, id: 6, author: toUserRef(s("commentAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") } }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.forYouCold")}>
+          <ForYouNotice mode="cold" />
+          <PostCard post={{ ...samplePost, id: 7 }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.forYouOff")}>
+          <ForYouNotice mode="off" />
+        </Stack>
+        <Stack label={t("labels.forYouLoggedOut")}>
+          <ForYouFeedEmpty reason="logged-out" />
+        </Stack>
+        <Stack label={t("labels.forYouNoPosts")}>
+          <ForYouFeedEmpty reason="no-posts" />
+        </Stack>
+        <Stack label={t("labels.savedPage")}>
+          <div className="flex flex-col gap-1">
+            <p className="text-[22px] leading-tight font-bold sm:text-[26px]">{saved("title")}</p>
+            <p className="text-sm text-muted-foreground">{saved("description")}</p>
+          </div>
+          <PostCard post={{ ...samplePost, id: 8 }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.savedEmpty")}>
+          <EmptyState title={saved("empty.title")} description={saved("empty.description")} />
+        </Stack>
+        <Stack label={t("labels.privacySettings")}>
+          <div className="max-w-md">
+            <ReadingPrivacyDemo initial />
+          </div>
+        </Stack>
+        <Stack label={t("labels.privacySettingsOff")}>
+          <div className="max-w-md">
+            <ReadingPrivacyDemo initial={false} />
+          </div>
         </Stack>
       </Section>
 

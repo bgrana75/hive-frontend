@@ -15,6 +15,7 @@ import { RelationToggleButton } from "@/components/content/relation-button";
 import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
 import { LikeButton } from "@/components/like/like-button";
+import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -329,4 +330,9 @@ export function TagsDemo({ initial = [] }: { initial?: string[] }) {
       }}
     />
   );
+}
+
+/** Settings → Privacy with demo actions: the switch and "Clear" answer at once, nothing is stored. */
+export function ReadingPrivacyDemo({ initial }: { initial: boolean }) {
+  return <ReadingPrivacySettings initial={initial} actions={{ save: async () => ({ success: true }), clear: async () => ({ success: true }) }} />;
 }

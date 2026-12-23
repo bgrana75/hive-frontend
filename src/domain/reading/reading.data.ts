@@ -2,17 +2,15 @@ import "server-only";
 
 import type { SeenStats } from "@/domain/feed/for-you";
 import { deleteInterestProfile, markProfileDirty } from "@/domain/interest-profile/interest-profile.data";
-import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
-import { getSession } from "@/domain/session/session.data";
 import { getDb } from "@/server/db";
-import { isSameOrigin } from "@/server/request";
 
-import { changesProfile, compactReport, READING_EVENT_RETENTION_DAYS, type ReadingReport, type ReadingReportResult } from "./reading";
+import { READING_EVENT_RETENTION_DAYS } from "./reading";
 
 /**
  * The reading-signals DAL (see reading.ts for what is collected and why). Every function acts for
- * the session's account or an account the caller already authorised; nothing here is ever exposed
- * to another user, and nothing is logged (no account, no post, no count).
+ * an account the caller already authorised; nothing here is ever exposed to another user, and
+ * nothing is logged (no account, no post, no count). No session here, so the ingest job can use it;
+ * storing a report from the browser is reading-report.data.ts.
  */
 
 /** Whether the account lets us personalise (Settings → Privacy). No row = on. */
@@ -32,33 +30,6 @@ export async function clearReadingHistory(account: string): Promise<number> {
   const { count } = await getDb().readingEvent.deleteMany({ where: { account } });
   await deleteInterestProfile(account);
   return count;
-}
-
-/**
- * Stores a report from the logged-in reader's browser: same origin only, session required
- * (anonymous events are not stored), rate-limited per account, dropped without storing when
- * personalisation is off. Impressions and opens are kept once per post per report, dwell summed
- * (`compactReport`).
- */
-export async function recordReadingReport(report: ReadingReport): Promise<ReadingReportResult> {
-  if (!(await isSameOrigin())) return { status: "forbidden" };
-  const session = await getSession();
-  if (!session) return { status: "not-logged-in" };
-  const { account } = session;
-  if (!(await hitRateLimit("readingReport", `account:${account}`)).allowed) return { status: "rate-limited" };
-  if (!(await getPersonalise(account))) return { status: "off" };
-  const events = compactReport(report.events);
-  await getDb().readingEvent.createMany({
-    data: events.map((event) => ({
-      account,
-      kind: event.kind,
-      author: event.author,
-      permlink: event.permlink,
-      dwellMs: event.kind === "dwell" ? event.ms : null,
-    })),
-  });
-  if (changesProfile(events)) await markProfileDirty(account);
-  return { status: "stored", count: events.length };
 }
 
 /**

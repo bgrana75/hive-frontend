@@ -1,5 +1,5 @@
 import { MAX_READING_BODY_BYTES, readingReportSchema, type ReadingReportResult } from "@/domain/reading/reading";
-import { recordReadingReport } from "@/domain/reading/reading.data";
+import { recordReadingReport } from "@/domain/reading/reading-report.data";
 
 const STATUS: Record<ReadingReportResult["status"], number> = {
   stored: 200,
