@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { communityOf, contentKey, contentTargetSchema } from "@/domain/content/content";
+import type { ContentPreferences } from "@/domain/content/content-preference";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 
 /**
@@ -32,6 +33,8 @@ export const viewerStateRequestSchema = z.object({
   saves: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
   /** The unread notification count for the Alerts badge (src/domain/notification). */
   notifications: z.boolean().optional(),
+  /** The viewer's content choices (src/domain/content/content-preference.ts). */
+  preferences: z.boolean().optional(),
 });
 export type ViewerStateRequest = z.infer<typeof viewerStateRequestSchema>;
 
@@ -54,6 +57,8 @@ export interface ViewerState {
   saves?: Record<string, boolean> | null;
   /** Unread notifications (capped), when asked for; null when not asked or not readable. */
   notifications?: number | null;
+  /** The viewer's content choices, when asked for; null when not readable (the browser then uses the defaults). */
+  preferences?: ContentPreferences | null;
 }
 
 /** What the viewer's pending actions are about. */

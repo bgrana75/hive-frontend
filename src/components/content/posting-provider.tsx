@@ -15,6 +15,7 @@ import { createVoteCountStore, fetchVoteCounts, type VoteCountStore, type VoteCo
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { SITE } from "@/config/site";
 import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
+import { DEFAULT_CONTENT_PREFERENCES, type ContentPreferences } from "@/domain/content/content-preference";
 import { contentKey, formatPayout, parseContentKey } from "@/domain/content/content";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
 import { shownVoteCount } from "@/domain/vote/vote";
@@ -22,13 +23,14 @@ import { loadVoteContext, saveVotePreferences } from "@/domain/vote/vote.actions
 import { displayedVote, newVoteItem } from "@/domain/vote/vote-state";
 import { shownToggle } from "@/lib/optimistic-toggle";
 
+import { createContentPreferenceStore, type ContentPreferenceStore } from "./content-preference-store";
 import { createFlagStore, flagKey, type FlagKind, type FlagSender, type FlagStore, type FlagStoreDeps } from "./flag-store";
 import { usePostingError } from "./use-posting-error";
 import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps } from "./viewer-state-client";
 
 /**
- * The page's posting state besides likes (which have their own store): the vote badges and the
- * Follow / Join / Save buttons, over ONE batched viewer-state client, wired to the one posting switch
+ * The page's posting state besides likes (which have their own store): the vote badges, the
+ * Follow / Join / Save buttons and the viewer's content choices, over ONE batched viewer-state client, wired to the one posting switch
  * (`submitPostingAction`) and the shared error messages. Follows the session. Mounted once in the
  * root layout; `deps` replaces the wiring in tests.
  */
@@ -39,6 +41,7 @@ interface PostingStores {
   flags: FlagStore;
   joined: JoinedCommunitiesStore;
   unread: UnreadStore;
+  preferences: ContentPreferenceStore;
 }
 
 const PostingContext = createContext<PostingStores | null>(null);
@@ -49,6 +52,8 @@ export type PostingDeps = {
   flag?: Partial<FlagStoreDeps>;
   joined?: Partial<JoinedCommunitiesStoreDeps>;
   fetchUnread?: () => Promise<number | null>;
+  /** The viewer's content choices (Settings → Content). */
+  fetchPreferences?: () => Promise<ContentPreferences | null>;
   /** The public vote counts (`/api/votes/counts`). */
   fetchVoteCounts?: VoteCountStoreDeps["fetchCounts"];
   schedule?: (run: () => void, ms: number) => unknown;
@@ -63,6 +68,9 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     return {
       joined,
       voteCounts: createVoteCountStore({ fetchCounts: deps.fetchVoteCounts ?? fetchVoteCounts, schedule: deps.schedule }),
+      preferences: createContentPreferenceStore({
+        fetchPreferences: deps.fetchPreferences ?? (async () => (await viewer.request({ preferences: true })).preferences ?? null),
+      }),
       unread: createUnreadStore({ fetchUnread: deps.fetchUnread ?? (async () => (await viewer.request({ notifications: true })).notifications ?? null) }),
       votes: createVoteStore({
         fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
@@ -106,6 +114,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     stores.flags.setSender(sender);
     stores.joined.setAccount(sender?.account ?? null);
     stores.unread.setAccount(sender?.account ?? null);
+    stores.preferences.setAccount(sender?.account ?? null);
   }, [session, stores]);
   return <PostingContext value={stores}>{children}</PostingContext>;
 }
@@ -186,4 +195,15 @@ export function useUnreadNotifications(): { count: number | null | undefined; re
   useEffect(() => unread.ensure(), [unread]);
   const count = useSyncExternalStore(unread.subscribe, unread.get, () => undefined);
   return { count, refresh: unread.refresh, clear: unread.clear };
+}
+
+/**
+ * The viewer's content choices (Settings → Content): the defaults while unknown and logged out;
+ * `known` once read (or logged out); `set` after Settings saved a change.
+ */
+export function useContentPreferences(): { preferences: ContentPreferences; known: boolean; set: (preferences: ContentPreferences) => void } {
+  const { preferences } = usePostingStores();
+  useEffect(() => preferences.ensure(), [preferences]);
+  const value = useSyncExternalStore(preferences.subscribe, preferences.get, () => undefined);
+  return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, set: preferences.set };
 }

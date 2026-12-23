@@ -32,11 +32,13 @@ export function AccountSettings({
   settings,
   voting = null,
   notifications = null,
+  content = null,
   privacy = null,
 }: {
   settings: LinkSettings;
   voting?: ReactNode;
   notifications?: ReactNode;
+  content?: ReactNode;
   privacy?: ReactNode;
 }) {
   const t = useTranslations("Settings");
@@ -102,6 +104,8 @@ export function AccountSettings({
       {voting}
 
       {notifications}
+
+      {content}
 
       {privacy}
 

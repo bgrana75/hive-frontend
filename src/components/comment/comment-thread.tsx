@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { ActionBar } from "@/components/content/action-bar";
+import { useContentPreferences } from "@/components/content/posting-provider";
 import { useContentActions } from "@/components/content/use-content-actions";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
@@ -35,12 +36,18 @@ export type CommentListProps = {
 
 /**
  * A list of sibling comments, Reddit style. Comments by automated accounts come last (the DAL sorts
- * them there) and are folded behind one "N automated comments hidden · Show" row.
+ * them there) and are folded behind one "N automated comments hidden · Show" row, unless the viewer
+ * turned "Hide automated comments and snaps" off (Settings → Content): then they are shown, with
+ * the same row to fold them. The thread data is the same for everyone (flagged `automated`); only
+ * this list decides, in the browser.
  */
 export function CommentList({ comments: loaded, reference, level = 0, focusKey = null, parentKey = null }: CommentListProps) {
   const t = useTranslations("Comments");
   const writing = useThreadWriting();
-  const [showAutomated, setShowAutomated] = useState(false);
+  const { preferences } = useContentPreferences();
+  // The viewer's own Show / Hide on this list wins over their setting.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const showAutomated = toggled ?? !preferences.hideAutomated;
   const comments = parentKey ? visibleChildren(loaded, parentKey, writing?.changes ?? NO_CHANGES) : loaded;
   const people = comments.filter(({ automated }) => !automated);
   const automated = comments.filter((comment) => comment.automated && comment.key !== focusKey);
@@ -61,7 +68,7 @@ export function CommentList({ comments: loaded, reference, level = 0, focusKey =
         <p className="flex items-center gap-1 text-[13px] text-muted-foreground">
           {t(showAutomated ? "automatedShown" : "automatedHidden", { count: automated.length })}
           <span aria-hidden>·</span>
-          <Button variant="ghost" size="sm" aria-expanded={showAutomated} onClick={() => setShowAutomated((v) => !v)}>
+          <Button variant="ghost" size="sm" aria-expanded={showAutomated} onClick={() => setToggled(!showAutomated)}>
             {t(showAutomated ? "hide" : "show")}
           </Button>
         </p>

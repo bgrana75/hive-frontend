@@ -101,6 +101,7 @@ import {
   LoadMoreDemo,
   OwnerMenuDemo,
   ReadingPrivacyDemo,
+  ContentSettingsDemo,
   RelationDemo,
   SliderDemo,
   TagsDemo,
@@ -294,6 +295,16 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.savedEmpty")}>
           <EmptyState title={saved("empty.title")} description={saved("empty.description")} />
+        </Stack>
+        <Stack label={t("labels.contentSettings")}>
+          <div className="max-w-md">
+            <ContentSettingsDemo hideAutomated />
+          </div>
+        </Stack>
+        <Stack label={t("labels.contentSettingsOff")}>
+          <div className="max-w-md">
+            <ContentSettingsDemo hideAutomated={false} />
+          </div>
         </Stack>
         <Stack label={t("labels.privacySettings")}>
           <div className="max-w-md">

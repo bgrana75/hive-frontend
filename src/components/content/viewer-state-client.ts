@@ -13,10 +13,12 @@ export interface ViewerStateQuery {
   saves?: { author: string; permlink: string }[];
   /** The unread notification count (the Alerts badge). */
   notifications?: boolean;
+  /** The viewer's content choices (Settings → Content). */
+  preferences?: boolean;
 }
 
-/** What one request asks the server: every list (maybe empty), and the unread count only when wanted. */
-export type ViewerStateRequestBody = Required<Omit<ViewerStateQuery, "notifications">> & { notifications?: true };
+/** What one request asks the server: every list (maybe empty), and the unread count and content choices only when wanted. */
+export type ViewerStateRequestBody = Required<Omit<ViewerStateQuery, "notifications" | "preferences">> & { notifications?: true; preferences?: true };
 
 export interface ViewerStateClientDeps {
   fetchState: (query: ViewerStateRequestBody) => Promise<ViewerState | null>;
@@ -41,6 +43,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     const communities = new Set<string>();
     const saves = new Map<string, { author: string; permlink: string }>();
     const notifications = batch.some(({ query }) => query.notifications);
+    const preferences = batch.some(({ query }) => query.preferences);
     for (const { query } of batch) {
       for (const target of query.votes ?? []) votes.set(`${target.author}/${target.permlink}`, target);
       for (const target of query.saves ?? []) saves.set(`${target.author}/${target.permlink}`, target);
@@ -59,13 +62,14 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
       Math.ceil(allFollows.length / MAX_VIEWER_ACCOUNTS),
       Math.ceil(allCommunities.length / MAX_VIEWER_ACCOUNTS),
     );
-    // The unread count is one number: it rides the first request only, never every chunk.
+    // The unread count and the content choices are single values: they ride the first request only, never every chunk.
     const requests: ViewerStateRequestBody[] = Array.from({ length: count }, (_, index) => ({
       votes: allVotes.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
       follows: allFollows.slice(index * MAX_VIEWER_ACCOUNTS, (index + 1) * MAX_VIEWER_ACCOUNTS),
       communities: allCommunities.slice(index * MAX_VIEWER_ACCOUNTS, (index + 1) * MAX_VIEWER_ACCOUNTS),
       saves: allSaves.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
       ...(index === 0 && notifications ? { notifications: true as const } : {}),
+      ...(index === 0 && preferences ? { preferences: true as const } : {}),
     }));
     const answers = await Promise.all(requests.map((request) => fetchState(request).catch(() => null)));
     // A part is known when some request answered it; a request that failed leaves its own targets out.
@@ -80,6 +84,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     }
     // Asked only in the first request: its answer, or null (unknown) when that request failed.
     if (notifications) merged.notifications = answers[0]?.notifications ?? null;
+    if (preferences) merged.preferences = answers[0]?.preferences ?? null;
     for (const { resolve } of batch) resolve(merged);
   }
 

@@ -582,6 +582,8 @@
       "forYouNoPosts": "For you, nothing left",
       "savedPage": "Saved page",
       "savedEmpty": "Saved page, nothing saved",
+      "contentSettings": "Settings → Content, automated hidden (default)",
+      "contentSettingsOff": "Settings → Content, automated shown",
       "privacySettings": "Settings → Privacy",
       "privacySettingsOff": "Settings → Privacy, personalisation off",
       "notificationsList": "List with every kind (unread first rows)",
@@ -1071,6 +1073,15 @@
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."
+    },
+    "content": {
+      "title": "Content",
+      "description": "Choose what you see in comment threads and the Snaps timeline.",
+      "hideAutomated": "Hide automated comments and snaps",
+      "hideAutomatedHint": "Automated accounts are bots that post the same kind of reply under many posts (such as game rewards or automatic notices). We spot them by their repeated replies. On: their comments fold behind a \"Show\" line and their snaps stay out of the timeline. Off: you see them like everything else. Rankings ignore them either way.",
+      "hidden": "Automated comments and snaps are hidden.",
+      "shown": "Automated comments and snaps are shown.",
+      "saveFailed": "Your choice could not be saved. Try again."
     },
     "privacy": {
       "title": "Privacy",
