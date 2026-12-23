@@ -206,14 +206,16 @@ async function readSocial(account: string, types: readonly number[], before: str
  * Transfers by the (to_account, id) index and delegations by the delegatee index, each bounded to
  * the window by operation id (`id_from_timestamp`) and, on later pages, below the cursor's id.
  * `id_from_timestamp` returns null for a time after the head block, so the first page has no upper
- * bound. The current VESTS-per-HIVE rate comes along for the delegations.
+ * bound. The upper bound rounds DOWN (the first id of the cursor's block): rounding up returns an id
+ * inside that block, so operations at exactly the cursor's time would be read twice (checked
+ * 2026-12-22). The current VESTS-per-HIVE rate comes along for the delegations.
  * TODO(after merge with feature/wallet-page): the wallet's transfer history reads the same table;
  * share one query shape from src/domain/wallet.
  */
 const WALLET_SQL = `
 WITH lo AS MATERIALIZED (SELECT hafsql.id_from_timestamp((now() AT TIME ZONE 'utc') - make_interval(days => $2), true) AS id),
 hi AS MATERIALIZED (
-  SELECT CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE hafsql.id_from_timestamp($3::timestamptz AT TIME ZONE 'utc', true) END AS id),
+  SELECT CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE hafsql.id_from_timestamp($3::timestamptz AT TIME ZONE 'utc', false) END AS id),
 rate AS MATERIALIZED (SELECT vests_per_hive FROM hafsql.dynamic_global_properties ORDER BY block_num DESC LIMIT 1)
 (SELECT 'transfer' AS kind, t.id::text AS id, t.from_account AS actor, t.amount::text AS amount, t.symbol,
         left(t.memo, 400) AS memo, hafsql.get_timestamp(t.id) AS created_at, NULL::text AS vests_per_hive
