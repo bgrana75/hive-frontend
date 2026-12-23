@@ -7,6 +7,7 @@ import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-pr
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
 import { voteTargetKey } from "@/domain/viewer/viewer";
+import { invalidateWallet } from "@/domain/wallet/wallet.data";
 
 import type { SigningAction, SigningInput } from "./signing";
 
@@ -45,6 +46,8 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
     await recordPendingAction(account, "community", community, subscribe ? 1 : 0, txId);
     await (subscribe ? recordInterestSignal(account, "community", community) : removeInterestSignal(account, "community", community));
   },
+  // The wallet page re-reads the balances (the chain has them in the next block).
+  claimRewards: async (account) => invalidateWallet(account),
 };
 
 /** Runs `action`'s effects for a validated input. */

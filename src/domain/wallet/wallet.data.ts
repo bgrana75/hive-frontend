@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { SITE } from "@/config/site";
@@ -317,6 +317,14 @@ export async function getWallet(account: string): Promise<WalletBalances | null>
     getIncomingDelegations(account).catch(() => null),
   ]);
   return facts ? toWalletBalances(facts, chain, incoming, new Date()) : null;
+}
+
+/**
+ * Expires `account`'s cached balances and history after one of its own transactions (Server
+ * Actions only: Next.js re-renders the page in the action's response, read-your-own-writes).
+ */
+export function invalidateWallet(account: string): void {
+  updateTag(walletTag(account));
 }
 
 /** Whether a Hive account exists (the transfer form's recipient check). Throws when no node answers. */

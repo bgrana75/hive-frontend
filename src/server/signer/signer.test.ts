@@ -369,3 +369,54 @@ describe("root posts in the allow-list", () => {
     await expect(refuse("You may only comment once every 3 seconds.")).rejects.toMatchObject({ kind: "rejected", rule: "too-soon" });
   });
 });
+
+describe("claiming rewards in the allow-list", () => {
+  const claim = (body: Record<string, unknown> = {}): HiveOperation => [
+    "claim_reward_balance",
+    { account: "alice", reward_hive: "0.000 HIVE", reward_hbd: "1.204 HBD", reward_vests: "5811.402215 VESTS", ...body },
+  ];
+
+  it("accepts the account's own claim with exact asset texts and something to claim", () => {
+    expect(isSignableOperation(claim())).toBe(true);
+    expect(isSignableOperation(claim({ reward_hbd: "0.000 HBD", reward_vests: "0.000001 VESTS" }))).toBe(true);
+  });
+
+  it("refuses an empty claim, wrong precisions or symbols, extra keys and a bad name", () => {
+    for (const operation of [
+      claim({ reward_hbd: "0.000 HBD", reward_vests: "0.000000 VESTS" }),
+      claim({ reward_hive: "1.00 HIVE" }),
+      claim({ reward_hbd: "1.204 HIVE" }),
+      claim({ reward_vests: "5811.402 VESTS" }),
+      claim({ reward_vests: "-1.000000 VESTS" }),
+      claim({ reward_hive: 1 }),
+      claim({ to: "mallory" }),
+      claim({ account: "Mallory!" }),
+    ]) {
+      expect(isSignableOperation(operation)).toBe(false);
+    }
+  });
+
+  it("signs a claim only for the session's own account", async () => {
+    const { sent, signer } = setup();
+    await signer.signAndBroadcast([claim()], "alice");
+    expect(sent[0].operations).toEqual([claim()]);
+    await expect(signer.signAndBroadcast([claim()], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+  });
+
+  it("still refuses every operation that moves money", async () => {
+    const { deps, signer } = setup();
+    for (const operation of [
+      ["transfer", { from: "alice", to: "bob", amount: "1.000 HIVE", memo: "" }],
+      ["transfer_to_vesting", { from: "alice", to: "bob", amount: "1.000 HIVE" }],
+      ["withdraw_vesting", { account: "alice", vesting_shares: "1.000000 VESTS" }],
+      ["delegate_vesting_shares", { delegator: "alice", delegatee: "bob", vesting_shares: "1.000000 VESTS" }],
+      ["transfer_to_savings", { from: "alice", to: "alice", amount: "1.000 HBD", memo: "" }],
+      ["transfer_from_savings", { from: "alice", request_id: 1, to: "alice", amount: "1.000 HBD", memo: "" }],
+      ["cancel_transfer_from_savings", { from: "alice", request_id: 1 }],
+    ] as HiveOperation[]) {
+      expect(isSignableOperation(operation)).toBe(false);
+      await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    }
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+});

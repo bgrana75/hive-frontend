@@ -34,7 +34,7 @@ vi.mock("@/domain/wallet/wallet.actions", () => ({
   loadMoreWalletHistory: vi.fn(),
 }));
 vi.mock("@/domain/session/session.actions", () => ({ refreshViewer: vi.fn(), logout: vi.fn(), logoutEverywhere: vi.fn() }));
-vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
+vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn(async () => ({ success: true })) }));
 vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
@@ -185,5 +185,29 @@ describe("other actions", () => {
     await waitFor(() => expect(m.loadMyWallet).toHaveBeenCalled());
     expect(await within(dialog).findByRole("button", { name: "1.000 HIVE" })).toBeTruthy();
     expect((within(dialog).getByLabelText("Recipient") as HTMLInputElement).value).toBe("bob");
+  });
+});
+
+describe("claim rewards", () => {
+  it("claims exactly the unclaimed amounts through the posting route, for the owner only", async () => {
+    const { WalletOverview } = await import("./wallet-overview");
+    const user = userEvent.setup();
+    chainMock.broadcast.mockResolvedValue({ ok: true, value: { txId: TX } });
+    await renderWithApp(<WalletOverview wallet={wallet} />, { session: testSession("alice") });
+    await user.click(screen.getByRole("button", { name: "Claim rewards" }));
+    await waitFor(() =>
+      expect(chainMock.broadcast).toHaveBeenCalledWith("alice", [
+        ["claim_reward_balance", { account: "alice", reward_hive: "0.000 HIVE", reward_hbd: "1.204 HBD", reward_vests: "5811.402215 VESTS" }],
+      ]),
+    );
+    expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
+  });
+
+  it("shows no money buttons to a visitor", async () => {
+    const { WalletOverview } = await import("./wallet-overview");
+    await renderWithApp(<WalletOverview wallet={wallet} />, { session: testSession("bob") });
+    expect(screen.queryByRole("button", { name: "Claim rewards" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    expect(screen.getByText("1,250.481")).toBeTruthy();
   });
 });

@@ -1,6 +1,5 @@
 "use server";
 
-import { updateTag } from "next/cache";
 import { z } from "zod";
 
 import { isAccountName } from "@/domain/content/hive-identifiers";
@@ -9,8 +8,8 @@ import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
-import { isHistoryCursor, isHistoryFilter, walletTag, type HistoryPage, type WalletBalances } from "./wallet";
-import { accountExists, getWallet, getWalletHistory } from "./wallet.data";
+import { isHistoryCursor, isHistoryFilter, type HistoryPage, type WalletBalances } from "./wallet";
+import { accountExists, getWallet, getWalletHistory, invalidateWallet } from "./wallet.data";
 
 const log = createLogger("wallet.actions");
 
@@ -25,7 +24,7 @@ export async function refreshWallet(): Promise<ActionResult> {
   const { account } = auth.session;
   try {
     if (!(await hitRateLimit("walletRefresh", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
-    updateTag(walletTag(account));
+    invalidateWallet(account);
     return { success: true, data: undefined };
   } catch (error) {
     log.error(`refreshWallet failed: ${error instanceof Error ? error.name : "unknown"}`);

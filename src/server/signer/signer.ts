@@ -41,10 +41,13 @@ const MAX_APP_LENGTH = 100;
  * Grows with each posting-level feature; never a catch-all: games and layer-2 apps accept
  * posting-key custom_json for things of value. `comment_options` is not on it (nothing may move
  * rewards elsewhere, e.g. beneficiaries). Root posts are, with a stricter shape than replies (a
- * title, a plain category, and only the json_metadata keys this app writes).
+ * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
+ * is the one wallet operation on it: the account's own rewards into its own balances, with exact
+ * asset texts and at least one non-zero amount. Nothing that moves money elsewhere (transfer,
+ * power, delegation, savings) is ever on it.
  */
 export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like", "follow", "community"]);
-const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment"]);
+const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment", "claim_reward_balance"]);
 
 export type SignerStatus =
   | "ready"
@@ -118,6 +121,9 @@ const isName = (value: unknown): value is string =>
 const isLink = (value: unknown): value is string =>
   typeof value === "string" && value.length >= 1 && value.length <= MAX_PERMLINK_LENGTH && /^[a-z0-9][a-z0-9._-]*$/.test(value);
 const bytes = (text: string) => Buffer.byteLength(text, "utf8");
+/** An asset text with exactly `precision` decimals ("1.000 HIVE", "0.000000 VESTS"). */
+const isAssetText = (value: unknown, precision: number, symbol: string): value is string =>
+  typeof value === "string" && new RegExp(`^\\d{1,15}\\.\\d{${precision}} ${symbol}$`).test(value);
 
 const parseJson = (text: string): unknown => {
   try {
@@ -217,6 +223,12 @@ export function signableAccount(operation: HiveOperation): string | null {
       // A reply or its edit.
       if (!isName(parentAuthor) || !isLink(parentPermlink) || !isPlainObject(parsed)) return null;
       return author;
+    }
+    case "claim_reward_balance": {
+      const { account, reward_hive: hive, reward_hbd: hbd, reward_vests: vests } = body;
+      if (!hasKeys(body, ["account", "reward_hive", "reward_hbd", "reward_vests"]) || !isName(account)) return null;
+      if (!isAssetText(hive, 3, "HIVE") || !isAssetText(hbd, 3, "HBD") || !isAssetText(vests, 6, "VESTS")) return null;
+      return [hive, hbd, vests].some((text) => /[1-9]/.test(text.split(" ")[0])) ? account : null;
     }
     case "delete_comment": {
       const { author, permlink } = body;

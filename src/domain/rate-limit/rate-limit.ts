@@ -50,6 +50,9 @@ export const RATE_LIMITS = {
   socialDay: { limit: 300, windowMs: 86_400_000 },
   /** Records of what a user's own wallet broadcast (pending state, signals), per account. */
   postingRecord: { limit: 120, windowMs: 60_000 },
+  /** Reward claims the server signs per account (a claim is needed at most every few minutes). */
+  claimRewardsHour: { limit: 10, windowMs: 3_600_000 },
+  claimRewardsDay: { limit: 50, windowMs: 86_400_000 },
   /** Viewer vote / follow / community state reads per account (one per page). */
   viewerState: { limit: 240, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */

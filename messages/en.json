@@ -949,7 +949,8 @@
       "follow": "the follow",
       "community": "the change to your communities",
       "snap": "your snap",
-      "post": "your post"
+      "post": "your post",
+      "claim": "the reward claim"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -1161,7 +1162,8 @@
     "rewards": {
       "title": "Unclaimed rewards",
       "description": "Rewards from posts and curation, waiting to be claimed into the wallet.",
-      "claim": "Claim rewards"
+      "claim": "Claim rewards",
+      "claimed": "Rewards claimed. Your balances update in a few seconds."
     },
     "delegations": {
       "title": "Delegations",

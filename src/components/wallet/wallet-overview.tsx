@@ -7,6 +7,7 @@ import { UserLink } from "@/components/user/user-link";
 import { isZero, type Amount, type Delegation, type ManaDisplay, type WalletBalances } from "@/domain/wallet/wallet";
 
 import { useWalletDate } from "./use-wallet-date";
+import { ClaimRewardsButton } from "./claim-rewards-button";
 import { WalletActionButtons, WalletRowAction } from "./wallet-action-buttons";
 
 /**
@@ -14,14 +15,14 @@ import { WalletActionButtons, WalletRowAction } from "./wallet-action-buttons";
  * running power-down), savings (with pending withdrawals), unclaimed rewards, delegations. Public
  * data; the money actions appear on each card for the owner only (`WalletActionButtons`).
  */
-export function WalletOverview({ wallet, rewardsAction }: { wallet: WalletBalances; rewardsAction?: ReactNode }) {
+export function WalletOverview({ wallet }: { wallet: WalletBalances }) {
   return (
     <div className="flex flex-col gap-3" data-slot="wallet-overview">
       <HiveCard wallet={wallet} />
       <HbdCard wallet={wallet} />
       <HivePowerCard wallet={wallet} />
       <SavingsCard wallet={wallet} />
-      {wallet.rewards.pending ? <RewardsCard wallet={wallet} action={rewardsAction} /> : null}
+      {wallet.rewards.pending ? <RewardsCard wallet={wallet} /> : null}
       <DelegationsCard wallet={wallet} />
     </div>
   );
@@ -236,7 +237,7 @@ function SavingsCard({ wallet }: { wallet: WalletBalances }) {
   );
 }
 
-function RewardsCard({ wallet, action }: { wallet: WalletBalances; action?: ReactNode }) {
+function RewardsCard({ wallet }: { wallet: WalletBalances }) {
   const t = useTranslations("WalletPage.rewards");
   const parts = [wallet.rewards.hive, wallet.rewards.hbd, wallet.rewards.hp].filter((amount) => !isZero(amount));
   return (
@@ -250,7 +251,7 @@ function RewardsCard({ wallet, action }: { wallet: WalletBalances; action?: Reac
           <AmountText key={amount.symbol} amount={amount} />
         ))}
       </p>
-      {action}
+      <ClaimRewardsButton wallet={wallet} />
     </Card>
   );
 }

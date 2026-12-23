@@ -146,6 +146,7 @@ describe("every posting action, both routes", () => {
     community: { community: "hive-193552", subscribe: false },
     post: { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Photos ![x](https://i.example/a.jpg)", tags: ["travel"], community: "hive-193552", category: "hive-193552" },
     editPost: { mode: "edit", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip (edited)", body: "Fixed", tags: ["travel", "photo"], community: null, category: "travel" },
+    claimRewards: { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" },
   } as const;
 
   it("covers every registry entry", () => {

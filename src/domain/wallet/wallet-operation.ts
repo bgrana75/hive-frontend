@@ -1,7 +1,10 @@
+import { z } from "zod";
+
 import { formatAsset, parseAmountInput, type AmountInputError } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import type {
   CancelTransferFromSavingsOperation,
+  ClaimRewardBalanceOperation,
   DelegateVestingSharesOperation,
   TransferFromSavingsOperation,
   TransferOperation,
@@ -53,6 +56,26 @@ export const KNOWN_EXCHANGES: ReadonlySet<string> = new Set([
 
 /** The quick amounts a tip offers (in the chosen asset); any other amount can be typed. */
 export const TIP_PRESETS: readonly string[] = ["0.100", "0.500", "1.000", "5.000"];
+
+/**
+ * Claiming rewards: the account's own unclaimed rewards into its balances. The ONE money-adjacent
+ * action the server may sign (posting authority suffices on chain, and nothing leaves the account):
+ * a registry action (`claimRewards`, src/domain/signing/signing.ts) with its exact shape in the
+ * signer's allow-list. Amounts are the exact asset texts of the wallet DTO (`rewards.claim`).
+ */
+export const claimRewardsInputSchema = z
+  .object({
+    rewardHive: z.string().regex(/^\d{1,15}\.\d{3} HIVE$/),
+    rewardHbd: z.string().regex(/^\d{1,15}\.\d{3} HBD$/),
+    rewardVests: z.string().regex(/^\d{1,15}\.\d{6} VESTS$/),
+  })
+  .strict()
+  .refine((input) => [input.rewardHive, input.rewardHbd, input.rewardVests].some((text) => /[1-9]/.test(text.split(" ")[0])), "nothing to claim");
+export type ClaimRewardsInput = z.infer<typeof claimRewardsInputSchema>;
+
+export function claimRewardsOperation(account: string, input: ClaimRewardsInput): ClaimRewardBalanceOperation {
+  return ["claim_reward_balance", { account, reward_hive: input.rewardHive, reward_hbd: input.rewardHbd, reward_vests: input.rewardVests }];
+}
 
 export const isKnownExchange = (account: string) => KNOWN_EXCHANGES.has(account);
 

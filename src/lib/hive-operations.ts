@@ -50,6 +50,8 @@ export type CommentOperation = [
 
 /** Deletes a comment (the chain allows it only without replies and net positive votes, before payout). */
 export type DeleteCommentOperation = ["delete_comment", { author: string; permlink: string }];
+/** Moves the account's own unclaimed rewards into its balances (posting authority suffices). */
+export type ClaimRewardBalanceOperation = ["claim_reward_balance", { account: string; reward_hive: string; reward_hbd: string; reward_vests: string }];
 
 /** Money operations (src/domain/wallet/wallet-operation.ts builds them). Amounts are asset texts: "1.000 HIVE", "0.000001 VESTS". */
 export type TransferOperation = ["transfer", { from: string; to: string; amount: string; memo: string }];
@@ -73,7 +75,7 @@ export type MoneyOperation =
   | CancelTransferFromSavingsOperation;
 
 /** Operations signed with the posting key (in the wallet, or by the server signer). */
-export type PostingOperation = CustomJsonOperation | VoteOperation | CommentOperation | DeleteCommentOperation;
+export type PostingOperation = CustomJsonOperation | VoteOperation | CommentOperation | DeleteCommentOperation | ClaimRewardBalanceOperation;
 /** Operations that need the active key: always signed in the user's own wallet, never by the server. */
 export type ActiveOperation = PostingAuthorityUpdateOperation | MoneyOperation;
 

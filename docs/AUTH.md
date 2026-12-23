@@ -62,8 +62,10 @@ granted authority**. That is the price of this convenience, and it is where the 
   the server environment, never in the database, never in the repo, never logged.
 - **Allow-list of operations.** The signer builds operations itself from validated inputs; it never signs
   operations supplied by the browser. Allowed: `vote`, `comment` (post, reply, edit), `delete_comment`, and
-  `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions).
-  Everything else is refused. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
+  `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions),
+  and `claim_reward_balance` (the account's own rewards into its own balances; 2026-12-22, see §9).
+  Everything else is refused; no operation that moves money elsewhere (transfer, power up or down,
+  delegation, savings) is ever on it: those need the active key and are signed only in the user's wallet. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
   posting-key custom JSON for things of value.
 - **Rate limits** per user and globally, and an **audit log** of every operation signed (who, what, when, tx id).
 - **Session hardening**, because a session can now act on chain: secure, http-only, same-site cookies; Server
@@ -365,6 +367,7 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
      | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
      | `delete_comment` | exactly `author, permlink` | |
+     | `claim_reward_balance` (2026-12-22) | exactly `account, reward_hive, reward_hbd, reward_vests`; `account` = the session's linked account (the signer is told it and refuses any other); amounts as exact asset texts `^\d{1,15}\.\d{3} HIVE$`, `^\d{1,15}\.\d{3} HBD$`, `^\d{1,15}\.\d{6} VESTS$`; at least one non-zero | an all-zero claim, another precision or symbol, negative amounts, any extra key; every money-moving operation (`transfer`, `transfer_to_vesting`, `withdraw_vesting`, `delegate_vesting_shares`, savings operations) |
 
      At most 5 operations per transaction, all for the same account.
 - **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
@@ -374,13 +377,15 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   and global (600 / min) limits. Then the builder builds the operations for the session's account.
 - **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits,
   including edits of root posts) 6 / min and 100 / day; new root posts 1 / 5 min (the chain's own interval) and
-  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day. Likes have only
+  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day; reward claims 10 / hour
+  and 50 / day. Likes have only
   the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
   120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
   voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
   user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, and deletions of their own comments
   that have no replies and no votes. It cannot transfer, power down, change keys or authorities, or set
-  beneficiaries or payout options. Revoking the authority on /settings, or the kill switch, stops it at once.
+  beneficiaries or payout options. Claiming rewards only moves the account's own unclaimed rewards into its
+  own balances. Revoking the authority on /settings, or the kill switch, stops it at once.
 - **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
   `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
   unaudited. No IPs, tokens or signatures. Kept `SIGNING_AUDIT_RETENTION_DAYS` (90) days, then deleted by the
@@ -416,6 +421,28 @@ invalidation of comment trees, and interest signals (never for votes).
 **Adding an action** is: an input schema and builder in the entity's pure module; one registry entry with its
 limits; its exact shape in the gateway allow-list; an effects entry if the user should see it before the chain;
 the UI calls `submitPostingAction`. Errors, audit, limits and both routes come with it.
+
+### Wallet money actions (2026-12-22)
+
+Transfers, power up, power down (start, change, stop), delegations (set, change, remove) and savings
+(deposit, withdraw, cancel) need the **active** key. They are built only by the pure builders in
+`src/domain/wallet/wallet-operation.ts` and sent only with `broadcastWithActiveKey(account, operations)`
+from the one wallet dialog (`WalletActionsProvider`, `src/components/wallet`). They are not in
+`SIGNING_BUILDERS` nor in the signer's allow-list, and no server code builds or signs them; no key of any
+user reaches our server.
+
+Before every money action, and again just before the wallet is asked, `ensureWalletFor(account)` checks that
+the wallet in this browser is connected to **the session's own account**: a wallet connected to another
+account is refused (`wrong-account`, the gateway logs it out again). A Google-only session (no wallet
+connected) sees its balances and history, and every money action explains that money moves only through
+its own wallet such as Hive Keychain, and offers the wallets to connect; on a phone without Keychain it points
+to HiveAuth. Each action has a mandatory review that restates from, to, amount and asset, the memo and what
+cannot be undone, read from the exact operation that will be signed (`reviewOf` in `wallet-review.ts`).
+
+**Claiming rewards** is the one exception, because `claim_reward_balance` needs only the posting authority and
+moves nothing out of the account: it is the registry action `claimRewards` (input: the three exact asset
+texts of the wallet DTO's `rewards.claim`), signed by the server for a Google session that granted the app
+account authority, else by the wallet; its after-broadcast effect expires the account's wallet cache.
 
 ### Privacy
 
