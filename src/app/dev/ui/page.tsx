@@ -95,6 +95,7 @@ import {
   ComposerUploadDemo,
   ProfileEditDemo,
   SnapComposerDemo,
+  JoinedCommunitiesPickerDemo,
   DialogDemo,
   DropdownDemo,
   LikeDemo,
@@ -370,6 +371,21 @@ export default function DevUiPage() {
         <Stack label={t("labels.postComposer")}>
           <div data-demo="post-composer">
             <PostComposer mode="create" account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerManyJoined")}>
+          <div data-demo="picker-many-joined" className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={36} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerJoinedLoading")}>
+          <div className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={undefined} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerNoneJoined")}>
+          <div className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={0} />
           </div>
         </Stack>
         <Stack label={t("labels.postComposerEdit")}>

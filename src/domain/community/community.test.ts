@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { communityRules, directoryPage, directoryQuery, toCommunityRef } from "./community";
+import { communityRules, directoryPage, directoryQuery, sortCommunitiesByTitle, toCommunityRef } from "./community";
 
 describe("toCommunityRef", () => {
   it("carries the title, URL and avatar", () => {
@@ -54,5 +54,19 @@ describe("directoryQuery and directoryPage", () => {
     expect(directoryPage("2.5")).toBe(1);
     expect(directoryPage("99999")).toBe(1);
     expect(directoryPage(undefined)).toBe(1);
+  });
+});
+
+describe("sortCommunitiesByTitle", () => {
+  it("orders by title A to Z, ignoring case and accents, then by name, without changing the input", () => {
+    const input = [
+      toCommunityRef("hive-3", "zebra"),
+      toCommunityRef("hive-2", "Élan"),
+      toCommunityRef("hive-9", "apple"),
+      toCommunityRef("hive-1", "Apple"),
+      toCommunityRef("hive-4", "Bees"),
+    ];
+    expect(sortCommunitiesByTitle(input).map((community) => community.name)).toEqual(["hive-1", "hive-9", "hive-4", "hive-2", "hive-3"]);
+    expect(input[0].name).toBe("hive-3");
   });
 });

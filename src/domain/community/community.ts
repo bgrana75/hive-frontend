@@ -122,6 +122,14 @@ export const DIRECTORY_PAGE_SIZE = 25;
 /** Longest name filter accepted. */
 export const DIRECTORY_QUERY_MAX_LENGTH = 60;
 
+/**
+ * Communities by title, A to Z (case and accents ignored), then by name: the order of the viewer's
+ * joined communities in the "Post to" picker.
+ */
+export function sortCommunitiesByTitle<T extends CommunityRef>(communities: readonly T[]): T[] {
+  return [...communities].sort((a, b) => a.title.localeCompare(b.title, "en", { sensitivity: "base" }) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 /** Communities the post composer's "Post to" picker lists per query (the directory's read, first page). */
 export const COMMUNITY_PICKER_LIMIT = 8;
 
