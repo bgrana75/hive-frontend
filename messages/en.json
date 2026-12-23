@@ -332,6 +332,16 @@
     "switchToLight": "Switch to the light theme",
     "switchToNight": "Switch to the night theme"
   },
+  "Language": {
+    "label": "Language",
+    "title": "Language",
+    "hint": "Menus, buttons, dates and numbers. Posts and comments stay as their authors wrote them.",
+    "names": {
+      "en": "English",
+      "pt-BR": "Português (Brasil)"
+    },
+    "saveFailed": "Your language could not be saved. Try again."
+  },
   "Like": {
     "label": "Like",
     "group": "Likes",

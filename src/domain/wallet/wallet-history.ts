@@ -4,7 +4,7 @@ import { routes } from "@/config/routes";
 import { type Asset, assetSchema, unitsOf, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import { toUserRef } from "@/domain/user/user";
 
-import { amountOf, memoOf, type HistoryAmount, type HistoryEntry, type HistoryKind } from "./wallet";
+import { memoOf, type HistoryAmount, type HistoryEntry, type HistoryKind } from "./wallet";
 
 /**
  * One financial operation of an account → a HistoryEntry, seen from that account (a transfer is
@@ -49,17 +49,14 @@ export interface HistoryRow {
 interface Context {
   account: string;
   ratio: VestingRatio;
-  locale: string;
 }
 
 const isOpType = (id: number): id is OpTypeId => Object.hasOwn(SCHEMAS, id);
 
 /** An asset as a history amount: VESTS become HP; zero amounts are dropped by the caller. */
 function historyAmount(asset: Asset, sign: HistoryAmount["sign"], context: Context): HistoryAmount {
-  if (asset.symbol === "VESTS") {
-    return { display: `${amountOf(vestsToHp(unitsOf(asset), context.ratio), "HP", context.locale).display} HP`, symbol: "HP", sign };
-  }
-  return { display: `${amountOf(unitsOf(asset), asset.symbol, context.locale).display} ${asset.symbol}`, symbol: asset.symbol, sign };
+  if (asset.symbol === "VESTS") return { units: vestsToHp(unitsOf(asset), context.ratio).toString(), symbol: "HP", sign };
+  return { units: unitsOf(asset).toString(), symbol: asset.symbol, sign };
 }
 
 const nonZero = (assets: Asset[]) => assets.filter((asset) => unitsOf(asset) !== BigInt(0));

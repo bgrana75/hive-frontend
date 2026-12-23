@@ -13,6 +13,7 @@ import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hi
 import { NEW_USERS_WINDOWS, type NewUsersWindow } from "../domain/feed/new-users";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
 import { PROFILE_SEGMENTS, type ProfileList, type ProfilePostView, type ProfileTab } from "../domain/user/profile-tabs";
+import { DEFAULT_LOCALE, LOCALES } from "../i18n/locales";
 
 const segment = (value: string) => encodeURIComponent(value);
 
@@ -129,13 +130,33 @@ export function safeNextPath(next: string | null | undefined): string {
   }
 }
 
-/** Public Hive-style paths → the route folders that serve them (used by next.config.ts rewrites). */
+/** Public Hive-style paths → the route folders that serve them, under the locale segment (`/<locale>/…`). */
 export const HIVE_PATH_REWRITES = [
   // Profile sections first: `/@alice/snaps` is the profile's Snaps tab, never a post (Hive front-ends agree).
   { source: `/@:account/:section(${PROFILE_SEGMENTS.join("|")})`, destination: "/user/:account/:section" },
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
+
+/** The first path segment a locale route takes: `:locale(en|pt-BR)`. */
+const LOCALE_PARAM = `:locale(${LOCALES.join("|")})`;
+
+/**
+ * Every rewrite next.config.ts applies (afterFiles: after the API routes and files, before the
+ * dynamic `[locale]` route), in order. Every page lives under `src/app/[locale]` (docs/I18N.md §2):
+ *
+ * 1. The Hive-style paths of a locale path (`/pt-BR/@alice` → `/pt-BR/user/alice`): what the proxy
+ *    produces for a reader of another language, and explicit locale URLs.
+ * 2. The same paths and every other path that names no locale → English (`/@alice` →
+ *    `/en/user/alice`, `/snaps` → `/en/snaps`). English never depends on the proxy's rewrite, so it
+ *    works even where proxy rewrites cannot stay internal (`rewritesStayInternal`).
+ */
+export const PATH_REWRITES = [
+  ...HIVE_PATH_REWRITES.map(({ source, destination }) => ({ source: `/${LOCALE_PARAM}${source}`, destination: `/:locale${destination}` })),
+  ...HIVE_PATH_REWRITES.map(({ source, destination }) => ({ source, destination: `/${DEFAULT_LOCALE}${destination}` })),
+  { source: "/", destination: `/${DEFAULT_LOCALE}` },
+  { source: `/:path((?!(?:${[...LOCALES, "api", "_next"].join("|")})(?:/|$)).*)`, destination: `/${DEFAULT_LOCALE}/:path` },
+];
 
 /**
  * Other Hive front-ends. A link to one of them in Hive content is rewritten to our own page for the

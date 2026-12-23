@@ -4,7 +4,6 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import {
   contentKey,
   decodeAuthorCursor,
@@ -53,7 +52,7 @@ export function toAuthorComment(
     editedAt: displayedEditTime(content.createdAt, content.editedAt),
     replyCount: content.replyCount,
     likeCount: likes.get(key) ?? 0,
-    payout: payoutDisplay(content, asOf, SITE.defaultLocale),
+    payout: payoutDisplay(content, asOf),
     // Shown as a thread shows it: collapsed behind the notice when moderation would hide it.
     visibility: visibilityOf(content.moderation, false),
     thread: { title: root.title, author: toUserRef(root.author) },

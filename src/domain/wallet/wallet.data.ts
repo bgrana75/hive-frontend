@@ -3,9 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { z } from "zod";
 
-import { SITE } from "@/config/site";
-import { assetSchema, decimalTextToUnits, formatUnits, formatUnitsForDisplay, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
-import { formatPayout } from "@/domain/content/content";
+import { assetSchema, decimalTextToUnits, formatUnits, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
@@ -175,11 +173,10 @@ export function toWalletBalances(
   chain: ChainFacts,
   incoming: IncomingRow[] | null,
   now: Date,
-  locale: string = SITE.defaultLocale,
 ): WalletBalances {
   const { row, ratio } = { row: facts.row, ratio: chain.ratio };
-  const hp = (vests: bigint) => amountOf(vestsToHp(vests, ratio), "HP", locale);
-  const liquid = (asset: Asset) => amountOf(unitsOf(asset), asset.symbol === "HBD" ? "HBD" : "HIVE", locale);
+  const hp = (vests: bigint) => amountOf(vestsToHp(vests, ratio), "HP");
+  const liquid = (asset: Asset) => amountOf(unitsOf(asset), asset.symbol === "HBD" ? "HBD" : "HIVE");
   const nowSeconds = now.getTime() / 1000;
 
   const ownVests = unitsOf(row.vesting_shares);
@@ -284,8 +281,8 @@ export function toWalletBalances(
           RC_REGENERATION_SECONDS,
         )
       : null,
-    estimatedValue: valueMilliHbd === null ? null : formatPayout(valueMilliHbd, locale),
-    feedPrice: chain.price ? `${formatUnitsForDisplay((BigInt(1000) * BigInt(chain.price.baseUnits)) / BigInt(chain.price.quoteUnits), 3, locale)} HBD` : null,
+    estimatedValueMilliHbd: valueMilliHbd === null ? null : valueMilliHbd.toString(),
+    feedPrice: chain.price ? amountOf((BigInt(1000) * BigInt(chain.price.baseUnits)) / BigInt(chain.price.quoteUnits), "HBD") : null,
     ratio,
     savingsRequestIds: facts.withdrawals.map((entry) => entry.request_id),
   };
@@ -367,7 +364,7 @@ async function readHistory(account: string, filter: HistoryFilter, cursor: strin
   ]);
   shortenOnFallback(source);
   const kept = rows.slice(0, HISTORY_PAGE_SIZE);
-  const context = { account, ratio: chain.ratio, locale: SITE.defaultLocale };
+  const context = { account, ratio: chain.ratio };
   return {
     entries: kept.flatMap((row) => {
       const entry = toHistoryEntry({ seq: row.seq, opTypeId: row.op_type_id, at: row.timestamp, body: row.body?.value }, context);

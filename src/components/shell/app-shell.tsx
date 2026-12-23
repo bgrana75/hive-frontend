@@ -1,6 +1,8 @@
 import { useTranslations } from "next-intl";
 import { Suspense, type ReactNode } from "react";
 
+import { LanguageSelect } from "@/components/locale/language-select";
+
 import { MobileTabBar, SideNav, SideNavView, TabBarView } from "./shell-nav";
 import { TopBar } from "./top-bar";
 
@@ -29,6 +31,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Suspense fallback={<SideNavView pathname={null} />}>
             <SideNav />
           </Suspense>
+          {/* The language, reachable logged out (on phones: the login page). It reads the URL. */}
+          <div className="mt-6 px-3">
+            <Suspense fallback={null}>
+              <LanguageSelect />
+            </Suspense>
+          </div>
         </div>
         <div className="flex min-w-0 flex-1 items-start gap-6">{children}</div>
       </div>

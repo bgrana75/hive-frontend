@@ -41,7 +41,7 @@ const post: PostSummary = {
   createdAt: "2026-12-18T12:00:00.000Z",
   replyCount: 22,
   likeCount: 86,
-  payout: { amount: "$14.99", paidOut: false, milliHbd: 14990 },
+  payout: { paidOut: false, milliHbd: 14990 },
   mobileMedia: "image",
   video: null,
 };
@@ -161,7 +161,7 @@ describe("PostCard", () => {
   });
 
   it("shows the final payout without vote arrows after payout", async () => {
-    await renderWithApp(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true, milliHbd: 13240 } }} reference={reference} />);
+    await renderWithApp(<PostCard post={{ ...post, payout: { paidOut: true, milliHbd: 13240 } }} reference={reference} />);
     expect(screen.queryByRole("button", { name: "Upvote with your Hive stake" })).toBeNull();
     expect(screen.getByText("$13.24")).toBeTruthy();
   });

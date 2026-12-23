@@ -34,10 +34,10 @@ describe("ContentSettings", () => {
     const save = vi.fn(async () => ({ success: true }));
     await renderWithApp(
       <>
-        <ContentSettings initial={{ hideAutomated: true }} actions={{ save }} />
+        <ContentSettings initial={{ hideAutomated: true, locale: null }} actions={{ save }} />
         <CommentList comments={[bot]} reference="2026-12-22T12:00:00Z" />
       </>,
-      { session: testSession("alice"), postingDeps: { fetchPreferences: async () => ({ hideAutomated: true }) } },
+      { session: testSession("alice"), postingDeps: { fetchPreferences: async () => ({ hideAutomated: true, locale: null }) } },
     );
     const toggle = screen.getByRole("switch", { name: "Hide automated comments and snaps" });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
@@ -51,7 +51,7 @@ describe("ContentSettings", () => {
   it("a failed save puts the switch back", async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => ({ success: false }));
-    await renderWithApp(<ContentSettings initial={{ hideAutomated: true }} actions={{ save }} />, { session: testSession("alice") });
+    await renderWithApp(<ContentSettings initial={{ hideAutomated: true, locale: null }} actions={{ save }} />, { session: testSession("alice") });
     const toggle = screen.getByRole("switch", { name: "Hide automated comments and snaps" });
     await user.click(toggle);
     await waitFor(() => expect(toast.error).toHaveBeenCalled());

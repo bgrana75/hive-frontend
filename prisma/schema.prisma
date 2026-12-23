@@ -562,11 +562,13 @@ model ReadingPreference {
   @@map("reading_preference")
 }
 
-/// Per-account choices about what content the user sees (Settings → Content, src/domain/content/content-preference.ts).
-/// No row = the defaults. `hideAutomated` false: comments and snaps by automated accounts are shown.
+/// Per-account display choices: what content the user sees (Settings → Content) and their language (Settings →
+/// Language); src/domain/content/content-preference.ts. No row = the defaults. `hideAutomated` false: comments and
+/// snaps by automated accounts are shown. `locale` null: never chosen (the browser's language decides).
 model ContentPreference {
   account       String   @id
   hideAutomated Boolean  @map("hide_automated")
+  locale        String?
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("content_preference")

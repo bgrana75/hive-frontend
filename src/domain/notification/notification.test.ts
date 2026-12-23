@@ -5,6 +5,7 @@ import { toUserRef } from "@/domain/user/user";
 import {
   contentExcerpt,
   contentRefKind,
+  formatNotificationAmount,
   groupNotifications,
   isUnread,
   keepEvent,
@@ -26,7 +27,6 @@ import {
 const deps = {
   toUserRef,
   url: { content: (author: string, permlink: string) => `/@${author}/${permlink}`, user: (name: string) => `/@${name}`, wallet: (kind: string) => `/@me/wallet?history=${kind}s` },
-  formatMilliHbd: (milliHbd: number) => `$${(milliHbd / 1000).toFixed(2)}`,
 };
 
 const post = { author: "me", permlink: "p1", kind: "post" as const, excerpt: "My post" };
@@ -155,19 +155,25 @@ describe("groupNotifications", () => {
       deps,
     );
     expect(items.map(({ kind, amount }) => [kind, amount])).toEqual([
-      ["vote", "$0.25"],
+      ["vote", { kind: "payout", milliHbd: 250 }],
       ["like", null],
     ]);
   });
 
+  it("writes a row's value in the reader's locale", () => {
+    expect(formatNotificationAmount({ kind: "payout", milliHbd: 250 }, "en")).toBe("$0.25");
+    expect(formatNotificationAmount({ kind: "asset", amount: { units: "1000000", symbol: "HP" } }, "en")).toBe("1,000.000 HP");
+    expect(formatNotificationAmount({ kind: "asset", amount: { units: "1000000", symbol: "HP" } }, "pt-BR")).toBe("1.000,000 HP");
+  });
+
   it("keeps follows and wallet events one row each: follows link to the follower, wallet events to the viewer's wallet history", () => {
     const items = groupNotifications(
-      [event("f1", "follow", "a", t(9)), event("f2", "follow", "b", t(8)), event("t1", "transfer", "c", t(7), { amount: "1.000 HIVE", memo: "hi", memoEncrypted: false })],
+      [event("f1", "follow", "a", t(9)), event("f2", "follow", "b", t(8)), event("t1", "transfer", "c", t(7), { amount: { units: "1000", symbol: "HIVE" }, memo: "hi", memoEncrypted: false })],
       deps,
     );
     expect(items).toHaveLength(3);
     expect(items[0]).toMatchObject({ url: "/@a" });
-    expect(items[2]).toMatchObject({ url: "/@me/wallet?history=transfers", amount: "1.000 HIVE", memo: "hi" });
+    expect(items[2]).toMatchObject({ url: "/@me/wallet?history=transfers", amount: { kind: "asset", amount: { units: "1000", symbol: "HIVE" } }, memo: "hi" });
   });
 
   it("shows at most three avatars but counts everyone", () => {

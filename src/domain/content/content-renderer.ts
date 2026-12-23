@@ -40,12 +40,13 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
 
 export type RenderVariant = "post" | "comment";
 
+/**
+ * The output holds no words of the site's own: it is cached once for every reader whatever their
+ * language (docs/I18N.md §3). A video facade's accessible name ("Play the YouTube video") is set in
+ * the browser by RenderedBody, from the messages file.
+ */
 export interface RenderOptions {
   variant: RenderVariant;
-  /** The accessible name of a video facade, from the messages file ("Play the YouTube video"). */
-  playLabel: (provider: string) => string;
-  /** The link under an iframe video to its own site, from the messages file ("Open on 3Speak"). */
-  openLabel: (provider: string) => string;
 }
 
 /** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
@@ -207,11 +208,10 @@ function dimension(value: string | undefined): string | null {
   return n > 0 && n <= MAX_IMAGE_DIMENSION ? String(n) : null;
 }
 
-type Settings = (typeof VARIANTS)[RenderVariant] &
-  Pick<RenderOptions, "playLabel" | "openLabel"> & {
-    /** Providers whose facade this body has shown so far (document order). */
-    shown: Set<Embed["provider"]>;
-  };
+type Settings = (typeof VARIANTS)[RenderVariant] & {
+  /** Providers whose facade this body has shown so far (document order). */
+  shown: Set<Embed["provider"]>;
+};
 
 /**
  * An `<img>` through the Hive image proxy (src and a 1x/2x srcset), lazy, with the author's width
@@ -244,14 +244,15 @@ function imageElement(source: string, attribs: Record<string, string | undefined
 /**
  * The click-to-load facade of a video: a link to it, with a proxied still and a play mark. An
  * iframe video (YouTube, 3Speak) also gets a small link to its own site under it, which stays when
- * the player replaces the facade.
+ * the player replaces the facade. That link holds only the provider's name: the cached HTML has no
+ * words of the site's own, and `RenderedBody` words it in the reader's language ("Open on 3Speak").
  */
 function embedFacade(embed: Embed, settings: Settings): ChildNode[] {
   settings.shown.add(embed.provider);
   const facade = facadeLink(embed, settings);
   if (embed.provider === "video") return [facade];
   const source = new Element("a", { href: embed.url, class: "hc-embed-source", rel: EXTERNAL_REL, target: "_blank" }, [
-    new Text(settings.openLabel(embed.name)),
+    new Text(embed.name),
   ]);
   return [facade, source];
 }
@@ -279,7 +280,6 @@ function facadeLink(embed: Embed, settings: Settings): Element {
       class: "hc-embed",
       "data-embed": embed.provider,
       "data-embed-id": embed.id,
-      "aria-label": settings.playLabel(name),
       rel: EXTERNAL_REL,
       target: "_blank",
     },
@@ -508,8 +508,8 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * A Hive body as safe HTML for `variant`. The result is meant for `dangerouslySetInnerHTML` inside
  * the `.hive-content` wrapper (RenderedBody); nothing else may be done to it.
  */
-export function renderBody(body: string, { variant, playLabel, openLabel }: RenderOptions): string {
-  const settings: Settings = { ...VARIANTS[variant], playLabel, openLabel, shown: new Set() };
+export function renderBody(body: string, { variant }: RenderOptions): string {
+  const settings: Settings = { ...VARIANTS[variant], shown: new Set() };
   const html = markdown.render(prepareSource(body));
   const document = parseDocument(html);
   const rebuilt = convertChildren(null, document.children, { inLink: false, inCode: false, depth: 0 }, settings);

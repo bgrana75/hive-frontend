@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import {
@@ -16,7 +16,7 @@ import {
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user/user-avatar";
-import { MAX_NAMED_ACTORS, type NotificationItem, type NotificationKind } from "@/domain/notification/notification";
+import { formatNotificationAmount, MAX_NAMED_ACTORS, type NotificationItem, type NotificationKind } from "@/domain/notification/notification";
 
 /**
  * One row of the notifications list: the kind's icon, the actors' avatars, one sentence, the reply
@@ -38,6 +38,7 @@ const KIND_ICON: Record<NotificationKind, { icon: IconComponent; tone: string }>
 
 export function NotificationRow({ item, unread, reference }: { item: NotificationItem; unread: boolean; reference: string }) {
   const t = useTranslations("Notifications");
+  const locale = useLocale();
   const { icon: Icon, tone } = KIND_ICON[item.kind];
   return (
     <li>
@@ -58,7 +59,7 @@ export function NotificationRow({ item, unread, reference }: { item: Notificatio
           <span className="text-sm leading-snug text-foreground">
             <NotificationSentence item={item} />
             {item.kind === "vote" && item.amount ? (
-              <span className="font-semibold text-payout"> · {t("voteValue", { amount: item.amount })}</span>
+              <span className="font-semibold text-payout"> · {t("voteValue", { amount: formatNotificationAmount(item.amount, locale) })}</span>
             ) : null}
           </span>
           {item.excerpt ? <span className="line-clamp-2 text-sm text-muted-foreground">{item.excerpt}</span> : null}
@@ -85,6 +86,7 @@ export function NotificationRow({ item, unread, reference }: { item: Notificatio
 /** The row's one sentence, from the messages file ("@a, @b and 5 others liked your post"). */
 function NotificationSentence({ item }: { item: NotificationItem }) {
   const t = useTranslations("Notifications");
+  const locale = useLocale();
   const names = item.actors.slice(0, MAX_NAMED_ACTORS).map((actor) => `@${actor.name}`);
   const targetKind = item.target?.kind ?? "post";
   return t.rich(`sentence.${item.kind}`, {
@@ -93,7 +95,7 @@ function NotificationSentence({ item }: { item: NotificationItem }) {
     count: item.actorCount,
     others: Math.max(item.actorCount - MAX_NAMED_ACTORS, 0),
     target: t(`targets.${item.kind === "mention" ? (item.sourceKind ?? "post") : targetKind}`),
-    amount: item.amount ?? "",
+    amount: item.amount ? formatNotificationAmount(item.amount, locale) : "",
     strong: (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>,
   });
 }

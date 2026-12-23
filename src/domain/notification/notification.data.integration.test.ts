@@ -35,6 +35,6 @@ describe("notifications, live", () => {
     const wallet = await readNotificationPage("ecency", "wallet", null, state);
     expect(wallet.items.every(({ kind }) => kind === "transfer" || kind === "delegation")).toBe(true);
     const votes = await readNotificationPage("acidyo", "votes", null, state);
-    expect(votes.items.every(({ kind, amount }) => kind === "vote" && amount?.startsWith("$"))).toBe(true);
+    expect(votes.items.every(({ kind, amount }) => kind === "vote" && amount?.kind === "payout")).toBe(true);
   });
 });

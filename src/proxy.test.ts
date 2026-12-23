@@ -20,8 +20,12 @@ beforeEach(() => {
 });
 
 describe("proxy: login", () => {
-  it("runs on every page that needs login (the matcher must be literal for Next.js)", () => {
-    for (const path of LOGIN_REQUIRED_PATHS) expect(config.matcher).toContain(path);
+  it("runs on every page, never on API routes, Next.js assets or metadata files (the matcher must be literal for Next.js)", () => {
+    const matches = (path: string) => config.matcher.some((pattern) => new RegExp(`^${pattern}$`).test(path));
+    for (const path of [...LOGIN_REQUIRED_PATHS, "/", "/snaps", "/@alice", "/@alice.bob/a-post", "/c/hive-1", "/t/x", "/pt-BR/snaps", "/_missing"]) {
+      expect(matches(path), path).toBe(true);
+    }
+    for (const path of ["/api/viewer/state", "/api", "/_next/static/chunks/a.js", "/icon.svg"]) expect(matches(path), path).toBe(false);
   });
 
   it("sends a visitor without a session cookie to login, with the way back", async () => {
@@ -47,7 +51,7 @@ describe("proxy: a 404 status for unknown pages", () => {
       ["/@x/BAD%20PERMLINK", "post"],
     ] as const) {
       const response = await proxy(new NextRequest(`http://localhost:3400${path}`, { headers: PAGE_LOAD }));
-      expect(rewriteOf(response), path).toBe("http://localhost:3400/_missing");
+      expect(rewriteOf(response), path).toBe("http://localhost:3400/en/_missing");
       expect(missingHeaderOf(response), path).toBe(kind);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
@@ -93,6 +97,49 @@ describe("proxy: a 404 status for unknown pages", () => {
   });
 });
 
+describe("proxy: the reader's language", () => {
+  const PT = { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" };
+
+  it("serves an unprefixed URL in the reader's language by an internal rewrite; English needs none", async () => {
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps?app=peak", { headers: PT })))).toBe("http://localhost:3400/pt-BR/snaps?app=peak");
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/", { headers: PT })))).toBe("http://localhost:3400/pt-BR");
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: { ...PT, rsc: "1" } })))).toBe("http://localhost:3400/pt-BR/@alice/a-post");
+    for (const headers of [{}, { "accept-language": "en-GB,en;q=0.9" }, { "accept-language": "de-DE" }] as Record<string, string>[]) {
+      expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps", { headers })))).toBeNull();
+    }
+  });
+
+  it("takes the switcher's cookie before the browser's languages", async () => {
+    const english = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { ...PT, cookie: "NEXT_LOCALE=en" } }));
+    expect(rewriteOf(english)).toBeNull();
+    const portuguese = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { cookie: "NEXT_LOCALE=pt-BR" } }));
+    expect(rewriteOf(portuguese)).toBe("http://localhost:3400/pt-BR/snaps");
+  });
+
+  it("serves a URL that names its language as it is, whatever the reader prefers", async () => {
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/en/snaps", { headers: PT })))).toBeNull();
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/pt-BR/snaps", { headers: { cookie: "NEXT_LOCALE=en" } })))).toBeNull();
+  });
+
+  it("checks existence and login on the path without its language, and answers not-found in the reader's language", async () => {
+    m.targetExists.mockResolvedValue("missing");
+    const missing = await proxy(new NextRequest("http://localhost:3400/pt-BR/@alice/no-such-post", { headers: PAGE_LOAD }));
+    expect(m.targetExists).toHaveBeenCalledWith({ kind: "post", author: "alice", permlink: "no-such-post" });
+    expect(rewriteOf(missing)).toBe("http://localhost:3400/pt-BR/_missing");
+    const viaCookie = await proxy(new NextRequest("http://localhost:3400/@alice/no-such-post", { headers: { ...PAGE_LOAD, ...PT } }));
+    expect(rewriteOf(viaCookie)).toBe("http://localhost:3400/pt-BR/_missing");
+    const login = await proxy(new NextRequest("http://localhost:3400/pt-BR/submit"));
+    expect(login.headers.get("location")).toBe("http://localhost:3400/login?next=%2Fpt-BR%2Fsubmit");
+  });
+
+  it("serves English instead of failing where a rewrite cannot stay inside the server (loopback IP)", async () => {
+    m.serverOrigin = "http://127.0.0.1:4020";
+    const response = await proxy(new NextRequest("http://localhost:4020/snaps", { headers: PT }));
+    expect(rewriteOf(response)).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
 describe("proxy: behind a reverse proxy", () => {
   // What Next.js gives the proxy behind Caddy: the forwarded protocol with its own host and port.
   const behindCaddy = { ...PAGE_LOAD, host: "hivebr.app", "x-forwarded-proto": "https", "x-forwarded-host": "hivebr.app" };
@@ -104,7 +151,7 @@ describe("proxy: behind a reverse proxy", () => {
     const response = await proxy(request);
     const target = new URL(rewriteOf(response) ?? "");
     expect(target.origin).toBe(request.nextUrl.origin);
-    expect(target.pathname).toBe("/_missing");
+    expect(target.pathname).toBe("/en/_missing");
   });
 
   it("lets the page answer instead of rewriting when the server was started on a loopback IP (the rewrite would leave the server)", async () => {

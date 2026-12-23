@@ -4,7 +4,6 @@ import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import {
   authorPage,
@@ -158,7 +157,6 @@ export function toSnapSummary(row: SnapRow, asOf: Date, render: (body: string) =
     payout: payoutDisplay(
       { createdAt: row.created_at, pendingPayoutHbd: row.pending_payout_hbd, payoutHbd: row.payout_hbd },
       asOf,
-      SITE.defaultLocale,
     ),
   };
 }

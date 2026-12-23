@@ -1,7 +1,7 @@
 import { parseAsset, unitsOf, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import type { MoneyOperation } from "@/lib/hive-operations";
 
-import { amountOf, DELEGATION_RETURN_DAYS, POWER_DOWN_WEEKS, powerDownInstalments, SAVINGS_WITHDRAW_DAYS } from "./wallet";
+import { amountOf, DELEGATION_RETURN_DAYS, formatAmountWithSymbol, POWER_DOWN_WEEKS, powerDownInstalments, SAVINGS_WITHDRAW_DAYS } from "./wallet";
 
 /**
  * The review step of every money action, read from the operation that will be signed (not from the
@@ -54,8 +54,8 @@ const VALUES = { weeks: POWER_DOWN_WEEKS, days: 0 };
 /** "1,234.567 HIVE" from an operation's asset text (VESTS become HP at `ratio`). */
 function shown(assetText: string, ratio: VestingRatio, locale: string): string {
   const asset = parseAsset(assetText);
-  if (asset.symbol === "VESTS") return `${amountOf(vestsToHp(unitsOf(asset), ratio), "HP", locale).display} HP`;
-  return `${amountOf(unitsOf(asset), asset.symbol, locale).display} ${asset.symbol}`;
+  if (asset.symbol === "VESTS") return formatAmountWithSymbol(amountOf(vestsToHp(unitsOf(asset), ratio), "HP"), locale);
+  return formatAmountWithSymbol(amountOf(unitsOf(asset), asset.symbol), locale);
 }
 
 const memoRow = (memo: string): ReviewRow[] => (memo === "" ? [] : [{ label: "memo", value: memo }]);
@@ -107,7 +107,7 @@ export function reviewOf(
         rows: [
           { label: "account", value: `@${op.account}` },
           { label: "amount", value: shown(op.vesting_shares, ratio, locale) },
-          { label: "weekly", value: `${amountOf(vestsToHp(weekly, ratio), "HP", locale).display} HP` },
+          { label: "weekly", value: formatAmountWithSymbol(amountOf(vestsToHp(weekly, ratio), "HP"), locale) },
           { label: "vests", value: op.vesting_shares },
         ],
         notes: ["power-down-weeks", ...(context.poweringDown ? (["power-down-replaces"] as const) : []), "active-key"],

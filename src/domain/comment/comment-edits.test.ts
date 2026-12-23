@@ -31,7 +31,7 @@ describe("the thread's optimistic changes", () => {
   it("builds a pending reply as a full CommentNode one level under its parent", () => {
     const reply = pendingCommentNode({ author: "alice", permlink: "re-x", parent: post, depth: 2, now: NOW });
     expect(reply).toMatchObject({ key: "alice/re-x", parentKey: "bob/post", url: "/@alice/re-x", depth: 2, canDelete: true, replyCount: 0 });
-    expect(reply.payout).toEqual({ amount: "$0.00", paidOut: false, milliHbd: 0 });
+    expect(reply.payout).toEqual({ paidOut: false, milliHbd: 0 });
   });
 
   it("shows a new reply at once (plain text until rendered), then as sent", () => {

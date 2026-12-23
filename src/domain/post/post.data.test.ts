@@ -51,7 +51,7 @@ describe("toPostSummary", () => {
       createdAt: "2026-12-18T12:00:00.000Z",
       replyCount: 22,
       likeCount: 86,
-      payout: { amount: "$14.99", paidOut: false, milliHbd: 14990 },
+      payout: { paidOut: false, milliHbd: 14990 },
       mobileMedia: "image",
       video: null,
     });
@@ -108,7 +108,7 @@ describe("toPostSummary", () => {
 
   it("shows the final payout after seven days", () => {
     const post = toPostSummary({ ...row, payout_hbd: BigInt(13240) }, new Date("2026-12-26T12:00:00Z"));
-    expect(post.payout).toEqual({ amount: "$13.24", paidOut: true, milliHbd: 13240 });
+    expect(post.payout).toEqual({ paidOut: true, milliHbd: 13240 });
   });
 
   it("accepts a bigint like count from the database", () => {

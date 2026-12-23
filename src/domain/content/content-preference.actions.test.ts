@@ -24,6 +24,11 @@ describe("saveContentPreferences", () => {
     expect(m.save).toHaveBeenCalledWith("me", { hideAutomated: false });
   });
 
+  it("saves only the choices given (a language alone)", async () => {
+    expect(await saveContentPreferences({ locale: "pt-BR" })).toEqual({ success: true, data: undefined });
+    expect(m.save).toHaveBeenCalledWith("me", { locale: "pt-BR" });
+  });
+
   it("refuses bad input, other origins, no session and too many changes", async () => {
     expect(await saveContentPreferences({ hideAutomated: "off" })).toEqual({ success: false, error: "invalid-input" });
     m.auth = { ok: false, error: "forbidden-origin" };

@@ -15,7 +15,7 @@
   outside that file and inline `<svg>` are lint errors.
 - **One class helper**: `import { cn } from "cn"` (the package shadcn generates against). There is no
   `@/lib/utils`; importing it, `clsx` or `tailwind-merge` is a lint error (`boundaries/cn-import`).
-- **All text from `messages/en.json`.** Primitives read their own built-in strings (Close, Loading, Previous …) from
+- **All text from the messages files** (`messages/en.json`, translated in every `messages/*.json`; `docs/I18N.md`). Primitives read their own built-in strings (Close, Loading, Previous …) from
   the `UI` namespace; callers pass everything else as props.
 - Raw `<input>`, `<select>`, `<textarea>`, `<button>` only inside `src/components/ui` (`boundaries/raw-form-elements`).
 - Primitives are built on **Base UI** (`@base-ui/react`, shadcn's `base-nova` style), restyled to our tokens.
@@ -30,7 +30,7 @@
 | Floating surfaces (menus, select lists) | 10px radius, 1px border, no shadow | `POPUP_SURFACE`, `MENU_ITEM` in `src/components/ui/popup.ts` |
 | Radius scale | `--radius` 10px: `rounded-lg` 10px (fields, menus, images), `rounded-xl` 14px (cards); pills `rounded-full` | `src/app/globals.css` |
 | Focus | 2px outline in `--ring`, 2px offset, keyboard only (`focus-ring` utility) | `src/app/globals.css` |
-| Font | Inter via `next/font/google` (`--font-inter` → `font-sans`) | `src/app/layout.tsx` |
+| Font | Inter via `next/font/google` (`--font-inter` → `font-sans`) | `src/components/shell/app-document.tsx` |
 
 ## Themes
 
@@ -241,13 +241,16 @@ mean the parent is a Client Component.
 | `AlertsButton`, `AlertsButtonView`, `AlertsBadge`, `AlertsCount` | `src/components/notification/alerts-badge.tsx` | `count` for the views | The desktop bell (top bar, from `lg`, logged in) and the phone tab badge, from `useUnreadNotifications()` |
 | `NotificationSettings` | `src/components/notification/notification-settings.tsx` | `initial` (settings), `save?` | /settings "Notifications": one `SwitchField` per kind, saved at once, rolled back on failure |
 | `ThemeToggle` | `src/components/theme/theme-toggle.tsx` | — | One-tap Night/Light icon button in the top bar | Settings pages (ThemeSwitcher) |
+| `LanguageSelect` | `src/components/locale/language-select.tsx` | `hint?`, `actions?` (save; injected in tests) | The language switcher: the shared `SelectField` with each language in its own name. Saves a logged-in user's choice (`content_preference.locale`), sets the `NEXT_LOCALE` cookie and reloads the page at its unprefixed URL (`useSwitchLocale`). In the left column under the navigation, on the login page (phones) and in Settings | — |
+| `LanguageSettings` | `src/components/locale/language-settings.tsx` | — | Settings → Language: a `Card` with `LanguageSelect` and its hint | — |
+| `LocaleSync` | `src/components/locale/locale-sync.tsx` | — | Root layout: copies a logged-in user's saved language into the cookie and reloads once when the page was rendered in another (not when the URL names a language) | — |
 | `ActionBar` | `src/components/content/action-bar.tsx` | `variant`: `card` (feed card and post page: like, comments, reblog, tip, save, share) · `snap` (share icon only; on phones tip is icon only and share is left out, so the row is one line) · `comment` (compact like, Reply, Tip, compact vote); `like`, `replies` {count, href?, onReply?}, `vote`, `onTip`, `reblog` (ReblogControl props, card only; null on your own post), `save` {saved, onToggle}, `onShare` | The one action row for posts, snaps and comments. Vote badge always at the far end; wraps on narrow screens (on phones save/share become icon-only so the row is two lines) |
 
 ## App shell — `src/components/shell`
 
 | Piece | File | Notes |
 |---|---|---|
-| `AppShell` | `app-shell.tsx` | Skip link, `TopBar`, left nav from `lg`, bottom tab bar below `lg`. Mounted once by `src/app/(site)/layout.tsx` (and the 404 page). |
+| `AppShell` | `app-shell.tsx` | Skip link, `TopBar`, left nav from `lg`, bottom tab bar below `lg`. Mounted once by `src/app/[locale]/(site)/layout.tsx` (and the not-found pages, `src/app/global-not-found.tsx` included). `AppDocument` / `AppProviders` (`app-document.tsx`): the one HTML document and provider tree, shared by the root layout and the global not-found page. |
 | `PageLayout` | `page-layout.tsx` | Every page's `<main id="main">` (max 760px) and optional right `aside` (from `xl`). `widensForSplit` (`/submit`): while the composer is side by side, main takes the sidebar's width too (1104px). |
 | `TopBar` | `top-bar.tsx` | Site name, Posts / Snaps, search (GET `/search` via `next/form`), Create post, theme, `AccountMenu`; compact on phones. |
 | `MobileTabBar` | `shell-nav.tsx` | Phone tab bar; "Profile" goes to the user's profile when logged in (and stays selected on its tabs and lists, not on the account's posts), else to `/login?next=<this page>`. |
@@ -256,7 +259,7 @@ mean the parent is a Client Component.
 | `NotBuiltPage`, `NotBuiltNotice`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". `NotBuiltNotice` is the notice alone. |
 | `MissingPage`, `missingMetadata` | `missing-page.tsx` | The ONE not-found body (`kind`: post, account, community, topic, or null for any URL), over the NotBuilt notice; a missing post is wrapped in `PendingPostSwitch`. Used by every `not-found.tsx`, including the root one that the proxy's 404 rewrite renders (CLAUDE.md §4 "Not found is a real 404"). |
 
-Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the viewer promise, never awaited on the
+Providers in the root layout (`AppProviders`, `src/components/shell/app-document.tsx`): `SessionProvider` (the viewer promise, never awaited on the
 server), `LoginDialogProvider`, `LikeStoreProvider`, then `WalletApproval`.
 
 Hooks:

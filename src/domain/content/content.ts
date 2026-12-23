@@ -675,22 +675,20 @@ export function formatPayout(milliHbd: bigint, locale: string): string {
   return formatter.format(Number(milliHbd) / 1000);
 }
 
-/** What the vote badge shows: the pending payout, or the final amount once paid out. */
+/**
+ * What the vote badge shows: the pending payout, or the final amount once paid out. Data only: the
+ * component writes it with `formatPayout` in the reader's locale, so a cached DTO serves every
+ * language (docs/I18N.md §3).
+ */
 export interface PayoutDisplay {
-  amount: string;
   paidOut: boolean;
   /** The amount shown, in milli-HBD: the base of an optimistic vote estimate (display only, never ranking). */
   milliHbd: number;
 }
 
-export function payoutDisplay(
-  content: { createdAt: Date; pendingPayoutHbd: bigint; payoutHbd: bigint },
-  asOf: Date,
-  locale: string,
-): PayoutDisplay {
+export function payoutDisplay(content: { createdAt: Date; pendingPayoutHbd: bigint; payoutHbd: bigint }, asOf: Date): PayoutDisplay {
   const paidOut = isPaidOut(content.createdAt, asOf);
-  const milliHbd = paidOut ? content.payoutHbd : content.pendingPayoutHbd;
-  return { amount: formatPayout(milliHbd, locale), paidOut, milliHbd: Number(milliHbd) };
+  return { paidOut, milliHbd: Number(paidOut ? content.payoutHbd : content.pendingPayoutHbd) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

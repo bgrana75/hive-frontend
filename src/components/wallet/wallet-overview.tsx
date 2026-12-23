@@ -1,10 +1,11 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserLink } from "@/components/user/user-link";
-import { isZero, type Amount, type Delegation, type ManaDisplay, type WalletBalances } from "@/domain/wallet/wallet";
+import { formatPayout } from "@/domain/content/content";
+import { formatAmount, formatAmountWithSymbol, isZero, type Amount, type Delegation, type ManaDisplay, type WalletBalances } from "@/domain/wallet/wallet";
 
 import { useWalletDate } from "./use-wallet-date";
 import { ClaimRewardsButton } from "./claim-rewards-button";
@@ -18,7 +19,7 @@ import { WalletActionButtons, WalletRowAction } from "./wallet-action-buttons";
 export function WalletOverview({ wallet }: { wallet: WalletBalances }) {
   return (
     <div className="flex flex-col gap-3" data-slot="wallet-overview">
-      {wallet.estimatedValue ? <ValueCard value={wallet.estimatedValue} feedPrice={wallet.feedPrice} /> : null}
+      {wallet.estimatedValueMilliHbd ? <ValueCard milliHbd={wallet.estimatedValueMilliHbd} feedPrice={wallet.feedPrice} /> : null}
       <HiveCard wallet={wallet} />
       <HbdCard wallet={wallet} />
       <HivePowerCard wallet={wallet} />
@@ -30,27 +31,29 @@ export function WalletOverview({ wallet }: { wallet: WalletBalances }) {
 }
 
 /** The account's estimated value in dollars, with the price feed it uses (it sits under the profile header). */
-function ValueCard({ value, feedPrice }: { value: string; feedPrice: string | null }) {
+function ValueCard({ milliHbd, feedPrice }: { milliHbd: string; feedPrice: Amount | null }) {
   const t = useTranslations("WalletPage");
+  const locale = useLocale();
   return (
     <Card as="section" flushOnPhone aria-labelledby="wallet-value" data-slot="wallet-value">
       <div className="flex items-baseline justify-between gap-4">
         <CardTitle as="h2" id="wallet-value">
           {t("value.label")}
         </CardTitle>
-        <span className="text-xl font-semibold tabular-nums">{value}</span>
+        <span className="text-xl font-semibold tabular-nums">{formatPayout(BigInt(milliHbd), locale)}</span>
       </div>
-      {feedPrice ? <CardDescription>{t("value.hint", { price: feedPrice })}</CardDescription> : null}
+      {feedPrice ? <CardDescription>{t("value.hint", { price: formatAmountWithSymbol(feedPrice, locale) })}</CardDescription> : null}
     </Card>
   );
 }
 
 /** The one display of an amount: the number large or inline, the symbol quiet. */
 export function AmountText({ amount, size = "md", sign }: { amount: Amount; size?: "lg" | "md"; sign?: "+" | "−" }) {
+  const locale = useLocale();
   return (
     <span className={size === "lg" ? "text-2xl font-semibold tabular-nums" : "font-semibold tabular-nums"} data-slot="amount">
       {sign && !isZero(amount) ? `${sign} ` : null}
-      {amount.display}
+      {formatAmount(amount, locale)}
       <span className={size === "lg" ? "ml-1.5 text-base font-medium text-muted-foreground" : "ml-1 font-medium text-muted-foreground"}>
         {amount.symbol}
       </span>

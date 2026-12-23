@@ -1,4 +1,4 @@
-import type { Locale } from "@/config/site";
+import type { Locale } from "./locales";
 
 import type messages from "../../messages/en.json";
 

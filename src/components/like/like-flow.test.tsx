@@ -21,7 +21,7 @@ vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recor
 vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
-const payout = { amount: "$1.00", paidOut: false, milliHbd: 1000 };
+const payout = { paidOut: false, milliHbd: 1000 };
 const post = (permlink: string, likeCount: number) => ({
   author: { name: "bob", avatarUrl: "", profileUrl: "/@bob" },
   permlink,
