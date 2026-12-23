@@ -159,8 +159,15 @@ the wallet signs `operations`, or, for a server-signing session, `viaServer` (th
 rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: false, error }` with typed errors
 (`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
 `authority-missing`, `server-signing-off`, `rate-limited`, `failed`); it never throws. Operations are built in
-each entity's pure module (`likeOperations` in `like.ts`, `postingCustomJson` helper in `src/lib/hive-operations.ts`)
-and sent from its `*.chain.ts`.
+each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
+`deleteCommentOperation` in `comment-operation.ts`, `followOperation` / `communityOperation` in `follow.ts`;
+`postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
+`SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
+signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
+which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
+(after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
+The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
+(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable.
 
 Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
 `--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
@@ -242,7 +249,9 @@ Rules:
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
-  own host), site URLs (`src/config/routes.ts`; no component builds a path).
+  own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
+  estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
+  optimistic thread changes (`src/domain/comment/comment-edits.ts`).
 
 ---
 
@@ -301,6 +310,8 @@ Rules:
   plus a rate limit; the acting account always comes from the session, never from the input.
 - A feature that needs login calls `requireLogin(action, run)` (`useRequireLogin`); logged out it opens the login
   dialog and continues after login. Actions not built yet show the shared "coming soon" message.
+- Posting actions update the UI at once and roll back on failure, through pure state machines
+  (`vote-state.ts`, `src/lib/optimistic-toggle.ts`, `comment-edits.ts`); errors use `usePostingError`.
 - Domain mappers, pure functions and ranking code get Vitest tests. Money and reward maths always do.
 - **Stop every server or background process you start** (dev server, watcher, test runner) before reporting a
   task done, and check the port is free. This applies to agents and to the main session. Never leave one running.

@@ -67,6 +67,34 @@ Added when building the kit (task 0.3); all pass contrast, measured in `docs/UI_
 - The theme follows the user's choice and is remembered; first visit uses Night.
 - Every text/background pair must pass 4.5:1 contrast in both themes.
 
+## Posting actions (2026-12-22)
+
+Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide).
+
+**Approved (owner, 2026-12-23): the vote weight control.** It is a first-class part of the vote badge, not a
+hidden gesture. The payout amount in an open badge is a button with a small chevron; pressing it (click, tap,
+Enter or Space) opens a popover with: Upvote / Downvote tabs (separate weights for each), the weight in large
+type, the estimated value of this vote in HBD ("≈ $1.00 to the author"; "removes ≈ …" for a downvote), a
+1–100 % slider (arrows 1 %, Page Up/Down 10 %, Home/End), presets 10 / 25 / 50 / 75 / 100 %, the voting or
+downvote mana left, and one button ("Upvote 50 %"; "Remove vote" when the viewer already voted). The choice is
+remembered as the user's one-click weight for that direction; the same two weights are on /settings ("Voting",
+default 100 %). One click on an arrow votes with the remembered weight; a click on the pressed arrow removes the
+vote. While a vote is pending the amount shows "≈" with the estimate added.
+
+**Built, not yet approved** (raise with the owner):
+- Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
+  mana); "Downvote" or "Cancel". Remembered per device.
+- Comment composer: Write / Preview tabs, a ghost-button toolbar (bold, italic, link, quote, image), a byte
+  counter from 80 % of the limit, Ctrl/Cmd+Enter to post, the draft kept per target on the device for 7 days.
+  The post page has an "Add a comment" button that opens it above the thread; Reply opens it inline under the
+  comment, indented like a reply; Edit replaces the comment's body in place.
+- The author's "⋯" menu on their own comments: Edit; Delete behind a confirmation, disabled with the reason
+  when the chain would refuse (replies, votes, paid out).
+- A new comment appears at once in the thread with "Posting…", then "Posted" (or "Edited", "Deleted"); a failure
+  removes it and keeps the text in the composer.
+- Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
+  Never shown on your own profile.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.
