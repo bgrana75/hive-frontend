@@ -1,6 +1,7 @@
 import "server-only";
 
 import { env } from "@/config/env";
+import { perfTraceEnabled, traced } from "@/server/perf-trace";
 import { singleton } from "@/server/singleton";
 
 import { fetchHeadBlock, sendTransaction, type HeadBlock } from "./chain";
@@ -22,9 +23,11 @@ export type { HeadBlock } from "./chain";
  * const rc = await hiveRpc.call("rc_api.find_rc_accounts", { accounts: [name] }, rcSchema);
  * ```
  */
-export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () =>
-  createHiveRpcClient({ nodes: env.HIVE_RPC_NODES }),
-);
+export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () => {
+  const client = createHiveRpcClient({ nodes: env.HIVE_RPC_NODES });
+  if (!perfTraceEnabled()) return client;
+  return { ...client, call: (method, params, schema, options) => traced("rpc", method, () => client.call(method, params, schema, options)) };
+});
 
 /** The head block's reference fields and time, for a new transaction (signer gateway only). */
 export const getHeadBlock = (): Promise<HeadBlock> => fetchHeadBlock(hiveRpc);

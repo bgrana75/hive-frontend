@@ -40,9 +40,9 @@ import {
   type AccountCommunity,
   type CommunityDetail,
   type CommunityDirectoryPage,
+  type CommunityExtras,
   type CommunityProfile,
   type CommunitySummary,
-  type TeamMember,
 } from "./community";
 
 /**
@@ -250,13 +250,6 @@ interface HafsqlCommunityExtrasRow {
   pinned: { author: string; permlink: string }[] | null;
 }
 
-export interface CommunityExtras {
-  rules: string[];
-  team: TeamMember[];
-  /** Newest pin first. */
-  pinned: { author: string; permlink: string }[];
-}
-
 /** The ONE place hivemind's extras row becomes CommunityExtras. */
 export function toCommunityExtras(row: HafsqlCommunityExtrasRow): CommunityExtras {
   return {
@@ -358,20 +351,18 @@ async function bridgeCommunityExtrasRow(name: string): Promise<HafsqlCommunityEx
 const PROFILE_SELECT = { ...DETAIL_SELECT, description: true, lang: true, createdAt: true } as const;
 
 /**
- * The community page's community: the mirror row (cached like `getCommunity`) with the rendered
- * description, and hivemind's extras on top. Null when the community is not mirrored (unknown, or
- * newer than the last 6-hourly sync). When hivemind fails the page still shows: rules empty,
- * team null.
+ * The community page's community, from our mirror only (cached like `getCommunity`, with the
+ * rendered description), or null when it is not mirrored (unknown, or newer than the last
+ * 6-hourly sync). The page's existence check and header: it never waits on HafSQL. The rules,
+ * team and pinned posts stream in after it (`getCommunityExtras`).
  */
 export async function getCommunityProfile(name: string): Promise<CommunityProfile | null> {
   await connection();
   if (communityOf(name) === null) return null;
-  const [base, extras] = await Promise.all([cachedCommunityProfileBase(name), getCommunityExtras(name).catch(() => null)]);
-  if (!base) return null;
-  return { ...base, rules: extras?.rules ?? [], team: extras?.team ?? null };
+  return cachedCommunityProfile(name);
 }
 
-async function cachedCommunityProfileBase(name: string): Promise<Omit<CommunityProfile, "rules" | "team"> | null> {
+async function cachedCommunityProfile(name: string): Promise<CommunityProfile | null> {
   "use cache";
   cacheLife("hours");
   cacheTag("communities");
@@ -380,11 +371,11 @@ async function cachedCommunityProfileBase(name: string): Promise<Omit<CommunityP
   return toCommunityProfileBase(row, await getContentRenderer("comment"));
 }
 
-/** The ONE place a stored community becomes the mirror part of a CommunityProfile. */
+/** The ONE place a stored community becomes a CommunityProfile. */
 export function toCommunityProfileBase(
   row: Parameters<typeof toCommunityDetail>[0] & { description: string; lang: string | null; createdAt: Date },
   render: (body: string) => string,
-): Omit<CommunityProfile, "rules" | "team"> {
+): CommunityProfile {
   const description = row.description.trim();
   return {
     ...toCommunityDetail(row),

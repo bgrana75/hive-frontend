@@ -12,18 +12,22 @@ import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
 import type { CommunityProfile } from "@/domain/community/community";
-import { getCommunityProfile } from "@/domain/community/community.data";
+import { getCommunityExtras, getCommunityProfile } from "@/domain/community/community.data";
 
 type Props = PageProps<"/c/[name]">;
 
-/** One read per request for the header, the sidebar and the metadata. */
+/** One read per request for the header, the sidebar and the metadata (our mirror). */
 const loadCommunity = cache((name: string) => getCommunityProfile(name));
+/** Rules and team (hivemind), one read per request for the sidebar and the phone panel. Never awaited before the header. */
+const loadExtras = cache((name: string) => getCommunityExtras(name));
 
 /**
  * A community (`/c/hive-NNNNNN`), Reddit-style: the header with Join, the "About community" boxes
  * (sidebar on wide screens, a collapsed panel under the header otherwise), and the community's
  * posts with the same feed, sorts and cards as home (pinned posts first in Hot; no per-community
- * cap). The frame paints at once; the community and its feed stream in.
+ * cap). The frame paints at once; the community (our mirror) and its feed stream in, and the
+ * rules and team (hivemind) stream into the About boxes after them, so nothing the mirror has
+ * waits on HafSQL. Only Hot's pinned posts do (`ScopedPostFeed`).
  */
 export default async function CommunityPage({ params, searchParams }: Props) {
   const t = await getTranslations("Community");
@@ -62,7 +66,7 @@ async function CommunityView({ params, searchParams }: Props) {
       <CommunityHeader community={community} />
       {/* Where the sidebar is hidden (below xl), the same boxes fold under the header. */}
       <div className="xl:hidden">
-        <CommunityAboutPanel community={community} />
+        <CommunityAboutPanel community={community} extras={loadExtras(community.name)} />
       </div>
       <ScopedPostFeed scope={{ kind: "community", name: community.name }} searchParams={searchParams} />
     </>
@@ -81,7 +85,7 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   const { name } = await params;
   // When the community fails or is unknown, the main column says so; the sidebar stays empty.
   const community = await loadCommunity(name).catch(() => null);
-  return community ? <CommunityAboutCards community={community} /> : null;
+  return community ? <CommunityAboutCards community={community} extras={loadExtras(community.name)} /> : null;
 }
 
 /** Title (the community's), description (its about line) and the canonical URL. */

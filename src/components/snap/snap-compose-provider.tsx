@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { ChainResult, SentTransaction } from "@/chain";
 import { usePostingError } from "@/components/content/use-posting-error";
@@ -46,15 +46,40 @@ const renderBody = async (body: string) => {
   return result.success && result.data ? result.data.html : null;
 };
 
+/** The target as the page passes it: known, or a promise the server streams (so the timeline never waits for it). */
+type TargetInput = SnapComposeTarget | null | undefined | PromiseLike<SnapComposeTarget | null>;
+
+const isPromiseLike = (value: TargetInput): value is PromiseLike<SnapComposeTarget | null> =>
+  typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
+
+/** The target once known: undefined while a streamed one is still on its way. */
+function useTarget(input: TargetInput): SnapComposeTarget | null | undefined {
+  const [settled, setSettled] = useState<{ from: TargetInput; target: SnapComposeTarget | null } | null>(null);
+  useEffect(() => {
+    if (!isPromiseLike(input)) return;
+    let live = true;
+    input.then(
+      (target) => live && setSettled({ from: input, target }),
+      () => live && setSettled({ from: input, target: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [input]);
+  if (!isPromiseLike(input)) return input;
+  return settled?.from === input ? settled.target : undefined;
+}
+
 export function SnapComposeProvider({
-  target,
+  target: targetInput,
   children,
   deps = {},
 }: {
-  target: SnapComposeTarget | null | undefined;
+  target: TargetInput;
   children: ReactNode;
   deps?: SnapComposeDeps;
 }) {
+  const target = useTarget(targetInput);
   const send = deps.send ?? submitPostingAction;
   const render = deps.render ?? renderBody;
   const now = deps.now ?? Date.now;

@@ -41,7 +41,8 @@ type Props = PageProps<"/post/[author]/[permlink]">;
  * permalink: it shows the root post with that comment's thread. A snap's permalink (and a reply's
  * in a snap's thread) shows the snap view instead: the snap and its replies (`loadPermalink`).
  * The frame paints at once; the post streams in (mirror, else HafSQL), and the comments stream
- * after it from HafSQL, so a slow or failed thread never holds back or breaks the post.
+ * after it from HafSQL (read in parallel with the post), so a slow or failed thread never holds
+ * back or breaks the post.
  */
 export default async function PostPage({ params, searchParams }: Props) {
   const t = await getTranslations("Post");
@@ -78,6 +79,12 @@ async function loadPermalink(params: Props["params"]): Promise<Permalink> {
 }
 
 async function PostView({ params, searchParams }: Props) {
+  // The thread hangs under the URL's own key whatever the URL turns out to be (a post, a reply in
+  // focus, a snap), so it is read alongside the post rather than after it: a post outside the
+  // mirror then costs one HafSQL round trip before its comments, not two. `FirstComments` gets
+  // the same cached read.
+  const { author, permlink } = await params;
+  void getComments(author, permlink, parseCommentSort((await searchParams).sort)).catch(() => null);
   const found = await loadPermalink(params);
   if (found.kind === "snap") {
     const { snap, focus } = found.page;

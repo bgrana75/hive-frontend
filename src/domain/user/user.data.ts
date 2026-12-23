@@ -34,10 +34,14 @@ import {
  * Caching (CLAUDE.md §4): profiles and list pages are public and change slowly (a profile edit, a
  * new follower), so they are cached across requests per account (`userTag`): profile 10 minutes,
  * list pages 5 minutes. A busy profile costs the shared node one profile query per 10 minutes.
- * Unknown accounts are cached too (as null), so junk URLs cannot turn into a stream of lookups.
+ * A profile header is kept for a day after its last read (stale-while-revalidate): the first
+ * visitor after a quiet spell sees it at once, possibly up to a day old (follower counts), while
+ * it is read again in the background; the account's own edits expire it at once
+ * (`invalidateUserProfile`). Unknown accounts are cached too (as null), so junk URLs cannot turn
+ * into a stream of lookups.
  */
 
-const PROFILE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+const PROFILE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 86_400 } as const;
 const LIST_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 1_800 } as const;
 /** A page waits at most this long on the shared node; then the view shows its error state. */
 const READ_OPTIONS = { timeoutMs: 5_000, maxAttempts: 2 } as const;

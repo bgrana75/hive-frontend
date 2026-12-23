@@ -1,5 +1,5 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { RenderedBody } from "@/components/content/rendered-body";
 import { Badge } from "@/components/ui/badge";
@@ -7,15 +7,20 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Collapsible } from "@/components/ui/collapsible";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { UserLink } from "@/components/user/user-link";
-import type { CommunityProfile } from "@/domain/community/community";
+import type { CommunityExtras, CommunityProfile } from "@/domain/community/community";
 import { languageName } from "@/lib/language-name";
 
 /**
  * A community's "About" boxes, Reddit-style: About (description, created, language), Rules and
  * Team. The same sections in both places: as sidebar cards on wide screens
  * (`CommunityAboutCards`), and in one collapsed "About community" panel under the header on
- * narrower ones (`CommunityAboutPanel`).
+ * narrower ones (`CommunityAboutPanel`). About comes from our mirror and shows at once; Rules and
+ * Team come from hivemind (`extras`, a promise) and stream in under it. When they cannot be read,
+ * or the community has none, those boxes are left out.
  */
+
+/** The extras as the page passes them: still loading; null when they could not be read. */
+type ExtrasPromise = Promise<CommunityExtras | null>;
 
 type Box = (props: { id: string; title: string; children: ReactNode }) => ReactNode;
 
@@ -37,11 +42,13 @@ const PlainBox: Box = ({ id, title, children }) => (
 
 function CommunityAboutSections({
   community,
+  extras,
   Box,
   idPrefix,
   aboutTitle,
 }: {
   community: CommunityProfile;
+  extras: ExtrasPromise;
   Box: Box;
   idPrefix: string;
   aboutTitle: string;
@@ -70,19 +77,35 @@ function CommunityAboutSections({
           <dd>{community.name}</dd>
         </dl>
       </Box>
-      {community.rules.length > 0 ? (
+      <Suspense fallback={null}>
+        <RulesAndTeam extras={extras} Box={Box} idPrefix={idPrefix} />
+      </Suspense>
+    </>
+  );
+}
+
+async function RulesAndTeam({ extras, Box, idPrefix }: { extras: ExtrasPromise; Box: Box; idPrefix: string }) {
+  const found = await extras.catch(() => null);
+  return found ? <RulesAndTeamBoxes extras={found} Box={Box} idPrefix={idPrefix} /> : null;
+}
+
+function RulesAndTeamBoxes({ extras: { rules, team }, Box, idPrefix }: { extras: CommunityExtras; Box: Box; idPrefix: string }) {
+  const t = useTranslations("Community");
+  return (
+    <>
+      {rules.length > 0 ? (
         <Box id={`${idPrefix}-rules`} title={t("rules.title")}>
           <ol className="flex list-decimal flex-col gap-2 pl-5 text-[13px] leading-relaxed [overflow-wrap:anywhere] marker:text-muted-foreground">
-            {community.rules.map((rule, index) => (
+            {rules.map((rule, index) => (
               <li key={index}>{rule}</li>
             ))}
           </ol>
         </Box>
       ) : null}
-      {community.team && community.team.length > 0 ? (
+      {team.length > 0 ? (
         <Box id={`${idPrefix}-team`} title={t("team.title")}>
           <ul className="flex flex-col gap-2">
-            {community.team.map((member) => (
+            {team.map((member) => (
               <li key={member.user.name} className="flex min-w-0 items-center gap-2.5 text-[13px]">
                 <UserAvatar user={member.user} size="sm" decorative />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -102,18 +125,18 @@ function CommunityAboutSections({
 }
 
 /** The sections as sidebar cards (wide screens). */
-export function CommunityAboutCards({ community }: { community: CommunityProfile }) {
+export function CommunityAboutCards({ community, extras }: { community: CommunityProfile; extras: ExtrasPromise }) {
   const t = useTranslations("Community");
-  return <CommunityAboutSections community={community} Box={CardBox} idPrefix="community-side" aboutTitle={t("about.title")} />;
+  return <CommunityAboutSections community={community} extras={extras} Box={CardBox} idPrefix="community-side" aboutTitle={t("about.title")} />;
 }
 
 /** The sections in one collapsed panel (the community page shows it under the header below the sidebar breakpoint). */
-export function CommunityAboutPanel({ community }: { community: CommunityProfile }) {
+export function CommunityAboutPanel({ community, extras }: { community: CommunityProfile; extras: ExtrasPromise }) {
   const t = useTranslations("Community");
   return (
     <Card flushOnPhone>
       <Collapsible title={t("about.panel")}>
-        <CommunityAboutSections community={community} Box={PlainBox} idPrefix="community-panel" aboutTitle={t("about.description")} />
+        <CommunityAboutSections community={community} extras={extras} Box={PlainBox} idPrefix="community-panel" aboutTitle={t("about.description")} />
       </Collapsible>
     </Card>
   );

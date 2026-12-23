@@ -102,6 +102,26 @@ describe("hafsql client", () => {
     expect(fake.releases[0]).toBeInstanceOf(Error);
   });
 
+  it("returns the rows without waiting for COMMIT, and releases the connection once it ends", async () => {
+    const { client, fake } = setup([{ rows: [{ n: 1 }] }]);
+    let endCommit: () => void = () => {};
+    const original = fake.pool.connect;
+    fake.pool.connect = async () => {
+      const connection = await original();
+      return {
+        ...connection,
+        query: async (config) => {
+          if (config.text === "COMMIT") await new Promise<void>((resolve) => (endCommit = resolve));
+          return connection.query(config);
+        },
+      };
+    };
+    await expect(client.query("SELECT 1 AS n")).resolves.toEqual([{ n: 1 }]);
+    expect(fake.releases).toEqual([]);
+    endCommit();
+    await vi.waitFor(() => expect(fake.releases).toEqual([undefined]));
+  });
+
   it("creates the pool lazily and reports missing config on first query", async () => {
     const createPool = vi.fn((): HafsqlPool => {
       throw new HafsqlConfigError(["HAFSQL_HOST", "HAFSQL_USER"]);

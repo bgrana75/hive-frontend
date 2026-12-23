@@ -12,7 +12,7 @@
 |---|---|---|
 | `hivemind_app.*` time columns (`created_at`, `payout_at`, …) are `timestamp` **without** time zone, holding UTC. node-postgres reads them as local time. | Times off by the server's UTC offset (we saw 8 hours). `hafsql.comments.created` is `timestamptz` and is correct. | Select `created_at AT TIME ZONE 'utc'`, or set the `pg` type parser for OID 1114 to parse as UTC, once, in `src/server/hafsql`. |
 | `statement_timeout` as a connection startup parameter | `unsupported startup parameter: statement_timeout` (also when passed in `options`). The node sits behind a pooler. | See the next row. |
-| A plain `SET statement_timeout = …` after connecting (the skill's §15 pool code) | **Silently has no effect.** The pooler runs in transaction mode: consecutive statements on one client land on different backends (`pg_backend_pid()` changed between queries, and `current_setting('statement_timeout')` stayed at the server default of 45 s). | `BEGIN READ ONLY; SET LOCAL statement_timeout = N` in one round trip, then the query, then `COMMIT`. Verified: a 200 ms limit cancels a long query with 57014. `src/server/hafsql` does this. Costs one extra round trip (~165 ms from the dev machine). |
+| A plain `SET statement_timeout = …` after connecting (the skill's §15 pool code) | **Silently has no effect.** The pooler runs in transaction mode: consecutive statements on one client land on different backends (`pg_backend_pid()` changed between queries, and `current_setting('statement_timeout')` stayed at the server default of 45 s). | `BEGIN READ ONLY; SET LOCAL statement_timeout = N` in one round trip, then the query, then `COMMIT`. Verified: a 200 ms limit cancels a long query with 57014. `src/server/hafsql` does this. Costs one extra round trip (~165 ms from the dev machine); the rows are returned before the COMMIT's answer, so a caller waits for two (§17). |
 | `hafsql.reblogs … WHERE account_name = $1 ORDER BY created_at DESC` | 4 s | Use `hivemind_app.hive_feed_cache` (§4) for "what this account posted or reblogged, newest first". |
 | `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
 | `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
@@ -71,7 +71,9 @@ can be deleted when `children = 0 AND vote_rshares <= 0` and it is not paid out.
 (`hive_posts.is_pinned`, limit 5) as `json_agg` subqueries over `hive_communities WHERE name = $1`: 185 ms round
 trip on hive-167922 (6 team members, 4 pins). Cached 15 minutes per community. On LeoFinance the owner role
 belongs to the community account itself (`hive-167922`). Pinned posts are often older than our mirror; the
-page reads them by key (`chainContentByKey`).
+page reads the ones the mirror lacks in one keyed read (`chainContentByKeys`). The page never waits on this
+query for its header, About box or New feed: rules and team stream into the About boxes, and only Hot's pinned
+posts wait for it (§17).
 
 A viewer's joined communities for the "Your communities" lists: `hafsql.community_subs WHERE account_name = $1
 ORDER BY created_at DESC LIMIT 200` (one round trip, cached 30 s per viewer like the viewer state).
@@ -550,3 +552,87 @@ through the content mirror's own mapper and write; the refresh re-reads a bounde
 `bridge.get_post`. Its own cursor is a block number in `ingest_state` (`chain`); HafSQL's cursors do not move
 during a fallback, so HafSQL re-reads the outage once it is back. Unlike request-time fallback answers, these
 rows ARE mirrored: the ingest's job is to keep the mirror fresh, and the next HafSQL pass rewrites them.
+
+## 17. Page load timings: cold loads, per read (2026-12-23, `feature/first-load-speed`)
+
+**Method.** `PERF_TRACE=true` (env, off by default) makes the gateways log one line per read: HafSQL
+connection setup and query (`src/server/hafsql`), our DB query (Prisma query events), Hive API call, and each
+`readWithFallback` read with its source (`src/server/perf-trace.ts`; labels are table names, never parameters).
+`scripts/perf-cold-load.mjs` (no dependencies) requests a path with a browser user agent, reads the HTML
+stream as it arrives (first byte, each streamed Suspense boundary `S:n`, end) and prints the trace lines that
+started during the request as offsets, marked `seq` (started after every earlier read ended) or `par`:
+
+```
+PERF_TRACE=true pnpm start > /tmp/perf.log 2>&1 &
+node scripts/perf-cold-load.mjs --log /tmp/perf.log [--repeat 2] /@acidyo /c/hive-167922 /snaps …
+```
+
+A path is cold once per process (the `use cache` entries are in memory): restart the server between runs and
+warm the process first on other paths (module loading and shared caches are warm on a running site). Paths
+were requested 6 s apart, longer than the old 5 s pool idle timeout, as on a quiet site. Production build,
+dev machine, one request at a time, a handful per route.
+
+**Caveat:** our DB was reached through the SSH tunnel (65 ms round trip, and 300–480 ms whenever Prisma opened
+a new connection), against ~1–5 ms on the server. HafSQL from the dev machine is the same ~165 ms round trip
+as from the server. So every "db" step below is far slower than in production, and the HafSQL steps are
+representative.
+
+**What was slow (before):**
+
+1. **A new HafSQL connection on almost every cold page: 0.66–0.84 s** (TCP, TLS, authentication) before the
+   query's own three round trips. The pool closed idle connections after 5 s, so on a quiet site nearly every
+   first load paid it, once per concurrent read (four pinned posts opened four connections at once).
+2. **The community page waited on hivemind for everything:** header, About box and the whole feed waited for
+   `getCommunityExtras` (1.2 s with the connection); then Hot read each pinned post with its own HafSQL query
+   (up to 1.7 s more): 3.5–3.7 s to the feed on communities with pins.
+3. **`/snaps` waited on the compose target** (the container's newest post, HafSQL, 1.3 s) before even
+   starting the timeline (our mirror).
+4. **Post pages outside the mirror** read the post (HafSQL) and only then the thread (HafSQL).
+
+**What changed:**
+
+- Gateway: the pool keeps 3 connections open while idle (`min: 3`, others close after 60 s, TCP keepalive),
+  and a query returns its rows before the COMMIT's round trip (the connection goes back to the pool when the
+  COMMIT ends). A warm keyed read is now ~0.34 s instead of ~0.5 s, plus no connection setup. Load on the node:
+  three idle client connections on its pooler, within our five; no extra queries.
+- Community page: header, About and the feeds come from the mirror (`getCommunityProfile` no longer reads
+  hivemind); rules and team stream into the About boxes (`CommunityAboutCards` / `CommunityAboutPanel` take the
+  extras as a promise); pinned posts are read mirror first, the rest in one `chainContentByKeys`.
+- `/snaps`: the compose target is passed to the composer as a promise; the timeline renders without it.
+- Post page: the thread is read in parallel with the post (it hangs under the URL's own key in every case).
+- Profile header kept a day after its last read (stale-while-revalidate; own edits expire it at once).
+
+**Before → after** (ms from the request; first byte was 20–45 ms in every run, the shell: frame, navigation,
+skeletons). "Main" is what the reader came for; HafSQL steps are on the critical path where named.
+
+| Route | Before: main content | Before: full | After: main content | After: full | Critical path after |
+|---|---|---|---|---|---|
+| `/snaps` | timeline 1,416 | 1,426 | timeline 282 | 478 | mirror only; compose target (HafSQL 0.39 s) streams to the composer |
+| `/@acidyo` (posts past the mirror) | header 1,349, posts 2,237 | 2,248 | header 439, posts 2,055 | 2,064 | posts: hivemind keys 0.34 s → `content.byKeys` 1.43 s (incl. a first-use 0.71 s connection) |
+| `/@ecency` (posts past the mirror) | header 1,276, posts 2,927 | 2,937 | header 366, posts 1,616 | 1,628 | posts: keys 0.34 s → `content.byKeys` 0.91 s (node execution, 21 full bodies) |
+| `/@tarazkp` (posts in the mirror) | posts 109, header 1,313 | 1,328 | posts 178, header 370 | 386 | header: profile 0.33 s |
+| `/c/hive-174578` (Hot, 2 pins) | header 1,452, feed 3,493 | 3,507 | header 97, feed 1,344 | 1,356 | feed: extras 0.36 s → pins `content.byKeys` 0.35 s → db (0.46 s tunnel reconnect) |
+| `/c/hive-194913` (no pins) | header 1,204, feed 1,538 | 1,548 | header 96, feed 614 | 624 | feed: extras 0.34 s (Hot needs them to know there are no pins) |
+| `/c/hive-167922` (Hot, 4 pins) | header 1,228, feed 3,660 | 3,666 | header 126, feed 1,802 | 1,809 | feed: extras 0.34 s → pins `content.byKeys` 0.70 s → db (0.48 s tunnel reconnect) |
+| `/c/hive-163521` | header 1,243, feed 1,449 | 1,465 | header 178, feed 525 | 540 | feed: extras 0.34 s |
+| post in the mirror (`/@oflyhigh/duang`) | post 101, comments 1,798 | 1,813 | post 100, comments 863 | 877 | comments: thread 0.37 s (+0.46 s tunnel) |
+| post in the mirror (`/@daveks/goodbye-bugaboo`) | post 129, comments 1,389 | 1,404 | post 103, comments 518 | 533 | comments: thread 0.34 s |
+| post outside the mirror (`/@acidyo/build-and-hope`) | post 1,391, comments 2,753 | 2,763 | post 588, comments 1,086 | 1,096 | post: `content.byKeys` 0.42 s; comments: thread 0.86 s, in parallel |
+| post outside the mirror (`/@ecency/account-recovery-on-hive-the`) | post 1,397, comments 2,079 | 2,093 | post 935, comments 938 | 1,012 | post: `content.byKeys` 0.34 s then db (0.46 s tunnel reconnect); thread 0.36 s in parallel |
+
+Cached repeats stayed at 20–55 ms before and after.
+
+**Where the remaining time goes:**
+
+- A warm HafSQL read is two round trips (~0.33 s) plus the node's execution. Execution is small for keyed
+  lookups but not for `content.byKeys` with full bodies when the node's cache is cold (0.35–0.9 s for 21
+  profile posts or 4 LeoFinance pins).
+- Profile Posts past the mirror need two sequential HafSQL reads (hivemind keys, then the rows by key; one
+  joined query is slow, §13).
+- A community's Hot feed waits for its pinned posts: extras, then the pins outside the mirror (two sequential
+  HafSQL reads, ~0.7 s on the server).
+- The first reads after a deploy still open connections (0.7 s each) until three are open.
+
+**Budgets (§16):** unchanged. A warm keyed read is now ~0.34 s, but a first-use connection plus a cold
+`content.byKeys` measured 1.4 s, and lowering `lookup` below ~2 s would send those to the Hive API.
+

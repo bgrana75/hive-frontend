@@ -80,6 +80,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
 | `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
+| `node scripts/perf-cold-load.mjs --log <server log> <path>…` | Times page loads against a running server (first byte, each streamed boundary, end) and lists the reads each one made, from a server started with `PERF_TRACE=true` (one `perf` line per gateway read). Cold once per process. Method and the measured tables: `docs/HAFSQL_NOTES.md` §17. |
 
 `pnpm install` runs `prisma generate` (postinstall); run `pnpm exec prisma generate` again after editing
 `prisma/schema.prisma`. The generated client lives in `src/generated/prisma` (gitignored). The schema is
@@ -137,7 +138,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 
 | Gateway | Entry point | Notes |
 |---|---|---|
-| HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5, retry, circuit breaker, per-query timeout. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
+| HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5 (3 kept open while idle: a new connection costs ~0.7 s), retry, circuit breaker, per-query timeout; rows return before the COMMIT's round trip. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | HafSQL → Hive API fallback | `readWithFallback({ name, budget, primary, fallback, isMiss? })` from `@/server/hafsql` (`fallback.ts`) | The ONE way a request-time read falls back to Hive API nodes when HafSQL is unavailable (breaker open, timeout, connection) or slower than its budget (`FALLBACK_BUDGET_MS`); any other error is rethrown. Both readers map to the same row and DTO. Returns `{ value, source, reason? }`; cached callers then call `shortenOnFallback(source)` (`src/domain/source/source.data.ts`), and partial answers set `degraded` (shown by the one `DegradedNotice`). Bridge reads shared by entities live in `src/domain/content/bridge.data.ts`. `HAFSQL_FORCE_FALLBACK` forces it; counts in `/api/health`. Rules and the per-path table: `docs/HAFSQL_NOTES.md` §16. |
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
@@ -399,6 +400,10 @@ Rules:
   Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
   mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
   (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
+- **Nothing the mirror can answer waits on HafSQL.** A page renders what our database has first and streams
+  HafSQL extras in behind their own Suspense boundaries (community rules and team, the snap composer's target,
+  comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).
+  Timings and the method to measure a cold load per read: `docs/HAFSQL_NOTES.md` §17.
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
   days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
   (`reading_preference`), sessions, labels.

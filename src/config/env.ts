@@ -47,6 +47,13 @@ const serverEnvSchema = z.object({
   HAFSQL_FORCE_FALLBACK: z.stringbool().default(false),
 
   /**
+   * Logs one `perf` line per gateway read (HafSQL connect and query, our DB query, Hive API call,
+   * each fallback read) with its start time and duration, so a cold page load can be attributed
+   * per read (`scripts/perf-cold-load.mjs`, docs/HAFSQL_NOTES.md §17). Off by default; never on in production.
+   */
+  PERF_TRACE: z.stringbool().default(false),
+
+  /**
    * The ingest job reads the chain from Hive API nodes (block_api + bridge) instead of HafSQL on
    * every pass, as it does on its own when HafSQL is down or far behind (docs/INGEST.md §9). For
    * trying the ingest fallback locally, against a throwaway database; never on in production.

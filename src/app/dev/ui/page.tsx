@@ -62,7 +62,7 @@ import { VoteBadge } from "@/components/vote/vote-badge";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
 import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
-import { communityRules, toCommunityRef, type CommunityProfile } from "@/domain/community/community";
+import { communityRules, toCommunityRef, type CommunityExtras, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
@@ -174,15 +174,18 @@ export default function DevUiPage() {
     activeAuthors: 175,
     about: s("communityAbout"),
     descriptionHtml: renderBody(s("communityDescription"), { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) }),
-    rules: communityRules(s("communityRules")),
     lang: "en",
     createdAt: "2020-02-12T10:00:00.000Z",
+  };
+  const sampleCommunityExtras = Promise.resolve<CommunityExtras>({
+    rules: communityRules(s("communityRules")),
     team: [
       { user: toUserRef("hive-194913"), role: "owner", title: null },
       { user: toUserRef(s("postAuthor")), role: "admin", title: null },
       { user: toUserRef(s("commentAuthor")), role: "mod", title: s("flair") },
     ],
-  };
+    pinned: [],
+  });
   const sampleProfile: UserProfile = {
     ...toUserRef(s("postAuthor")),
     displayName: s("profileName"),
@@ -391,12 +394,12 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.communityAboutCards")}>
           <div className="flex max-w-80 flex-col gap-4">
-            <CommunityAboutCards community={sampleCommunity} />
+            <CommunityAboutCards community={sampleCommunity} extras={sampleCommunityExtras} />
           </div>
         </Stack>
         <Stack label={t("labels.communityAboutPanel")}>
           <div className="max-w-97.5">
-            <CommunityAboutPanel community={sampleCommunity} />
+            <CommunityAboutPanel community={sampleCommunity} extras={sampleCommunityExtras} />
           </div>
         </Stack>
         <Stack label={t("labels.communityRows")}>

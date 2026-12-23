@@ -21,37 +21,32 @@ type Props = PageProps<"/snaps">;
 /**
  * The Snaps timeline (docs/mockups/snaps.light.dc.html, mobile-snaps.night.dc.html): the composer,
  * the order and the filters (app, community: `?app=…&community=…`), one chronological timeline
- * across every microblog app, and the sidebar. The frame paints at once; the compose target (the
- * container's newest post), the filters and the first page stream in.
+ * across every microblog app, and the sidebar. The frame and the composer paint at once; the
+ * filters and the first page (our mirror) stream in, and the compose target (the container's
+ * newest post, HafSQL) reaches the composer on its own.
  */
 export default async function SnapsPage({ searchParams }: Props) {
   const t = await getTranslations("Snaps");
+  // Posting is off (the composer says so) when the target cannot be read. It streams to the
+  // composer on its own (HafSQL), so the timeline (our mirror) never waits for it.
+  const target = getSnapComposeTarget().catch(() => null);
   return (
     <PageLayout aside={<SnapsAbout />}>
       <h1 className="sr-only">{t("heading")}</h1>
-      <Suspense
-        fallback={
-          <ComposeFrame target={undefined}>
-            <OrderTabs />
-            <SnapTimelineSkeleton />
-          </ComposeFrame>
-        }
-      >
-        <WithComposeTarget>
-          <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-            <Suspense
-              fallback={
-                <>
-                  <OrderTabs />
-                  <SnapTimelineSkeleton />
-                </>
-              }
-            >
-              <FilteredTimeline searchParams={searchParams} />
-            </Suspense>
-          </ErrorBoundary>
-        </WithComposeTarget>
-      </Suspense>
+      <ComposeFrame target={target}>
+        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+          <Suspense
+            fallback={
+              <>
+                <OrderTabs />
+                <SnapTimelineSkeleton />
+              </>
+            }
+          >
+            <FilteredTimeline searchParams={searchParams} />
+          </Suspense>
+        </ErrorBoundary>
+      </ComposeFrame>
     </PageLayout>
   );
 }
@@ -75,7 +70,7 @@ async function OrderTabs({ children }: { children?: ReactNode }) {
 }
 
 /** The composer and the phone's "New snap" button around the timeline, sharing its writing state. */
-function ComposeFrame({ target, children }: { target: SnapComposeTarget | null | undefined; children: ReactNode }) {
+function ComposeFrame({ target, children }: { target: Promise<SnapComposeTarget | null>; children: ReactNode }) {
   return (
     <SnapComposeProvider target={target}>
       <SnapComposer />
@@ -83,12 +78,6 @@ function ComposeFrame({ target, children }: { target: SnapComposeTarget | null |
       <NewSnapButton />
     </SnapComposeProvider>
   );
-}
-
-async function WithComposeTarget({ children }: { children: ReactNode }) {
-  // Posting is off (the composer says so) when the target cannot be read; the timeline still shows.
-  const target = await getSnapComposeTarget().catch(() => null);
-  return <ComposeFrame target={target}>{children}</ComposeFrame>;
 }
 
 /** The filters and the first page for the URL's filter; a new filter remounts the timeline. */

@@ -3,6 +3,7 @@ import "server-only";
 import { env } from "@/config/env";
 import { hafsqlOutageOf, type HafsqlOutage } from "./errors";
 import { createLogger, type Logger } from "@/server/logger";
+import { perfTraceEnabled, tracePerf } from "@/server/perf-trace";
 import { singleton } from "@/server/singleton";
 
 /**
@@ -174,4 +175,10 @@ export const fallbackReader: FallbackReader = singleton("fallback-reader", () =>
 );
 
 /** Runs a read with its Hive API fallback (see the module comment). */
-export const readWithFallback = <T>(request: FallbackRead<T>): Promise<Sourced<T>> => fallbackReader.read(request);
+export async function readWithFallback<T>(request: FallbackRead<T>): Promise<Sourced<T>> {
+  if (!perfTraceEnabled()) return fallbackReader.read(request);
+  const startedAt = Date.now();
+  const result = await fallbackReader.read(request);
+  tracePerf("read", `${request.name} (${result.source})`, startedAt);
+  return result;
+}

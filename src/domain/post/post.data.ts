@@ -21,7 +21,7 @@ import {
   visibilityOf,
   type AuthorCursor,
 } from "@/domain/content/content";
-import { authorChainPage, chainContentByKey, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
+import { authorChainPage, chainContentByKey, chainContentByKeys, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
@@ -259,11 +259,19 @@ const DETAIL_COLUMNS = Prisma.sql`${POST_COLUMNS}, c.body AS source_body, c.tags
 
 /** A root post from the mirror (deleted ones too, so the caller can say "gone"), by its unique key. */
 async function mirroredPostRow(author: string, permlink: string): Promise<PostDetailRow | null> {
-  const [row] = await getDb().$queryRaw<PostDetailRow[]>`
+  const [row] = await mirroredPostRows([{ author, permlink }]);
+  return row ?? null;
+}
+
+/** Root posts from the mirror by key, deleted ones too, in one query; a key the mirror lacks is absent. */
+async function mirroredPostRows(keys: readonly { author: string; permlink: string }[]): Promise<PostDetailRow[]> {
+  if (keys.length === 0) return [];
+  return getDb().$queryRaw<PostDetailRow[]>`
     SELECT ${DETAIL_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE c.kind = 'POST' AND c.author = ${author} AND c.permlink = ${permlink}`;
-  return row ?? null;
+    JOIN unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+      ON c.author = k.author AND c.permlink = k.permlink
+    WHERE c.kind = 'POST'`;
 }
 
 /** A thread's root post: from the mirror, else from HafSQL. Null when it is not a root post. */
@@ -273,6 +281,24 @@ async function rootPostRow(author: string, permlink: string): Promise<PostDetail
   const chain = await chainContentByKey(author, permlink);
   shortenOnFallback(chain?.source);
   return chain && chain.parentAuthor === "" && chain.record ? chainPostRow(chain, chain.record) : null;
+}
+
+/**
+ * Root posts by key, in the order given: from the mirror in one query, the rest from HafSQL in
+ * one keyed read (`chainContentByKeys`). A key that is not a root post is left out. For short
+ * lists of known keys (a community's pinned posts), where one read per key would open one HafSQL
+ * connection each.
+ */
+async function rootPostRowsByKeys(keys: readonly { author: string; permlink: string }[]): Promise<PostDetailRow[]> {
+  const mirrored = new Map((await mirroredPostRows(keys)).map((row) => [contentKey(row.author, row.permlink), row]));
+  const missing = keys.filter(({ author, permlink }) => !mirrored.has(contentKey(author, permlink)));
+  const chains = missing.length === 0 ? new Map<string, ChainContent>() : await chainContentByKeys(missing);
+  shortenOnFallback(...[...chains.values()].map((chain) => chain.source));
+  const fromChain = await chainPostRows(
+    [...chains.values()].flatMap((chain) => (chain.parentAuthor === "" && chain.record ? [{ chain, record: chain.record }] : [])),
+  );
+  const byKey = new Map([...mirrored, ...fromChain.map((row) => [contentKey(row.author, row.permlink), row] as const)]);
+  return keys.flatMap(({ author, permlink }) => byKey.get(contentKey(author, permlink)) ?? []);
 }
 
 /** A post read from HafSQL as the row the mirror would give (`chainPostRows` for one). */
@@ -481,8 +507,8 @@ export async function newPage(
 /**
  * Pinned posts: a community's moderators pin a few posts, which its page shows above the feed
  * (Hot only, as Reddit does). The keys come from hivemind (`getCommunityExtras`, cached 15
- * minutes); each post is read from our mirror, else from HafSQL by key (pins are often older than
- * the mirror). The public-post rule applies as everywhere: a pinned post that is deleted, NSFW or
+ * minutes); the posts from our mirror, the rest from HafSQL in one keyed read (pins are often
+ * older than the mirror). The public-post rule applies as everywhere: a pinned post that is deleted, NSFW or
  * carries a moderation reason is left out (`visibilityOf`, the pure form of IS_PUBLIC_POST).
  * Cached like a post page, since that is what it reads.
  */
@@ -498,8 +524,8 @@ async function cachedPinnedPosts(community: string, keys: { author: string; perm
   cacheLife(POST_PAGE_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   const asOf = new Date();
-  const rows = await Promise.all(keys.map(({ author, permlink }) => rootPostRow(author, permlink)));
-  return rows.flatMap((row) => (!row || row.community !== community || isHiddenPost(row) ? [] : [toPostSummary(row, asOf)]));
+  const rows = await rootPostRowsByKeys(keys);
+  return rows.flatMap((row) => (row.community !== community || isHiddenPost(row) ? [] : [toPostSummary(row, asOf)]));
 }
 
 export type { HotCandidate };

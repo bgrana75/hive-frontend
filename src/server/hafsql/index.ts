@@ -3,6 +3,7 @@ import "server-only";
 import { Pool } from "pg";
 
 import { env } from "@/config/env";
+import { perfTraceEnabled, sqlLabel, tracePerf, traced } from "@/server/perf-trace";
 import { singleton } from "@/server/singleton";
 
 import { createHafsqlClient, type HafsqlClient } from "./client";
@@ -35,14 +36,35 @@ function createPool(): Pool {
     types: hafsqlTypes,
     // The public node is shared and has few connection slots.
     max: 5,
-    idleTimeoutMillis: 5_000,
+    // A new connection costs ~0.7 s (TCP, TLS, authentication: about four round trips) before the
+    // query's own two, so with a 5 s idle timeout a quiet site paid it on nearly every page. Three
+    // connections stay open while idle: a page reads at most two things from HafSQL at once, and a
+    // read that follows another starts while the first connection is still ending its transaction
+    // (client.ts returns rows before COMMIT). The others close after a minute. TCP keepalive stops
+    // a middlebox from silently dropping the idle ones. Measured in docs/HAFSQL_NOTES.md §17.
+    min: 3,
+    idleTimeoutMillis: 60_000,
+    keepAlive: true,
     connectionTimeoutMillis: 5_000,
     allowExitOnIdle: true,
   });
   // An idle connection dropped by the server emits here; without a listener it would crash the
   // process. The pool has already discarded that connection, and the next query reconnects.
   pool.on("error", () => {});
-  return pool;
+  return perfTraceEnabled() ? withTracedConnect(pool) : pool;
+}
+
+/** PERF_TRACE: times each new connection (TCP, TLS, authentication), apart from the queries. */
+function withTracedConnect(pool: Pool): Pool {
+  const connect = pool.connect.bind(pool);
+  const traced = async () => {
+    const before = pool.totalCount;
+    const startedAt = Date.now();
+    const client = await connect();
+    if (pool.totalCount > before) tracePerf("hafsql-connect", "new connection", startedAt);
+    return client;
+  };
+  return Object.assign(pool, { connect: traced }) as Pool;
 }
 
 /**
@@ -56,9 +78,11 @@ function createPool(): Pool {
  * Column types: see `type-parsers.ts` (timestamps are UTC `Date`s; bigint and numeric are strings).
  * No caching here: cache in the data access layer.
  */
-export const hafsql: HafsqlClient = singleton("hafsql", () =>
-  createHafsqlClient({ createPool }),
-);
+export const hafsql: HafsqlClient = singleton("hafsql", () => {
+  const client = createHafsqlClient({ createPool });
+  if (!perfTraceEnabled()) return client;
+  return { ...client, query: (sql, params, options) => traced("hafsql", sqlLabel(sql), () => client.query(sql, params, options)) };
+});
 export {
   FALLBACK_BUDGET_MS,
   fallbackReader,

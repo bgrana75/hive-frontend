@@ -72,7 +72,8 @@ const toError = (value: unknown) => (value instanceof Error ? value : new Error(
  * The HafSQL client: retry on transient errors, circuit breaker, per-query statement timeout.
  *
  * The timeout is set with `SET LOCAL` inside a read-only transaction, in the same round trip as
- * `BEGIN`, so a query costs three round trips (BEGIN + SET LOCAL, the query, COMMIT).
+ * `BEGIN`, so a query costs three round trips (BEGIN + SET LOCAL, the query, COMMIT), of which
+ * the caller waits for two: the rows are returned before the COMMIT's answer.
  * A plain `SET statement_timeout` does not work on the public node: it sits behind a
  * transaction-mode pooler, so the next statement can run on a different backend that never saw
  * the `SET` (observed 2026-12-19). A startup parameter is rejected by that pooler outright.
@@ -116,8 +117,10 @@ export function createHafsqlClient({
       }
       throw error;
     }
-    // The rows are final already, so a failed COMMIT only destroys the connection.
-    await control("COMMIT").then(
+    // The rows are final already, so the caller does not wait for COMMIT (one round trip, ~165 ms
+    // from our server): the connection goes back to the pool once it has ended the transaction,
+    // and a failed COMMIT only destroys the connection. Read-only, so there is nothing to lose.
+    void control("COMMIT").then(
       () => connection.release(),
       (commitError: unknown) => connection.release(toError(commitError)),
     );

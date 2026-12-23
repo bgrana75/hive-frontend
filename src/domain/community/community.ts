@@ -64,18 +64,28 @@ export const MAX_TEAM_MEMBERS = 30;
 /** Most pinned posts a community feed shows at its top. */
 export const MAX_PINNED_POSTS = 5;
 
-/** Everything the community page shows about a community: the header and the "About community" boxes. */
+/**
+ * What the community page shows about a community from our mirror: the header and the "About"
+ * box. Rules, team and pinned posts are `CommunityExtras`, read from hivemind and streamed in
+ * after it, so the page never waits on HafSQL for what the mirror has.
+ */
 export interface CommunityProfile extends CommunityDetail {
   /** The long description as sanitised HTML (the one content renderer); empty when none. */
   descriptionHtml: string;
-  /** The rules (hivemind's `flag_text`), one per line, numbering removed; empty when none. */
-  rules: string[];
   /** Two-letter language code the community declares; null when none. */
   lang: string | null;
   /** ISO 8601. */
   createdAt: string;
-  /** Owner, admins and moderators, highest role first; null when they could not be read. */
-  team: TeamMember[] | null;
+}
+
+/** What the mirror does not hold about a community: its rules, team and pinned posts (hivemind). */
+export interface CommunityExtras {
+  /** The rules (hivemind's `flag_text`), one per line, numbering removed; empty when none. */
+  rules: string[];
+  /** Owner, admins and moderators, highest role first. */
+  team: TeamMember[];
+  /** Newest pin first. */
+  pinned: { author: string; permlink: string }[];
 }
 
 /** "1. Be kind" / "- Be kind" / "Be kind": a rule line without its list marker. */

@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 import { env } from "@/config/env";
 import { PrismaClient } from "@/generated/prisma/client";
+import { perfTraceEnabled, sqlLabel, tracePerf } from "@/server/perf-trace";
 import { singleton } from "@/server/singleton";
 
 /** DATABASE_URL is unset. Thrown by `getDb()`, never at import, so builds run without a `.env`. */
@@ -26,5 +27,12 @@ export function isDbConfigured(): boolean {
 export function getDb(): PrismaClient {
   const url = env.DATABASE_URL;
   if (url === undefined) throw new DbConfigError();
-  return singleton("db", () => new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }));
+  return singleton("db", () => {
+    const adapter = new PrismaPg({ connectionString: url });
+    if (!perfTraceEnabled()) return new PrismaClient({ adapter });
+    // PERF_TRACE: one line per query with its duration (the start is derived from it).
+    const client = new PrismaClient({ adapter, log: [{ emit: "event", level: "query" }] });
+    client.$on("query", (event) => tracePerf("db", sqlLabel(event.query), Date.now() - event.duration));
+    return client as unknown as PrismaClient;
+  });
 }
