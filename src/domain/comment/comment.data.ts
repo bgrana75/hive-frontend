@@ -26,6 +26,7 @@ import {
   type AuthorStandingFacts,
   type HivemindPostFacts,
 } from "@/domain/content/moderation.data";
+import { bridgeEditedAt, bridgeModerationFacts, bridgePayout, bridgeSourceId, readBridgeDiscussion, readBridgePost, type BridgePost } from "@/domain/content/bridge.data";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
@@ -49,10 +50,11 @@ import {
 } from "@/domain/ingest/ingest.data";
 import { emptyQueryStats, REPLY_RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
 import { likeCounts } from "@/domain/like/like.data";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { canDeleteComment } from "./comment-operation";
@@ -508,14 +510,16 @@ interface CommentTree {
   loaded: number;
   parentUrl: string | null;
   asOf: string;
+  /** The Hive API fallback could not read the replies (the thread is larger than we read). */
+  degraded?: true;
 }
 
 /**
  * One page of the thread under a post or a comment (its own page: the comment and its replies), in
  * `sort` order from top-level comment `offset`. Null when the post or comment does not exist.
- * Read live from HafSQL, the tree cached across requests (COMMENTS_CACHE_LIFE). Throws when HafSQL
- * fails: the page's error boundary shows the shared error state with a retry, and the post above
- * it still renders.
+ * Read live from HafSQL, else from the Hive API (`bridgeThread`), the tree cached across requests
+ * (COMMENTS_CACHE_LIFE, shorter for a fallback read). Throws when both fail: the page's error
+ * boundary shows the shared error state with a retry, and the post above it still renders.
  */
 export async function getComments(
   author: string,
@@ -541,7 +545,66 @@ export async function getComments(
     loaded: tree.loaded,
     parentUrl: tree.parentUrl,
     asOf: tree.asOf,
+    ...(tree.degraded ? { degraded: true } : {}),
   };
+}
+
+/** The thread's rows, from either source; `degraded` when the fallback could read only the anchor. */
+interface ThreadRead {
+  rows: HafsqlThreadRow[];
+  degraded: boolean;
+}
+
+/**
+ * A bridge post (the Hive API fallback) as the thread row HafSQL would give, so `toComment` maps
+ * both. `level` is counted from the anchor by the caller.
+ */
+export function bridgeThreadRow(post: BridgePost, level: number): HafsqlThreadRow {
+  const parentAuthor = post.parent_author ?? "";
+  return {
+    id: bridgeSourceId(post.author, post.permlink),
+    author: post.author,
+    permlink: post.permlink,
+    parent_author: parentAuthor,
+    parent_permlink: post.parent_permlink ?? post.category,
+    level,
+    body: level === 0 && parentAuthor === "" ? null : post.body,
+    created: post.created,
+    last_edited: bridgeEditedAt(post),
+    ...bridgePayout(post),
+    depth: post.depth,
+    children: post.children,
+    net_rshares: post.net_rshares,
+    ...bridgeModerationFacts(post),
+  };
+}
+
+/**
+ * The thread under `author/permlink` from the Hive API, in the walk's order (breadth first, at
+ * most COMMENT_FETCH_LIMIT + 1 rows, WALK_MAX_LEVELS deep), as HafSQL's walk gives it. The anchor
+ * first (`bridge.get_post`, which also says how many replies there are); then the discussion
+ * (`bridge.get_discussion`, which returns every reply with no limit), only when the thread is no
+ * larger than what we read from HafSQL: a bigger one is degraded to the anchor alone, so a public
+ * node is never asked for a huge thread.
+ */
+export async function bridgeThread(author: string, permlink: string): Promise<ThreadRead> {
+  const anchor = await readBridgePost(author, permlink);
+  if (!anchor) return { rows: [], degraded: false };
+  if (anchor.children > COMMENT_FETCH_LIMIT) return { rows: [bridgeThreadRow(anchor, 0)], degraded: true };
+  const posts = anchor.children === 0 ? {} : ((await readBridgeDiscussion(author, permlink)) ?? {});
+  const byParent = new Map<string, BridgePost[]>();
+  for (const post of Object.values(posts)) {
+    const parent = contentKey(post.parent_author ?? "", post.parent_permlink ?? "");
+    byParent.set(parent, [...(byParent.get(parent) ?? []), post]);
+  }
+  const rows = [bridgeThreadRow(anchor, 0)];
+  for (let index = 0; index < rows.length && rows.length <= COMMENT_FETCH_LIMIT; index++) {
+    const { author: parentAuthor, permlink: parentPermlink, level } = rows[index];
+    if (level >= WALK_MAX_LEVELS) continue;
+    const children = (byParent.get(contentKey(parentAuthor, parentPermlink)) ?? []).sort((a, b) => a.created.getTime() - b.created.getTime());
+    for (const child of children) rows.push(bridgeThreadRow(child, level + 1));
+  }
+  return { rows: rows.slice(0, COMMENT_FETCH_LIMIT + 1), degraded: false };
 }
 
 async function cachedCommentTree(author: string, permlink: string): Promise<CommentTree | null> {
@@ -549,11 +612,25 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
   cacheLife(COMMENTS_CACHE_LIFE);
   cacheTag("comments", commentsCacheTag(author, permlink));
   const asOf = new Date();
-  const rows = await hafsql.query<HafsqlThreadRow>(
-    THREAD_SQL,
-    [author, permlink, SHARED_MUTE_LISTS, WALK_MAX_LEVELS, COMMENT_FETCH_LIMIT + 1],
-    { timeoutMs: THREAD_TIMEOUT_MS, maxAttempts: 2 },
-  );
+  const {
+    value: { rows, degraded },
+    source,
+  } = await readWithFallback<ThreadRead>({
+    name: "comment.thread",
+    budget: "thread",
+    primary: async () => ({
+      rows: await hafsql.query<HafsqlThreadRow>(
+        THREAD_SQL,
+        [author, permlink, SHARED_MUTE_LISTS, WALK_MAX_LEVELS, COMMENT_FETCH_LIMIT + 1],
+        { timeoutMs: THREAD_TIMEOUT_MS, maxAttempts: 2 },
+      ),
+      degraded: false,
+    }),
+    fallback: () => bridgeThread(author, permlink),
+    // A comment published a moment ago: its own page asks for its thread before HafSQL has it.
+    isMiss: (read) => read.rows.length === 0,
+  });
+  shortenOnFallback(source);
   const anchor = rows.find(({ level }) => level === 0);
   if (!anchor) return null;
   // A post or a snap is the thread's root: its replies are the thread (a snap's own root is its container).
@@ -573,6 +650,7 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
     loaded: rows.length - 1,
     parentUrl: !isPost && (anchor.depth ?? 0) > 1 ? routes.post(anchor.parent_author, anchor.parent_permlink) : null,
     asOf: asOf.toISOString(),
+    ...(degraded ? { degraded: true } : {}),
   };
 }
 

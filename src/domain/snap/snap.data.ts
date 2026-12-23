@@ -19,14 +19,16 @@ import {
   visibilityOf,
   type AuthorCursor,
 } from "@/domain/content/content";
+import { readBridgeAccountPosts, readBridgePost } from "@/domain/content/bridge.data";
 import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
 
 import {
   AUTO_THREADS,
@@ -278,6 +280,7 @@ async function cachedAuthorSnaps(account: string, cursor: AuthorCursor | null, o
         LIMIT ${limit}`,
       chain: async (after, limit) => {
         const { items, nextBeforeId } = await authorChainPage(account, "snap", after, limit);
+        shortenOnFallback(...items.map(({ content }) => content.source));
         const rows = await chainSnapRows(items.map(({ content }) => content));
         return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), nextBeforeId };
       },
@@ -314,6 +317,7 @@ async function cachedSnapPage(author: string, permlink: string): Promise<SnapPag
   if (mirrored) return mirrored.deleted ? null : { snap: toSnapDetail(mirrored, asOf, render), focus: null };
 
   const chain = await chainContentByKey(author, permlink);
+  shortenOnFallback(chain?.source);
   if (!chain || chain.deleted) return null;
   if (isSnapContainer(chain.parentAuthor)) {
     return { snap: toSnapDetail(await chainSnapRow(chain), asOf, render), focus: null };
@@ -377,28 +381,54 @@ function toChainSnapRow(chain: ChainContent, likes: ReadonlyMap<string, number>)
 
 async function chainSnapRowByKey(author: string, permlink: string): Promise<SnapDetailRow | null> {
   const chain = await chainContentByKey(author, permlink);
+  shortenOnFallback(chain?.source);
   return chain && chain.record?.kind === "SNAP" ? chainSnapRow(chain) : null;
 }
 
+/** Levels the Hive API fallback walks up from a reply to its snap, one bridge.get_post each. */
+const FALLBACK_WALK_MAX_LEVELS = 8;
+
 /**
  * The snap a reply belongs to: its ancestor whose parent is a container. A recursive walk up the
- * unique (author, permlink) index of comments_table, one row per level.
+ * unique (author, permlink) index of comments_table, one row per level. When HafSQL is down, or
+ * does not have a reply published a moment ago, the walk goes up through the Hive API instead
+ * (at most FALLBACK_WALK_MAX_LEVELS calls).
  */
 async function snapAncestor(author: string, permlink: string): Promise<{ author: string; permlink: string } | null> {
-  const [row] = await hafsql.query<{ author: string; permlink: string }>(
-    `WITH RECURSIVE up AS (
-       SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, 0 AS level
-       FROM hafsql.comments_table c WHERE c.author = $1 AND c.permlink = $2
-       UNION ALL
-       SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, up.level + 1
-       FROM up JOIN hafsql.comments_table c ON c.author = up.parent_author AND c.permlink = up.parent_permlink
-       WHERE up.parent_author <> ALL($3::text[]) AND up.parent_author <> '' AND up.level < $4
-     )
-     SELECT author, permlink FROM up WHERE parent_author = ANY($3::text[]) LIMIT 1`,
-    [author, permlink, SNAP_CONTAINERS, WALK_MAX_LEVELS],
-    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
-  );
-  return row ?? null;
+  const { value, source } = await readWithFallback<{ author: string; permlink: string } | null>({
+    name: "snap.ancestor",
+    budget: "lookup",
+    primary: async () => {
+      const [row] = await hafsql.query<{ author: string; permlink: string }>(
+        `WITH RECURSIVE up AS (
+           SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, 0 AS level
+           FROM hafsql.comments_table c WHERE c.author = $1 AND c.permlink = $2
+           UNION ALL
+           SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, up.level + 1
+           FROM up JOIN hafsql.comments_table c ON c.author = up.parent_author AND c.permlink = up.parent_permlink
+           WHERE up.parent_author <> ALL($3::text[]) AND up.parent_author <> '' AND up.level < $4
+         )
+         SELECT author, permlink FROM up WHERE parent_author = ANY($3::text[]) LIMIT 1`,
+        [author, permlink, SNAP_CONTAINERS, WALK_MAX_LEVELS],
+        { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+      );
+      return row ?? null;
+    },
+    fallback: async () => {
+      let key = { author, permlink };
+      for (let level = 0; level < FALLBACK_WALK_MAX_LEVELS; level++) {
+        const post = await readBridgePost(key.author, key.permlink);
+        const parent = post?.parent_author ?? "";
+        if (!post || parent === "") return null;
+        if (isSnapContainer(parent)) return { author: post.author, permlink: post.permlink };
+        key = { author: parent, permlink: post.parent_permlink ?? "" };
+      }
+      return null;
+    },
+    isMiss: (found) => found === null,
+  });
+  shortenOnFallback(source);
+  return value;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -423,15 +453,27 @@ async function cachedComposeTarget(container: string): Promise<SnapComposeTarget
 }
 
 async function newestContainerPost(container: string): Promise<string | null> {
-  const [row] = await hafsql.query<{ permlink: string }>(
-    `SELECT c.permlink FROM hafsql.comments_table c
-     WHERE c.author = $1 AND c.parent_author = '' AND NOT c.deleted
-       AND c.created > now() - make_interval(days => $2)
-     ORDER BY c.created DESC LIMIT 1`,
-    [container, CONTAINER_POST_MAX_AGE_DAYS],
-    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 1 },
-  );
-  return row?.permlink ?? null;
+  const { value, source } = await readWithFallback<string | null>({
+    name: "snap.composeTarget",
+    budget: "lookup",
+    primary: async () => {
+      const [row] = await hafsql.query<{ permlink: string }>(
+        `SELECT c.permlink FROM hafsql.comments_table c
+         WHERE c.author = $1 AND c.parent_author = '' AND NOT c.deleted
+           AND c.created > now() - make_interval(days => $2)
+         ORDER BY c.created DESC LIMIT 1`,
+        [container, CONTAINER_POST_MAX_AGE_DAYS],
+        { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 1 },
+      );
+      return row?.permlink ?? null;
+    },
+    fallback: async () => {
+      const [post] = await readBridgeAccountPosts(container, "posts", 1);
+      return post && Date.now() - post.created.getTime() < CONTAINER_POST_MAX_AGE_DAYS * 86_400_000 ? post.permlink : null;
+    },
+  });
+  shortenOnFallback(source);
+  return value;
 }
 
 async function newestMirroredContainerPost(container: string): Promise<string | null> {

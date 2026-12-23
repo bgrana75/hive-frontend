@@ -1,14 +1,20 @@
 import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
+import { z } from "zod";
 
 import { savedStates } from "@/domain/bookmark/bookmark.data";
 import type { CommunitySummary } from "@/domain/community/community";
-import { getCommunitySummaries, readSubscriptions } from "@/domain/community/community.data";
+import { getCommunitySummaries, readChainSubscriptions, readSubscriptions } from "@/domain/community/community.data";
+import { PAYOUT_WINDOW_DAYS } from "@/domain/content/content";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
+import { FALLBACK_CACHE_LIFE } from "@/domain/source/source";
+import { shortenOnFallback } from "@/domain/source/source.data";
+import { chainTimeSchema } from "@/lib/hive-time";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
+import { hiveRpc } from "@/server/hive-rpc";
 import { createLogger } from "@/server/logger";
 
 import { viewerTag } from "./pending-action.data";
@@ -38,51 +44,138 @@ const READ_OPTIONS = { timeoutMs: 3_000, maxAttempts: 1 } as const;
 /** Per viewer and target list; a just-made action is covered by the pending overlay, so this may lag. */
 const VIEWER_CACHE_LIFE = { stale: 30, revalidate: 30, expire: 120 } as const;
 
-async function readVotes(account: string, targets: readonly { author: string; permlink: string }[]): Promise<Record<string, ViewerVote | null>> {
+async function readVotes(account: string, targets: readonly { author: string; permlink: string }[]): Promise<Record<string, ViewerVote | null> | null> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  // hive_votes_view by its unique (voter, author, permlink) index; measured 170–190 ms for 40 items.
-  const rows = await hafsql.query<{ author: string; permlink: string; percent: number; rshares: string }>(
-    `SELECT v.author, v.permlink, v.percent, v.rshares
-     FROM hivemind_app.hive_votes_view v
-     JOIN unnest($2::text[], $3::text[]) AS k(author, permlink) ON v.author = k.author AND v.permlink = k.permlink
-     WHERE v.voter = $1`,
-    [account, targets.map(({ author }) => author), targets.map(({ permlink }) => permlink)],
-    READ_OPTIONS,
-  );
-  const votes: Record<string, ViewerVote | null> = Object.fromEntries(targets.map(({ author, permlink }) => [voteTargetKey(author, permlink), null]));
-  for (const row of rows) {
-    votes[voteTargetKey(row.author, row.permlink)] = row.percent === 0 ? null : { weight: row.percent, rshares: Number(row.rshares) };
-  }
-  return votes;
+  const { value: votes, source } = await readWithFallback<Map<string, ViewerVote | null> | null>({
+    name: "viewer.votes",
+    budget: "viewer",
+    // hive_votes_view by its unique (voter, author, permlink) index; measured 170–190 ms for 40 items.
+    primary: async () => {
+      const rows = await hafsql.query<{ author: string; permlink: string; percent: number; rshares: string }>(
+        `SELECT v.author, v.permlink, v.percent, v.rshares
+         FROM hivemind_app.hive_votes_view v
+         JOIN unnest($2::text[], $3::text[]) AS k(author, permlink) ON v.author = k.author AND v.permlink = k.permlink
+         WHERE v.voter = $1`,
+        [account, targets.map(({ author }) => author), targets.map(({ permlink }) => permlink)],
+        READ_OPTIONS,
+      );
+      return new Map(rows.map((row) => [voteTargetKey(row.author, row.permlink), row.percent === 0 ? null : { weight: row.percent, rshares: Number(row.rshares) }]));
+    },
+    fallback: async () => {
+      const recent = await readChainVotes(account);
+      return recent.complete ? recent.votes : null;
+    },
+  });
+  shortenOnFallback(source);
+  if (votes === null) return null;
+  return Object.fromEntries(targets.map(({ author, permlink }) => [voteTargetKey(author, permlink), votes.get(voteTargetKey(author, permlink)) ?? null]));
 }
 
-async function readFollows(account: string, names: readonly string[]): Promise<Record<string, boolean>> {
+/** Operations read from the account's history for the fallback: the node's maximum per call. */
+const VOTE_HISTORY_LIMIT = 1_000;
+/** `operation_filter_low` / `_high` bits: vote_operation (id 0) and effective_comment_vote_operation (id 72). */
+const VOTE_HISTORY_FILTER = { operation_filter_low: 1, operation_filter_high: 1 << (72 - 64) } as const;
+
+const voteHistorySchema = z.object({
+  history: z.array(
+    z.tuple([
+      z.number(),
+      z.object({
+        timestamp: chainTimeSchema,
+        op: z.discriminatedUnion("type", [
+          z.object({ type: z.literal("vote_operation"), value: z.object({ voter: z.string(), author: z.string(), permlink: z.string(), weight: z.number().int() }) }),
+          z.object({
+            type: z.literal("effective_comment_vote_operation"),
+            value: z.object({ voter: z.string(), author: z.string(), permlink: z.string(), rshares: z.union([z.number(), z.string()]).transform(Number) }),
+          }),
+        ]),
+      }),
+    ]),
+  ),
+});
+
+/**
+ * The viewer's own recent votes from a Hive API node (the fallback for `readVotes`): the newest
+ * VOTE_HISTORY_LIMIT vote operations of their account history (votes they cast and received; theirs
+ * kept), the weight from the vote and the rshares from the chain's effective vote. `complete` when
+ * the window holds every vote that can still be on a pending post: the whole history, or a window
+ * reaching back further than the payout window. Otherwise the part stays unknown, never "not voted".
+ * Cached per viewer, so a page and the next share one call.
+ */
+async function readChainVotes(account: string): Promise<{ votes: Map<string, ViewerVote | null>; complete: boolean }> {
+  "use cache";
+  cacheLife(FALLBACK_CACHE_LIFE);
+  cacheTag(viewerTag(account));
+  const { history } = await hiveRpc.call(
+    "account_history_api.get_account_history",
+    { account, start: -1, limit: VOTE_HISTORY_LIMIT, ...VOTE_HISTORY_FILTER },
+    voteHistorySchema,
+    { timeoutMs: 4_000 },
+  );
+  const votes = new Map<string, ViewerVote | null>();
+  for (const [, { op }] of history) {
+    if (op.value.voter !== account) continue;
+    const key = voteTargetKey(op.value.author, op.value.permlink);
+    if (op.type === "vote_operation") votes.set(key, op.value.weight === 0 ? null : { weight: op.value.weight, rshares: 0 });
+    else {
+      const vote = votes.get(key);
+      if (vote) votes.set(key, { ...vote, rshares: op.value.rshares });
+    }
+  }
+  const oldest = history[0]?.[1].timestamp;
+  const complete = history.length < VOTE_HISTORY_LIMIT || (oldest !== undefined && Date.now() - oldest.getTime() > PAYOUT_WINDOW_DAYS * 86_400_000);
+  return { votes, complete };
+}
+
+async function readFollows(account: string, names: readonly string[]): Promise<Record<string, boolean> | null> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  // hivemind_app.follows by its unique (follower, following) index; 185 ms for 40 authors.
-  const rows = await hafsql.query<{ following_name: string }>(
-    `SELECT following_name FROM hafsql.follows WHERE follower_name = $1 AND following_name = ANY($2::text[])`,
-    [account, [...names]],
-    READ_OPTIONS,
-  );
-  const followed = new Set(rows.map(({ following_name: name }) => name));
-  return Object.fromEntries(names.map((name) => [name, followed.has(name)]));
+  const { value: followed, source } = await readWithFallback<Set<string> | null>({
+    name: "viewer.follows",
+    budget: "viewer",
+    // hivemind_app.follows by its unique (follower, following) index; 185 ms for 40 authors.
+    primary: async () => {
+      const rows = await hafsql.query<{ following_name: string }>(
+        `SELECT following_name FROM hafsql.follows WHERE follower_name = $1 AND following_name = ANY($2::text[])`,
+        [account, [...names]],
+        READ_OPTIONS,
+      );
+      return new Set(rows.map(({ following_name: name }) => name));
+    },
+    // The whole follow list from the Hive API; a capped list cannot say "not followed", so the part
+    // is unknown then. Imported here: the following DAL imports this module.
+    fallback: async () => {
+      const graph = await (await import("@/domain/feed/following.data")).readChainFollowGraph(account);
+      return graph.degraded ? null : new Set(graph.following);
+    },
+  });
+  shortenOnFallback(source);
+  return followed && Object.fromEntries(names.map((name) => [name, followed.has(name)]));
 }
 
 async function readCommunities(account: string, names: readonly string[]): Promise<Record<string, boolean>> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  // hive_subscriptions by its unique (account_id, community_id) index; 170 ms.
-  const rows = await hafsql.query<{ community_name: string }>(
-    `SELECT community_name FROM hafsql.community_subs WHERE account_name = $1 AND community_name = ANY($2::text[])`,
-    [account, [...names]],
-    READ_OPTIONS,
-  );
-  const joined = new Set(rows.map(({ community_name: name }) => name));
+  const { value: joined, source } = await readWithFallback<Set<string>>({
+    name: "viewer.communities",
+    budget: "viewer",
+    // hive_subscriptions by its unique (account_id, community_id) index; 170 ms.
+    primary: async () => {
+      const rows = await hafsql.query<{ community_name: string }>(
+        `SELECT community_name FROM hafsql.community_subs WHERE account_name = $1 AND community_name = ANY($2::text[])`,
+        [account, [...names]],
+        READ_OPTIONS,
+      );
+      return new Set(rows.map(({ community_name: name }) => name));
+    },
+    // Every subscription, from the Hive API.
+    fallback: async () => new Set((await readChainSubscriptions(account, MAX_JOINED_COMMUNITIES)).map(({ community }) => community)),
+  });
+  shortenOnFallback(source);
   return Object.fromEntries(names.map((name) => [name, joined.has(name)]));
 }
 
@@ -149,7 +242,9 @@ export async function readJoined(account: string): Promise<string[]> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  return (await readSubscriptions(account, MAX_JOINED_COMMUNITIES, READ_OPTIONS)).map(({ community }) => community);
+  const { value, source } = await readSubscriptions(account, MAX_JOINED_COMMUNITIES, READ_OPTIONS);
+  shortenOnFallback(source);
+  return value.map(({ community }) => community);
 }
 
 export type ViewerCommunitiesResult =

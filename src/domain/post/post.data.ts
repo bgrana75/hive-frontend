@@ -35,6 +35,7 @@ import {
 import { HOT_INPUT_COLUMNS, toHotCandidate, type HotCandidate, type HotInputRow } from "@/domain/feed/hot-inputs.data";
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
@@ -240,6 +241,7 @@ async function cachedPostPage(author: string, permlink: string): Promise<PostPag
   if (mirrored) return mirrored.deleted ? null : { post: toPostDetail(mirrored, asOf, render), focus: null };
 
   const chain = await chainContentByKey(author, permlink);
+  shortenOnFallback(chain?.source);
   if (!chain || chain.deleted) return null;
   // A snap, or a reply in a snap's thread (its root is a container): the snap page serves it (snap.data.ts).
   if (SNAP_CONTAINERS.includes(chain.rootAuthor) && chain.parentAuthor !== "") return null;
@@ -269,6 +271,7 @@ async function rootPostRow(author: string, permlink: string): Promise<PostDetail
   const mirrored = await mirroredPostRow(author, permlink);
   if (mirrored) return mirrored;
   const chain = await chainContentByKey(author, permlink);
+  shortenOnFallback(chain?.source);
   return chain && chain.parentAuthor === "" && chain.record ? chainPostRow(chain, chain.record) : null;
 }
 
@@ -378,6 +381,7 @@ async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, o
       LIMIT ${limit}`,
     chain: async (after, limit) => {
       const { items, nextBeforeId } = await authorChainPage(account, "post", after, limit);
+      shortenOnFallback(...items.map(({ content }) => content.source));
       const rows = await chainPostRows(items.flatMap(({ content }) => (content.record ? [{ chain: content, record: content.record }] : [])));
       return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), nextBeforeId };
     },

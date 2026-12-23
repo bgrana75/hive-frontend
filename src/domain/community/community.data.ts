@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
+import { z } from "zod";
 
 import {
   bulkUpsert,
@@ -17,12 +18,15 @@ import {
   emptyQueryStats,
   type StreamResult,
 } from "@/domain/ingest/ingest";
+import { bridgePostSchema, BRIDGE_OPTIONS, isUnknownOnChain } from "@/domain/content/bridge.data";
 import { communityOf } from "@/domain/content/content";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { avatarUrl } from "@/domain/media/media";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { getDb } from "@/server/db";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback, type Sourced } from "@/server/hafsql";
+import { hiveRpc } from "@/server/hive-rpc";
 
 import {
   communityRules,
@@ -283,26 +287,72 @@ async function cachedCommunityExtras(name: string): Promise<CommunityExtras | nu
   "use cache";
   cacheLife(EXTRAS_CACHE_LIFE);
   cacheTag("communities");
-  const [row] = await hafsql.query<HafsqlCommunityExtrasRow>(
-    `SELECT hc.flag_text,
-       (SELECT json_agg(json_build_object('account', r.account_name, 'role', r.role, 'title', r.title)
-                        ORDER BY r.role_id DESC, r.account_name)
-          FROM (SELECT account_name, role, role_id, title FROM hafsql.community_roles
-                WHERE community_name = hc.name AND role_id >= 4
-                ORDER BY role_id DESC, account_name LIMIT $2) r) AS team,
-       (SELECT json_agg(json_build_object('author', p.author, 'permlink', p.permlink) ORDER BY p.id DESC)
-          FROM (SELECT hp.id, ha.name AS author, pd.permlink
-                FROM hivemind_app.hive_posts hp
-                JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
-                JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
-                WHERE hp.community_id = hc.id AND hp.is_pinned AND hp.counter_deleted = 0 AND hp.depth = 0
-                ORDER BY hp.id DESC LIMIT $3) p) AS pinned
-     FROM hivemind_app.hive_communities hc
-     WHERE hc.name = $1`,
-    [name, MAX_TEAM_MEMBERS, MAX_PINNED_POSTS],
-    { timeoutMs: EXTRAS_TIMEOUT_MS, maxAttempts: 2 },
-  );
+  const { value: row, source } = await readWithFallback<HafsqlCommunityExtrasRow | null>({
+    name: "community.extras",
+    budget: "lookup",
+    primary: async () => {
+      const [found] = await hafsql.query<HafsqlCommunityExtrasRow>(
+        `SELECT hc.flag_text,
+           (SELECT json_agg(json_build_object('account', r.account_name, 'role', r.role, 'title', r.title)
+                            ORDER BY r.role_id DESC, r.account_name)
+              FROM (SELECT account_name, role, role_id, title FROM hafsql.community_roles
+                    WHERE community_name = hc.name AND role_id >= 4
+                    ORDER BY role_id DESC, account_name LIMIT $2) r) AS team,
+           (SELECT json_agg(json_build_object('author', p.author, 'permlink', p.permlink) ORDER BY p.id DESC)
+              FROM (SELECT hp.id, ha.name AS author, pd.permlink
+                    FROM hivemind_app.hive_posts hp
+                    JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
+                    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+                    WHERE hp.community_id = hc.id AND hp.is_pinned AND hp.counter_deleted = 0 AND hp.depth = 0
+                    ORDER BY hp.id DESC LIMIT $3) p) AS pinned
+         FROM hivemind_app.hive_communities hc
+         WHERE hc.name = $1`,
+        [name, MAX_TEAM_MEMBERS, MAX_PINNED_POSTS],
+        { timeoutMs: EXTRAS_TIMEOUT_MS, maxAttempts: 2 },
+      );
+      return found ?? null;
+    },
+    fallback: () => bridgeCommunityExtrasRow(name),
+  });
+  shortenOnFallback(source);
   return row ? toCommunityExtras(row) : null;
+}
+
+/** Team roles from moderator up, strongest first: the order of hivemind's role ids (8, 6, 4). */
+const TEAM_ROLE_ORDER = ["owner", "admin", "mod"];
+/** Newest posts read to find the pins: the bridge lists a community's pinned posts first. */
+const PIN_SCAN_LIMIT = 20;
+
+const bridgeCommunitySchema = z.object({
+  flag_text: z.string().nullable().catch(null),
+  team: z.array(z.tuple([z.string(), z.string(), z.string().nullable().catch(null)])).catch([]),
+});
+
+/**
+ * The extras row from a Hive API node (the fallback): rules and team from `bridge.get_community`,
+ * pinned post keys from the first page of `bridge.get_ranked_posts` (sort "created"), where the
+ * bridge puts pinned posts first. Null for an unknown community. Same row shape as the HafSQL query.
+ */
+async function bridgeCommunityExtrasRow(name: string): Promise<HafsqlCommunityExtrasRow | null> {
+  let community: z.infer<typeof bridgeCommunitySchema>;
+  try {
+    community = await hiveRpc.call("bridge.get_community", { name }, bridgeCommunitySchema, BRIDGE_OPTIONS);
+  } catch (error) {
+    if (isUnknownOnChain(error)) return null;
+    throw error;
+  }
+  const posts = await hiveRpc.call("bridge.get_ranked_posts", { sort: "created", tag: name, limit: PIN_SCAN_LIMIT }, z.array(bridgePostSchema), BRIDGE_OPTIONS);
+  const team = community.team
+    .filter(([, role]) => TEAM_ROLE_ORDER.includes(role))
+    .sort(([a, roleA], [b, roleB]) => TEAM_ROLE_ORDER.indexOf(roleA) - TEAM_ROLE_ORDER.indexOf(roleB) || (a < b ? -1 : a > b ? 1 : 0))
+    .slice(0, MAX_TEAM_MEMBERS)
+    .map(([account, role, title]) => ({ account, role, title }));
+  const pinned = posts
+    .filter((post) => post.stats.is_pinned && post.depth === 0)
+    .sort((a, b) => b.created.getTime() - a.created.getTime())
+    .slice(0, MAX_PINNED_POSTS)
+    .map(({ author, permlink }) => ({ author, permlink }));
+  return { flag_text: community.flag_text, team, pinned };
 }
 
 const PROFILE_SELECT = { ...DETAIL_SELECT, description: true, lang: true, createdAt: true } as const;
@@ -399,24 +449,43 @@ export interface Subscription {
 /**
  * The communities `account` subscribes to, newest subscription first, at most `limit`:
  * `hafsql.community_subs` by account, the role from `hafsql.community_roles` by its unique key
- * (35 ms on the node for 54 subscriptions, about 0.18 s round trip, 2026-12-23). Uncached: the
- * callers cache it (the viewer's lists per viewer, a profile's tab per account). Throws when
- * HafSQL fails.
+ * (35 ms on the node for 54 subscriptions, about 0.18 s round trip, 2026-12-23); when HafSQL is
+ * unavailable, from a Hive API node. Uncached: the callers cache it (the viewer's lists per viewer,
+ * a profile's tab per account) and shorten their cache for a fallback `source`. Throws when both fail.
  */
 export async function readSubscriptions(
   account: string,
   limit: number,
   options: { timeoutMs: number; maxAttempts: number },
-): Promise<Subscription[]> {
-  const rows = await hafsql.query<{ community_name: string; role: string | null }>(
-    `SELECT s.community_name, r.role FROM hafsql.community_subs s
-     LEFT JOIN hafsql.community_roles r ON r.community_name = s.community_name AND r.account_name = s.account_name
-     WHERE s.account_name = $1 ORDER BY s.created_at DESC LIMIT $2`,
-    [account, limit],
-    options,
-  );
-  return rows.map(({ community_name: community, role }) => ({ community, role }));
+): Promise<Sourced<Subscription[]>> {
+  return readWithFallback<Subscription[]>({
+    name: "community.subscriptions",
+    budget: "lookup",
+    primary: async () => {
+      const rows = await hafsql.query<{ community_name: string; role: string | null }>(
+        `SELECT s.community_name, r.role FROM hafsql.community_subs s
+         LEFT JOIN hafsql.community_roles r ON r.community_name = s.community_name AND r.account_name = s.account_name
+         WHERE s.account_name = $1 ORDER BY s.created_at DESC LIMIT $2`,
+        [account, limit],
+        options,
+      );
+      return rows.map(({ community_name: community, role }) => ({ community, role }));
+    },
+    fallback: () => readChainSubscriptions(account, limit),
+  });
 }
+
+/**
+ * The subscriptions from a Hive API node (the fallback; uncached): `bridge.list_all_subscriptions`,
+ * every subscription with the account's role, in the bridge's order (not by date).
+ */
+export async function readChainSubscriptions(account: string, limit: number): Promise<Subscription[]> {
+  const rows = await hiveRpc.call("bridge.list_all_subscriptions", { account }, bridgeSubscriptionsSchema, BRIDGE_OPTIONS);
+  return rows.slice(0, limit).map(([community, , role]) => ({ community, role: role === "guest" ? null : role }));
+}
+
+/** `[community, title, role, label]` rows of `bridge.list_all_subscriptions`. */
+const bridgeSubscriptionsSchema = z.array(z.tuple([z.string(), z.string(), z.string(), z.string()]).rest(z.unknown()));
 
 /** A profile's Communities tab revalidates every 10 minutes: subscriptions change rarely. */
 const ACCOUNT_COMMUNITIES_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
@@ -435,7 +504,8 @@ async function cachedAccountCommunities(account: string): Promise<AccountCommuni
   "use cache";
   cacheLife(ACCOUNT_COMMUNITIES_CACHE_LIFE);
   cacheTag("communities");
-  const subscriptions = await readSubscriptions(account, MAX_ACCOUNT_COMMUNITIES, { timeoutMs: 5_000, maxAttempts: 2 });
+  const { value: subscriptions, source } = await readSubscriptions(account, MAX_ACCOUNT_COMMUNITIES, { timeoutMs: 5_000, maxAttempts: 2 });
+  shortenOnFallback(source);
   if (subscriptions.length === 0) return [];
   const rows = await getDb().community.findMany({
     where: { name: { in: subscriptions.map(({ community }) => community) } },

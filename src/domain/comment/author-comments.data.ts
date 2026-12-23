@@ -17,6 +17,7 @@ import { authorChainPage, type ChainContent, type ThreadRoot } from "@/domain/co
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 
 import { AUTHOR_COMMENT_PAGE_SIZE, type AuthorComment, type AuthorCommentPage } from "./comment";
@@ -79,6 +80,7 @@ async function cachedAuthorComments(account: string, beforeId: number | null): P
     getContentRenderer("comment"),
     authorChainPage(account, "comment", { beforeId, createdBefore: null }, AUTHOR_COMMENT_PAGE_SIZE),
   ]);
+  shortenOnFallback(...page.items.map(({ content }) => content.source));
   const likes = await likeCounts(page.items.map(({ content }) => content));
   return {
     comments: page.items.flatMap(({ content, root }) => (root ? [toAuthorComment(content, root, { asOf, render, likes })] : [])),

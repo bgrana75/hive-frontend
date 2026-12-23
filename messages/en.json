@@ -1452,7 +1452,7 @@
         "power-down-cancel": "Stopped the power down",
         "power-down-payment": "Power down payment",
         "power-down-routed": "Power down payment routed to",
-          "power-down-received": "Power down payment from",
+        "power-down-received": "Power down payment from",
         "delegate": "Delegated to",
         "delegate-remove": "Removed the delegation to",
         "delegation-received": "Delegation from",
@@ -1799,5 +1799,11 @@
         "description": "They come from the Hive database, which did not answer. The other tabs still work."
       }
     }
+  },
+  "Degraded": {
+    "comments": "The Hive database is not responding and this thread is too large to read from a Hive node, so its comments are not shown. Try again in a few minutes.",
+    "following": "The Hive database is not responding, so this feed uses the first few thousand accounts you follow. Try again in a few minutes for the full list.",
+    "userList": "The Hive database is not responding: this list is read from a Hive node, sorted by name instead of by date, and may be incomplete.",
+    "subscriptions": "The Hive database is not responding: these communities are read from a Hive node, not in the order they were joined."
   }
 }

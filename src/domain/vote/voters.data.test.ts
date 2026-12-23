@@ -3,15 +3,31 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** The voters DAL: the post-id query shape, the page size and keyset paging, and the count. HafSQL is replaced. */
 
 const query = vi.hoisted(() => vi.fn());
+const call = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: vi.fn() }));
-vi.mock("@/server/hafsql", () => ({ hafsql: { query } }));
+vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(query));
+vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call } }));
 
-const { getVoterOf, getVotersPage, getVotersSummary } = await import("./vote.data");
+const { getVoterOf, getVotersPage, getVotersSummary, voterRowsPage } = await import("./vote.data");
+const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { VOTERS_PAGE_SIZE } = await import("./vote");
 
 const row = (i: number) => ({ voter: `voter${String(i).padStart(3, "0")}`, percent: i % 5 === 0 ? -5000 : 10000, rshares: String((100 - i) * 1e10 * (i % 5 === 0 ? -1 : 1)), last_update: new Date(Date.UTC(2026, 11, 23, 10, 0, i)) });
 
-beforeEach(() => query.mockReset());
+beforeEach(() => {
+  query.mockReset();
+  call.mockReset();
+});
+
+/** condenser_api.get_active_votes for `rows` (plus a removed vote, weight 0), as a node sends it. */
+function chainVotes(rows: ReturnType<typeof row>[]) {
+  call.mockImplementation(async (_method: string, _params: unknown, schema: { parse: (value: unknown) => unknown }) =>
+    schema.parse([
+      ...rows.map(({ voter, percent, rshares, last_update }) => ({ voter, percent, rshares: Number(rshares), weight: 1, reputation: 0, time: last_update.toISOString().slice(0, 19) })),
+      { voter: "removed", percent: 0, rshares: 0, weight: 0, reputation: 0, time: "2026-12-23T09:00:00" },
+    ]),
+  );
+}
 
 describe("getVotersPage", () => {
   it("reads by the post's id (the index), biggest first, one row more than a page to know if there is more", async () => {
@@ -63,5 +79,39 @@ describe("getVotersSummary and getVoterOf", () => {
     expect((await getVoterOf("bob", "post", "voter003"))?.weight).toBe(10000);
     expect(query.mock.calls[0][1]).toEqual(["bob", "post", "voter003"]);
     expect(await getVoterOf("bob", "post", "nobody")).toBeNull();
+  });
+});
+
+describe("the voters list with HafSQL down (condenser_api.get_active_votes)", () => {
+  const all = Array.from({ length: 45 }, (_, i) => row(i + 1));
+
+  it("pages in memory exactly as the SQL keyset does, for both sorts", () => {
+    const value = voterRowsPage(all, "value", null, 21);
+    expect(value.map(({ voter }) => voter).slice(0, 5)).toEqual(["voter001", "voter002", "voter003", "voter004", "voter005"]);
+    const next = voterRowsPage(all, "value", { key: String(80 * 1e10), voter: "voter020" }, 3);
+    expect(next.map(({ voter }) => voter)).toEqual(["voter021", "voter022", "voter023"]);
+    const newest = voterRowsPage(all, "newest", { key: "2026-12-23T10:00:05.000Z", voter: "voter005" }, 2);
+    expect(newest.map(({ voter }) => voter)).toEqual(["voter004", "voter003"]);
+  });
+
+  it("the same first page, count and own vote as HafSQL gives", async () => {
+    query.mockResolvedValueOnce(all.slice(0, VOTERS_PAGE_SIZE + 1));
+    const primary = await getVotersPage("bob", "post", "value", null);
+    query.mockRejectedValue(new HafsqlUnavailableError());
+    chainVotes(all);
+    expect(await getVotersPage("bob", "post", "value", null)).toEqual(primary);
+    expect(await getVotersSummary("bob", "post")).toEqual({
+      total: 45,
+      netRshares: all.reduce((sum, { rshares }) => sum + Number(rshares), 0),
+    });
+    expect((await getVoterOf("bob", "post", "voter003"))?.weight).toBe(10000);
+    expect(await getVoterOf("bob", "post", "removed")).toBeNull();
+  });
+
+  it("both down: the error, as before", async () => {
+    const outage = new HafsqlUnavailableError();
+    query.mockRejectedValue(outage);
+    call.mockRejectedValue(new Error("no node answered"));
+    await expect(getVotersSummary("bob", "post")).rejects.toBe(outage);
   });
 });

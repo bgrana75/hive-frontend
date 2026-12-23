@@ -7,8 +7,9 @@ import { useUnreadNotifications } from "@/components/content/posting-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
-import { AlertsIcon, MarkReadIcon, WarningIcon } from "@/components/ui/icons";
+import { AlertsIcon, MarkReadIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
+import { StatusNote } from "@/components/ui/status-note";
 import { toast } from "@/components/ui/toast";
 import { SITE } from "@/config/site";
 import { formatPayout } from "@/domain/content/content";
@@ -93,10 +94,7 @@ export function NotificationList({
         </p>
       ) : null}
       {initialPage.unavailable.length > 0 ? (
-        <p role="status" className="flex items-start gap-2 text-[13px] leading-relaxed text-muted-foreground max-sm:px-3 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0">
-          <WarningIcon aria-hidden />
-          {t("unavailable")}
-        </p>
+        <StatusNote>{t("unavailable")}</StatusNote>
       ) : null}
       {items.length === 0 ? (
         <EmptyState icon={AlertsIcon} title={t(`empty.${filter}.title`)} description={t(`empty.${filter}.description`)} />

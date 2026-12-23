@@ -41,6 +41,12 @@ const serverEnvSchema = z.object({
   HIVE_RPC_NODES: urlList.default(DEFAULT_HIVE_RPC_NODES),
 
   /**
+   * Reads that have a Hive API fallback skip HafSQL and use the fallback straight away
+   * (src/server/hafsql/fallback.ts). For trying the fallback in local development; never on in production.
+   */
+  HAFSQL_FORCE_FALLBACK: z.stringbool().default(false),
+
+  /**
    * Google sign-in (docs/AUTH.md §9), an OAuth client of type "Web application". Both or neither:
    * without them the Google button is not offered and everything else works.
    */

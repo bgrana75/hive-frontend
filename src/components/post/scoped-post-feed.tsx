@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { getForYouFeed } from "@/domain/feed/for-you.data";
 import { followingEmptyReason } from "@/domain/feed/following";
@@ -78,12 +79,21 @@ async function FirstPage({ sort, scope }: { sort: PostSort; scope: PostScope }) 
 async function FollowingFirstPage() {
   const result = await getFollowingFeed(null);
   const reason = followingEmptyReason(result);
+  const notice = result.status === "ok" && result.degraded ? <DegradedNotice area="following" /> : null;
   if (result.status === "ok" && reason === null) {
-    return <PostFeed key="following" sort="following" initialPage={result.page} />;
+    return (
+      <div className="flex flex-col gap-2 sm:gap-3.5">
+        {notice}
+        <PostFeed key="following" sort="following" initialPage={result.page} />
+      </div>
+    );
   }
   return (
-    <div className="px-3 sm:px-0">
-      <FollowingFeedEmpty reason={reason ?? "no-posts"} />
+    <div className="flex flex-col gap-2 sm:gap-3.5">
+      {notice}
+      <div className="px-3 sm:px-0">
+        <FollowingFeedEmpty reason={reason ?? "no-posts"} />
+      </div>
     </div>
   );
 }

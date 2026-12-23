@@ -7,10 +7,12 @@ import { SITE } from "@/config/site";
 import { assetSchema, decimalTextToUnits, formatUnits, formatUnitsForDisplay, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
 import { formatPayout } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
+import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { DOWNVOTE_POOL_PERCENT, effectiveVests, FULL_WEIGHT, MANA_REGENERATION_SECONDS, RC_REGENERATION_SECONDS, regeneratedMana } from "@/domain/vote/vote";
 import { accountsSchema as votingAccountsSchema, toVotingAccount } from "@/domain/vote/vote.data";
-import { hafsql } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
+import { chainTimeSchema, chainTimeText as chainTime, fromChainTime } from "@/lib/hive-time";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { amountOf, HISTORY_PAGE_SIZE, historyOpTypes, manaDisplay, memoOf, VESTS_PRECISION, walletTag, type Delegation, type HistoryFilter, type HistoryPage, type ReturningDelegation, type SavingsWithdrawal, type WalletBalances } from "./wallet";
@@ -41,9 +43,6 @@ const HAFSQL_OPTIONS = { timeoutMs: 6_000, maxAttempts: 1 } as const;
 export const DELEGATION_LIST_LIMIT = 250;
 
 const bigNumber = z.union([z.number(), z.string().regex(/^-?\d+$/)]);
-const chainTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
-/** Chain times are UTC without a zone. */
-const fromChainTime = (time: string) => new Date(`${time}Z`);
 /** The chain writes "no power-down" as the maximum time. */
 const NO_WITHDRAWAL = "1969-12-31T23:59:59";
 
@@ -336,26 +335,33 @@ async function readHistory(account: string, filter: HistoryFilter, cursor: strin
   "use cache";
   cacheLife(HISTORY_CACHE_LIFE);
   cacheTag(walletTag(account));
-  const [rows, chain] = await Promise.all([
-    hafsql.query<HistoryQueryRow>(
-      `WITH page AS MATERIALIZED (
-         SELECT ao.account_op_seq_no, ao.operation_id
-         FROM hafd.account_operations ao
-         WHERE ao.account_id = (SELECT id FROM hafd.accounts WHERE name = $1)
-           AND ao.op_type_id = ANY($2::int[])
-           AND ($3::bigint IS NULL OR ao.account_op_seq_no < $3::bigint)
-         ORDER BY ao.account_op_seq_no DESC
-         LIMIT $4
-       )
-       SELECT p.account_op_seq_no::text AS seq, o.op_type_id, o.timestamp, o.body
-       FROM page p
-       JOIN hafsql.haf_operations o ON o.id = p.operation_id
-       ORDER BY p.account_op_seq_no DESC`,
-      [account, historyOpTypes(filter), cursor, HISTORY_PAGE_SIZE + 1],
-      { timeoutMs: 8_000, maxAttempts: 1 },
-    ),
+  const [{ value: rows, source }, chain] = await Promise.all([
+    readWithFallback<HistoryQueryRow[]>({
+      name: "wallet.history",
+      budget: "history",
+      primary: () =>
+        hafsql.query<HistoryQueryRow>(
+          `WITH page AS MATERIALIZED (
+             SELECT ao.account_op_seq_no, ao.operation_id
+             FROM hafd.account_operations ao
+             WHERE ao.account_id = (SELECT id FROM hafd.accounts WHERE name = $1)
+               AND ao.op_type_id = ANY($2::int[])
+               AND ($3::bigint IS NULL OR ao.account_op_seq_no < $3::bigint)
+             ORDER BY ao.account_op_seq_no DESC
+             LIMIT $4
+           )
+           SELECT p.account_op_seq_no::text AS seq, o.op_type_id, o.timestamp, o.body
+           FROM page p
+           JOIN hafsql.haf_operations o ON o.id = p.operation_id
+           ORDER BY p.account_op_seq_no DESC`,
+          [account, historyOpTypes(filter), cursor, HISTORY_PAGE_SIZE + 1],
+          { timeoutMs: 8_000, maxAttempts: 1 },
+        ),
+      fallback: () => chainHistoryRows(account, historyOpTypes(filter), cursor),
+    }),
     getChainFacts(),
   ]);
+  shortenOnFallback(source);
   const kept = rows.slice(0, HISTORY_PAGE_SIZE);
   const context = { account, ratio: chain.ratio, locale: SITE.defaultLocale };
   return {
@@ -366,6 +372,68 @@ async function readHistory(account: string, filter: HistoryFilter, cursor: strin
     cursor: rows.length > HISTORY_PAGE_SIZE ? (kept.at(-1)?.seq ?? null) : null,
     asOf: new Date().toISOString(),
   };
+}
+
+/** Operation type names as the account history API writes them, by HafSQL's op type id (HISTORY_FILTERS' ids). */
+const OP_TYPE_NAMES: Readonly<Record<number, string>> = {
+  2: "transfer_operation",
+  3: "transfer_to_vesting_operation",
+  4: "withdraw_vesting_operation",
+  32: "transfer_to_savings_operation",
+  33: "transfer_from_savings_operation",
+  34: "cancel_transfer_from_savings_operation",
+  39: "claim_reward_balance_operation",
+  40: "delegate_vesting_shares_operation",
+  51: "author_reward_operation",
+  52: "curation_reward_operation",
+  55: "interest_operation",
+  56: "fill_vesting_withdraw_operation",
+  59: "fill_transfer_from_savings_operation",
+  62: "return_vesting_delegation_operation",
+  63: "comment_benefactor_reward_operation",
+  64: "producer_reward_operation",
+};
+const OP_TYPE_IDS = new Map(Object.entries(OP_TYPE_NAMES).map(([id, name]) => [name, Number(id)]));
+
+/**
+ * The account history API's operation filter for op type ids: bit n of `low` for ids below 64, of
+ * `high` for the rest. Sent as decimal texts: the values exceed JavaScript's exact integers.
+ */
+export function historyOperationFilter(opTypes: readonly number[]): { operation_filter_low: string; operation_filter_high: string } {
+  const bits = (ids: number[]) => ids.reduce((mask, id) => mask | (BigInt(1) << BigInt(id)), BigInt(0)).toString();
+  return {
+    operation_filter_low: bits(opTypes.filter((id) => id < 64)),
+    operation_filter_high: bits(opTypes.filter((id) => id >= 64).map((id) => id - 64)),
+  };
+}
+
+const accountHistorySchema = z.object({
+  history: z.array(z.tuple([z.number().int(), z.object({ timestamp: chainTimeSchema, op: z.object({ type: z.string(), value: z.unknown() }) })])),
+});
+
+/**
+ * One page of history from a Hive API node (the fallback): `account_history_api.get_account_history`
+ * filtered to the same operation types, walked back from the cursor. Its index is the account's own
+ * operation number, the same as HafSQL's `account_op_seq_no` (the account history API is served
+ * from the same HAF tables), so cursors carry over. Bodies are `{ type, value }` with NAI amounts,
+ * as in `hafsql.haf_operations`: the same mapper reads them. Newest first, as the HafSQL page.
+ */
+export async function chainHistoryRows(account: string, opTypes: readonly number[], cursor: string | null): Promise<HistoryQueryRow[]> {
+  const start = cursor === null ? -1 : Number(cursor) - 1;
+  if (start === -1 && cursor !== null) return [];
+  const { history } = await hiveRpc.call(
+    "account_history_api.get_account_history",
+    // The API refuses a limit above start + 1 (it walks back from start).
+    { account, start, limit: start === -1 ? HISTORY_PAGE_SIZE + 1 : Math.min(HISTORY_PAGE_SIZE + 1, start + 1), ...historyOperationFilter(opTypes) },
+    accountHistorySchema,
+    { timeoutMs: 6_000 },
+  );
+  return history
+    .flatMap(([seq, { timestamp, op }]) => {
+      const opTypeId = OP_TYPE_IDS.get(op.type);
+      return opTypeId === undefined ? [] : [{ seq: String(seq), op_type_id: opTypeId, timestamp, body: { value: op.value } }];
+    })
+    .reverse();
 }
 
 /** A page of history (public). Throws when HafSQL is unavailable or too slow. */

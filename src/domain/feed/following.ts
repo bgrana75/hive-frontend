@@ -1,5 +1,6 @@
 import type { PostFeedPage } from "@/domain/post/post";
 import type { PendingActionRecord } from "@/domain/viewer/viewer";
+import type { Degradable } from "@/domain/source/source";
 
 /**
  * The Following feed (home tab `?sort=following`): posts by the accounts the logged-in user follows
@@ -19,7 +20,8 @@ export const FOLLOWING_MAX_ACCOUNTS = 10_000;
 export const followingTag = (account: string) => `following:${account}`;
 
 /** Whom an account follows and mutes on chain (HafSQL), as read. */
-export interface FollowGraph {
+/** `degraded`: read from the Hive API fallback, which reads only the first few thousand of each list. */
+export interface FollowGraph extends Degradable {
   following: string[];
   muted: string[];
 }
@@ -46,7 +48,7 @@ export function followedAuthors(graph: FollowGraph, pending: readonly PendingAct
  */
 export type FollowingFeedResult =
   | { status: "not-logged-in" }
-  | { status: "ok"; page: PostFeedPage; followingCount: number };
+  | ({ status: "ok"; page: PostFeedPage; followingCount: number } & Degradable);
 
 /**
  * Why the Following tab has nothing to show, or null when it has posts:
