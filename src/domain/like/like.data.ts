@@ -106,7 +106,7 @@ export async function writeLikePage(
 }
 
 /** Deletes pending likes that no ingest pass confirmed in time: they never reached the chain. */
-async function expirePendingLikes(now = new Date()): Promise<number> {
+export async function expirePendingLikes(now = new Date()): Promise<number> {
   const { count } = await getDb().pendingLike.deleteMany({ where: { expiresAt: { lte: now } } });
   return count;
 }
@@ -184,6 +184,19 @@ export async function ingestLikes(): Promise<StreamResult> {
     details: { ignored: read - valid, pendingExpired: expired },
     hafsql: stats,
   };
+}
+
+/**
+ * The likes stream while the ingest reads the chain (docs/INGEST.md §9): the like operations come
+ * with the blocks (`ingestChainBlocks`), so this only expires pending likes. The HafSQL cursor
+ * stays where it was; back on HafSQL it re-reads those operations, which changes nothing
+ * (`planLikeChanges`: the latest operation wins, repeats change nothing).
+ */
+export async function expirePendingLikesOnly(): Promise<StreamResult> {
+  const started = performance.now();
+  const expired = await expirePendingLikes();
+  await finishRun("likes", { completed: false, count: expired, durationMs: Math.round(performance.now() - started) });
+  return { stream: "likes", read: 0, written: expired, details: { pendingExpired: expired }, hafsql: emptyQueryStats() };
 }
 
 // ---------------------------------------------------------------------------------------------

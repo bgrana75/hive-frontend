@@ -2,7 +2,8 @@
 
 > **Status: built 2026-12-19 (feature/ingest); light pass, reply mirror, moderation and feed-quality streams
 > added 2026-12-20 (feature/feed-quality).** Runs as `pnpm ingest` (full pass) and `pnpm ingest:light` (light
-> pass), one pass then exit, each on its own systemd timer (§1).
+> pass), one pass then exit, each on its own systemd timer (§1). Hive API fallback when HafSQL is down or far
+> behind added 2026-12-23 (feature/ingest-fallback, §9).
 
 The feed never reads the public HafSQL node at request time (CLAUDE.md §6). This job copies what the feed needs into
 our PostgreSQL: recent posts and snaps, replies (without bodies), communities, likes, and the moderation
@@ -68,8 +69,6 @@ database, which the server role may not be allowed to create.
 
 Run in this order on every pass. Code lives with its entity, in `*.data.ts` files (CLAUDE.md §4).
 
-| Stream | Source | Cursor | Code |
-|---|---|---|---|
 | Stream | Light | Source | Cursor | Code |
 |---|---|---|---|---|
 | `communities` | | `hivemind_app.hive_communities`, all rows, paged by id | last id of a sync in progress, null between syncs | `community.data.ts` `syncCommunities` |
@@ -135,7 +134,10 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
   when one fails (say a table not migrated yet), the others still delete and the run is recorded, then the stream
   fails naming the part (`retention: failed after …ms: retention part(s) failed (the others ran): reading events: …`).
 
-All ingest constants are in `src/domain/ingest/ingest.ts`; the container and shared mute lists in
+Every stream above reads HafSQL (or only our own database). When HafSQL cannot serve, the pass runs on the
+chain instead: each stream's chain alternative is in §9.
+
+All ingest constants are in `src/domain/ingest/ingest.ts` (the fallback's in `ingest-source.ts`); the container and shared mute lists in
 `src/domain/content/content.ts`; every feed threshold (bot detector, series, penalties, caps) in
 `src/domain/feed/feed.ts`.
 
@@ -281,6 +283,132 @@ container's own community:
 So the marker mostly names the app a snap was written in (its app community), rarely a topical community chosen
 by the author. `liketu.moments` (not a container of ours, 40 snaps a week) puts its own community in
 `json_metadata.community`.
+
+## 9. Hive API fallback (2026-12-23, feature/ingest-fallback)
+
+When the public HafSQL node is down or badly behind, the mirror would stop and every feed (Hot, New, For you,
+Snaps, search) would go stale. The owner decided that on-chain data is the fallback for HafSQL, so the ingest
+then reads Hive API nodes instead, through the hive-rpc gateway (its node failover).
+
+### Inventory: what each stream reads and its chain counterpart
+
+| Stream | HafSQL read | Cursor | Chain source | On the chain |
+|---|---|---|---|---|
+| `content` (light) | `comments_table` root posts and snaps by id | comments_table id | `block_api.get_block_range` (which posts and snaps were written, edited or deleted) + `bridge.get_post` per touched key (what it is now) | **wired**, `ingestChainBlocks` |
+| `moderation` (light) | hivemind facts for new rows | none | the bridge post's `stats` / `author_role` (`bridgeModerationFacts`) | **wired**, written with each chain row |
+| `likes` (light) | `operation_custom_json_view` `like` ops by op id | op id | the same blocks (custom_json `like`); targets from our mirror, else `bridge.get_post` | **wired**, in the same batch and cursor as content; the likes stream itself only expires pending likes |
+| `refresh` | state, reply counts, edits for the 7.5-day window | none | `bridge.get_post` for the 40 newest items + a rotating 60 (cursor `chain-refresh`) | **wired**, `refreshContentFromChain` |
+| `replies` | `comments_table` replies by id | comments_table id | the blocks have them, but our `reply` key is HafSQL's id, which the chain does not give | skipped: its cursor waits and catches up |
+| `communities` | `hive_communities`, all | id during a sync | `bridge.list_communities`, ~45 pages of 100 | skipped: re-synced every 6 h anyway; the directory changes slowly |
+| `snap-communities` | `comments_table` tags of old snaps, by key | none | not needed: chain rows get `snap_community` from the mapper (the bridge's metadata tags) | skipped: only the HafSQL backlog needs it |
+| `automated`, `derived`, `languages`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
+
+**Why blocks plus `get_post`, and not `bridge.get_ranked_posts` / `get_account_posts`:** the blocks are complete
+and ordered (no listing quirks: hivemind's ranked lists leave out some muted or deleted content and page by
+key, which cannot resume a gap), the cursor is a plain block number, and the same reads give edits, deletes
+and likes. They do not give the current body after an edit (edits are diffs), payout or moderation, so each
+touched post or snap is read once with `bridge.get_post`, the call the request-time fallback already maps.
+Load measured on api.hive.blog (2026-12-23): ~9 kB a block, 50 blocks in 0.3–0.8 s; 200 blocks (10 minutes
+of chain) held 27 posts and snaps: 4 block calls + 27 `get_post` calls, 2.1 s in all.
+
+### One source per pass, decided once (`decidePassSource`, `ingest-source.data.ts`)
+
+1. `INGEST_FORCE_FALLBACK=true` (env, read in `src/config/env.ts`): the chain, HafSQL is not asked.
+2. Two probes in parallel: HafSQL's head (`hafsql.dynamic_global_properties`, primary key, one attempt, 5 s)
+   and the chain's last irreversible block (`condenser_api.get_dynamic_global_properties`, 5 s).
+3. No Hive API node answers: HafSQL (there is nothing to fall back to).
+4. The HafSQL probe failed with an availability error, classified by the request-time fallback's
+   `hafsqlOutageOf` (breaker open, not configured, statement timeout, connection or capacity): the chain.
+   Any other probe error (a bug) stays on HafSQL, so the streams show it.
+5. Staleness: HafSQL answers but is more than `STALE_BLOCKS` (100 blocks, 5 minutes) behind: the chain.
+   It normally trails by a few blocks; 5 minutes is the worst the mirror ever lagged with only the 5-minute
+   full pass, so a slower HafSQL makes feeds staler than they have ever been, while hiccups of a minute or
+   two do not cost a switch. Once on the chain, the pass returns to HafSQL only when it is within
+   `RECOVER_BLOCKS` (20 blocks, 1 minute): hysteresis, so a HafSQL hovering near the threshold does not flip
+   the source every 30 seconds.
+
+`decideIngestSource` (`ingest-source.ts`) is the pure rule. The job logs the decision first on every pass
+(`source=chain (breaker-open, chain lib 112779620)`), each chain stream adds `rpc=Nc/…ms` (Hive API calls and
+their time) to its line, and the pass ends with `pass done in …ms (chain)`.
+
+On a HafSQL pass, a stream with a chain alternative that fails with an outage error mid-pass (`content`,
+`likes`, `refresh`) runs its chain alternative at once instead of failing the pass.
+
+### Cursors and the hand-over
+
+- **HafSQL's cursors never move on a chain pass.** Its streams are skipped or replaced, never run.
+- **The block source's own cursor** is the `chain` row of `ingest_state`: the last block whose posts, snaps,
+  deletes and likes are in our database. No migration: `ingest_state.cursor` is text and streams are rows.
+  Each batch of blocks, its rows and the cursor commit in one transaction with the same compare-and-set as
+  every page (`commitPage`), so a run is resumable and two passes never write the same batch.
+- **HafSQL → chain:** with no `chain` cursor, the first chain run places it at the block of the mirror's newest
+  post or snap (estimated back from the head at 3 s a block; missed blocks only make the estimate earlier)
+  minus `HANDOVER_OVERLAP_BLOCKS` (200, 10 minutes), and writes it before reading anything. The overlap
+  re-reads what HafSQL already mirrored; upserts by key make that a no-op. Never more than
+  `MAX_CATCHUP_BLOCKS` (24 hours) back; an older gap is left to HafSQL.
+- **Chain → HafSQL:** HafSQL's `content`, `likes` and `replies` cursors are where they stopped, so the first
+  HafSQL pass re-reads everything since, with the HafSQL path's own mapping, ids and moderation; it rewrites
+  the chain rows by key. When that pass's `content` stream has caught up, the job clears the `chain` cursor
+  (`endChainFallback`); the next switch starts from the mirror again. Content the chain wrote ahead of HafSQL
+  (at most `RECOVER_BLOCKS`) is in the mirror already and is re-read by HafSQL a moment later.
+- Likes re-read by HafSQL change nothing: `planLikeChanges` applies the latest operation per key against the
+  stored state, and repeats are no-ops, so the end state and counts are the same.
+
+### Same rows, same mapper
+
+A bridge post becomes the row HafSQL would give (`bridgeLookupRow`), then the one mapper `toContentRecord`,
+then the content write `CONTENT_WRITE` (`writeChainContent`, `bridgeMirrorRow` in `content.data.ts`). So the
+search-vector triggers fire as for HafSQL rows (title, tags and body are in the write), the community and tag
+fields come from the same `communityOf` / `normaliseTags`, snaps are detected by the same `contentKindOf` over
+`SNAP_CONTAINERS`, and the blocks are filtered by `isMirroredComment` (`content.ts`, the SQL `isMirrored`'s
+twin). What the bridge cannot know is stored as the request-time fallback stores it, and corrected by the next
+HafSQL pass:
+
+| Field | On the chain |
+|---|---|
+| `source_id` | a row already mirrored keeps HafSQL's id; a new row gets the negative stand-in `bridgeSourceId` until HafSQL's content stream rewrites it. The refresh's reply scan ignores negative ids (`replyScanStart`). |
+| `moderation` | from the bridge (`bridgeModerationFacts`); shared mute lists (`listed`) unknown: false |
+| `reply_count` (refresh) | hivemind's `children`: every depth. Posts count the same; snaps count deeper replies too until the next HafSQL refresh |
+| human reply stats | from our `reply` table as always; it does not grow on the chain (replies stream skipped) |
+| like `op_id` | HAF's layout from block and position (`chainOperationId`); orders like HafSQL's ids |
+
+Parity is tested (`content-chain.test.ts`): the same post and snap give the same record from both sources,
+except the id.
+
+### Bounds per run
+
+| Bound | Value | Why |
+|---|---|---|
+| `MAX_BLOCKS_PER_RUN` | 200 blocks (10 minutes), `BLOCKS_PER_CALL` 50 | a 30-second light pass catches up 20× faster than the chain moves and never overruns |
+| `MAX_POST_CALLS_PER_RUN` | 60 `get_post` (and like target) calls | the range is cut at the block where they run out; a first block busier than that is still read whole |
+| `CHAIN_RUN_BUDGET_MS` | 15 s | no new batch starts after it |
+| `HIVEMIND_HOLD_BLOCKS` | 100 blocks | a post seen in a block this recent that the node's hivemind does not have yet holds the cursor before its block; older misses are counted (`missing`) and skipped |
+| refresh | 40 newest + 60 rotating `get_post` | every 5 minutes; a full rotation of the window (~13,000 items) in ~11 h, instead of 13,000 calls a pass |
+
+Catch-up after a long outage is resumable from the cursor and capped at `MAX_CATCHUP_BLOCKS`. Expected Hive API
+load on the chain: steady light pass 1 head + 1 block call + ~1–2 `get_post` (a 30-second slice holds ~1.5
+posts and snaps) — under 1 s; catching up, 4 block calls + up to 60 `get_post` — 2–8 s; full pass refresh
+100 `get_post`, 5 at a time — ~10 s. On a HafSQL pass the decision adds 1 HafSQL query (primary key) and
+1 Hive API call per pass.
+
+### Observability
+
+`/api/health` → `fallback.ingest` (read from `ingest_state`, since the ingest is another process):
+`source` (`chain` while the `chain` cursor is set and was written in the last 10 minutes), `chainRunAt`,
+`behindBlocks` / `behindSeconds` (chain head minus the chain cursor on fallback, minus HafSQL's head
+otherwise) and `caughtUpAt`.
+
+### Trying it locally
+
+`INGEST_FORCE_FALLBACK=true pnpm ingest:light` against a throwaway database (never the live one). Not run end
+to end on 2026-12-23: no local Postgres was available; the block reader, harvest and mapper were run against
+api.hive.blog without a database (numbers above), the rest is covered by unit tests.
+
+### Not done
+
+- `replies` and `communities` have no chain path (above).
+- Snap reply counts on the chain include deeper replies; the human reply stats freeze until HafSQL is back.
+- Edits and payouts of items outside the refresh's newest-plus-rotation slice lag by up to the rotation time.
 
 ## 10. Language (2026-12-23)
 

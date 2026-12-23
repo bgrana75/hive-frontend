@@ -132,6 +132,16 @@ export function contentKindOf(parentAuthor: string): ContentKind | null {
   return SNAP_CONTAINERS.includes(parentAuthor) ? "SNAP" : null;
 }
 
+/**
+ * Whether the mirror keeps a Hive comment: root posts except the containers' own posts (the
+ * threads snaps reply to), and snaps. `isMirrored` in content.data.ts is the same rule in SQL;
+ * change both together.
+ */
+export function isMirroredComment(author: string, parentAuthor: string): boolean {
+  const kind = contentKindOf(parentAuthor);
+  return kind === "SNAP" || (kind === "POST" && !SNAP_CONTAINERS.includes(author));
+}
+
 /** The identity of a Hive comment as one string, for maps and sets: `author/permlink`. */
 export const contentKey = (author: string, permlink: string) => `${author}/${permlink}`;
 

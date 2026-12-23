@@ -11,6 +11,12 @@
  * marked `light`: what a new post or like needs to reach the feed, flagged. Passes may overlap:
  * cursors are compare-and-set per page and every write is idempotent (docs/INGEST.md §3).
  *
+ * One source per pass (docs/INGEST.md §9): HafSQL normally; the chain (Hive API nodes) when HafSQL
+ * is down or far behind, decided once at the start. On the chain, each stream runs its `onChain`
+ * alternative, or is skipped (its HafSQL cursor waits and catches up once HafSQL is back), or runs
+ * as usual when it needs no HafSQL. A stream that hits a HafSQL outage mid-pass runs its chain
+ * alternative at once.
+ *
  * Runs in plain Node outside Next.js; `package.json` starts it with tsx (TypeScript and the `@/`
  * alias), `--conditions=react-server` (so `server-only` imports resolve to its no-op build) and
  * `--env-file-if-exists=.env`. Exit code 1 when any stream failed.
@@ -25,39 +31,80 @@ import {
   ingestContent,
   moderateNewContent,
   refreshContent,
+  refreshContentFromChain,
 } from "@/domain/content/content.data";
-import { describeResult, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
+import { ingestChainBlocks } from "@/domain/ingest/chain-ingest.data";
+import { describeResult, emptyQueryStats, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
 import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
+import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource } from "@/domain/ingest/ingest-source.data";
 import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
-import { ingestLikes } from "@/domain/like/like.data";
+import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
 import { createLogger } from "@/server/logger";
+
+type Run = () => Promise<StreamResult>;
 
 interface Stream {
   name: IngestStream;
-  run: () => Promise<StreamResult>;
+  run: Run;
   /** Also run by the light pass. */
   light: boolean;
+  /**
+   * On a chain pass: the chain alternative (given the chain head), "same" when the stream reads no
+   * HafSQL, or why it is skipped (its HafSQL cursor waits).
+   */
+  onChain: ((source: ChainPass) => Promise<StreamResult>) | "same" | { skip: string };
 }
+
+type ChainPass = PassSource & { head: NonNullable<PassSource["head"]> };
 
 /** Every stream, in pass order. */
 const STREAMS: readonly Stream[] = [
-  { name: "communities", run: syncCommunities, light: false },
-  { name: "content", run: ingestContent, light: true },
+  { name: "communities", run: syncCommunities, light: false, onChain: { skip: "HafSQL only; the directory changes slowly" } },
+  // On the chain: posts, snaps, edits, deletes and likes from the blocks, in one cursor.
+  { name: "content", run: ingestContent, light: true, onChain: ({ head }) => ingestChainBlocks(head) },
   // A new post is checked against moderation and series before its first feed appearance.
-  { name: "moderation", run: moderateNewContent, light: true },
-  { name: "replies", run: ingestReplies, light: false },
-  { name: "automated", run: detectAutomatedAccounts, light: false },
-  { name: "likes", run: ingestLikes, light: true },
-  { name: "refresh", run: refreshContent, light: false },
-  { name: "derived", run: backfillDerived, light: false },
-  { name: "snap-communities", run: backfillSnapCommunities, light: false },
-  { name: "languages", run: backfillLanguages, light: false },
-  { name: "series", run: computeSeries, light: true },
+  { name: "moderation", run: moderateNewContent, light: true, onChain: { skip: "set from the bridge with each chain row" } },
+  { name: "replies", run: ingestReplies, light: false, onChain: { skip: "HafSQL only; catches up from its cursor" } },
+  { name: "automated", run: detectAutomatedAccounts, light: false, onChain: "same" },
+  { name: "likes", run: ingestLikes, light: true, onChain: () => expirePendingLikesOnly() },
+  { name: "refresh", run: refreshContent, light: false, onChain: () => refreshContentFromChain() },
+  { name: "derived", run: backfillDerived, light: false, onChain: "same" },
+  // Chain rows get snap_community from the mapper; only the HafSQL backlog needs this.
+  { name: "snap-communities", run: backfillSnapCommunities, light: false, onChain: { skip: "HafSQL only; chain rows have it from the mapper" } },
+  { name: "languages", run: backfillLanguages, light: false, onChain: "same" },
+  { name: "series", run: computeSeries, light: true, onChain: "same" },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
-  { name: "profiles", run: () => rebuildInterestProfiles(), light: true },
-  { name: "retention", run: () => pruneRetention(), light: false },
+  { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },
+  { name: "retention", run: () => pruneRetention(), light: false, onChain: "same" },
 ];
+
+const skipped = (stream: IngestStream, reason: string): StreamResult => ({
+  stream,
+  read: 0,
+  written: 0,
+  skipped: reason,
+  hafsql: emptyQueryStats(),
+});
+
+const onChainPass = (source: PassSource): source is ChainPass => source.source === "chain" && source.head !== null;
+
+/** What a stream runs on this pass. */
+function runnerOf(stream: Stream, source: PassSource): Run {
+  if (!onChainPass(source) || stream.onChain === "same") return stream.run;
+  const { onChain } = stream;
+  return typeof onChain === "function" ? () => onChain(source) : async () => skipped(stream.name, onChain.skip);
+}
+
+/** The chain alternative to run when `stream` met a HafSQL outage on a HafSQL pass, or null. */
+function chainRescue(stream: Stream, source: PassSource, error: unknown): Run | null {
+  if (source.source !== "hafsql" || source.head === null || typeof stream.onChain !== "function") return null;
+  const reason = hafsqlOutageReason(error);
+  if (reason === null) return null;
+  const { onChain } = stream;
+  const rescue: ChainPass = { ...source, head: source.head, source: "chain", reason };
+  return () => onChain(rescue);
+}
 
 const light = process.argv.includes("--light");
 const log = createLogger(light ? "ingest:light" : "ingest");
@@ -65,27 +112,54 @@ const log = createLogger(light ? "ingest:light" : "ingest");
 const describeError = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
+const describeSource = ({ source, reason, lagBlocks, head }: PassSource) =>
+  `source=${source} (${reason}${lagBlocks !== null ? `, HafSQL ${lagBlocks} blocks behind` : ""}${head ? `, chain lib ${head.lib}` : ""})`;
+
+async function runStream(stream: Stream, run: Run): Promise<"ok" | "yielded" | "failed"> {
+  const started = performance.now();
+  try {
+    const result = await run();
+    log.info(`${stream.name}: ${describeResult(result, Math.round(performance.now() - started))}`);
+    return "ok";
+  } catch (error) {
+    if (error instanceof IngestConflictError) {
+      // An overlapping pass committed this stream's next page first; it carries on from there.
+      log.info(`${stream.name}: yielded to a concurrent pass (${describeError(error)})`);
+      return "yielded";
+    }
+    log.error(`${stream.name}: failed after ${Math.round(performance.now() - started)}ms: ${describeError(error)}`);
+    throw error;
+  }
+}
+
 async function main(): Promise<number> {
   const started = performance.now();
+  const source = await decidePassSource();
+  log.info(describeSource(source));
   let failures = 0;
-  for (const { name, run } of STREAMS.filter((stream) => !light || stream.light)) {
-    const streamStarted = performance.now();
+  let contentOnHafsql = false;
+  for (const stream of STREAMS.filter((candidate) => !light || candidate.light)) {
     try {
-      const result = await run();
-      log.info(`${name}: ${describeResult(result, Math.round(performance.now() - streamStarted))}`);
+      const outcome = await runStream(stream, runnerOf(stream, source));
+      if (stream.name === "content" && outcome === "ok" && source.source === "hafsql") contentOnHafsql = true;
     } catch (error) {
-      if (error instanceof IngestConflictError) {
-        // An overlapping pass committed this stream's next page first; it carries on from there.
-        log.info(`${name}: yielded to a concurrent pass (${describeError(error)})`);
-        continue;
+      const rescue = chainRescue(stream, source, error);
+      if (rescue) {
+        log.info(`${stream.name}: HafSQL ${hafsqlOutageReason(error)} mid-pass; reading the chain instead`);
+        const recovered = await runStream(stream, rescue).catch(() => "failed" as const);
+        if (recovered !== "failed") continue;
       }
       failures += 1;
-      log.error(`${name}: failed after ${Math.round(performance.now() - streamStarted)}ms: ${describeError(error)}`);
     }
+  }
+  // Back on HafSQL and its content stream caught up: the next switch starts from the mirror again.
+  if (contentOnHafsql && source.wasOnChain) {
+    await endChainFallback();
+    log.info("chain fallback ended: HafSQL caught up from its own cursor");
   }
   await closeIngestConnections();
   const total = Math.round(performance.now() - started);
-  log.info(`pass done in ${total}ms${failures > 0 ? `, ${failures} stream(s) failed` : ""}`);
+  log.info(`pass done in ${total}ms (${source.source})${failures > 0 ? `, ${failures} stream(s) failed` : ""}`);
   return failures > 0 ? 1 : 0;
 }
 
