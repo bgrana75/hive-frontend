@@ -18,6 +18,7 @@ describe("routes", () => {
     expect(routes.postsFeed()).toBe("/");
     expect(routes.postsFeed("hot")).toBe("/");
     expect(routes.postsFeed("new")).toBe("/?sort=new");
+    expect(routes.postsFeed("following")).toBe("/?sort=following");
   });
 
   it("builds community and topic feeds in a sort, and any scope's feed", () => {
@@ -27,6 +28,9 @@ describe("routes", () => {
     expect(routes.scopedFeed({ kind: "all" }, "new")).toBe("/?sort=new");
     expect(routes.scopedFeed({ kind: "community", name: "hive-1" }, "new")).toBe("/c/hive-1?sort=new");
     expect(routes.scopedFeed({ kind: "topic", tag: "travel" })).toBe("/t/travel");
+    expect(routes.scopedFeed({ kind: "all" }, "following")).toBe("/?sort=following");
+    // A tab the scope does not offer gives its default.
+    expect(routes.scopedFeed({ kind: "community", name: "hive-1" }, "following")).toBe("/c/hive-1");
   });
 
   it("builds directory URLs with a filter and a page, leaving out the defaults", () => {

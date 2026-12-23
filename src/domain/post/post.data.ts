@@ -312,12 +312,19 @@ async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null, scope: 
   cacheLife(sort === "new" ? NEW_FEED_CACHE_LIFE : HOT_FEED_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   return sort === "new"
-    ? newPage(cursor?.sort === "new" ? cursor : null, scope)
+    ? newPage(cursor?.sort === "new" ? cursor : null, scopeFilter(scope))
     : hotPage(cursor?.sort === "hot" ? cursor : null, scope);
 }
 
-/** New: newest first, keyset on (created_at, id). */
-async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null, scope: PostScope): Promise<PostFeedPage> {
+/**
+ * New: newest first, keyset on (created_at, id). `narrowedBy` is an extra `AND …` over `c`: a
+ * scope's filter (`scopeFilter`), or the Following feed's authors (src/domain/feed/following.data.ts,
+ * which calls this per user, uncached). Never cached here: `cachedPostFeed` caches public scopes.
+ */
+export async function newPage(
+  cursor: Extract<FeedCursor, { sort: "new" }> | null,
+  narrowedBy: Prisma.Sql = Prisma.empty,
+): Promise<PostFeedPage> {
   const asOf = new Date();
   const after = cursor
     ? Prisma.sql`AND (c.created_at, c.id) < (${new Date(cursor.createdAt)}, ${cursor.id})`
@@ -325,7 +332,7 @@ async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null, scop
   const rows = await getDb().$queryRaw<PostRow[]>`
     SELECT ${POST_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} ${scopeFilter(scope)} ${after}
+    WHERE ${IS_PUBLIC_POST} ${narrowedBy} ${after}
     ORDER BY c.created_at DESC, c.id DESC
     LIMIT ${POST_PAGE_SIZE + 1}`;
   const page = rows.slice(0, POST_PAGE_SIZE);

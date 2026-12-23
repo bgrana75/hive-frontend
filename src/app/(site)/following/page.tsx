@@ -1,7 +1,8 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import { redirect } from "next/navigation";
 
-export const generateMetadata = () => notBuiltMetadata("following");
+import { routes } from "@/config/routes";
 
+/** The left navigation's "Following" entry: the Following tab of the home feed. */
 export default function Page() {
-  return <NotBuiltPage feature="following" />;
+  redirect(routes.postsFeed("following"));
 }

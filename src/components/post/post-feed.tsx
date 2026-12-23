@@ -6,7 +6,8 @@ import { useState, useTransition } from "react";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
-import { ALL_POSTS, type PostFeedPage, type PostScope, type PostSort, type PostSummary } from "@/domain/post/post";
+import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
+import { ALL_POSTS, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
@@ -15,7 +16,8 @@ import { PostCard } from "./post-card";
 const EAGER_IMAGES = 2;
 
 export type PostFeedProps = {
-  sort: PostSort;
+  /** The tab: Hot or New of `scope`, or (home only) Following, which loads more through its own action. */
+  sort: FeedTab;
   /** Which posts: home (default), a community, a topic. Later pages are read for the same scope. */
   scope?: PostScope;
   /** The first page, rendered on the server. */
@@ -26,8 +28,8 @@ export type PostFeedProps = {
 
 /**
  * A posts feed: the cards, then "Load more" until the end. Later pages come from a Server Action
- * that reads the same cached DAL; a post already shown (it moved between pages, or is pinned) is
- * not repeated. Inside a community the cards leave the community out (the header says it).
+ * that reads the same DAL as the first (the cached public feed, or the per-user Following feed);
+ * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it).
  * Remount it (`key={sort}`) to start over in another order.
  */
 export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: PostFeedProps) {
@@ -55,7 +57,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: 
   const loadMore = () => {
     if (nextCursor === null) return;
     startLoading(async () => {
-      const result = await loadMorePosts(sort, nextCursor, scope);
+      const result = sort === "following" ? await loadMoreFollowingPosts(nextCursor) : await loadMorePosts(sort, nextCursor, scope);
       const page = result.data;
       if (result.success && page) setPages((current) => [...current, page]);
       else toast.error(t("loadMoreError"));

@@ -1,4 +1,5 @@
 import { routes } from "@/config/routes";
+import { ALL_POSTS, parseFeedTab } from "@/domain/post/post";
 import {
   AlertsIcon,
   CommunitiesIcon,
@@ -32,9 +33,16 @@ export interface NavItem {
     | "tabs.alerts"
     | "tabs.profile";
   icon: IconComponent;
-  /** Whether the item is the current page (or section) for a pathname. */
-  matches: (pathname: string) => boolean;
+  /**
+   * Whether the item is the current page (or section) for a pathname and, on the home feed, its
+   * `?sort=` value (null when there is none or it is unknown yet).
+   */
+  matches: (pathname: string, sort?: string | null) => boolean;
 }
+
+/** The home feed's tab for a location, or null elsewhere. */
+const homeTab = (pathname: string, sort: string | null | undefined) =>
+  pathname === routes.home() ? parseFeedTab(ALL_POSTS, sort ?? undefined) : null;
 
 const isSnaps = (pathname: string) => pathname === routes.snaps() || pathname.startsWith(`${routes.snaps()}/`);
 const isCommunities = (pathname: string) => pathname === routes.communities() || pathname.startsWith("/c/");
@@ -45,13 +53,19 @@ export const SECTION_ITEMS: readonly NavItem[] = [
 ];
 
 export const FEED_ITEMS: readonly NavItem[] = [
-  { href: routes.home(), label: "nav.popular", icon: PopularIcon, matches: (pathname) => pathname === routes.home() },
+  {
+    href: routes.home(),
+    label: "nav.popular",
+    icon: PopularIcon,
+    // Hot and New are the public feed; Following has its own entry.
+    matches: (pathname, sort) => homeTab(pathname, sort) !== null && homeTab(pathname, sort) !== "following",
+  },
   { href: routes.forYou(), label: "nav.forYou", icon: ForYouIcon, matches: (pathname) => pathname === routes.forYou() },
   {
-    href: routes.following(),
+    href: routes.postsFeed("following"),
     label: "nav.following",
     icon: FollowingIcon,
-    matches: (pathname) => pathname === routes.following(),
+    matches: (pathname, sort) => pathname === routes.following() || homeTab(pathname, sort) === "following",
   },
 ];
 

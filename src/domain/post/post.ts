@@ -36,6 +36,23 @@ export const ALL_POSTS: PostScope = { kind: "all" };
 /** Whether a feed applies the per-community cap: not inside one community, where every post shares it. */
 export const capsCommunities = (scope: PostScope) => scope.kind !== "community";
 
+/**
+ * The tabs above a feed, as they appear in the URL (`?sort=following`): the public sorts on every
+ * scope, plus Following on home only (posts by the accounts the logged-in user follows, newest
+ * first; per user, uncached and unranked: src/domain/feed/following.data.ts).
+ */
+export const FEED_TABS = [...POST_SORTS, "following"] as const;
+export type FeedTab = (typeof FEED_TABS)[number];
+
+/** The tabs a scope offers: Following only on home (a community or topic has no "people you follow"). */
+export const feedTabsOf = (scope: PostScope): readonly FeedTab[] => (scope.kind === "all" ? FEED_TABS : POST_SORTS);
+
+export const isFeedTab = (scope: PostScope, value: unknown): value is FeedTab =>
+  typeof value === "string" && (feedTabsOf(scope) as readonly string[]).includes(value);
+
+/** A scope's tab from an untrusted value (a search param); anything unknown is the default sort. */
+export const parseFeedTab = (scope: PostScope, value: unknown): FeedTab => (isFeedTab(scope, value) ? value : POST_SORTS[0]);
+
 /** Posts per feed page. */
 export const POST_PAGE_SIZE = 20;
 /** How far back Hot looks for candidates (RECOMMENDER.md §9: the last 7 days). */

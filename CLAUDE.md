@@ -252,7 +252,13 @@ Rules:
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
   `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
-  `normaliseTags`).
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following on home only. The Following feed is
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
+  plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
+  per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
+  origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its

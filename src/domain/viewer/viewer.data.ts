@@ -95,7 +95,8 @@ async function orUnknown<T>(part: string, read: () => Promise<T>): Promise<T | n
   }
 }
 
-async function pendingActions(account: string): Promise<PendingActionRecord[]> {
+/** The viewer's unexpired pending actions (votes, follows, joins); also read by the Following feed. */
+export async function pendingActions(account: string): Promise<PendingActionRecord[]> {
   const rows = await getDb().pendingAction.findMany({
     where: { account, expiresAt: { gt: new Date() } },
     select: { kind: true, target: true, value: true },

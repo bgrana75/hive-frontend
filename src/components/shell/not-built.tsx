@@ -18,7 +18,6 @@ export type NotBuiltFeature =
   | "snaps"
   | "alerts"
   | "forYou"
-  | "following"
   | "notFound"
   | "postNotFound"
   | "communityNotFound"

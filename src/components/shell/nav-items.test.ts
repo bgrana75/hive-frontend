@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+
+import { FEED_ITEMS } from "./nav-items";
+
+const active = (pathname: string, sort: string | null = null) =>
+  FEED_ITEMS.filter((item) => item.matches(pathname, sort)).map((item) => item.label);
+
+describe("the left navigation's feed entries", () => {
+  it("highlight Popular on Hot and New, and Following on the Following tab", () => {
+    expect(active("/")).toEqual(["nav.popular"]);
+    expect(active("/", "new")).toEqual(["nav.popular"]);
+    expect(active("/", "trending")).toEqual(["nav.popular"]);
+    expect(active("/", "following")).toEqual(["nav.following"]);
+    expect(active("/following")).toEqual(["nav.following"]);
+  });
+
+  it("highlight nothing elsewhere, whatever the sort", () => {
+    expect(active("/c/hive-1", "following")).toEqual([]);
+    expect(active("/communities")).toEqual([]);
+  });
+
+  it("link Following straight to the home tab", () => {
+    expect(FEED_ITEMS.find((item) => item.label === "nav.following")?.href).toBe("/?sort=following");
+  });
+});

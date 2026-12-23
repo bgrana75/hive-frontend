@@ -27,7 +27,8 @@ All `hafsql` social relations are views over hivemind tables, with account names
 | Who A follows | `hafsql.follows WHERE follower_name = $1` | `follower_name`, `following_name`, `block_num` | unique `(follower, following)` | 360 ms for 1,722 rows |
 | Does A follow B | `hafsql.follows WHERE follower_name = $1 AND following_name = $2` | | same | 166 ms |
 | A's followers | `hafsql.follows WHERE following_name = $1` | | `(following)` | paginate; count is slow |
-| Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | | 174 ms |
+| Who A mutes | `hafsql.mutes WHERE muter_name = $1` | `muter_name`, `muted_name` | `muted_pkey (follower, following)` | 174 ms |
+| A's follows and mutes together (the Following feed) | `(… follows WHERE follower_name = $1 LIMIT $2) UNION ALL (… mutes WHERE muter_name = $1 LIMIT $2)` | `name`, `muted` | both primary keys, index-only | 167–390 ms for 70 to 1,950 rows (2026-12-22, `readFollowGraph` in `src/domain/feed/following.data.ts`) |
 | Blacklists | `hafsql.blacklists` | `blacklister_name`, `blacklisted_name` | | not timed |
 | Shared mute lists | `hivemind_app.muted` / `follow_muted` | see §11 | `(following)` | 0.11 s for 2,400 authors |
 | Reblog count of a post | `hivemind_app.hive_reblogs WHERE post_id = …` | | `(post_id)` | 168 ms |

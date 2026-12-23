@@ -10,20 +10,26 @@
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isPermlink } from "../domain/content/hive-identifiers";
-import { POST_SORTS, type PostScope, type PostSort } from "../domain/post/post";
+import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
 
 const segment = (value: string) => encodeURIComponent(value);
 
-/** A feed path in a sort order: the default sort has the bare path. */
-const sorted = (path: string, sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? path : `${path}?sort=${sort}`);
+/** A feed path on a tab: the default sort has the bare path. */
+const sorted = (path: string, tab: FeedTab = POST_SORTS[0]) => (tab === POST_SORTS[0] ? path : `${path}?sort=${tab}`);
 
 export const routes = {
   home: () => "/",
-  /** The Posts home feed in a sort order. The default sort has the bare URL. */
-  postsFeed: (sort?: PostSort) => sorted("/", sort),
-  /** Any posts feed (home, a community, a topic) in a sort order: what the sort tabs link to. */
-  scopedFeed: (scope: PostScope, sort?: PostSort): string =>
-    scope.kind === "community" ? routes.community(scope.name, sort) : scope.kind === "topic" ? routes.topic(scope.tag, sort) : routes.postsFeed(sort),
+  /** The Posts home feed on a tab (Hot, New, Following). The default sort has the bare URL. */
+  postsFeed: (tab?: FeedTab) => sorted("/", tab),
+  /**
+   * Any posts feed (home, a community, a topic) on one of its tabs: what the tabs link to. A tab the
+   * scope does not offer (Following outside home) gives the scope's default.
+   */
+  scopedFeed: (scope: PostScope, tab?: FeedTab): string => {
+    if (scope.kind === "all") return routes.postsFeed(tab);
+    const sort = isPostSort(tab) ? tab : undefined;
+    return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
+  },
   snaps: () => "/snaps",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,

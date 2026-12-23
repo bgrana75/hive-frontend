@@ -8,11 +8,13 @@ const m = vi.hoisted(() => ({
   signal: vi.fn(),
   unsignal: vi.fn(),
   invalidate: vi.fn(),
+  invalidateFollowing: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
 vi.mock("@/domain/interest-profile/interest-profile.data", () => ({ recordInterestSignal: m.signal, removeInterestSignal: m.unsignal }));
 vi.mock("@/domain/comment/comment.data", () => ({ invalidateCommentThreads: m.invalidate }));
+vi.mock("@/domain/feed/following.data", () => ({ invalidateFollowedAccounts: m.invalidateFollowing }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
@@ -26,6 +28,7 @@ describe("afterBroadcast", () => {
     await afterBroadcast("alice", "vote", { author: "bob", permlink: "post", weight: 5000 }, TX);
     expect(m.pending).toHaveBeenCalledWith("alice", "vote", "bob/post", 5000, TX);
     expect(m.signal).not.toHaveBeenCalled();
+    expect(m.invalidateFollowing).not.toHaveBeenCalled();
   });
 
   it("new comment: the cached threads of the post and the parent are invalidated, and 'commented' recorded", async () => {
@@ -48,5 +51,14 @@ describe("afterBroadcast", () => {
     await afterBroadcast("alice", "community", { community: "hive-1", subscribe: false }, null);
     expect(m.pending).toHaveBeenCalledWith("alice", "community", "hive-1", 0, null);
     expect(m.unsignal).toHaveBeenCalledWith("alice", "community", "hive-1");
+  });
+
+  it("follow and unfollow: the viewer's cached follow list (the Following feed) is invalidated; joins leave it", async () => {
+    await afterBroadcast("alice", "community", { community: "hive-1", subscribe: true }, TX);
+    expect(m.invalidateFollowing).not.toHaveBeenCalled();
+    await afterBroadcast("alice", "follow", { following: "bob", follow: true }, TX);
+    await afterBroadcast("alice", "follow", { following: "bob", follow: false }, TX);
+    expect(m.invalidateFollowing).toHaveBeenCalledTimes(2);
+    expect(m.invalidateFollowing).toHaveBeenCalledWith("alice");
   });
 });

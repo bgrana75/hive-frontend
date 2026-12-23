@@ -2,9 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-state";
-import { parsePostSort, type PostScope, type PostSort } from "@/domain/post/post";
+import { followingEmptyReason } from "@/domain/feed/following";
+import { getFollowingFeed } from "@/domain/feed/following.data";
+import { parseFeedTab, type FeedTab, type PostScope, type PostSort } from "@/domain/post/post";
 import { getPinnedPosts, getPostFeed } from "@/domain/post/post.data";
 
+import { FollowingFeedEmpty } from "./following-feed-empty";
 import { PostFeed } from "./post-feed";
 import { PostFeedSkeleton } from "./post-feed-skeleton";
 import { PostSortTabs } from "./post-sort-tabs";
@@ -12,10 +15,12 @@ import { PostSortTabs } from "./post-sort-tabs";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
- * The ONE composition of a posts feed on a page: Hot / New tabs and the feed, for any scope (home,
- * a community, a topic). The sort comes from the URL, so it streams in behind Suspense: before it
- * is known the tabs show with none selected over the skeleton. A community's Hot feed starts with
- * its pinned posts; failing to read them never fails the feed.
+ * The ONE composition of a posts feed on a page: the scope's tabs and the feed, for any scope
+ * (home, a community, a topic). The tab comes from the URL, so it streams in behind Suspense:
+ * before it is known the tabs show with none selected over the skeleton. A community's Hot feed
+ * starts with its pinned posts; failing to read them never fails the feed. Home's Following tab
+ * is the per-user feed (`getFollowingFeed`: session read at request time, never a shared cache),
+ * with its own empty states.
  */
 export function ScopedPostFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
   return (
@@ -25,7 +30,7 @@ export function ScopedPostFeed({ scope, searchParams }: { scope: PostScope; sear
   );
 }
 
-function SortTabsRow({ sort, scope }: { sort: PostSort | null; scope: PostScope }) {
+function SortTabsRow({ sort, scope }: { sort: FeedTab | null; scope: PostScope }) {
   return (
     <div className="px-3 pt-2.5 sm:p-0">
       <PostSortTabs sort={sort} scope={scope} />
@@ -44,13 +49,14 @@ function FeedFallback({ scope }: { scope: PostScope }) {
 
 async function SortedFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
   const t = await getTranslations("Feed");
-  const sort = parsePostSort((await searchParams).sort);
+  const sort = parseFeedTab(scope, (await searchParams).sort);
+  const error = sort === "following" ? "following.error" : "error";
   return (
     <>
       <SortTabsRow sort={sort} scope={scope} />
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+      <ErrorBoundary title={t(`${error}.title`)} description={t(`${error}.description`)}>
         <Suspense key={sort} fallback={<PostFeedSkeleton />}>
-          <FirstPage sort={sort} scope={scope} />
+          {sort === "following" ? <FollowingFirstPage /> : <FirstPage sort={sort} scope={scope} />}
         </Suspense>
       </ErrorBoundary>
     </>
@@ -63,4 +69,18 @@ async function FirstPage({ sort, scope }: { sort: PostSort; scope: PostScope }) 
     scope.kind === "community" && sort === "hot" ? getPinnedPosts(scope.name).catch(() => []) : [],
   ]);
   return <PostFeed key={sort} sort={sort} scope={scope} initialPage={page} pinned={pinned} />;
+}
+
+/** Following (home only) is per user: read with the session at request time, never from a shared cache. */
+async function FollowingFirstPage() {
+  const result = await getFollowingFeed(null);
+  const reason = followingEmptyReason(result);
+  if (result.status === "ok" && reason === null) {
+    return <PostFeed key="following" sort="following" initialPage={result.page} />;
+  }
+  return (
+    <div className="px-3 sm:px-0">
+      <FollowingFeedEmpty reason={reason ?? "no-posts"} />
+    </div>
+  );
 }

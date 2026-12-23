@@ -160,6 +160,13 @@ community's Hot starts with its pinned posts (from hivemind), which pass the sam
 everything as it arrives (§7 "simple and predictable"); caps would reorder it, and a penalty would hide a
 series post that a reader of New expects to see in its place.
 
+**Following (built 2026-12-22, `src/domain/feed/following.ts` and `following.data.ts`) is unranked:** posts by
+the accounts the logged-in user follows on Hive (their on-chain list from HafSQL, plus follows made here and not yet
+indexed), newest first with New's query and cursor. The same `IS_PUBLIC_POST` filter applies, plus the user's own
+mutes; no Hot score, no caps and no series / templated / automated-author / chat-room penalties, because the user
+chose these accounts. Only root posts by the followed authors: reblogs are not shown in this version (a toggle may
+come later). Shared mute lists the user subscribes to (`follow_muted`) are not applied yet.
+
 **Deliberate deviations from §6–7:**
 
 - Low-effort and app-generated posts are penalised, not bundled into one card (bundling needs a UI pattern).

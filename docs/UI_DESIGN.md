@@ -135,6 +135,22 @@ Screens: `docs/mockups/built/community-*.jpg`, `communities-*.jpg`, `topic-photo
 - Unknown community or a URL that is not a tag: the shared not-found page ("Community not found", "Topic not
   found"), as for posts.
 
+## Following feed (2026-12-22)
+
+Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populated state and the empty states from
+`/dev/ui`, the logged-out state from the real home page).
+
+**Built, not yet approved** (raise with the owner):
+- A third home tab, **Following**, after Hot and New (`/?sort=following`, the same pill tabs). It is shown logged out
+  too. The left navigation's "Following" entry (`/following`) redirects to it, and is the highlighted entry
+  on that tab ("Popular" on Hot and New).
+- Posts by the accounts you follow, newest first, in the normal PostCard, with Load more.
+- Logged out: an EmptyState "Posts from people you follow" with a primary "Log in" button that returns to the tab.
+- Follows nobody: "You don't follow anyone yet", a secondary "Browse Hot". Nobody followed posted within the
+  mirror's 30 days: "No recent posts from people you follow", "Browse Hot".
+- Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
+- Reblogs are not shown yet.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

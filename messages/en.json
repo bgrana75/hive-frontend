@@ -45,7 +45,8 @@
     "sortLabel": "Sort posts",
     "sorts": {
       "hot": "Hot",
-      "new": "New"
+      "new": "New",
+      "following": "Following"
     },
     "loading": "Loading posts",
     "empty": {
@@ -57,7 +58,28 @@
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment."
     },
-    "loadMoreError": "More posts could not load. Try again in a moment."
+    "loadMoreError": "More posts could not load. Try again in a moment.",
+    "following": {
+      "loggedOut": {
+        "title": "Posts from people you follow",
+        "description": "Log in with your Hive account to see the newest posts from everyone you follow on Hive.",
+        "action": "Log in"
+      },
+      "noFollows": {
+        "title": "You don't follow anyone yet",
+        "description": "Follow authors you like and their new posts will show up here. Hot is a good place to find them.",
+        "action": "Browse Hot"
+      },
+      "noPosts": {
+        "title": "No recent posts from people you follow",
+        "description": "Nobody you follow has posted in the last few weeks. Hot has what everyone is reading now.",
+        "action": "Browse Hot"
+      },
+      "error": {
+        "title": "Your Following feed could not load",
+        "description": "We could not read who you follow from Hive right now. Try again in a moment."
+      }
+    }
   },
   "Community": {
     "separator": "·",
@@ -216,10 +238,6 @@
       "title": "For you",
       "description": "A feed built from what you like is coming soon. It needs you to log in first."
     },
-    "following": {
-      "title": "Following",
-      "description": "Posts from people you follow are coming soon. They need you to log in first."
-    },
     "notFound": {
       "title": "Page not found",
       "description": "There is nothing at this address. It may have moved, or the link may be mistyped."
@@ -328,6 +346,7 @@
     "intro": "Every shared component in each of its states, in the current theme. Switch the theme to check both. This page is for design review and is not indexed.",
     "sections": {
       "composed": "Composed examples",
+      "following": "Following feed",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -345,6 +364,7 @@
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
+      "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -443,7 +463,11 @@
       "yourCommunities": "Your communities (logged in)",
       "joinedNav": "Left navigation with joined communities (logged in)",
       "topicHeader": "Topic header",
-      "pinnedPost": "Pinned post in a community feed"
+      "pinnedPost": "Pinned post in a community feed",
+      "followingFeed": "Following, with posts",
+      "followingLoggedOut": "Logged out",
+      "followingNoFollows": "Follows nobody",
+      "followingNoPosts": "No recent posts"
     },
     "fields": {
       "searchLabel": "Search",
