@@ -3,7 +3,7 @@
  * The product name lives here and nowhere else; messages reference it as `{siteName}`.
  */
 export const SITE = {
-  name: "Hive frontend",
+  name: "HiveBR",
   /** The public origin: canonical URLs and share images are absolute against it. */
   url: "https://hivebr.app",
   defaultLocale: "en",

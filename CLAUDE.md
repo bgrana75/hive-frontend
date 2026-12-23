@@ -353,9 +353,10 @@ Rules:
 
 ## 10. Open decisions (owner)
 
-1. **Project name** and repo. Not decided; "Hive frontend" is a placeholder. The owner does not want a bee-themed
-   name. ("Waggle" was liked as a word but its Hive account and domains are taken.) The name appears only in `src/config`
-   and the messages file, so choosing or changing it later is a one-file edit.
+1. **Project name** and repo. The displayed name is now **"HiveBR"** (owner, 2026-12-23); the final project name
+   (repo, package, services) is otherwise still open. The owner does not want a bee-themed name. ("Waggle" was liked
+   as a word but its Hive account and domains are taken.) The displayed name lives only in `SITE.name`
+   (`src/config/site.ts`); messages use `{siteName}`, so changing it is a one-file edit.
 2. **Hosting:** the owner's shared server. Deployed 2026-12-19 as an experimental, non-public instance: the web
    app as a service and the ingest on a 5-minute timer. Deploying is a push to GitHub followed by the server's
    deploy script; the main session does it, on the owner's word. Server details, paths and commands are kept
