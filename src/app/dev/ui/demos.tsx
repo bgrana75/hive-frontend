@@ -44,6 +44,7 @@ import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Slider } from "@/components/ui/slider";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
+import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
@@ -51,7 +52,16 @@ import { NO_VIEWER } from "@/domain/session/session";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
-import { estimateVoteMilliHbd, manaPercent, percentToWeight, type VotePower } from "@/domain/vote/vote";
+import {
+  estimateVoteMilliHbd,
+  manaPercent,
+  percentToWeight,
+  pinVoter,
+  VOTERS_PAGE_SIZE,
+  type Voter,
+  type VotePower,
+  type VoterSort,
+} from "@/domain/vote/vote";
 
 const FAKE_BROADCAST_MS = 700;
 
@@ -234,6 +244,60 @@ export function VoteWeightDemo({
             setVote(null);
             setOpen(false);
           }}
+        />
+      }
+    />
+  );
+}
+
+/** 137 sample votes on a $14.99 post, three of them downvotes; "demo-viewer" is the viewer. */
+const DEMO_REFERENCE = "2026-12-23T12:00:00.000Z";
+const DEMO_VOTERS: Voter[] = Array.from({ length: 137 }, (_, i) => {
+  const down = i === 6 || i === 41 || i === 90;
+  const weight = (down ? -1 : 1) * [10000, 5000, 2500, 10000, 7500, 1000][i % 6];
+  const rshares = Math.round((down ? -1 : 1) * 4.2e12 * Math.pow(0.93, i));
+  return { voter: toUserRef(i === 17 ? "demo-viewer" : `voter-${String(i + 1).padStart(3, "0")}`), weight, rshares, votedAt: new Date(Date.parse(DEMO_REFERENCE) - ((i * 7919) % 6000) * 60_000).toISOString() };
+});
+const DEMO_NET_RSHARES = DEMO_VOTERS.reduce((sum, { rshares }) => sum + rshares, 0);
+
+/** The vote badge with the voters list behind its amount, paging through the sample votes locally. */
+export function VotersDemo({ amount, milliHbd, paidOut = false, size = "md", status = "ready" }: { amount: string; milliHbd: number; paidOut?: boolean; size?: "md" | "sm"; status?: "ready" | "loading" | "error" }) {
+  const t = useTranslations("Vote.voters");
+  const [open, setOpen] = useState(false);
+  const [sort, setSort] = useState<VoterSort>("value");
+  const [shown, setShown] = useState(VOTERS_PAGE_SIZE);
+  const ordered = [...DEMO_VOTERS].sort((a, b) => (sort === "value" ? Math.abs(b.rshares) - Math.abs(a.rshares) : b.votedAt.localeCompare(a.votedAt)));
+  const mine = DEMO_VOTERS.find(({ voter }) => voter.name === "demo-viewer") ?? null;
+  const count = DEMO_VOTERS.length;
+  return (
+    <VoteBadge
+      amount={amount}
+      size={size}
+      paidOut={paidOut}
+      vote={paidOut ? null : "up"}
+      votePercent={paidOut ? null : 50}
+      onUpvote={() => undefined}
+      onDownvote={() => undefined}
+      votersOpen={open}
+      onVotersOpenChange={setOpen}
+      votersTitle={t(paidOut ? "titlePaidCount" : "titleCount", { count, amount })}
+      votersLabel={t(paidOut ? "openPaidCount" : "openCount", { count, amount })}
+      votersPanel={
+        <VotersPanel
+          voters={pinVoter(ordered.slice(0, shown), mine)}
+          viewer="demo-viewer"
+          netRshares={DEMO_NET_RSHARES}
+          payoutMilliHbd={milliHbd}
+          sort={sort}
+          onSortChange={(next) => {
+            setSort(next);
+            setShown(VOTERS_PAGE_SIZE);
+          }}
+          status={status}
+          hasMore={shown < ordered.length}
+          onMore={() => setShown((current) => current + VOTERS_PAGE_SIZE)}
+          onRetry={() => undefined}
+          reference={DEMO_REFERENCE}
         />
       }
     />

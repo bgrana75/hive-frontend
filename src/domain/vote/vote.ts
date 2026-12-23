@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { contentTargetSchema } from "@/domain/content/content";
+import { isAccountName } from "@/domain/content/hive-identifiers";
+import type { UserRef } from "@/domain/user/user";
 import type { VoteOperation } from "@/lib/hive-operations";
 
 /**
@@ -214,3 +216,74 @@ export const votePreferencesSchema = z.object({ upPercent: percent, downPercent:
 
 /** Quick choices in the weight control. */
 export const VOTE_PRESETS = [10, 25, 50, 75, 100] as const;
+
+// ---------------------------------------------------------------------------------------------
+// Who voted (the voters list behind the payout amount; public chain data, loaded only when opened)
+
+/** Voters per page of the list. */
+export const VOTERS_PAGE_SIZE = 20;
+
+/** Biggest vote first (by the size of its rshares, downvotes included), or the newest first. */
+export const VOTER_SORTS = ["value", "newest"] as const;
+export type VoterSort = (typeof VOTER_SORTS)[number];
+
+/** One vote on an item, as the list shows it. `rshares` is signed (negative: a downvote). */
+export interface Voter {
+  voter: UserRef;
+  /** Chain weight in basis points, signed. */
+  weight: number;
+  rshares: number;
+  /** When it was cast or last changed (ISO). */
+  votedAt: string;
+}
+
+/** The count and the net rshares of all current votes (removed votes, weight 0, left out). */
+export interface VotersSummary {
+  total: number;
+  netRshares: number;
+}
+
+export interface VotersPage {
+  voters: Voter[];
+  /** The cursor of the next page; null at the end. */
+  next: string | null;
+}
+
+/**
+ * A vote's share of the payout in milli-HBD: its rshares over the item's net rshares, times the
+ * payout (pending, or the total paid out). Negative for a downvote; 0 when nothing would be paid.
+ * Display only: the chain's payout is computed once at the end of the window.
+ */
+export function voteShareMilliHbd(rshares: number, netRshares: number, payoutMilliHbd: number): number {
+  if (netRshares <= 0 || payoutMilliHbd <= 0 || !Number.isFinite(rshares)) return 0;
+  return Math.round((rshares / netRshares) * payoutMilliHbd);
+}
+
+const CURSOR_KEY = { value: /^\d{1,20}$/, newest: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/ } as const;
+
+/** The keyset cursor after `voter` in `sort` order: "<|rshares| or time>~<account>". */
+export function votersCursor(sort: VoterSort, voter: Voter): string {
+  const key = sort === "value" ? String(Math.abs(Math.round(voter.rshares))) : new Date(voter.votedAt).toISOString();
+  return `${key}~${voter.voter.name}`;
+}
+
+/** A cursor back to its parts; null when it is not one this sort made. */
+export function parseVotersCursor(sort: VoterSort, cursor: string): { key: string; voter: string } | null {
+  const at = cursor.lastIndexOf("~");
+  if (at <= 0) return null;
+  const key = cursor.slice(0, at);
+  const voter = cursor.slice(at + 1);
+  return CURSOR_KEY[sort].test(key) && isAccountName(voter) ? { key, voter } : null;
+}
+
+export const votersQuerySchema = contentTargetSchema.extend({
+  sort: z.enum(VOTER_SORTS).default("value"),
+  cursor: z.string().max(80).nullable().default(null),
+});
+export type VotersQuery = z.infer<typeof votersQuerySchema>;
+
+/** The list with the viewer's own vote first (pinned), not repeated further down. */
+export function pinVoter(voters: readonly Voter[], mine: Voter | null): Voter[] {
+  if (!mine) return [...voters];
+  return [mine, ...voters.filter(({ voter }) => voter.name !== mine.voter.name)];
+}

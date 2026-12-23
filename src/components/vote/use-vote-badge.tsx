@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
+import { useSession } from "@/components/auth/session-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { useVote, useVoteContext } from "@/components/content/posting-provider";
 import { SITE } from "@/config/site";
@@ -11,6 +13,8 @@ import { DEFAULT_VOTE_PREFERENCES, estimateVoteMilliHbd, FULL_WEIGHT, manaPercen
 
 import { DownvoteExplainer, downvoteExplained } from "./downvote-explainer";
 import type { VoteBadgeProps, VoteDirection } from "./vote-badge";
+import { useVoters } from "./use-voters";
+import { VotersPanel } from "./voters-panel";
 import { VoteWeightPanel } from "./vote-weight-panel";
 
 const weightToPercent = (weight: number) => Math.round((Math.abs(weight) / FULL_WEIGHT) * 100);
@@ -37,6 +41,10 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
   const [explain, setExplain] = useState<Explaining | null>(null);
   const [loading, setLoading] = useState(false);
   const sliderRef = useRef<HTMLInputElement>(null);
+  const [votersOpen, setVotersOpen] = useState(false);
+  const voters = useVoters(target, votersOpen);
+  const session = useSession();
+  const tv = useTranslations("Vote.voters");
 
   const show = (dir: VoteDirection) => {
     const current = vote.direction === dir ? weightToPercent(vote.weight) : null;
@@ -75,6 +83,30 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
     onUpvote: arrow("up"),
     onDownvote: arrow("down"),
     onIntent: context ? undefined : () => void ensure().catch(() => undefined),
+    votersOpen,
+    onVotersOpenChange: setVotersOpen,
+    votersTitle: voters.summary
+      ? tv(payout.paidOut ? "titlePaidCount" : "titleCount", { count: voters.summary.total, amount: vote.amount })
+      : tv(payout.paidOut ? "titlePaid" : "title", { amount: vote.amount }),
+    votersLabel: voters.summary
+      ? tv(payout.paidOut ? "openPaidCount" : "openCount", { count: voters.summary.total, amount: vote.amount })
+      : tv(payout.paidOut ? "openPaid" : "open", { amount: vote.amount }),
+    votersPanel: (
+      <VotersPanel
+        voters={voters.voters}
+        viewer={session?.account ?? null}
+        netRshares={voters.summary?.netRshares ?? null}
+        payoutMilliHbd={payout.milliHbd}
+        sort={voters.sort}
+        onSortChange={voters.setSort}
+        status={voters.status}
+        hasMore={voters.hasMore}
+        loadingMore={voters.loadingMore}
+        onMore={voters.more}
+        onRetry={voters.retry}
+        reference={voters.reference}
+      />
+    ),
     weightOpen: open,
     onWeightOpenChange: setOpen,
     weightFocus: sliderRef,
