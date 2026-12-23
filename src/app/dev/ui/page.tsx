@@ -51,7 +51,11 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
+import { EditProfileButton } from "@/components/user/profile-owner-action";
+import { ProfileTabs } from "@/components/user/profile-tabs";
 import { UserCard } from "@/components/user/user-card";
+import { UserRows } from "@/components/user/user-row";
 import { VoteBadge } from "@/components/vote/vote-badge";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
@@ -61,7 +65,7 @@ import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
-import { toUserRef } from "@/domain/user/user";
+import { toUserRef, type UserProfile } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
 import { QrCode } from "@/components/ui/qr-code";
@@ -156,6 +160,19 @@ export default function DevUiPage() {
       { user: toUserRef(s("postAuthor")), role: "admin", title: null },
       { user: toUserRef(s("commentAuthor")), role: "mod", title: s("flair") },
     ],
+  };
+  const sampleProfile: UserProfile = {
+    ...toUserRef(s("postAuthor")),
+    displayName: s("profileName"),
+    reputation: 72,
+    about: s("profileAbout"),
+    coverUrl: proxiedImageUrl(SAMPLE_IMAGE),
+    location: s("profileLocation"),
+    website: { href: "https://example.com/", label: "example.com" },
+    joinedAt: "2017-06-02T10:00:00.000Z",
+    followers: 12_480,
+    following: 312,
+    postCount: 4_210,
   };
   const joinedSample = [
     { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
@@ -308,6 +325,31 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.pinnedPost")}>
           <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} hideCommunity pinned />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.profile")} description={t("descriptions.profile")}>
+        <Stack label={t("labels.profileHeader")}>
+          <ProfileHeader profile={sampleProfile} />
+        </Stack>
+        <Stack label={t("labels.profileHeaderQuiet")}>
+          <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, postCount: 0, reputation: 25 }} />
+        </Stack>
+        <Row label={t("labels.profileActions")}>
+          <EditProfileButton />
+          <RelationDemo on={false} offLabel={sidebar("follow")} onLabel={sidebar("following")} variant="primary" />
+          <RelationDemo on offLabel={sidebar("follow")} onLabel={sidebar("following")} variant="primary" />
+        </Row>
+        <Stack label={t("labels.profileTabs")}>
+          <ProfileTabs account={s("postAuthor")} />
+        </Stack>
+        <Stack label={t("labels.userRows")}>
+          <Card>
+            <UserRows users={[sampleProfile, { ...sampleProfile, name: s("commentA"), displayName: s("commentA"), about: null, reputation: 61 }]} />
+          </Card>
+        </Stack>
+        <Stack label={t("labels.profileSkeleton")}>
+          <ProfileHeaderSkeleton />
         </Stack>
       </Section>
 

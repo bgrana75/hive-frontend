@@ -3,7 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import type { CommunitySummary } from "@/domain/community/community";
-import { getCommunitySummaries } from "@/domain/community/community.data";
+import { getCommunitySummaries, readSubscriptions } from "@/domain/community/community.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { getDb } from "@/server/db";
@@ -140,13 +140,7 @@ async function readJoined(account: string): Promise<string[]> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
-  // hive_subscriptions by account (docs/HAFSQL_NOTES.md §3: 168 ms); newest first, bounded.
-  const rows = await hafsql.query<{ community_name: string }>(
-    `SELECT community_name FROM hafsql.community_subs WHERE account_name = $1 ORDER BY created_at DESC LIMIT $2`,
-    [account, MAX_JOINED_COMMUNITIES],
-    READ_OPTIONS,
-  );
-  return rows.map(({ community_name: name }) => name);
+  return (await readSubscriptions(account, MAX_JOINED_COMMUNITIES, READ_OPTIONS)).map(({ community }) => community);
 }
 
 export type ViewerCommunitiesResult =

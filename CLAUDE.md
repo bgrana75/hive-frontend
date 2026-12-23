@@ -267,6 +267,16 @@ Rules:
   the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
   container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
   owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+- **Profiles** (`/@account`, `src/app/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
+  tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
+  `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
+  `getUserProfile` (hivemind, cached 10 min; metadata rules `profileMetadata`, `profileWebsite`, `reputationScore`
+  in `user.ts`). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
+  of the snap DAL: recent pages from the mirror, older ones from HafSQL by key, joined by the one pagination
+  `authorPage` (`content.ts`) over `authorChainPage` (`content.data.ts`). Comments: `getAuthorComments`
+  (`comment/author-comments.data.ts`). Likes: `getLikedContent` (`like/liked.data.ts`, our `like` table read-only,
+  mirror cards then HafSQL by key). Communities: `getAccountCommunities` over the shared `readSubscriptions`.
+  Followers / following: `getUserList`. Page helpers: `src/components/user/profile-page.tsx`.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its

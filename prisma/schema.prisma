@@ -194,6 +194,8 @@ model Like {
 
   @@id([account, author, permlink])
   @@index([author, permlink])
+  /// An account's likes, newest first (the profile's Likes tab).
+  @@index([account, likedAt(sort: Desc)])
   @@map("like")
 }
 

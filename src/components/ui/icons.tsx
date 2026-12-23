@@ -39,6 +39,8 @@ import {
   Link,
   Pencil,
   Pin,
+  MapPin,
+  CalendarDays,
   Quote,
   Trash2,
   LoaderCircle,
@@ -113,6 +115,8 @@ export {
   Pencil as EditIcon,
   Trash2 as DeleteIcon,
   Pin as PinnedIcon,
+  MapPin as LocationIcon,
+  CalendarDays as JoinedIcon,
 };
 
 /**

@@ -2,11 +2,13 @@
 
 import { z } from "zod";
 
-import { communityOf, topicOf } from "@/domain/content/content";
+import { AUTHOR_CURSOR_MAX_LENGTH, communityOf, topicOf } from "@/domain/content/content";
+import { isAccountName } from "@/domain/content/hive-identifiers";
+import { getSession } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
 import { FEED_CURSOR_MAX_LENGTH, POST_SORTS, type PostFeedPage, type PostScope } from "./post";
-import { getPostFeed } from "./post.data";
+import { getAuthorPosts, getPostFeed } from "./post.data";
 
 const log = createLogger("post.actions");
 
@@ -15,17 +17,19 @@ const scopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("all") }),
   z.object({ kind: z.literal("community"), name: z.string().refine((name) => communityOf(name) === name) }),
   z.object({ kind: z.literal("topic"), tag: z.string().refine((tag) => topicOf(tag) === tag) }),
+  z.object({ kind: z.literal("author"), name: z.string().refine(isAccountName) }),
 ]);
 
 const inputSchema = z.object({
   sort: z.enum(POST_SORTS),
-  cursor: z.string().min(1).max(FEED_CURSOR_MAX_LENGTH),
+  cursor: z.string().min(1).max(Math.max(FEED_CURSOR_MAX_LENGTH, AUTHOR_CURSOR_MAX_LENGTH)),
   scope: scopeSchema,
 });
 
 /**
- * The next page of a public posts feed (home, a community, a topic), for "Load more". Read-only
- * and public (no session): it returns the same cached pages the DAL serves the first render.
+ * The next page of a posts feed (home, a community, a topic, an author's profile), for "Load
+ * more". Read-only and public: it returns the same cached pages the DAL serves the first render.
+ * On a profile the session only decides whether its owner is reading (they see all their posts).
  */
 export async function loadMorePosts(
   sort: string,
@@ -35,7 +39,12 @@ export async function loadMorePosts(
   const input = inputSchema.safeParse({ sort, cursor, scope });
   if (!input.success) return { success: false, error: "invalid-input" };
   try {
-    return { success: true, data: await getPostFeed(input.data.sort, input.data.cursor, input.data.scope) };
+    const { sort, cursor, scope } = input.data;
+    if (scope.kind === "author") {
+      const own = (await getSession())?.account === scope.name;
+      return { success: true, data: await getAuthorPosts(scope.name, cursor, own) };
+    }
+    return { success: true, data: await getPostFeed(sort, cursor, scope) };
   } catch (error) {
     log.error(`loadMorePosts failed: ${error instanceof Error ? error.message : String(error)}`);
     return { success: false, error: "unavailable" };

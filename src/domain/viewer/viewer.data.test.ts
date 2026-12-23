@@ -20,7 +20,15 @@ vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.sess
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: async () => ({ allowed: !m.limited }) }));
 vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.query } }));
 vi.mock("@/server/db", () => ({ getDb: () => ({ pendingAction: { findMany: async () => m.pending } }) }));
-vi.mock("@/domain/community/community.data", () => ({ getCommunitySummaries: m.summaries }));
+vi.mock("@/domain/community/community.data", () => ({
+  getCommunitySummaries: m.summaries,
+  // The shared subscriptions read, over the mocked HafSQL query.
+  readSubscriptions: async (account: string, limit: number) =>
+    ((await m.query("community_subs", [account, limit])) as { community_name: string }[]).map(({ community_name: community }) => ({
+      community,
+      role: null,
+    })),
+}));
 
 const { getViewerCommunities, getViewerState } = await import("./viewer.data");
 

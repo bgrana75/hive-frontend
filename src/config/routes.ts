@@ -11,6 +11,7 @@
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
+import { PROFILE_SEGMENTS, type ProfileList, type ProfileTab } from "../domain/user/profile-tabs";
 
 const segment = (value: string) => encodeURIComponent(value);
 
@@ -27,6 +28,7 @@ export const routes = {
    */
   scopedFeed: (scope: PostScope, tab?: FeedTab): string => {
     if (scope.kind === "all") return routes.postsFeed(tab);
+    if (scope.kind === "author") return routes.user(scope.name);
     const sort = isPostSort(tab) ? tab : undefined;
     return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
   },
@@ -35,6 +37,12 @@ export const routes = {
   /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
   snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
+  /** A profile tab (`/@alice/snaps`); Posts is the bare profile URL. */
+  userTab: (account: string, tab: ProfileTab) => (tab === "posts" ? routes.user(account) : `${routes.user(account)}/${tab}`),
+  /** The account's wallet (its page is built on its own branch; the profile only links to it). */
+  userWallet: (account: string) => routes.userTab(account, "wallet"),
+  /** Who follows the account, or whom it follows (reached from the profile header's counts). */
+  userList: (account: string, list: ProfileList) => `${routes.user(account)}/${list}`,
   community: (name: string, sort?: PostSort) => sorted(`/c/${segment(name)}`, sort),
   /** The communities directory; `query` filters by name, `page` counts from 1 (the first has none). */
   communities: ({ query, page }: { query?: string; page?: number } = {}) => {
@@ -88,6 +96,8 @@ export function safeNextPath(next: string | null | undefined): string {
 
 /** Public Hive-style paths → the route folders that serve them (used by next.config.ts rewrites). */
 export const HIVE_PATH_REWRITES = [
+  // Profile sections first: `/@alice/snaps` is the profile's Snaps tab, never a post (Hive front-ends agree).
+  { source: `/@:account/:section(${PROFILE_SEGMENTS.join("|")})`, destination: "/user/:account/:section" },
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
@@ -109,7 +119,7 @@ export const HIVE_FRONTEND_HOSTS: readonly string[] = [
 ];
 
 /** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
-const PROFILE_TABS = new Set([
+const HIVE_PROFILE_TABS = new Set([
   "blog",
   "posts",
   "comments",
@@ -127,9 +137,30 @@ const PROFILE_TABS = new Set([
   "rewards",
   "trail",
   "snaps",
+  "likes",
   "threads",
   "waves",
 ]);
+
+/** Hive front-ends' profile tabs that we have too, by their segment there. */
+const HIVE_TAB_EQUIVALENTS: Readonly<Record<string, ProfileTab | ProfileList>> = {
+  snaps: "snaps",
+  threads: "snaps",
+  waves: "snaps",
+  comments: "comments",
+  likes: "likes",
+  communities: "communities",
+  // Not "wallet" yet: the wallet page is built on its own branch; add it here when it lands.
+  followers: "followers",
+  following: "following",
+};
+
+/** Our page for a profile tab of another Hive front-end: the same tab when we have it, else the profile. */
+function profilePath(account: string, tab: string | undefined): string {
+  const ours = tab === undefined ? undefined : HIVE_TAB_EQUIVALENTS[tab];
+  if (ours === "followers" || ours === "following") return routes.userList(account, ours);
+  return ours ? routes.userTab(account, ours) : routes.user(account);
+}
 
 /** First path segments that list a tag or community on Hive front-ends (`/trending/photography`). */
 const LISTING_PREFIXES = new Set(["trending", "created", "hot", "new", "promoted", "payout", "muted", "c", "f"]);
@@ -170,7 +201,7 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
     const account = segments[accountAt].slice(1).toLowerCase();
     if (!isAccountName(account)) return null;
     const next = segments[accountAt + 1];
-    if (next === undefined || (accountAt === 0 && PROFILE_TABS.has(next))) return routes.user(account);
+    if (next === undefined || (accountAt === 0 && HIVE_PROFILE_TABS.has(next))) return profilePath(account, next);
     return isPermlink(next) && segments.length === accountAt + 2 ? routes.post(account, next) : null;
   }
   if (segments.length === 1 && isCommunityName(segments[0])) return routes.community(segments[0]);

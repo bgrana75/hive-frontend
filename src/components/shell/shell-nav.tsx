@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useSession } from "@/components/auth/session-provider";
 import { JoinedCommunitiesNav } from "@/components/community/joined-communities";
 import { routes } from "@/config/routes";
+import { PROFILE_SEGMENTS } from "@/domain/user/profile-tabs";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
 import { EXPLORE_ITEMS, FEED_ITEMS, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
@@ -82,7 +83,9 @@ function tabItems(account: string | null, pathname: string | null) {
     if (item.label !== "tabs.profile") return item;
     if (account) {
       const href = routes.user(account);
-      return { ...item, href, matches: (path: string) => path === href };
+      // The profile and every tab or list of it (`/@account/snaps`, `/@account/followers` …), not the account's posts.
+      const sections = new Set(PROFILE_SEGMENTS.map((segment) => `${href}/${segment}`));
+      return { ...item, href, matches: (path: string) => path === href || sections.has(path) };
     }
     return { ...item, href: routes.login(pathname ?? undefined) };
   });

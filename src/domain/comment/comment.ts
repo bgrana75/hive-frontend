@@ -212,3 +212,47 @@ function trim(node: CommentNode, levelsBelow: number, left: { count: number }): 
 
 /** Replies under a comment: on chain, or loaded when hivemind's count lags behind. */
 const repliesUnder = (node: CommentNode) => Math.max(node.replyCount, descendants(node));
+
+// ---------------------------------------------------------------------------------------------
+// One author's comments (their profile's Comments tab)
+
+/** Where a comment was written: its thread's root post, for the "on <title> by @author" line. */
+export interface CommentThreadRef {
+  /** The post's title; empty when hivemind has none (the line then says "a post"). */
+  title: string;
+  author: UserRef;
+}
+
+/**
+ * A comment in an author's list: its body and actions, and the thread it belongs to. Built by the
+ * one mapper `toAuthorComment` in comment.data.ts.
+ */
+export interface AuthorComment {
+  /** `contentKey(author, permlink)`: the list key. */
+  key: string;
+  author: UserRef;
+  permlink: string;
+  /** Its own page (the post page focused on it): the thread. */
+  url: string;
+  bodyHtml: string;
+  /** ISO 8601. */
+  createdAt: string;
+  editedAt: string | null;
+  replyCount: number;
+  likeCount: number;
+  payout: PayoutDisplay;
+  visibility: ContentVisibility;
+  thread: CommentThreadRef;
+}
+
+/** One page of an author's comments, newest first. */
+export interface AuthorCommentPage {
+  comments: AuthorComment[];
+  /** Opaque; pass back for the next page. Null at the end. */
+  nextCursor: string | null;
+  /** ISO time the page was read at: the reference for time labels and payout state. */
+  asOf: string;
+}
+
+/** Comments per page of an author's list. */
+export const AUTHOR_COMMENT_PAGE_SIZE = 20;

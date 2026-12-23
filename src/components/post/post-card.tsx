@@ -18,6 +18,8 @@ export type PostCardProps = {
   eagerImage?: boolean;
   /** Leave the community out of the meta line (the community's own feed). */
   hideCommunity?: boolean;
+  /** Leave the author out of the meta line (their own profile). */
+  hideAuthor?: boolean;
   /** Pinned by the community's moderators (shown above a community's Hot feed). */
   pinned?: boolean;
 };
@@ -33,13 +35,13 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
  * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): author, then community or topic, and age;
  * title; excerpt; image; the shared action row (PostActions).
  */
-export function PostCard({ post, reference, eagerImage = false, hideCommunity = false, pinned = false }: PostCardProps) {
+export function PostCard({ post, reference, eagerImage = false, hideCommunity = false, hideAuthor = false, pinned = false }: PostCardProps) {
   const t = useTranslations("Post");
   const titleId = `post-${post.id}`;
 
   return (
     <Card as="article" flushOnPhone aria-labelledby={titleId} data-slot="post-card">
-      <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} pinned={pinned} />
+      <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} hideAuthor={hideAuthor} pinned={pinned} />
       <h2 id={titleId} className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px]">
         <Link href={post.url} className="focus-ring rounded-sm hover:underline">
           {post.title}

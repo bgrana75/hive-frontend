@@ -178,6 +178,30 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
 
+## Profile (built 2026-12-23)
+
+Screens: `docs/mockups/built/profile-*.png` (Night at 1280 and 390, Posts also Light): a busy profile (acidyo),
+a new account (elitecrw), a bot (pizzabot), likes (mengao), an unknown account.
+
+**Built, not yet approved** (raise with the owner):
+- `/@account` and its tabs share one layout: the header card, then a row of link tabs (Posts, Snaps, Comments,
+  Likes, Communities, Wallet; each a real URL, the row scrolls sideways on phones), then the tab. No right sidebar.
+- Header (Reddit / X style): a cover band (the profile's cover through the image proxy; a plain band when it has
+  none or the image is gone), the 88px avatar over its lower edge, Follow (primary) on the right, or "Edit
+  profile" (to Settings) on your own profile; display name as h1, @name with the reputation in an outline badge,
+  the about line, location · website (nofollow, without the scheme) · joined month, then "followers · following ·
+  posts" counts; followers and following open their lists.
+- Posts tab: the normal post cards without the author on the meta line. Snaps tab: the normal snap cards (an
+  account's own automated snaps are shown on its own profile). Comments tab: a card per reply, "On <post title>
+  by @author · age" (both link to the comment in its thread), the body, the compact comment action row.
+- Likes tab: the posts and snaps the account liked, newest like first, each in its normal card with a small
+  "♥ Liked 3m ago" line above it.
+- Communities tab: "N communities", directory rows with the account's role badge (Owner, Admin, Moderator).
+- Followers / Following: "Followers of @name", rows of avatar, display name, @name · reputation, about line,
+  Follow; Load more.
+- An unknown account: "Account not found" in the shell, like an unknown community. A name in capitals redirects
+  to the lower-case address.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

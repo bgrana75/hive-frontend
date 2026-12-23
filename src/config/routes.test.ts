@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { localPathOfHiveUrl, routes, safeNextPath } from "./routes";
+import { HIVE_PATH_REWRITES, localPathOfHiveUrl, routes, safeNextPath } from "./routes";
 
 describe("routes", () => {
   it("builds Hive-style post and profile URLs", () => {
@@ -62,6 +62,20 @@ describe("localPathOfHiveUrl", () => {
     expect(localPathOfHiveUrl("/@erikah")).toBe("/@erikah");
     expect(localPathOfHiveUrl("/@erikah/posts")).toBe("/@erikah");
     expect(localPathOfHiveUrl("/@erikah/wallet")).toBe("/@erikah");
+    expect(localPathOfHiveUrl("/@erikah/comments")).toBe("/@erikah/comments");
+    expect(localPathOfHiveUrl("/@erikah/threads")).toBe("/@erikah/snaps");
+    expect(localPathOfHiveUrl("/@erikah/followers")).toBe("/@erikah/followers");
+    expect(localPathOfHiveUrl("/@erikah/replies")).toBe("/@erikah");
+  });
+
+  it("builds profile tab and list URLs, and rewrites them before posts", () => {
+    expect(routes.userTab("erikah", "posts")).toBe("/@erikah");
+    expect(routes.userTab("erikah", "likes")).toBe("/@erikah/likes");
+    expect(routes.userWallet("erikah")).toBe("/@erikah/wallet");
+    expect(routes.userList("erikah", "following")).toBe("/@erikah/following");
+    expect(routes.scopedFeed({ kind: "author", name: "erikah" })).toBe("/@erikah");
+    expect(HIVE_PATH_REWRITES[0].source).toBe("/@:account/:section(snaps|comments|likes|communities|wallet|followers|following)");
+    expect(HIVE_PATH_REWRITES[1].source).toBe("/@:author/:permlink");
   });
 
   it("maps communities and topics", () => {

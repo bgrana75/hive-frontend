@@ -28,10 +28,12 @@ import {
   communityRules,
   DIRECTORY_PAGE_SIZE,
   isTeamRole,
+  MAX_ACCOUNT_COMMUNITIES,
   MAX_PINNED_POSTS,
   MAX_TEAM_MEMBERS,
   POPULAR_COMMUNITIES_LIMIT,
   toCommunityRef,
+  type AccountCommunity,
   type CommunityDetail,
   type CommunityDirectoryPage,
   type CommunityProfile,
@@ -385,6 +387,65 @@ async function cachedCommunityDirectory(query: string, page: number, pageSize: n
     page,
     hasNext: rows.length > pageSize,
   };
+}
+
+/** A subscription as hivemind stores it, with the account's role in that community when it has one. */
+export interface Subscription {
+  community: string;
+  /** hivemind's role name (`owner`, `admin`, `mod`, `member`, `muted` …), or null. */
+  role: string | null;
+}
+
+/**
+ * The communities `account` subscribes to, newest subscription first, at most `limit`:
+ * `hafsql.community_subs` by account, the role from `hafsql.community_roles` by its unique key
+ * (35 ms on the node for 54 subscriptions, about 0.18 s round trip, 2026-12-23). Uncached: the
+ * callers cache it (the viewer's lists per viewer, a profile's tab per account). Throws when
+ * HafSQL fails.
+ */
+export async function readSubscriptions(
+  account: string,
+  limit: number,
+  options: { timeoutMs: number; maxAttempts: number },
+): Promise<Subscription[]> {
+  const rows = await hafsql.query<{ community_name: string; role: string | null }>(
+    `SELECT s.community_name, r.role FROM hafsql.community_subs s
+     LEFT JOIN hafsql.community_roles r ON r.community_name = s.community_name AND r.account_name = s.account_name
+     WHERE s.account_name = $1 ORDER BY s.created_at DESC LIMIT $2`,
+    [account, limit],
+    options,
+  );
+  return rows.map(({ community_name: community, role }) => ({ community, role }));
+}
+
+/** A profile's Communities tab revalidates every 10 minutes: subscriptions change rarely. */
+const ACCOUNT_COMMUNITIES_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+
+/**
+ * The communities `account` subscribes to, newest subscription first, as directory rows with the
+ * account's team role (owner, admin, moderator) where it has one. Titles and counts from our
+ * community mirror; a community it does not hold yet shows by name. Throws when HafSQL fails.
+ */
+export async function getAccountCommunities(account: string): Promise<AccountCommunity[]> {
+  await connection();
+  return cachedAccountCommunities(account);
+}
+
+async function cachedAccountCommunities(account: string): Promise<AccountCommunity[]> {
+  "use cache";
+  cacheLife(ACCOUNT_COMMUNITIES_CACHE_LIFE);
+  cacheTag("communities");
+  const subscriptions = await readSubscriptions(account, MAX_ACCOUNT_COMMUNITIES, { timeoutMs: 5_000, maxAttempts: 2 });
+  if (subscriptions.length === 0) return [];
+  const rows = await getDb().community.findMany({
+    where: { name: { in: subscriptions.map(({ community }) => community) } },
+    select: DETAIL_SELECT,
+  });
+  const byName = new Map(rows.map((row) => [row.name, toCommunityDetail(row)]));
+  return subscriptions.map(({ community, role }) => ({
+    ...(byName.get(community) ?? { ...toCommunityRef(community, null), subscribers: 0, about: "", activeAuthors: 0 }),
+    role: isTeamRole(role) ? role : null,
+  }));
 }
 
 /**

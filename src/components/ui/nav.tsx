@@ -6,7 +6,7 @@ import type { IconComponent } from "@/components/ui/icons";
 
 /**
  * Site navigation between pages: links, never buttons, with `aria-current="page"` on the active
- * one. (Tabs are for switching views inside one page.) Three shapes from the approved mock-ups:
+ * one. (Tabs are for switching views inside one page.) Shapes from the approved mock-ups, plus NavTabs:
  * - NavPills: the Posts / Snaps segmented switch in the top bar.
  * - NavList + NavListItem: the left navigation (desktop).
  * - TabBar + TabBarItem: the bottom tab bar (phones).
@@ -32,6 +32,31 @@ export function NavPill({ active = false, ...props }: NavLinkProps) {
       <Link
         aria-current={active ? "page" : undefined}
         className={`focus-ring inline-flex items-center rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground ${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.md.text}`}
+        {...props}
+      />
+    </li>
+  );
+}
+
+/**
+ * A row of page tabs that are links (a profile's Posts / Snaps / Comments …), in the pill look of
+ * Tabs (the selected one has the card surface and a border). Scrolls sideways on a narrow screen
+ * instead of wrapping, so the row keeps one height.
+ */
+export function NavTabs({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav aria-label={label} data-slot="nav-tabs" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+      <ul className="flex w-max items-center gap-1.5 py-0.5">{children}</ul>
+    </nav>
+  );
+}
+
+export function NavTab({ active = false, ...props }: NavLinkProps) {
+  return (
+    <li className="flex">
+      <Link
+        aria-current={active ? "page" : undefined}
+        className={`focus-ring inline-flex items-center rounded-full border border-transparent px-3.5 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground ${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text}`}
         {...props}
       />
     </li>

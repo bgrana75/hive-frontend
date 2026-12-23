@@ -29,7 +29,7 @@ export type PostFeedProps = {
 /**
  * A posts feed: the cards, then "Load more" until the end. Later pages come from a Server Action
  * that reads the same DAL as the first (the cached public feed, or the per-user Following feed);
- * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it).
+ * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it), on a profile the author.
  * Remount it (`key={sort}`) to start over in another order.
  */
 export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: PostFeedProps) {
@@ -38,6 +38,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: 
   const [loading, startLoading] = useTransition();
   const nextCursor = pages[pages.length - 1].nextCursor;
   const hideCommunity = scope.kind === "community";
+  const hideAuthor = scope.kind === "author";
 
   // Pinned posts may come from HafSQL (another id space), so they are matched by URL.
   const pinnedUrls = new Set(pinned.map((post) => post.url));
@@ -51,6 +52,9 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: 
   );
 
   if (items.length === 0 && pinned.length === 0) {
+    if (scope.kind === "author") {
+      return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: scope.name })} />;
+    }
     return <EmptyState title={t("empty.title")} description={t(scope.kind === "all" ? "empty.description" : "empty.scopedDescription")} />;
   }
 
@@ -83,6 +87,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [] }: 
           reference={reference}
           eagerImage={pinned.length + index < EAGER_IMAGES}
           hideCommunity={hideCommunity}
+          hideAuthor={hideAuthor}
         />
       ))}
       <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />

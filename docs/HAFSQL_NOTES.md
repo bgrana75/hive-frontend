@@ -316,7 +316,28 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
   fine for a one-off probe, too heavy to repeat. The ingest mirrors replies instead (`reply` table)
   and aggregates in our own database.
 
-## 13. Not yet probed
+## 13. Profiles (measured 2026-12-23, `src/domain/user`, `content`, `comment`, `community`)
+
+One round trip to the node is ~0.17 s; the times below are the node's execution time, then the round trip.
+
+| Need | Query | Timing |
+|---|---|---|
+| The header (name, created, reputation, followers, following, post count, both metadata JSONs) | `hivemind_app.hive_accounts_view v LEFT JOIN hivemind_app.hive_accounts_info_view_lite l ON l.id = v.id WHERE v.name = $1` (`getUserProfile`, cached 10 min) | 20 ms for acidyo (40,791 posts) |
+| Followers / following, newest first, keyset | `hivemind_app.follows` by `following` / `follower` id, `ORDER BY block_num DESC, other DESC`, `(block_num, id) < ($2, $3)`, 30 rows, joined to `hive_accounts_view` by id (`getUserList`, cached 5 min) | followers of acidyo (33k): 1.1 s cold, 68 ms warm; following: 10 ms |
+| An author's root posts older than the mirror | hivemind partial index `hive_posts_author_id_id_depth0_idx (author_id, id DESC) WHERE depth = 0 AND counter_deleted = 0`, `created_at < $3` (keys only), then the comment rows by key (below) | keys 2–4 ms for any author |
+| An author's snaps / comments | a MATERIALIZED window of the author's 500 newest depth > 0 comments (`AUTHOR_SCAN_BUDGET`), filtered to parent ∈ containers (snaps) or root author ∉ containers (comments, with the root title from `hive_post_data`); a summary row says where the window ended, so a window with no match still continues | 5–15 ms per page, also for a bot writing thousands a day (pizzabot) |
+| Comment rows by key (bodies, payout, counts) | `hafsql.comments_table c JOIN unnest($1::text[], $2::text[]) k(author, permlink)` (unique `hafsql_comments_table_un`), up to 100 keys (`chainContentByKeys`) | 1 ms |
+| An account's subscriptions with its role | `hafsql.community_subs s LEFT JOIN hafsql.community_roles r ON (community, account) WHERE s.account_name = $1 ORDER BY s.created_at DESC LIMIT 200` (`readSubscriptions`, shared with the viewer's "Your communities") | 35 ms for 54 subscriptions |
+
+Traps found:
+- `hafsql.accounts` computes the post count in a subplan: 3.6 s. Use the hivemind lite view.
+- Joining hivemind keys to `comments_table` in one query with a constant author makes the planner pick
+  `(author, id DESC)` and scan every comment of the author (2–11 s, timeouts for bots); LATERAL, `OFFSET 0` and
+  array CTEs did not help. Two round trips (keys from hivemind, then the `unnest` key lookup) are fast and stable.
+- `comments_table (author, created)` for root posts reads every reply of a pure commenter (pizzabot: timeout).
+  The hivemind partial index above has only root posts.
+
+## 14. Not yet probed
 
 - Comment tree timing on a post with thousands of replies.
 - Following timeline with 1,000+ authors.

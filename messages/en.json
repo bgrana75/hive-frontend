@@ -52,7 +52,11 @@
     "empty": {
       "title": "No posts yet",
       "description": "New posts from Hive appear here within a few minutes.",
-      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published."
+      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published.",
+      "author": {
+        "title": "No posts yet",
+        "description": "@{name} has not published any posts. Their snaps and comments are in the other tabs."
+      }
     },
     "error": {
       "title": "The feed could not load",
@@ -222,10 +226,6 @@
       "title": "Post",
       "description": "Reading a post and its comments here is coming soon."
     },
-    "profile": {
-      "title": "Profile",
-      "description": "Profiles are coming soon."
-    },
     "alerts": {
       "title": "Alerts",
       "description": "Notifications are coming soon. They need you to log in first."
@@ -249,6 +249,10 @@
     "topicNotFound": {
       "title": "Topic not found",
       "description": "This address is not a topic. Topics are single tags made of letters, digits and hyphens."
+    },
+    "userNotFound": {
+      "title": "Account not found",
+      "description": "There is no Hive account with this name. Account names are lower case, 3 to 16 characters."
     }
   },
   "UI": {
@@ -356,7 +360,8 @@
       "navigation": "Navigation",
       "post": "Post page",
       "account": "Account and wallet",
-      "communities": "Communities and topics"
+      "communities": "Communities and topics",
+      "profile": "Profile"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -374,7 +379,8 @@
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
       "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
-      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
+      "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header."
     },
     "labels": {
       "variants": "Variants",
@@ -468,7 +474,13 @@
       "followingFeed": "Following, with posts",
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
-      "followingNoPosts": "No recent posts"
+      "followingNoPosts": "No recent posts",
+      "profileHeader": "Profile header",
+      "profileHeaderQuiet": "Profile header, new account",
+      "profileActions": "Edit profile / Follow / Following",
+      "profileTabs": "Profile tabs",
+      "userRows": "User rows",
+      "profileSkeleton": "Profile header loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -583,7 +595,10 @@
       "flair": "Curator",
       "secondCommunity": "Hive Gaming",
       "secondAbout": "Games, gamers and everything in between.",
-      "topicTag": "photography"
+      "topicTag": "photography",
+      "profileName": "Erika H.",
+      "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
+      "profileLocation": "Lisbon"
     },
     "error": {
       "title": "The feed could not load",
@@ -978,7 +993,6 @@
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
     "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
-
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1046,7 +1060,11 @@
     "loading": "Loading snaps",
     "empty": {
       "title": "No snaps yet",
-      "description": "New snaps from Hive appear here within a minute."
+      "description": "New snaps from Hive appear here within a minute.",
+      "author": {
+        "title": "No snaps yet",
+        "description": "@{name} has not written any snaps."
+      }
     },
     "error": {
       "title": "The timeline could not load",
@@ -1076,6 +1094,103 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
+  },
+  "Profile": {
+    "handle": "@{name}",
+    "separator": "·",
+    "reputationLabel": "Reputation {score}",
+    "reputationShort": "reputation {score}",
+    "location": "Location",
+    "website": "Website",
+    "joined": "Joined {date}",
+    "followers": "<strong>{formatted}</strong> {count, plural, one {follower} other {followers}}",
+    "following": "<strong>{formatted}</strong> following",
+    "posts": "<strong>{formatted}</strong> {count, plural, one {post} other {posts}}",
+    "editProfile": "Edit profile",
+    "tabsLabel": "Profile sections",
+    "tabs": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comments",
+      "likes": "Likes",
+      "communities": "Communities",
+      "wallet": "Wallet"
+    },
+    "sections": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comments",
+      "likes": "Likes",
+      "communities": "Communities",
+      "wallet": "Wallet",
+      "followers": "Followers",
+      "following": "Following"
+    },
+    "metaName": "{displayName} (@{name})",
+    "metaSection": "{section} · {who}",
+    "metaDescription": "Posts, snaps and comments by @{name} on Hive.",
+    "error": {
+      "title": "This profile could not load",
+      "description": "Its details come from the Hive database, which did not answer. Try again in a moment."
+    },
+    "loadMoreError": "More could not load. Try again in a moment.",
+    "loadingList": "Loading accounts",
+    "commentOn": "On <post>{title}</post>",
+    "aPost": "a post",
+    "by": "by",
+    "lists": {
+      "followers": {
+        "title": "Followers of @{name}",
+        "empty": {
+          "title": "No followers yet",
+          "description": "Nobody follows @{name} yet."
+        }
+      },
+      "following": {
+        "title": "Followed by @{name}",
+        "empty": {
+          "title": "Not following anyone",
+          "description": "@{name} does not follow anyone yet."
+        }
+      },
+      "error": {
+        "title": "This list could not load",
+        "description": "It comes from the Hive database, which did not answer. Try again in a moment."
+      }
+    },
+    "comments": {
+      "empty": {
+        "title": "No comments yet",
+        "description": "@{name} has not commented on any posts recently."
+      },
+      "error": {
+        "title": "Comments could not load",
+        "description": "They come from the Hive database, which did not answer. The other tabs still work."
+      }
+    },
+    "likes": {
+      "likedAt": "Liked <time></time>",
+      "empty": {
+        "title": "No likes yet",
+        "description": "Posts and snaps @{name} likes show up here. Likes are public on Hive."
+      },
+      "error": {
+        "title": "Likes could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      }
+    },
+    "communities": {
+      "title": "{count, plural, one {# community} other {# communities}}",
+      "label": "Communities @{name} subscribes to",
+      "empty": {
+        "title": "No communities yet",
+        "description": "@{name} has not joined any communities."
+      },
+      "error": {
+        "title": "Communities could not load",
+        "description": "They come from the Hive database, which did not answer. The other tabs still work."
+      }
     }
   }
 }
