@@ -549,7 +549,8 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
   );
   const anchor = rows.find(({ level }) => level === 0);
   if (!anchor) return null;
-  const isPost = anchor.parent_author === "";
+  // A post or a snap is the thread's root: its replies are the thread (a snap's own root is its container).
+  const isPost = contentKindOf(anchor.parent_author) !== null;
   const shown = isPost ? rows.filter(({ level }) => level > 0) : rows;
   const authors = [...new Set(shown.map(({ author: name }) => name))];
   const [render, automatedRows, likes] = await Promise.all([

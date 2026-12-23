@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { transactionSigners, type HiveOperation, type SignedTransaction } from "@/server/hive-crypto";
 import { generateTestKey } from "@/server/hive-crypto/testing";
+import { snapOperation } from "@/domain/snap/snap";
 
 import { createSigner, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
 
@@ -180,6 +181,8 @@ describe("isSignableOperation (the signer's own allow-list)", () => {
       vote({ weight: -10_000 }),
       vote({ weight: 0 }),
       comment(),
+      // A snap is a reply too: the same allow-listed shape, no widening (src/domain/snap/snap.ts).
+      snapOperation("alice", { container: "peak.snaps", containerPermlink: "snap-container-1", permlink: "re-peak-snaps-x1", body: "hi #hive" }, "hivebr.app/0.1"),
       ["delete_comment", { author: "alice", permlink: "re-bob-x1" }] as HiveOperation,
       follow(["blog"]),
       follow([]),

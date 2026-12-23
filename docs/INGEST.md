@@ -186,6 +186,13 @@ their replies are not discussion, but they are people; move one to `human` if th
   Communities carry a declared `lang`, which is not the post's language.
 - **Edits after the refresh window** are not picked up (rare; such content leaves the feed after 7 days anyway).
 - **Deeper replies to snaps** are not in a snap's reply count (direct replies only).
+- **Snaps timeline (2026-12-23):** reads the existing `content` rows with `kind = 'SNAP'` (index
+  `(kind, created_at desc)`); no stream or migration was added for it. Measured through an SSH tunnel: about 535
+  snaps a day across the four containers (peak.snaps 211, ecency.waves 257, sportsbites 53, leothreads 14). At
+  request time only keyed HafSQL reads are made: the newest container post to reply into (≈ 0.9 s cold, 0.17 s
+  warm, cached 5 minutes) and, for a reply permalink outside the mirror, a walk up its parents to the snap
+  (≈ 0.19 s, unique index, at most 50 levels, cached). On 2026-12-23 the mirror's newest snap was ~5 h behind the
+  chain: check that the light pass is running on the server.
 - **Reply edits and deletions** after ingest are not followed by the `reply` mirror; a deleted reply's author
   still counts as a replier for that post.
 - **Hivemind lag**: a brand-new post's own moderation flags (community mute) arrive with the next refresh if

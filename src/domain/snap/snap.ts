@@ -1,0 +1,238 @@
+import { z } from "zod";
+
+import { commentOperation, MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
+import { routes } from "@/config/routes";
+import { SITE } from "@/config/site";
+import { payoutDisplay, SNAP_CONTAINERS, withoutImages, type ContentVisibility, type PayoutDisplay } from "@/domain/content/content";
+import { isPermlink } from "@/domain/content/hive-identifiers";
+import { isNewPermlink } from "@/domain/content/permlink";
+import type { CommentFocus } from "@/domain/post/post";
+import { toUserRef, type UserRef } from "@/domain/user/user";
+import { fromBase64Url, toBase64Url } from "@/lib/base64url";
+import type { CommentOperation } from "@/lib/hive-operations";
+
+/**
+ * Snaps (X-like short posts): top-level replies to a microblog container post (`SNAP_CONTAINERS`,
+ * docs/HAFSQL_NOTES.md §6). The DTOs the timeline and the snap page receive, the apps behind the
+ * containers, the display rules (trailing hashtags), the composer's limit, the timeline cursor and
+ * the `comment` operation of a new snap. Pure; runs on the server and in the browser. The DAL is
+ * `snap.data.ts`; the mirror rows are the `content` table's kind SNAP (docs/INGEST.md).
+ */
+
+/** What the app behind a container is called on the "via" badge, and what its own front-end writes as tags. */
+export interface SnapApp {
+  /** The app's name as its users know it (a brand name, not translated). */
+  name: string;
+  /** `json_metadata.tags` its front-end writes on a snap, first; hashtags in the body follow. */
+  tags: readonly string[];
+}
+
+/**
+ * The app behind each container. Tags as each app's own composer writes them (read from chain,
+ * 2026-12-23): PeakD `["snaps"]`, Ecency `["ecency", "waves"]`-style hashtags (we write `waves`),
+ * InLeo `["leofinance"]`, Sportsblock `["sportsblock", "sportsbites"]`.
+ */
+export const SNAP_APPS: Readonly<Record<string, SnapApp>> = {
+  "peak.snaps": { name: "Snaps", tags: ["snaps"] },
+  "ecency.waves": { name: "Waves", tags: ["waves"] },
+  leothreads: { name: "Threads", tags: ["leofinance"] },
+  sportsbites: { name: "Sportsbites", tags: ["sportsblock", "sportsbites"] },
+};
+
+export const isSnapContainer = (account: string): boolean => SNAP_CONTAINERS.includes(account);
+
+/**
+ * Container posts that are auto-generated threads, by the start of their permlink: their snaps
+ * are not shown in the timeline (docs/UI_DESIGN.md: "Auto-generated threads (e.g. Sportsbites
+ * match threads) are grouped in the sidebar, not in the timeline"). Sportsbites opens one
+ * `match-thread-<event id>` per game, filled by its own score bot.
+ */
+export const AUTO_THREADS: readonly { container: string; permlinkPrefix: string }[] = [
+  { container: "sportsbites", permlinkPrefix: "match-thread-" },
+];
+
+/** Whether a snap's container post is an auto-generated thread (AUTO_THREADS). */
+export function isAutoThread(container: string, containerPermlink: string): boolean {
+  return AUTO_THREADS.some((rule) => rule.container === container && containerPermlink.startsWith(rule.permlinkPrefix));
+}
+
+/** Where a snap was written: its container and the app's name, for the "via" badge. */
+export interface SnapSource {
+  container: string;
+  /** The app's name (SNAP_APPS), or the container account when we do not know the app. */
+  app: string;
+}
+
+/** The ONE place a container becomes a SnapSource. */
+export const snapSourceOf = (container: string): SnapSource => ({ container, app: SNAP_APPS[container]?.name ?? container });
+
+/** A snap in the timeline. Every derived value is computed once, in the DAL mapper. */
+export interface SnapSummary {
+  /** Our mirror's row id (HafSQL's comment id for a snap read from the chain): the list key. */
+  id: number;
+  author: UserRef;
+  permlink: string;
+  url: string;
+  source: SnapSource;
+  /** ISO 8601. */
+  createdAt: string;
+  /** The body (trailing hashtags stripped) as sanitised HTML, from the one content renderer. */
+  bodyHtml: string;
+  /** Direct replies (a snap's thread root is its container, docs/INGEST.md §2). */
+  replyCount: number;
+  likeCount: number;
+  payout: PayoutDisplay;
+}
+
+/** A snap on its own page: the timeline's fields plus what only the page needs. */
+export interface SnapDetail extends SnapSummary {
+  /** Shown normally, or collapsed behind a notice (muted, grey author, NSFW …). */
+  visibility: ContentVisibility;
+  /** ISO 8601, when the author edited it after publishing; null otherwise. */
+  editedAt: string | null;
+  /** Plain text of the body, cut short: the page's description for link previews. */
+  excerpt: string;
+  /** ISO time the detail was computed at: the reference for payout state and time labels. */
+  asOf: string;
+}
+
+/** What a snap's permalink shows: the snap, and the reply in focus when the URL is a reply's in its thread. */
+export interface SnapPage {
+  snap: SnapDetail;
+  focus: CommentFocus | null;
+}
+
+/** One page of the timeline, newest first. */
+export interface SnapTimelinePage {
+  snaps: SnapSummary[];
+  /** Opaque; pass back to get the next page. Null at the end. */
+  nextCursor: string | null;
+  /** ISO time the page was computed at: the reference for payout state and time labels. */
+  asOf: string;
+}
+
+/** Where a new snap goes: the container account and its newest container post. */
+export interface SnapComposeTarget {
+  container: string;
+  permlink: string;
+  source: SnapSource;
+}
+
+/** Snaps per timeline page. */
+export const SNAP_PAGE_SIZE = 20;
+
+// ---------------------------------------------------------------------------------------------
+// Display
+
+/** A hashtag, the marker included, as the content renderer links them (`scanMentionsAndTags`). */
+const HASHTAG = String.raw`#\p{L}[\p{L}\p{N}_-]*`;
+/** Hashtags on lines of their own at the end of the body. */
+const TRAILING_TAG_LINES = new RegExp(String.raw`(?:\n[ \t]*(?:${HASHTAG}[ \t,]*)+)+\s*$`, "u");
+/** Two or more hashtags ending the last line ("Good morning #hive #life"). */
+const TRAILING_TAG_RUN = new RegExp(String.raw`(?:[ \t]+${HASHTAG}){2,}[ \t]*$`, "u");
+
+/**
+ * The body as the timeline and the snap page show it: trailing runs of hashtags removed
+ * (docs/UI_DESIGN.md, Snaps). A run counts when it fills the last lines, or when two or more
+ * hashtags end the last line; a single hashtag after text stays ("I love #hive"). A body that is
+ * nothing but hashtags is kept whole. The tags stay in the chain data and the metadata.
+ */
+export function displayedSnapBody(body: string): string {
+  const trimmed = body.replace(/\s+$/, "");
+  const stripped = trimmed.replace(TRAILING_TAG_LINES, "").replace(TRAILING_TAG_RUN, "").replace(/\s+$/, "");
+  return stripped.trim() === "" ? body : stripped;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writing
+
+/**
+ * The composer's limit, in characters (docs/UI_DESIGN.md: "Composer limit of 280 characters is
+ * provisional"). Pictures do not count (`snapLength`). Checked on both signing routes.
+ */
+export const SNAP_MAX_LENGTH = 280;
+
+/** Characters a snap counts against SNAP_MAX_LENGTH: the text without its pictures, in code points. */
+export function snapLength(body: string): number {
+  return Array.from(withoutImages(body).trim()).length;
+}
+
+/**
+ * A new snap from outside (an action input): the container account and its post the snap
+ * replies to, the permlink the browser generated (`replyPermlink`), and the text.
+ */
+export const snapInputSchema = z.object({
+  container: z.string().refine(isSnapContainer),
+  containerPermlink: z.string().refine(isPermlink),
+  permlink: z.string().refine(isNewPermlink),
+  body: z
+    .string()
+    .refine((value) => value.trim() !== "", "empty")
+    .refine((value) => snapLength(value) <= SNAP_MAX_LENGTH && utf8Length(value) <= MAX_COMMENT_BODY_BYTES, "too-long"),
+});
+export type SnapInput = z.infer<typeof snapInputSchema>;
+
+/**
+ * The `comment` operation of a new snap: a reply to the container post, with the `json_metadata`
+ * the container's own app writes (its tags first, then the body's hashtags, mentions, links and
+ * images, as every comment of this app: `commentMetadata`), so the snap shows there too.
+ */
+export function snapOperation(author: string, input: SnapInput, app: string): CommentOperation {
+  return commentOperation(
+    author,
+    {
+      parentAuthor: input.container,
+      parentPermlink: input.containerPermlink,
+      permlink: input.permlink,
+      title: "",
+      body: input.body,
+      tags: SNAP_APPS[input.container]?.tags ?? [],
+    },
+    app,
+  );
+}
+
+/**
+ * The viewer's own new snap as the timeline shows it before the mirror has it: the same DTO, built
+ * in the browser from what was sent. `bodyHtml` is the composer's rendered preview ("" until it
+ * arrives); the id is negative so it never meets a mirror id.
+ */
+export function pendingSnapSummary(
+  { author, permlink, container, bodyHtml }: { author: string; permlink: string; container: string; bodyHtml: string },
+  now: Date,
+): SnapSummary {
+  return {
+    id: -now.getTime(),
+    author: toUserRef(author),
+    permlink,
+    url: routes.snap(author, permlink),
+    source: snapSourceOf(container),
+    createdAt: now.toISOString(),
+    bodyHtml,
+    replyCount: 0,
+    likeCount: 0,
+    payout: payoutDisplay({ createdAt: now, pendingPayoutHbd: BigInt(0), payoutHbd: BigInt(0) }, now, SITE.defaultLocale),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cursor: a keyset on (createdAt, id), newest first, so snaps arriving between pages do not shift it.
+
+const cursorSchema = z.object({ createdAt: z.iso.datetime(), id: z.number().int() });
+export type SnapCursor = z.infer<typeof cursorSchema>;
+
+/** Longest cursor accepted. */
+export const SNAP_CURSOR_MAX_LENGTH = 200;
+
+export const encodeSnapCursor = (cursor: SnapCursor): string => toBase64Url(JSON.stringify(cursor));
+
+/** The cursor, or null for anything malformed (= the first page). */
+export function decodeSnapCursor(value: string | null | undefined): SnapCursor | null {
+  if (!value || value.length > SNAP_CURSOR_MAX_LENGTH) return null;
+  try {
+    const parsed = cursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}

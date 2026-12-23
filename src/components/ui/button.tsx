@@ -31,6 +31,8 @@ export const buttonVariants = cva(
         sm: `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.text} px-2.5 [&_svg]:size-4`,
         icon: `${CONTROL_SIZE.md.square} [&_svg]:size-[18px]`,
         "icon-sm": `${CONTROL_SIZE.sm.square} [&_svg]:size-4`,
+        /** The round floating action button on phones (the "New snap" button of the approved mobile layout): 56px. */
+        "icon-lg": "size-14 [&_svg]:size-6",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -39,7 +41,7 @@ export const buttonVariants = cva(
 
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 type TextSize = "md" | "sm";
-type IconSize = "icon" | "icon-sm";
+type IconSize = "icon" | "icon-sm" | "icon-lg";
 
 type BaseProps = Omit<ButtonPrimitive.Props, "className"> & {
   variant?: ButtonVariant;
@@ -63,7 +65,7 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const iconOnly = size === "icon" || size === "icon-sm";
+  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg";
 
   return (
     <ButtonPrimitive

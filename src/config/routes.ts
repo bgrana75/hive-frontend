@@ -20,6 +20,8 @@ export const routes = {
   postsFeed: (sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? "/" : `/?sort=${sort}`),
   snaps: () => "/snaps",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
+  /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
+  snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
   community: (name: string) => `/c/${segment(name)}`,
   communities: () => "/communities",

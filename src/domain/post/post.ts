@@ -6,6 +6,8 @@ import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content"
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
 import type { UserRef } from "@/domain/user/user";
+// Relative for the same reason as CAPS above.
+import { fromBase64Url, toBase64Url } from "../../lib/base64url";
 
 /**
  * Posts (root Hive comments): the DTOs a feed receives, the feed sorts and the feed cursors. Pure;
@@ -129,9 +131,6 @@ export type FeedCursor = z.infer<typeof cursorSchema>;
 
 /** Longest cursor accepted: a Hot cursor carries up to CAPS.maxDeferred + CAPS.window ids. */
 export const FEED_CURSOR_MAX_LENGTH = 2_048;
-
-const toBase64Url = (text: string) => btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const fromBase64Url = (text: string) => atob(text.replace(/-/g, "+").replace(/_/g, "/"));
 
 export function encodeCursor(cursor: z.input<typeof cursorSchema>): string {
   return toBase64Url(JSON.stringify(cursor));

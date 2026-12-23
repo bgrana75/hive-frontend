@@ -13,6 +13,7 @@ import {
   payoutDaysLeft,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
+  SNAP_CONTAINERS,
   visibilityOf,
 } from "@/domain/content/content";
 import { chainContentByKey, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
@@ -217,10 +218,12 @@ async function cachedPostPage(author: string, permlink: string): Promise<PostPag
 
   const chain = await chainContentByKey(author, permlink);
   if (!chain || chain.deleted) return null;
+  // A snap, or a reply in a snap's thread (its root is a container): the snap page serves it (snap.data.ts).
+  if (SNAP_CONTAINERS.includes(chain.rootAuthor) && chain.parentAuthor !== "") return null;
   if (chain.parentAuthor === "" && chain.record) {
     return { post: toPostDetail(await chainPostRow(chain, chain.record), asOf, render), focus: null };
   }
-  // A reply or a snap: the page is its root post, focused on it.
+  // A reply: the page is its root post, focused on it.
   const root = await rootPostRow(chain.rootAuthor, chain.rootPermlink);
   if (!root || root.deleted) return null;
   return { post: toPostDetail(root, asOf, render), focus: { author, permlink } };

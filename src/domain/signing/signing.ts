@@ -5,6 +5,7 @@ import { commentInputSchema, deleteCommentInputSchema, deleteCommentOperation, r
 import { communityMembershipInputSchema, communityMembershipOperation } from "@/domain/community/community";
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
+import { snapInputSchema, snapOperation } from "@/domain/snap/snap";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
 import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
 import type { ChainRule } from "@/lib/hive-errors";
@@ -54,6 +55,13 @@ export const SIGNING_BUILDERS = {
   comment: builder({
     input: commentInputSchema,
     build: (account, input) => [replyOperation(account, input, SITE.hiveApp)],
+    limits: ["commentMinute", "commentDay"],
+    recordLimit: "postingRecord",
+  }),
+  /** A new snap: a reply to a microblog container post (src/domain/snap/snap.ts). Same limits as comments. */
+  snap: builder({
+    input: snapInputSchema,
+    build: (account, input) => [snapOperation(account, input, SITE.hiveApp)],
     limits: ["commentMinute", "commentDay"],
     recordLimit: "postingRecord",
   }),

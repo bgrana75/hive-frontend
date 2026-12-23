@@ -24,6 +24,7 @@ import { LikeButton } from "@/components/like/like-button";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { SnapCard } from "@/components/snap/snap-card";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
@@ -50,6 +51,7 @@ import { toCommunityRef } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
+import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
 import { toUserRef } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
@@ -78,6 +80,12 @@ export const metadata: Metadata = {
 
 /** Fixed clock for the samples, so the page renders the same every time (labels go live after hydration). */
 const SAMPLE_NOW = "2026-12-19T12:00:00.000Z";
+
+/** A timeline snap from Waves, 14 hours old, through the real SnapCard. */
+function sampleSnap(author: string, text: string): SnapSummary {
+  const base = pendingSnapSummary({ author, permlink: "wave-sample", container: "ecency.waves", bodyHtml: `<p>${text}</p>` }, new Date("2026-12-18T22:00:00.000Z"));
+  return { ...base, id: 1, replyCount: 3, likeCount: 12, payout: { amount: "$0.42", paidOut: false, milliHbd: 420 } };
+}
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
 
@@ -135,21 +143,7 @@ export default function DevUiPage() {
         <PostCard post={samplePost} reference={SAMPLE_NOW} />
         <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
-        <Card as="article" className="flex-row gap-3">
-          <Avatar name={s("snapAuthor")} size="lg" decorative />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{s("author", { name: s("snapAuthor") })}</span>
-              <span aria-hidden>{s("dot")}</span>
-              <span>{s("snapAge")}</span>
-              <span className="ml-auto">
-                <Badge>{s("via", { app: s("snapApp") })}</Badge>
-              </span>
-            </div>
-            <p className="text-base leading-normal">{s("snapText")}</p>
-            <ActionBarDemo variant="snap" likes={12} replies={3} amount={s("snapPayout")} />
-          </div>
-        </Card>
+        <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
       </Section>
 
       <Section title={t("sections.post")} description={t("descriptions.post")}>

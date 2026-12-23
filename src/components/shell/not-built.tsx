@@ -18,7 +18,6 @@ export type NotBuiltFeature =
   | "topic"
   | "post"
   | "profile"
-  | "snaps"
   | "alerts"
   | "forYou"
   | "following"

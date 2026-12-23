@@ -147,7 +147,8 @@
  * RENDERED HIVE CONTENT — the one style for bodies from the content renderer
  * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
  * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Long-form type
- * for posts; `data-variant="comment"` is the denser comment size.
+ * for posts; `data-variant="comment"` is the denser comment size; `data-variant="snap"` is a snap's
+ * conversational 16px with comment spacing.
  */
 @layer components {
   .hive-content {
@@ -156,10 +157,13 @@
     &[data-variant="comment"] {
       @apply text-[15px] leading-[1.55];
     }
+    &[data-variant="snap"] {
+      @apply text-base leading-normal;
+    }
     & > * + * {
       @apply mt-4;
     }
-    &[data-variant="comment"] > * + * {
+    &:where([data-variant="comment"], [data-variant="snap"]) > * + * {
       @apply mt-2.5;
     }
     &::after {
@@ -182,7 +186,7 @@
     & :where(h5, h6) {
       @apply text-base;
     }
-    &[data-variant="comment"] :where(h3, h4, h5, h6) {
+    &:where([data-variant="comment"], [data-variant="snap"]) :where(h3, h4, h5, h6) {
       @apply mt-4 text-base;
     }
     & :where(a) {
@@ -232,6 +236,10 @@
     /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
     &[data-variant="comment"] :where(img) {
       @apply max-h-96 w-auto object-contain;
+    }
+    /* A snap's picture: large, as on X, but never taller than a phone screen's worth. */
+    &[data-variant="snap"] :where(img) {
+      @apply max-h-[32rem] w-auto object-contain;
     }
     & :where(mark) {
       @apply rounded-sm bg-accent px-0.5 text-foreground;

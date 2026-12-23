@@ -160,7 +160,7 @@ rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: f
 (`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
 `authority-missing`, `server-signing-off`, `rate-limited`, `failed`); it never throws. Operations are built in
 each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
-`deleteCommentOperation` in `comment-operation.ts`, `followOperation` / `communityOperation` in `follow.ts`;
+`deleteCommentOperation` in `comment-operation.ts`, `snapOperation` in `snap.ts`, `followOperation` / `communityOperation` in `follow.ts`;
 `postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
 `SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
 signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
@@ -246,6 +246,12 @@ Rules:
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
   `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
   penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
+- **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
+  DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
+  `snap.data.ts` (`getSnapTimeline` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule, `getSnapPage` for
+  the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
+  container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, owner
+  decision) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its

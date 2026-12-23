@@ -103,6 +103,17 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   removes it and keeps the text in the composer.
 - Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
   Never shown on your own profile.
+- Snaps timeline (`/snaps`, branch `feature/snaps-timeline`): one column, newest first, only the "Latest" tab
+  (For you and Following not built). Each snap: avatar, @author, age, a "via Snaps/Waves/Threads/Sportsbites"
+  badge at the end of the line, the body (trailing hashtag runs hidden), the snap action row (on phones tip is an
+  icon and share is left out, so the row is one line). Long snaps are not clamped. Accounts marked automated and
+  Sportsbites match threads are left out; app-generated snaps (games) are shown.
+- Snap composer: a compact card above the timeline (avatar, Write / Preview, "n / 280" counter always visible,
+  "Posts to Snaps, so it shows there too."); on phones a round floating button opens it in a sheet. A new snap
+  appears at once at the top with "Posting…", then "Posted".
+- Snap page: `/@author/permlink` shows a snap (not a post) when the content is a snap, with the replies below in
+  the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
+  switch shows Posts there, because the URL is the shared permalink.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 

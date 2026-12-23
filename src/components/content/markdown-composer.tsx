@@ -28,6 +28,11 @@ export type MarkdownComposerProps = {
   error?: string | null;
   autoFocus?: boolean;
   maxBytes?: number;
+  /**
+   * A limit in characters on top of the byte limit (snaps): `measure` counts the text, and the
+   * counter "used / max" shows all the time. Over the limit, posting is refused.
+   */
+  characterLimit?: { max: number; measure: (text: string) => number };
 };
 
 const TOOLS: { format: MarkdownFormat; icon: typeof BoldIcon }[] = [
@@ -59,6 +64,7 @@ export function MarkdownComposer({
   error = null,
   autoFocus = false,
   maxBytes = MAX_COMMENT_BODY_BYTES,
+  characterLimit,
 }: MarkdownComposerProps) {
   const t = useTranslations("Composer");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -66,7 +72,9 @@ export function MarkdownComposer({
   const [preview, setPreview] = useState<{ body: string; html: string | null } | null>(null);
   const [loadingPreview, startPreview] = useTransition();
   const bytes = utf8Length(value);
-  const tooLong = bytes > maxBytes;
+  const characters = characterLimit ? characterLimit.measure(value) : 0;
+  const tooManyCharacters = characterLimit !== undefined && characters > characterLimit.max;
+  const tooLong = bytes > maxBytes || tooManyCharacters;
   const empty = value.trim() === "";
 
   const format = (kind: MarkdownFormat) => {
@@ -88,6 +96,14 @@ export function MarkdownComposer({
       const result = await previewBody(value);
       setPreview({ body: value, html: result.success && result.data ? result.data.html : null });
     });
+  };
+
+  /** What the line under the field says when there is no error: the limit reached, a counter, or the hint. */
+  const sizeNote = () => {
+    if (characterLimit && tooManyCharacters) return t("tooLongCharacters", { max: characterLimit.max });
+    if (bytes > maxBytes) return t("tooLong", { max: maxBytes });
+    if (characterLimit) return t("counterCharacters", { used: characters, max: characterLimit.max });
+    return bytes >= maxBytes * COUNTER_FROM ? t("counter", { used: bytes, max: maxBytes }) : t("markdownHint");
   };
 
   const submit = () => {
@@ -151,7 +167,7 @@ export function MarkdownComposer({
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs ${tooLong || error ? "text-destructive" : "text-muted-foreground"}`} role={error || tooLong ? "alert" : undefined}>
-          {error ?? (tooLong ? t("tooLong", { max: maxBytes }) : bytes >= maxBytes * COUNTER_FROM ? t("counter", { used: bytes, max: maxBytes }) : t("markdownHint"))}
+          {error ?? sizeNote()}
         </p>
         <div className="ml-auto flex gap-2">
           {onCancel ? (

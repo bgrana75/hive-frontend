@@ -1,0 +1,322 @@
+import "server-only";
+
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+
+import { routes } from "@/config/routes";
+import { SITE } from "@/config/site";
+import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
+import {
+  contentKey,
+  displayedEditTime,
+  excerptOf,
+  payoutDisplay,
+  PUBLIC_FEED_MODERATION_MASK,
+  SNAP_CONTAINERS,
+  visibilityOf,
+} from "@/domain/content/content";
+import { chainContentByKey, type ChainContent } from "@/domain/content/content.data";
+import { getContentRenderer } from "@/domain/content/content-render";
+import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
+import { likeCounts } from "@/domain/like/like.data";
+import { toUserRef } from "@/domain/user/user";
+import { Prisma } from "@/generated/prisma/client";
+import { getDb } from "@/server/db";
+import { hafsql } from "@/server/hafsql";
+
+import {
+  AUTO_THREADS,
+  decodeSnapCursor,
+  displayedSnapBody,
+  encodeSnapCursor,
+  isSnapContainer,
+  SNAP_PAGE_SIZE,
+  snapSourceOf,
+  type SnapComposeTarget,
+  type SnapCursor,
+  type SnapDetail,
+  type SnapPage,
+  type SnapSummary,
+  type SnapTimelinePage,
+} from "./snap";
+
+/**
+ * The snaps DAL. The timeline reads our mirror (`content`, kind SNAP, written by the light ingest
+ * pass every 30 s: docs/INGEST.md), never HafSQL at request time (CLAUDE.md §6). A snap's own page
+ * reads the mirror first and HafSQL by key when the mirror does not hold it, as post pages do.
+ *
+ * Caching (CLAUDE.md §4), the same reasoning as the Posts New feed (post.data.ts):
+ * - timeline pages: revalidate 15 s, expire 4 min, stale 30 s (`TIMELINE_CACHE_LIFE`);
+ * - snap pages: revalidate 2 min, expire 1 h, stale 1 min (`SNAP_PAGE_CACHE_LIFE`);
+ * - the compose target (the container's newest post): revalidate 5 min, expire 1 h. Containers
+ *   open a new post every few hours to days; a snap into the previous one still shows there.
+ * The public functions call `connection()` first, so nothing here runs while prerendering.
+ */
+
+const TIMELINE_CACHE_LIFE = { stale: 30, revalidate: 15, expire: 240 } as const;
+const SNAP_PAGE_CACHE_LIFE = { stale: 60, revalidate: 120, expire: 3_600 } as const;
+const COMPOSE_TARGET_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3_600 } as const;
+/** Tag for on-demand invalidation of every snaps read. */
+export const SNAPS_CACHE_TAG = "snaps";
+/** Tag of one snap's page. */
+export const snapCacheTag = (author: string, permlink: string) => `snap:${author}/${permlink}`;
+
+/** A request waits at most this long on the shared HafSQL node. */
+const LOOKUP_TIMEOUT_MS = 5_000;
+/** How far up a reply's ancestors are followed to find its snap (a guard; real threads are shallow). */
+const WALK_MAX_LEVELS = 50;
+/** How far back the compose target looks for the container's newest post. */
+const CONTAINER_POST_MAX_AGE_DAYS = 14;
+
+/**
+ * The ONE rule for which snaps the public timeline shows, over `content c`: snaps, not deleted,
+ * not tagged nsfw, nothing a Hive front-end would hide or grey (the same MODERATION mask as the
+ * public Posts feed), not written by an automated account (`automated_account`: the timeline is
+ * chronological, so there is no ranking penalty to demote them, as Hot does for posts), and not
+ * in an auto-generated thread (AUTO_THREADS). A snap not checked for moderation yet (null; the
+ * light pass checks it within seconds) is shown.
+ */
+const IS_PUBLIC_SNAP = Prisma.sql`c.kind = 'SNAP'
+  AND NOT c.deleted
+  AND NOT ('nsfw' = ANY(c.tags))
+  AND (c.moderation IS NULL OR c.moderation & ${PUBLIC_FEED_MODERATION_MASK}::int = 0)
+  AND NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author)
+  AND NOT EXISTS (
+    SELECT 1 FROM unnest(${AUTO_THREADS.map(({ container }) => container)}::text[],
+                         ${AUTO_THREADS.map(({ permlinkPrefix }) => permlinkPrefix)}::text[]) AS t(container, prefix)
+    WHERE c.parent_author = t.container AND starts_with(c.parent_permlink, t.prefix))`;
+
+/** A timeline row. */
+interface SnapRow {
+  id: number;
+  author: string;
+  permlink: string;
+  parent_author: string;
+  body: string;
+  created_at: Date;
+  reply_count: number;
+  like_count: number | bigint;
+  pending_payout_hbd: bigint;
+  payout_hbd: bigint;
+}
+
+const SNAP_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.parent_author, c.body, c.created_at, c.reply_count,
+  COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd`;
+const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
+
+/**
+ * The ONE place a snap row becomes a SnapSummary. Add a field or rule here and nowhere else.
+ * `render` is the content renderer; `asOf` is when the page was computed (payout state).
+ */
+export function toSnapSummary(row: SnapRow, asOf: Date, render: (body: string) => string): SnapSummary {
+  return {
+    id: row.id,
+    author: toUserRef(row.author),
+    permlink: row.permlink,
+    url: routes.snap(row.author, row.permlink),
+    source: snapSourceOf(row.parent_author),
+    createdAt: row.created_at.toISOString(),
+    bodyHtml: render(displayedSnapBody(row.body)),
+    replyCount: row.reply_count,
+    likeCount: Number(row.like_count),
+    payout: payoutDisplay(
+      { createdAt: row.created_at, pendingPayoutHbd: row.pending_payout_hbd, payoutHbd: row.payout_hbd },
+      asOf,
+      SITE.defaultLocale,
+    ),
+  };
+}
+
+/** A snap page's row: a timeline row plus what only the page needs. */
+interface SnapDetailRow extends SnapRow {
+  tags: string[];
+  edited_at: Date | null;
+  moderation: number | null;
+  deleted: boolean;
+}
+
+/** The ONE place a snap row becomes a SnapDetail: `toSnapSummary` plus the page's fields. */
+export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: (body: string) => string): SnapDetail {
+  return {
+    ...toSnapSummary(row, asOf, render),
+    visibility: visibilityOf(row.moderation, row.tags.includes("nsfw")),
+    editedAt: displayedEditTime(row.created_at, row.edited_at),
+    excerpt: excerptOf(displayedSnapBody(row.body)),
+    asOf: asOf.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The timeline
+
+/** One page of the public snaps timeline, newest first, after `cursor` (null for the first page). */
+export async function getSnapTimeline(cursor: string | null): Promise<SnapTimelinePage> {
+  await connection();
+  return cachedTimeline(decodeSnapCursor(cursor));
+}
+
+async function cachedTimeline(cursor: SnapCursor | null): Promise<SnapTimelinePage> {
+  "use cache";
+  cacheLife(TIMELINE_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG);
+  const asOf = new Date();
+  const after = cursor ? Prisma.sql`AND (c.created_at, c.id) < (${new Date(cursor.createdAt)}, ${cursor.id})` : Prisma.empty;
+  const [rows, render] = await Promise.all([
+    getDb().$queryRaw<SnapRow[]>`
+      SELECT ${SNAP_COLUMNS}
+      FROM content c ${LIKE_COUNT_JOIN}
+      WHERE ${IS_PUBLIC_SNAP} ${after}
+      ORDER BY c.created_at DESC, c.id DESC
+      LIMIT ${SNAP_PAGE_SIZE + 1}`,
+    getContentRenderer("comment"),
+  ]);
+  const page = rows.slice(0, SNAP_PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    snaps: page.map((row) => toSnapSummary(row, asOf, render)),
+    nextCursor:
+      rows.length > SNAP_PAGE_SIZE && last ? encodeSnapCursor({ createdAt: last.created_at.toISOString(), id: last.id }) : null,
+    asOf: asOf.toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// A snap's page
+
+/**
+ * What a snap's permalink (`/@author/permlink`) shows, or null when it is not a snap or a reply in
+ * a snap's thread (or does not exist, or was deleted): the snap, with the reply in focus for a
+ * reply's URL. Throws when the mirror misses and HafSQL fails.
+ */
+export async function getSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
+  await connection();
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  return cachedSnapPage(author, permlink);
+}
+
+async function cachedSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
+  "use cache";
+  cacheLife(SNAP_PAGE_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG, snapCacheTag(author, permlink));
+  const asOf = new Date();
+  const render = await getContentRenderer("comment");
+  const mirrored = await mirroredSnapRow(author, permlink);
+  if (mirrored) return mirrored.deleted ? null : { snap: toSnapDetail(mirrored, asOf, render), focus: null };
+
+  const chain = await chainContentByKey(author, permlink);
+  if (!chain || chain.deleted) return null;
+  if (isSnapContainer(chain.parentAuthor)) {
+    return { snap: toSnapDetail(await chainSnapRow(chain), asOf, render), focus: null };
+  }
+  // A reply somewhere in a snap's thread (its root is a container): the page is that snap, focused on the reply.
+  if (!isSnapContainer(chain.rootAuthor)) return null;
+  const snapKey = await snapAncestor(author, permlink);
+  if (!snapKey) return null;
+  const snapRow = (await mirroredSnapRow(snapKey.author, snapKey.permlink)) ?? (await chainSnapRowByKey(snapKey.author, snapKey.permlink));
+  if (!snapRow || snapRow.deleted) return null;
+  return { snap: toSnapDetail(snapRow, asOf, render), focus: { author, permlink } };
+}
+
+const DETAIL_COLUMNS = Prisma.sql`${SNAP_COLUMNS}, c.tags, c.edited_at, c.moderation, c.deleted`;
+
+/** A snap from the mirror (deleted ones too, so the caller can say "gone"), by its unique key. */
+async function mirroredSnapRow(author: string, permlink: string): Promise<SnapDetailRow | null> {
+  const [row] = await getDb().$queryRaw<SnapDetailRow[]>`
+    SELECT ${DETAIL_COLUMNS}
+    FROM content c ${LIKE_COUNT_JOIN}
+    WHERE c.kind = 'SNAP' AND c.author = ${author} AND c.permlink = ${permlink}`;
+  return row ?? null;
+}
+
+/**
+ * A snap read from HafSQL as the row the mirror would give (likes from our likes index). Its reply count is hivemind's (every depth; the mirror keeps direct
+ * replies only, a small difference for a snap outside the mirror).
+ */
+async function chainSnapRow(chain: ChainContent): Promise<SnapDetailRow> {
+  const record = chain.record;
+  const likes = await likeCounts([{ author: chain.author, permlink: chain.permlink }]);
+  return {
+    id: record?.sourceId ?? 0,
+    author: chain.author,
+    permlink: chain.permlink,
+    parent_author: chain.parentAuthor,
+    body: record?.body ?? "",
+    created_at: record?.createdAt ?? new Date(0),
+    reply_count: chain.replyCount,
+    like_count: likes.get(contentKey(chain.author, chain.permlink)) ?? 0,
+    pending_payout_hbd: record?.pendingPayoutHbd ?? BigInt(0),
+    payout_hbd: record?.payoutHbd ?? BigInt(0),
+    tags: record?.tags ?? [],
+    edited_at: record?.editedAt ?? null,
+    moderation: chain.moderation,
+    deleted: chain.deleted,
+  };
+}
+
+async function chainSnapRowByKey(author: string, permlink: string): Promise<SnapDetailRow | null> {
+  const chain = await chainContentByKey(author, permlink);
+  return chain && chain.record?.kind === "SNAP" ? chainSnapRow(chain) : null;
+}
+
+/**
+ * The snap a reply belongs to: its ancestor whose parent is a container. A recursive walk up the
+ * unique (author, permlink) index of comments_table, one row per level.
+ */
+async function snapAncestor(author: string, permlink: string): Promise<{ author: string; permlink: string } | null> {
+  const [row] = await hafsql.query<{ author: string; permlink: string }>(
+    `WITH RECURSIVE up AS (
+       SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, 0 AS level
+       FROM hafsql.comments_table c WHERE c.author = $1 AND c.permlink = $2
+       UNION ALL
+       SELECT c.author, c.permlink, c.parent_author, c.parent_permlink, up.level + 1
+       FROM up JOIN hafsql.comments_table c ON c.author = up.parent_author AND c.permlink = up.parent_permlink
+       WHERE up.parent_author <> ALL($3::text[]) AND up.parent_author <> '' AND up.level < $4
+     )
+     SELECT author, permlink FROM up WHERE parent_author = ANY($3::text[]) LIMIT 1`,
+    [author, permlink, SNAP_CONTAINERS, WALK_MAX_LEVELS],
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+  );
+  return row ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writing
+
+/**
+ * Where a new snap goes: SNAP_COMPOSE_CONTAINER's newest post, from HafSQL (one indexed lookup on
+ * the container's own posts), else the container post our newest mirrored snap replied to. Null
+ * when neither is known; the composer then says it cannot post right now.
+ */
+export async function getSnapComposeTarget(): Promise<SnapComposeTarget | null> {
+  await connection();
+  return cachedComposeTarget(SNAP_COMPOSE_CONTAINER);
+}
+
+async function cachedComposeTarget(container: string): Promise<SnapComposeTarget | null> {
+  "use cache";
+  cacheLife(COMPOSE_TARGET_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG);
+  const permlink = (await newestContainerPost(container).catch(() => null)) ?? (await newestMirroredContainerPost(container));
+  return permlink ? { container, permlink, source: snapSourceOf(container) } : null;
+}
+
+async function newestContainerPost(container: string): Promise<string | null> {
+  const [row] = await hafsql.query<{ permlink: string }>(
+    `SELECT c.permlink FROM hafsql.comments_table c
+     WHERE c.author = $1 AND c.parent_author = '' AND NOT c.deleted
+       AND c.created > now() - make_interval(days => $2)
+     ORDER BY c.created DESC LIMIT 1`,
+    [container, CONTAINER_POST_MAX_AGE_DAYS],
+    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 1 },
+  );
+  return row?.permlink ?? null;
+}
+
+async function newestMirroredContainerPost(container: string): Promise<string | null> {
+  const row = await getDb().content.findFirst({
+    where: { kind: "SNAP", parentAuthor: container },
+    orderBy: { createdAt: "desc" },
+    select: { parentPermlink: true },
+  });
+  return row?.parentPermlink ?? null;
+}

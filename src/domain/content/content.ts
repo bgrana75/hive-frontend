@@ -231,6 +231,14 @@ export function bodyImages(body: string): string[] {
   return [...new Set(found.map(({ url }) => url))];
 }
 
+/** A whole `<img …>` tag, for `withoutImages`. */
+const HTML_IMAGE_TAG = /<img\b[^>]*>/gi;
+
+/** A body with its pictures taken out (markdown, `<img>` and bare image links), the same patterns as `bodyImages`. */
+export function withoutImages(body: string): string {
+  return body.replace(MARKDOWN_IMAGE, "").replace(HTML_IMAGE_TAG, "").replace(BARE_IMAGE_URL, "");
+}
+
 export const isStorableImageUrl = (value: unknown): value is string =>
   typeof value === "string" && /^https?:\/\//i.test(value) && value.length <= MAX_URL_LENGTH;
 

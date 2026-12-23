@@ -14,6 +14,9 @@ import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostPhoneHeader } from "@/components/post/post-phone-header";
 import { PageLayout } from "@/components/shell/page-layout";
+import { SnapDetail } from "@/components/snap/snap-detail";
+import { SnapPhoneHeader } from "@/components/snap/snap-phone-header";
+import { SnapsAbout } from "@/components/snap/snaps-about";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorBoundary } from "@/components/ui/error-state";
@@ -25,14 +28,17 @@ import { getCommunity } from "@/domain/community/community.data";
 import { contentKey } from "@/domain/content/content";
 import type { PostPage as PostPageDto } from "@/domain/post/post";
 import { getPostPage } from "@/domain/post/post.data";
+import type { SnapPage } from "@/domain/snap/snap";
+import { getSnapPage } from "@/domain/snap/snap.data";
 
 type Props = PageProps<"/post/[author]/[permlink]">;
 
 /**
  * A post and its comments: `/@author/permlink` (rewritten here). The same page serves a comment's
- * permalink: it shows the root post with that comment's thread. The frame paints at once; the post
- * streams in (mirror, else HafSQL), and the comments stream after it from HafSQL, so a slow or
- * failed thread never holds back or breaks the post.
+ * permalink: it shows the root post with that comment's thread. A snap's permalink (and a reply's
+ * in a snap's thread) shows the snap view instead: the snap and its replies (`loadPermalink`).
+ * The frame paints at once; the post streams in (mirror, else HafSQL), and the comments stream
+ * after it from HafSQL, so a slow or failed thread never holds back or breaks the post.
  */
 export default async function PostPage({ params, searchParams }: Props) {
   const t = await getTranslations("Post");
@@ -47,22 +53,54 @@ export default async function PostPage({ params, searchParams }: Props) {
   );
 }
 
-async function loadPage(params: Props["params"]): Promise<PostPageDto> {
+type Permalink = { kind: "post"; page: PostPageDto } | { kind: "snap"; page: SnapPage };
+
+/**
+ * What a Hive permalink is: a post (or a reply in a post's thread), else a snap (or a reply in a
+ * snap's thread), else null. The post DAL hands snap threads over (it returns null for them), so a
+ * post costs one lookup and only a URL that is not a post tries the snap DAL.
+ */
+async function permalinkOf(author: string, permlink: string): Promise<Permalink | null> {
+  const post = await getPostPage(author, permlink);
+  if (post) return { kind: "post", page: post };
+  const snap = await getSnapPage(author, permlink);
+  return snap ? { kind: "snap", page: snap } : null;
+}
+
+async function loadPermalink(params: Props["params"]): Promise<Permalink> {
   const { author, permlink } = await params;
-  const page = await getPostPage(author, permlink);
-  if (!page) notFound();
-  return page;
+  const found = await permalinkOf(author, permlink);
+  if (!found) notFound();
+  return found;
 }
 
 async function PostView({ params, searchParams }: Props) {
-  const page = await loadPage(params);
-  const { post, focus } = page;
+  const found = await loadPermalink(params);
+  if (found.kind === "snap") {
+    const { snap, focus } = found.page;
+    const root = { author: snap.author.name, permlink: snap.permlink };
+    return (
+      <>
+        <SnapPhoneHeader />
+        <SnapDetail snap={snap} repliesId={COMMENTS_ID} />
+        <CommentSection
+          root={root}
+          anchor={focus ?? root}
+          total={snap.replyCount}
+          focusKey={focus ? contentKey(focus.author, focus.permlink) : null}
+          postUrl={snap.url}
+          searchParams={searchParams}
+        />
+      </>
+    );
+  }
+  const { post, focus } = found.page;
   return (
     <>
       <PostPhoneHeader community={post.community} />
       <PostDetail post={post} />
       <CommentSection
-        post={{ author: post.author.name, permlink: post.permlink }}
+        root={{ author: post.author.name, permlink: post.permlink }}
         anchor={focus ?? { author: post.author.name, permlink: post.permlink }}
         total={post.replyCount}
         focusKey={focus ? contentKey(focus.author, focus.permlink) : null}
@@ -73,15 +111,16 @@ async function PostView({ params, searchParams }: Props) {
   );
 }
 
+/** The comment section under a post or a snap (`root`): composer, heading, sort, and the thread under `anchor`. */
 async function CommentSection({
-  post,
+  root,
   anchor,
   total,
   focusKey,
   postUrl,
   searchParams,
 }: {
-  post: { author: string; permlink: string };
+  root: { author: string; permlink: string };
   anchor: { author: string; permlink: string };
   total: number;
   focusKey: string | null;
@@ -92,8 +131,8 @@ async function CommentSection({
   const sort = parseCommentSort((await searchParams).sort);
   return (
     <Card as="section" padding="lg" flushOnPhone id={COMMENTS_ID} aria-labelledby="comments-heading" className="scroll-mt-20">
-      <CommentThreadProvider root={post}>
-        <RootCommentComposer post={post} />
+      <CommentThreadProvider root={root}>
+        <RootCommentComposer post={root} />
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           <CommentHeading total={total} />
           <CommentSortTabs sort={sort} />
@@ -150,8 +189,17 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   const t = await getTranslations("Sidebar");
   const { author, permlink } = await params;
   // When the post itself fails, the main column says so; the sidebar just stays empty.
-  const page = await getPostPage(author, permlink).catch(() => null);
-  if (!page) return null;
+  const found = await permalinkOf(author, permlink).catch(() => null);
+  if (!found) return null;
+  if (found.kind === "snap") {
+    return (
+      <>
+        <UserCard user={found.page.snap.author} title={t("author")} />
+        <SnapsAbout />
+      </>
+    );
+  }
+  const page = found.page;
   const community = page.post.community ? await getCommunity(page.post.community.name) : null;
   return (
     <>
@@ -167,18 +215,19 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { author, permlink } = await params;
-  let page: PostPageDto | null;
+  let found: Permalink | null;
   try {
-    page = await getPostPage(author, permlink);
+    found = await permalinkOf(author, permlink);
   } catch {
     const t = await getTranslations("Post");
     return { title: t("error.title") };
   }
-  if (!page) {
+  if (!found) {
     const t = await getTranslations("NotBuilt");
     return { title: t("postNotFound.title") };
   }
-  const { post, focus } = page;
+  if (found.kind === "snap") return snapMetadata(found.page);
+  const { post, focus } = found.page;
   const url = focus ? routes.post(focus.author, focus.permlink) : post.url;
   const images = post.thumbnailUrl ? [post.thumbnailUrl] : undefined;
   return {
@@ -195,5 +244,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       images,
     },
     twitter: { card: images ? "summary_large_image" : "summary", title: post.title, images },
+  };
+}
+
+/** A snap's title, description and canonical URL (a reply's permalink is canonical to itself). */
+async function snapMetadata({ snap, focus }: SnapPage): Promise<Metadata> {
+  const t = await getTranslations("Snaps");
+  const title = t("detail.title", { name: snap.author.name });
+  const url = focus ? routes.snap(focus.author, focus.permlink) : snap.url;
+  return {
+    title,
+    description: snap.excerpt || undefined,
+    alternates: { canonical: url },
+    openGraph: { type: "article", url, title, description: snap.excerpt || undefined, publishedTime: snap.createdAt, authors: [snap.author.profileUrl] },
+    twitter: { card: "summary", title },
   };
 }

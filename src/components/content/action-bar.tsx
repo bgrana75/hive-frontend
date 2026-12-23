@@ -12,7 +12,8 @@ import { formatCount } from "@/lib/format-count";
 /**
  * Where the bar is used. One component for every Hive "comment" (post, snap, reply):
  * - card: feed cards and the post page. Like, comments, tip, save, share, vote.
- * - snap: snaps. Like, replies, tip, share (icon only), vote.
+ * - snap: snaps. Like, replies, tip, share (icon only), vote. On phones tip is icon only and share
+ *   is left out, so the row is one line (mobile-snaps mock-up).
  * - comment: replies in a thread. Compact like, Reply, Tip, compact vote.
  */
 export type ActionBarVariant = "card" | "snap" | "comment";
@@ -48,7 +49,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, save, 
     >
       <LikeButton {...like} size={size} />
       {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
-      <TipButton size={size} onTip={onTip} />
+      <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />
       {variant === "card" && save ? (
         <LabelledAction
           icon={<SaveIcon aria-hidden className={save.saved ? "fill-current" : undefined} />}
@@ -59,9 +60,11 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, save, 
       ) : null}
       {variant === "card" ? <LabelledAction icon={<ShareIcon aria-hidden />} label={t("share")} onClick={onShare} /> : null}
       {variant === "snap" ? (
-        <Button variant="ghost" size="icon" label={t("share")} onClick={onShare}>
-          <ShareIcon />
-        </Button>
+        <span className="contents max-sm:hidden">
+          <Button variant="ghost" size="icon" label={t("share")} onClick={onShare}>
+            <ShareIcon />
+          </Button>
+        </span>
       ) : null}
       <div className="ml-auto">
         <VoteBadge {...vote} size={size} />

@@ -109,7 +109,8 @@
       "save": "save posts",
       "reply": "reply",
       "follow": "follow people",
-      "join": "join communities"
+      "join": "join communities",
+      "snap": "post snaps"
     },
     "actionNames": {
       "like": "Liking",
@@ -118,7 +119,8 @@
       "save": "Saving posts",
       "reply": "Replying",
       "follow": "Following people",
-      "join": "Joining communities"
+      "join": "Joining communities",
+      "snap": "Posting snaps"
     }
   },
   "Share": {
@@ -154,10 +156,6 @@
     "profile": {
       "title": "Profile",
       "description": "Profiles are coming soon."
-    },
-    "snaps": {
-      "title": "Snaps",
-      "description": "The Snaps timeline, short posts from every Hive microblog app, is coming soon."
     },
     "alerts": {
       "title": "Alerts",
@@ -473,7 +471,6 @@
       "commentPayout": "$0.003",
       "commentAuthor": "cryptocoinkb",
       "snapAuthor": "battleground4455",
-      "snapAge": "14h",
       "snapApp": "Waves",
       "via": "via {app}",
       "snapText": "The world is getting crazier and noisier by the day. I just can't even think about it! Protect what peace you have and hang on to your sanity. Smile through it all. Hope you have a great weekend!",
@@ -824,7 +821,8 @@
       "edit": "your edit",
       "delete": "the deletion",
       "follow": "the follow",
-      "community": "the change to your communities"
+      "community": "the change to your communities",
+      "snap": "your snap"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -874,6 +872,49 @@
     "labelReply": "Your reply to @{name}",
     "labelEdit": "Edit your comment",
     "failed": "Your comment was not posted. The text is still here.",
-    "editLoadFailed": "Your comment could not be loaded for editing."
+    "editLoadFailed": "Your comment could not be loaded for editing.",
+    "counterCharacters": "{used, number} / {max, number}",
+    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
+  },
+  "Snaps": {
+    "heading": "Snaps",
+    "description": "Short posts from every Hive microblog app in one timeline: Snaps, Waves, Threads and Sportsbites.",
+    "orderLabel": "Timeline order",
+    "latest": "Latest",
+    "via": "via {app}",
+    "loading": "Loading snaps",
+    "empty": {
+      "title": "No snaps yet",
+      "description": "New snaps from Hive appear here within a minute."
+    },
+    "error": {
+      "title": "The timeline could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "loadMoreError": "More snaps could not load. Try again in a moment.",
+    "posting": "Posting…",
+    "posted": "Posted",
+    "composer": {
+      "label": "Write a snap",
+      "placeholder": "What’s happening?",
+      "submit": "Snap",
+      "loginToSnap": "Log in to snap",
+      "destination": "Posts to {app}, so it shows there too.",
+      "failed": "Your snap was not posted. The text is still here.",
+      "unavailable": "Snaps cannot be posted right now: the Hive database did not answer. Try again in a few minutes.",
+      "open": "New snap"
+    },
+    "detail": {
+      "title": "Snap by @{name}",
+      "back": "Back to Snaps",
+      "error": {
+        "title": "This snap could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      }
+    },
+    "about": {
+      "title": "One timeline, every app",
+      "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
   }
 }

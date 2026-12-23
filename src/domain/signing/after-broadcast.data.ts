@@ -25,6 +25,9 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
     invalidateCommentThreads([root, { author: parentAuthor, permlink: parentPermlink }]);
     if (mode === "create") await recordInterestSignal(account, "comment", contentKey(root.author, root.permlink));
   },
+  // A new snap reaches the timeline through the light ingest pass (≤ 30 s); the author's own
+  // timeline shows it at once meanwhile (SnapComposeProvider). Nothing to invalidate before that.
+  snap: async () => undefined,
   deleteComment: async (account, { permlink, root }) => {
     invalidateCommentThreads([root, { author: account, permlink }]);
   },
