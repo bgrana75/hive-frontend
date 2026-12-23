@@ -8,7 +8,17 @@
  */
 import {
   ArrowDown,
+  ArrowDownLeft,
+  ArrowDownToLine,
+  ArrowUpRight,
   Bell,
+  Coins,
+  Copy,
+  Handshake,
+  PiggyBank,
+  Send,
+  Wallet,
+  Zap,
   ArrowUp,
   Bold,
   Bookmark,
@@ -113,6 +123,16 @@ export {
   Pencil as EditIcon,
   Trash2 as DeleteIcon,
   Pin as PinnedIcon,
+  Wallet as WalletPageIcon,
+  Send as TransferIcon,
+  Zap as PowerUpIcon,
+  ArrowDownToLine as PowerDownIcon,
+  PiggyBank as SavingsIcon,
+  Handshake as DelegateIcon,
+  Coins as RewardIcon,
+  ArrowDownLeft as IncomingIcon,
+  ArrowUpRight as OutgoingIcon,
+  Copy as CopyIcon,
 };
 
 /**

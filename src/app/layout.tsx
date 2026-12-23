@@ -12,6 +12,7 @@ import { ThemeScript } from "@/components/theme/theme-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WalletActionsProvider } from "@/components/wallet/wallet-actions-provider";
 import { WalletApproval } from "@/components/wallet/wallet-approval";
 import { SITE } from "@/config/site";
 import { getViewerForClient } from "@/domain/session/session.data";
@@ -64,7 +65,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SessionProvider viewerPromise={getViewerForClient()}>
               <LoginDialogProvider>
                 <LikeStoreProvider>
-                  <PostingProvider>{children}</PostingProvider>
+                  <PostingProvider>
+                    <WalletActionsProvider>{children}</WalletActionsProvider>
+                  </PostingProvider>
                 </LikeStoreProvider>
               </LoginDialogProvider>
               <WalletApproval />

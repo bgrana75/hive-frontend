@@ -17,5 +17,5 @@ export function proxy(request: NextRequest) {
 
 /** Runs only on the pages that need login: LOGIN_REQUIRED_PATHS in src/config/routes.ts (a test keeps them equal). */
 export const config = {
-  matcher: ["/submit", "/notifications", "/settings"],
+  matcher: ["/submit", "/notifications", "/settings", "/wallet"],
 };

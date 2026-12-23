@@ -25,6 +25,15 @@ describe("chainErrorFrom", () => {
   });
 });
 
+describe("money refusals", () => {
+  it("recognises insufficient funds and a missing key", () => {
+    expect(chainErrorFrom({ errorCode: 5000, error: "Account does not have sufficient funds for transfer." })).toBe("insufficient-funds");
+    expect(chainErrorFrom({ error: "Account does not have sufficient Hive Power for withdraw." })).toBe("insufficient-funds");
+    expect(chainErrorFrom({ error: "Missing Active Authority alice" })).toBe("missing-authority");
+    expect(chainErrorFrom({ error: "No active key found for this account" })).toBe("missing-authority");
+  });
+});
+
 describe("chain refusals", () => {
   it("recognises the chain's RC refusals, from a wallet or a node", () => {
     for (const message of [

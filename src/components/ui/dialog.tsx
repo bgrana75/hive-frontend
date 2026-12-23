@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CloseIcon } from "@/components/ui/icons";
+import { PHONE_QUERY, useMediaQuery } from "@/components/ui/use-media-query";
 
 /**
  * A modal window. Compose: <Dialog><DialogTrigger render={<Button …/>} /><DialogContent>
@@ -23,15 +24,18 @@ const PLACEMENT = {
 } as const;
 
 /**
- * `placement`: `center` (default) or `sheet`, a bottom sheet for phones (full width, within thumb
- * reach, above the safe area). Pages pick neither directly; `PopoverSheet` uses the sheet.
+ * `placement`: `center` (default), `sheet`, a bottom sheet for phones (full width, within thumb
+ * reach, above the safe area; `PopoverSheet` uses it), or `adaptive`: the sheet below 640px and
+ * the centred window from there (task dialogs that must not be cramped on a phone: the wallet's).
  */
 export function DialogContent({
   children,
-  placement = "center",
+  placement: requested = "center",
   ...props
-}: Omit<DialogPrimitive.Popup.Props, "className"> & { placement?: keyof typeof PLACEMENT }) {
+}: Omit<DialogPrimitive.Popup.Props, "className"> & { placement?: keyof typeof PLACEMENT | "adaptive" }) {
   const t = useTranslations("UI");
+  const phone = useMediaQuery(PHONE_QUERY);
+  const placement = requested === "adaptive" ? (phone ? "sheet" : "center") : requested;
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />

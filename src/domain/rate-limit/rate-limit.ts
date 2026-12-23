@@ -60,6 +60,12 @@ export const RATE_LIMITS = {
   postPublishCheck: { limit: 60, windowMs: 60_000 },
   /** Composer previews rendered by the server, per account. */
   contentPreview: { limit: 60, windowMs: 60_000 },
+  /** "Does this account exist?" checks from the wallet's transfer forms, per account (typing is debounced). */
+  walletRecipientCheck: { limit: 60, windowMs: 60_000 },
+  /** The viewer's own wallet read for an action dialog outside the wallet page (Tip), per account. */
+  walletRead: { limit: 60, windowMs: 60_000 },
+  /** Wallet refreshes after the owner's own transactions, per account. */
+  walletRefresh: { limit: 30, windowMs: 60_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */

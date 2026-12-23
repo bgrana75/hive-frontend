@@ -97,6 +97,62 @@ export function parseAsset(value: unknown): Asset {
   return typeof value === "string" ? parseLegacy(value) : parseObject(value);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Exact amounts (money): integer units as bigint, never floats. The one helper every amount the
+// user types or the app sends goes through (wallet forms, operation builders).
+
+/** Decimal places of a symbol: 3 for HIVE and HBD, 6 for VESTS. */
+export const precisionOf = (symbol: AssetSymbol): number => (BY_SYMBOL.get(symbol) as AssetSpec).precision;
+
+/** Exact integer units of a parsed asset. */
+export const unitsOf = (asset: Pick<Asset, "units">): bigint => BigInt(asset.units);
+
+/** Integer units as a fixed-point decimal text with exactly `precision` places: 1500n, 3 → "1.500". */
+export function formatUnits(units: bigint, precision: number): string {
+  const negative = units < BigInt(0);
+  const digits = (negative ? -units : units).toString().padStart(precision + 1, "0");
+  const whole = digits.slice(0, digits.length - precision);
+  const fraction = digits.slice(digits.length - precision);
+  return `${negative ? "-" : ""}${whole}${precision > 0 ? `.${fraction}` : ""}`;
+}
+
+/** The chain's legacy asset text, exactly as operations carry it: 1000n, "HIVE" → "1.000 HIVE"; VESTS with 6 places. */
+export function formatAsset(units: bigint, symbol: AssetSymbol): string {
+  return `${formatUnits(units, precisionOf(symbol))} ${symbol}`;
+}
+
+/** An amount for people to read, with thousands separators: 1234500n, 3, "en" → "1,234.500". */
+export function formatUnitsForDisplay(units: bigint, precision: number, locale: string): string {
+  const [whole, fraction] = formatUnits(units < BigInt(0) ? -units : units, precision).split(".");
+  const grouped = new Intl.NumberFormat(locale, { useGrouping: true }).format(BigInt(whole));
+  const decimal = new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")?.value ?? ".";
+  return `${units < BigInt(0) ? "-" : ""}${grouped}${fraction === undefined ? "" : `${decimal}${fraction}`}`;
+}
+
+export type AmountInputError = "empty" | "format" | "precision" | "zero";
+export type AmountInputResult = { ok: true; units: bigint } | { ok: false; error: AmountInputError };
+
+const AMOUNT_INPUT = /^(\d+)(?:\.(\d*))?$|^\.(\d+)$/;
+
+/**
+ * What the user typed in an amount field, as exact integer units of a symbol with `precision`
+ * places. No rounding, ever: more decimals than the asset has is an error, not a silent cut.
+ * Accepts "1", "1.5", "1.500", "0.001", ".5"; spaces around are ignored; refuses signs, commas,
+ * exponents and anything else ("format"), and 0 ("zero").
+ */
+export function parseAmountInput(text: string, precision: number): AmountInputResult {
+  const trimmed = text.trim();
+  if (trimmed === "") return { ok: false, error: "empty" };
+  const match = AMOUNT_INPUT.exec(trimmed);
+  if (!match) return { ok: false, error: "format" };
+  const whole = match[1] ?? "0";
+  const fraction = match[2] ?? match[3] ?? "";
+  if (fraction.length > precision) return { ok: false, error: "precision" };
+  const units = BigInt(`${whole}${fraction.padEnd(precision, "0")}`);
+  if (units === BigInt(0)) return { ok: false, error: "zero" };
+  return { ok: true, units };
+}
+
 /** zod schema for an asset field in an API response; the output is a parsed `Asset`. */
 export const assetSchema = z.unknown().transform((value, ctx): Asset => {
   try {

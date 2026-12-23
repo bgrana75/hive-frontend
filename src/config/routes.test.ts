@@ -6,6 +6,9 @@ describe("routes", () => {
   it("builds Hive-style post and profile URLs", () => {
     expect(routes.post("erikah", "almost-winter")).toBe("/@erikah/almost-winter");
     expect(routes.user("erikah")).toBe("/@erikah");
+    expect(routes.userWallet("erikah")).toBe("/@erikah/wallet");
+    expect(routes.userWallet("erikah", "transfers")).toBe("/@erikah/wallet?history=transfers");
+    expect(routes.wallet()).toBe("/wallet");
   });
 
   it("encodes unsafe characters in segments", () => {
@@ -61,7 +64,7 @@ describe("localPathOfHiveUrl", () => {
   it("maps profiles and profile tabs", () => {
     expect(localPathOfHiveUrl("/@erikah")).toBe("/@erikah");
     expect(localPathOfHiveUrl("/@erikah/posts")).toBe("/@erikah");
-    expect(localPathOfHiveUrl("/@erikah/wallet")).toBe("/@erikah");
+    expect(localPathOfHiveUrl("/@erikah/wallet")).toBe("/@erikah/wallet");
   });
 
   it("maps communities and topics", () => {

@@ -35,6 +35,11 @@ export const routes = {
   /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
   snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,
+  /** An account's wallet (balances are public; actions only on your own); `history` filters its history. */
+  userWallet: (account: string, history?: string) =>
+    `/@${segment(account)}/wallet${history ? `?history=${encodeURIComponent(history)}` : ""}`,
+  /** Your own wallet (login required): redirects to `userWallet` of the session account. */
+  wallet: () => "/wallet",
   community: (name: string, sort?: PostSort) => sorted(`/c/${segment(name)}`, sort),
   /** The communities directory; `query` filters by name, `page` counts from 1 (the first has none). */
   communities: ({ query, page }: { query?: string; page?: number } = {}) => {
@@ -68,7 +73,7 @@ export const routes = {
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.wallet()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.
@@ -88,6 +93,8 @@ export function safeNextPath(next: string | null | undefined): string {
 
 /** Public Hive-style paths → the route folders that serve them (used by next.config.ts rewrites). */
 export const HIVE_PATH_REWRITES = [
+  // Profile tabs before the post pattern, which would otherwise take "wallet" as a permlink.
+  { source: "/@:account/wallet", destination: "/user/:account/wallet" },
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
@@ -95,7 +102,7 @@ export const HIVE_PATH_REWRITES = [
 /**
  * Other Hive front-ends. A link to one of them in Hive content is rewritten to our own page for the
  * same post, profile, community or topic (`localPathOfHiveUrl`), so readers stay here. Hosts are
- * compared without a leading "www.". Wallet hosts are left out on purpose: we have no wallet yet.
+ * compared without a leading "www.". Wallet-only hosts (wallet.hive.blog …) are left out.
  */
 export const HIVE_FRONTEND_HOSTS: readonly string[] = [
   "peakd.com",
@@ -170,6 +177,7 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
     const account = segments[accountAt].slice(1).toLowerCase();
     if (!isAccountName(account)) return null;
     const next = segments[accountAt + 1];
+    if (accountAt === 0 && next === "wallet" && segments.length === 2) return routes.userWallet(account);
     if (next === undefined || (accountAt === 0 && PROFILE_TABS.has(next))) return routes.user(account);
     return isPermlink(next) && segments.length === accountAt + 2 ? routes.post(account, next) : null;
   }

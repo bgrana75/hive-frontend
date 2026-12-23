@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,6 +15,12 @@ vi.mock("@/domain/session/session.actions", () => ({}));
 vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
 vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
+vi.mock("@/domain/wallet/wallet.actions", () => ({
+  loadMyWallet: vi.fn(async () => ({ success: false, error: "unavailable" })),
+  refreshWallet: vi.fn(),
+  checkAccountExists: vi.fn(),
+  loadMoreWalletHistory: vi.fn(),
+}));
 
 
 const post: PostSummary = {
@@ -107,9 +113,17 @@ describe("PostCard", () => {
   it("logged in: actions that are not built yet show the one coming-soon message", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostCard post={post} reference={reference} />, { session: testSession() });
-    await user.click(screen.getByRole("button", { name: "Tip" }));
-    expect(toast).toHaveBeenLastCalledWith("Tipping is coming soon.", { id: "coming-soon" });
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    expect(toast).toHaveBeenLastCalledWith("Saving posts is coming soon.", { id: "coming-soon" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("logged in: Tip opens the wallet's send dialog for the author", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostCard post={post} reference={reference} />, { session: testSession() });
+    await user.click(screen.getByRole("button", { name: "Tip" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Send" })).toBeTruthy();
   });
 
   it("shows the final payout without vote arrows after payout", async () => {

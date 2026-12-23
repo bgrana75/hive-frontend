@@ -3,4 +3,4 @@ export const LOGIN_ACTIONS = ["like", "vote", "tip", "save", "reply", "snap", "f
 export type LoginAction = (typeof LOGIN_ACTIONS)[number];
 
 /** Actions that work once logged in. The others show the shared "coming soon" message. */
-export const BUILT_ACTIONS: ReadonlySet<LoginAction> = new Set(["like", "vote", "reply", "snap", "follow", "join", "post"]);
+export const BUILT_ACTIONS: ReadonlySet<LoginAction> = new Set(["like", "vote", "tip", "reply", "snap", "follow", "join", "post"]);

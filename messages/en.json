@@ -328,7 +328,8 @@
     }
   },
   "Tip": {
-    "label": "Tip"
+    "label": "Tip",
+    "memo": "Tip for {url}"
   },
   "ActionBar": {
     "label": "Actions",
@@ -356,7 +357,8 @@
       "navigation": "Navigation",
       "post": "Post page",
       "account": "Account and wallet",
-      "communities": "Communities and topics"
+      "communities": "Communities and topics",
+      "wallet": "Wallet"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -374,7 +376,8 @@
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
       "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
-      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
+      "wallet": "The wallet page's cards, history and every money dialog state. A sample account through the real mappers; nothing here is ever sent."
     },
     "labels": {
       "variants": "Variants",
@@ -468,7 +471,12 @@
       "followingFeed": "Following, with posts",
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
-      "followingNoPosts": "No recent posts"
+      "followingNoPosts": "No recent posts",
+      "walletHeading": "Heading",
+      "walletOwner": "Cards as the owner sees them, and the dialogs",
+      "walletHistory": "History",
+      "walletEmpty": "History: empty and failed",
+      "walletLoading": "Loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -590,7 +598,25 @@
       "description": "Something went wrong on our side. Try again in a moment.",
       "action": "Try again"
     },
-    "composerErrorText": "Your comment was not posted. The text is still here."
+    "composerErrorText": "Your comment was not posted. The text is still here.",
+    "wallet": {
+      "states": {
+        "transfer": "Transfer form",
+        "tip": "Tip (prefilled transfer)",
+        "power-up": "Power up form",
+        "power-down": "Power down form",
+        "delegate": "Delegate form",
+        "savings-withdraw": "Savings withdraw form",
+        "review-exchange": "Review: exchange without memo",
+        "review-delegate-remove": "Review: remove delegation",
+        "signing": "Waiting for wallet",
+        "done": "Done with tx id",
+        "error-wrong-account": "Error: wrong account",
+        "error-funds": "Error: insufficient funds",
+        "google-only": "Google only: wallet required",
+        "wallet-disconnected": "Wallet not connected / other account"
+      }
+    }
   },
   "Content": {
     "playVideo": "Play the {provider} video",
@@ -943,7 +969,9 @@
       "payout-lockout": "This post pays out within 12 hours, and Hive does not allow raising its payout now.",
       "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted.",
       "post-interval": "Hive allows one new post every 5 minutes, so {what} was not sent. Try again in a few minutes.",
-      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address."
+      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address.",
+      "insufficient-funds": "Your balance is too small for this, so {what} was not sent.",
+      "missing-authority": "Your wallet does not hold the key this needs for your account, so {what} was not sent."
     }
   },
   "Composer": {
@@ -978,7 +1006,6 @@
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
     "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
-
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1076,6 +1103,275 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
+  },
+  "WalletConnect": {
+    "phoneHint": "On a phone without Hive Keychain, use HiveAuth: approve each action in a wallet app such as Keychain Mobile."
+  },
+  "WalletPage": {
+    "title": "Wallet",
+    "metaTitle": "@{name}'s wallet",
+    "account": "@{name}",
+    "value": {
+      "label": "Estimated value",
+      "hint": "Estimated in US dollars at the Hive price feed ({price} per HIVE), counting HBD as one dollar."
+    },
+    "error": {
+      "title": "The wallet could not be loaded",
+      "description": "No Hive API node answered. Try again in a moment."
+    },
+    "hive": {
+      "title": "HIVE",
+      "description": "Liquid HIVE: can be sent, powered up or put in savings."
+    },
+    "hbd": {
+      "title": "HBD",
+      "description": "Hive Backed Dollars: a token meant to stay near one US dollar."
+    },
+    "hivePower": {
+      "title": "Hive Power",
+      "description": "Staked HIVE: gives votes and Resource Credits. Turning it back into HIVE takes 13 weeks.",
+      "delegatedOut": "Delegated to others",
+      "received": "Received from others",
+      "effective": "Effective Hive Power",
+      "votingPower": "Voting power",
+      "downvotePower": "Downvote power",
+      "rc": "Resource Credits",
+      "percent": "{percent}%",
+      "full": "full",
+      "fullIn": "full in {hours, plural, one {# hour} other {# hours}}",
+      "unknown": "unknown",
+      "powerDown": {
+        "title": "Power down in progress",
+        "weekly": "Each week",
+        "next": "Next payment",
+        "remaining": "Still to come",
+        "weeks": "{weeks, plural, one {# payment} other {# payments}}",
+        "change": "Change power down"
+      }
+    },
+    "savings": {
+      "title": "Savings",
+      "description": "HIVE and HBD that take 3 days to withdraw. HBD in savings earns {rate}% a year.",
+      "pending": "Withdrawals on the way",
+      "arrives": "Arrives {date}",
+      "arrivesTo": "Arrives {date} at @{account}",
+      "cancel": "Cancel"
+    },
+    "rewards": {
+      "title": "Unclaimed rewards",
+      "description": "Rewards from posts and curation, waiting to be claimed into the wallet.",
+      "claim": "Claim rewards"
+    },
+    "delegations": {
+      "title": "Delegations",
+      "description": "Hive Power lent to or from other accounts. It stays owned by the lender.",
+      "outgoing": "Delegated by this account",
+      "incoming": "Delegated to this account",
+      "noneOutgoing": "None.",
+      "noneIncoming": "None.",
+      "incomingUnavailable": "Could not be read right now.",
+      "since": "since {date}",
+      "change": "Change",
+      "remove": "Remove",
+      "returning": "On the way back",
+      "returnsOn": "back {date}"
+    },
+    "actions": {
+      "transfer": "Send",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Stop power down",
+      "delegate": "Delegate",
+      "delegate-remove": "Remove delegation",
+      "savings-deposit": "Move to savings",
+      "savings-withdraw": "Withdraw",
+      "savings-cancel": "Cancel withdrawal"
+    },
+    "history": {
+      "title": "History",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "transfers": "Transfers",
+        "power": "Power",
+        "delegations": "Delegations",
+        "savings": "Savings",
+        "rewards": "Rewards"
+      },
+      "kinds": {
+        "transfer-in": "Received from",
+        "transfer-out": "Sent to",
+        "power-up": "Powered up",
+        "power-up-sent": "Powered up for",
+        "power-up-received": "Power up from",
+        "power-down-start": "Started a power down",
+        "power-down-cancel": "Stopped the power down",
+        "power-down-payment": "Power down payment",
+        "power-down-routed": "Power down payment routed to",
+          "power-down-received": "Power down payment from",
+        "delegate": "Delegated to",
+        "delegate-remove": "Removed the delegation to",
+        "delegation-received": "Delegation from",
+        "delegation-ended": "Delegation ended by",
+        "delegation-returned": "Delegation returned",
+        "savings-deposit": "Moved to savings",
+        "savings-deposit-received": "Savings deposit from",
+        "savings-withdraw-request": "Asked to withdraw from savings",
+        "savings-withdraw-cancel": "Cancelled a savings withdrawal",
+        "savings-withdraw-done": "Savings withdrawal completed",
+        "interest": "Savings interest",
+        "claim": "Claimed rewards",
+        "author-reward": "Author reward",
+        "curation-reward": "Curation reward",
+        "beneficiary-reward": "Beneficiary reward from",
+        "producer-reward": "Witness reward"
+      },
+      "encryptedMemo": "Encrypted memo",
+      "forPost": "For this post",
+      "empty": {
+        "title": "No history yet",
+        "description": "Transfers, rewards and other wallet activity will show here.",
+        "filtered": "Nothing of this kind yet."
+      },
+      "error": {
+        "title": "The history could not be loaded",
+        "description": "The Hive database did not answer in time. Reload the page to try again."
+      },
+      "loadMoreError": "Older history could not be loaded. Try again."
+    }
+  },
+  "WalletActions": {
+    "titles": {
+      "transfer": "Send",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Stop power down",
+      "delegate": "Delegate Hive Power",
+      "delegate-remove": "Remove delegation",
+      "savings-deposit": "Move to savings",
+      "savings-withdraw": "Withdraw from savings",
+      "savings-cancel": "Cancel savings withdrawal"
+    },
+    "loading": "Reading your balances…",
+    "unavailable": "Your balances could not be read, so nothing can be prepared. Try again in a moment.",
+    "reviewButton": "Review",
+    "reviewIntro": "Check every detail. Your wallet will ask you to approve exactly this.",
+    "confirm": "Approve in wallet",
+    "retry": "Try again",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "signing": "Waiting for your wallet…",
+    "exchangeNoMemo": "@{account} is an exchange. Exchanges usually need a memo to know whose deposit it is; without it the money may be lost.",
+    "replacesPowerDown": "A power down of {weekly} a week is running. A new amount replaces it and starts the 13 weeks again.",
+    "schedule": "Schedule ({weeks} payments)",
+    "weekOn": "Week {week}, {date}",
+    "currentDelegation": "Now delegated: {amount} to @{account}.",
+    "explain": {
+      "power-up": "Power up turns liquid HIVE into Hive Power: more voting influence and Resource Credits. Getting it back takes 13 weekly payments.",
+      "power-down": "Power down turns Hive Power back into liquid HIVE in 13 weekly payments. Your votes weaken as it is paid out.",
+      "delegate": "Lend Hive Power to another account. You keep owning it; when you remove or lower a delegation, it comes back after 5 days.",
+      "savings-deposit": "Savings take 3 days to withdraw, which protects them if your keys are stolen. HBD in savings earns {rate}% a year.",
+      "savings-withdraw": "A withdrawal arrives in your wallet after 3 days. You can cancel it until then."
+    },
+    "fields": {
+      "asset": "Asset",
+      "to": "Recipient",
+      "toPlaceholder": "account name",
+      "powerUpTo": "Power up for",
+      "delegatee": "Delegate to",
+      "amount": "Amount ({symbol})",
+      "newTotal": "New total (HP)",
+      "max": "Max",
+      "presets": "Quick amounts",
+      "available": "Available: {amount}",
+      "availableSavings": "In savings: {amount}",
+      "availablePowerDown": "Can be powered down: {amount}",
+      "availableDelegate": "Can be delegated to this account: {amount}",
+      "memo": "Memo (optional)",
+      "memoPublic": "Memos are public on the blockchain. Never put a key or password here.",
+      "recipientErrors": {
+        "empty": "Enter an account name.",
+        "invalid": "This is not a valid Hive account name.",
+        "self": "This is your own account.",
+        "not-found": "There is no Hive account with this name.",
+        "check-failed": "The account could not be checked right now. Try again."
+      },
+      "amountErrors": {
+        "empty": "Enter an amount.",
+        "format": "Enter a number, like 1.5.",
+        "precision": "Use at most 3 decimals.",
+        "zero": "The amount must be more than zero.",
+        "exceeds": "More than available ({available})."
+      },
+      "memoErrors": {
+        "too-long": "The memo is too long."
+      }
+    },
+    "review": {
+      "rows": {
+        "from": "From",
+        "to": "To",
+        "account": "Account",
+        "amount": "Amount",
+        "vests": "In VESTS",
+        "memo": "Memo",
+        "weekly": "Each week",
+        "delegatee": "Delegate to",
+        "request": "Withdrawal number"
+      },
+      "exchangeNoMemo": "No memo for an exchange: the deposit may be lost.",
+      "notes": {
+        "irreversible": "A transfer cannot be undone. Check the account name.",
+        "memo-public": "The memo is public.",
+        "power-up-locked": "Powered-up HIVE takes 13 weeks to turn back into liquid HIVE.",
+        "power-down-weeks": "Paid out in {weeks} weekly payments; the first arrives in 7 days.",
+        "power-down-replaces": "This replaces the power down that is running and starts again from week one.",
+        "power-down-cancel": "The power down stops. Payments already made stay paid.",
+        "delegation-total": "This sets the delegation to this total; it is not added to the current one.",
+        "delegation-return": "Hive Power taken back from a delegation returns to you after {days} days.",
+        "savings-delay": "The money arrives after {days} days. It can be cancelled until then.",
+        "savings-cancel": "The money stays in savings.",
+        "active-key": "This needs your active key: your wallet will ask for it."
+      }
+    },
+    "required": {
+      "googleTitle": "This needs your Hive wallet",
+      "google": "You signed in with Google. Money is only ever moved by your own wallet, such as Hive Keychain; {siteName} never signs it for you.",
+      "walletTitle": "Connect your wallet",
+      "wallet": "Your wallet is not connected in this browser. Connect it to continue.",
+      "choose": "Connect a wallet for @{account}:"
+    },
+    "errors": {
+      "not-installed": "That wallet is not available in this browser. Install Hive Keychain, or use HiveAuth on a phone.",
+      "cancelled": "You cancelled in your wallet. Nothing was sent.",
+      "timeout": "Your wallet did not answer in time. Check your history before trying again.",
+      "wrong-account": "Your wallet is logged in to another account. Only @{account} can do this here: switch the wallet to @{account}.",
+      "not-connected": "Your wallet is not connected. Connect it and try again.",
+      "unsupported": "This wallet cannot sign this operation. Try Hive Keychain or HiveAuth.",
+      "rc-exhausted": "Your account is out of Resource Credits. They recharge over a few days; nothing was sent.",
+      "insufficient-funds": "Your balance is too small for this. Nothing was sent.",
+      "missing-authority": "Your wallet does not hold the active key of @{account}. Add it to your wallet, then try again.",
+      "authority-missing": "Your wallet does not hold the active key of @{account}. Add it to your wallet, then try again.",
+      "server-signing-off": "Something went wrong. Nothing was sent.",
+      "rate-limited": "Too many attempts in a short time. Wait a minute and try again.",
+      "post-interval": "Something went wrong. Nothing was sent.",
+      "too-soon": "Something went wrong. Nothing was sent.",
+      "permlink-taken": "Something went wrong. Nothing was sent.",
+      "vote-unchanged": "Something went wrong. Nothing was sent.",
+      "vote-changes-exhausted": "Something went wrong. Nothing was sent.",
+      "payout-lockout": "Something went wrong. Nothing was sent.",
+      "cannot-delete": "Something went wrong. Nothing was sent.",
+      "failed": "The wallet or the blockchain refused this, or the network failed. Check your balance and history before trying again."
+    },
+    "done": {
+      "title": "Sent",
+      "refresh": "Your balances update in a few seconds.",
+      "txId": "Transaction id",
+      "noTxId": "Your wallet did not return a transaction id. Check your history in a minute.",
+      "copy": "Copy id",
+      "copied": "Transaction id copied"
     }
   }
 }

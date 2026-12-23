@@ -64,9 +64,15 @@ import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
 import { toUserRef } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
+import { WalletDemo } from "@/components/wallet/wallet-demo";
+import { WalletHeading } from "@/components/wallet/wallet-heading";
+import { WalletHistory, WalletHistoryError } from "@/components/wallet/wallet-history";
+import { WalletHistorySkeleton } from "@/components/wallet/wallet-history-skeleton";
+import { WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
 import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
+import { sampleHistory, sampleWallet } from "./wallet-sample";
 import {
   ActionBarDemo,
   ComposerDemo,
@@ -658,6 +664,26 @@ export default function DevUiPage() {
         <Row label={t("labels.qrCode")}>
           <QrCode value="has://auth_req/ZGV2LXVp" label={t("labels.qrCode")} />
         </Row>
+      </Section>
+
+      <Section title={t("sections.wallet")} description={t("descriptions.wallet")}>
+        <Stack label={t("labels.walletHeading")}>
+          <WalletHeading user={toUserRef(s("postAuthor"))} wallet={sampleWallet(s("postAuthor"))} />
+        </Stack>
+        <Stack label={t("labels.walletOwner")}>
+          <WalletDemo wallet={sampleWallet(s("postAuthor"))} />
+        </Stack>
+        <Stack label={t("labels.walletHistory")}>
+          <WalletHistory account={s("postAuthor")} filter="all" initialPage={sampleHistory(s("postAuthor"))} />
+        </Stack>
+        <Stack label={t("labels.walletEmpty")}>
+          <WalletHistory account={s("postAuthor")} filter="savings" initialPage={{ entries: [], cursor: null, asOf: SAMPLE_NOW }} />
+          <WalletHistoryError account={s("postAuthor")} filter="all" />
+        </Stack>
+        <Stack label={t("labels.walletLoading")}>
+          <WalletOverviewSkeleton />
+          <WalletHistorySkeleton />
+        </Stack>
       </Section>
 
       <Section title={t("sections.paging")} description={t("descriptions.paging")}>
