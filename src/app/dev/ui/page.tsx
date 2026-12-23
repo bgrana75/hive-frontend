@@ -70,6 +70,7 @@ import { CONTENT_SAMPLE } from "./content-sample";
 import {
   ActionBarDemo,
   ComposerDemo,
+  ComposerUploadDemo,
   SnapComposerDemo,
   DialogDemo,
   DropdownDemo,
@@ -469,6 +470,16 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.composerError")}>
           <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
+        <Stack label={t("labels.composerUpload")}>
+          <div data-demo="composer-upload">
+            <ComposerUploadDemo account={s("postAuthor")} url={SAMPLE_IMAGE} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.composerUploadFailed")}>
+          <div data-demo="composer-upload-failed">
+            <ComposerUploadDemo account={s("postAuthor")} url={SAMPLE_IMAGE} error="too-large" delayMs={1500} />
+          </div>
         </Stack>
         <Stack label={t("labels.snapComposer")}>
           <SnapComposerDemo />

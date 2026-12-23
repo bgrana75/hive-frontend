@@ -8,6 +8,8 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
+import { SessionProvider } from "@/components/auth/session-provider";
+
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
@@ -43,6 +45,9 @@ import { Slider } from "@/components/ui/slider";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
+import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
+import { NO_VIEWER } from "@/domain/session/session";
+import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
 import { estimateVoteMilliHbd, manaPercent, percentToWeight, type VotePower } from "@/domain/vote/vote";
@@ -327,6 +332,47 @@ export function TagsDemo({ initial = [] }: { initial?: string[] }) {
         if (parsed === null) return null;
         return parsed.ok ? { ok: true, value: parsed.tag } : { ok: false, message: t(`tagProblems.${parsed.problem}`, { max: MAX_TAG_LENGTH }) };
       }}
+    />
+  );
+}
+
+/**
+ * Image upload in the composer with a stand-in for the upload route (nothing is sent anywhere) and a
+ * sample logged-in viewer for this demo only (no session exists): pick, paste or drop an image; it
+ * "uploads" for `delayMs`, then becomes `url`, or fails with `error`.
+ */
+export function ComposerUploadDemo({ account, url, error = null, delayMs = 4000 }: { account: string; url: string; error?: ImageUploadError | null; delayMs?: number }) {
+  const [viewer] = useState(() =>
+    Promise.resolve({
+      ...NO_VIEWER,
+      session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const },
+    }),
+  );
+  const upload = (file: File) =>
+    new Promise<ImageUploadResult>((resolve) => {
+      void file;
+      setTimeout(() => resolve(error ? { ok: false, error } : { ok: true, url }), delayMs);
+    });
+  return (
+    <SessionProvider viewerPromise={viewer}>
+      <UploadComposer upload={upload} />
+    </SessionProvider>
+  );
+}
+
+function UploadComposer({ upload }: { upload: (file: File) => Promise<ImageUploadResult> }) {
+  const t = useTranslations("Composer");
+  const toasts = useTranslations("DevUi.toasts");
+  const [value, setValue] = useState("");
+  return (
+    <MarkdownComposer
+      value={value}
+      onChange={setValue}
+      onSubmit={() => toast(toasts("reply"))}
+      submitLabel={t("submitReply")}
+      placeholder={t("placeholderPost")}
+      label={t("labelPost")}
+      uploadImage={upload}
     />
   );
 }

@@ -21,6 +21,7 @@ const BOUNDARY_RULES = {
   "hive-crypto": "no-restricted-imports",
   signer: "no-restricted-imports",
   "signer-key": "no-restricted-imports",
+  "image-hoster": "no-restricted-imports",
   google: "no-restricted-imports",
   aioha: "no-restricted-imports",
   "label-providers": "no-restricted-imports",
@@ -164,6 +165,17 @@ export default defineConfig([
     restrictImports(
       [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?signer-key$" }],
       "The app account's key is only read by the signer gateway (src/server/signer).",
+    ),
+  ),
+
+  // The image hoster (uploads under the app account's name) and the image re-encoder (sharp, which
+  // strips EXIF and GPS): only the hoster gateway and the media DAL.
+  boundary(
+    "image-hoster",
+    ["src/server/image-hoster/**", "src/domain/media/*.data.ts", "src/domain/media/*.data.test.ts"],
+    restrictImports(
+      [{ group: ["sharp"] }, { regex: "^(@/|(\\.\\.?/)+)(.*/)?server/image-hoster(/|$)" }],
+      "The image hoster gateway and sharp are only used by src/domain/media/*.data.ts.",
     ),
   ),
 

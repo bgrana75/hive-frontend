@@ -53,6 +53,14 @@ const serverEnvSchema = z.object({
    * key is NOT part of this schema; only src/server/signer reads it (src/config/signer-key.ts).
    */
   SERVER_SIGNING_ENABLED: z.stringbool().default(false),
+
+  /**
+   * Image uploads, signed by the app account (docs/AUTH.md §9 "Image uploads"). Off unless set to
+   * true, and only while SERVER_SIGNING_ENABLED is on too: turns uploads off on their own.
+   */
+  IMAGE_UPLOAD_ENABLED: z.stringbool().default(false),
+  /** The Hive image hoster that stores uploads (openhive-network/imagehoster). */
+  IMAGE_HOSTER_URL: z.url().default("https://images.hive.blog"),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

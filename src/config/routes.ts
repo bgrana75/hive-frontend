@@ -65,6 +65,8 @@ export const routes = {
   googleSignInFailed: (code: string) => `/login?google=${encodeURIComponent(code)}`,
   /** Where Google sends the browser back (the OAuth redirect URI, registered with Google). */
   googleCallback: () => "/api/auth/google/callback",
+  /** The composer's image upload endpoint (POST, multipart). */
+  imageUpload: () => "/api/media/upload",
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */

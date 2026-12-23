@@ -27,6 +27,8 @@ describe("parseServerEnv", () => {
       HAFSQL_SSL: false,
       HIVE_RPC_NODES: ["https://rpc.one.example", "https://rpc.two.example"],
       SERVER_SIGNING_ENABLED: false,
+      IMAGE_UPLOAD_ENABLED: false,
+      IMAGE_HOSTER_URL: "https://images.hive.blog",
     });
   });
 
@@ -37,6 +39,8 @@ describe("parseServerEnv", () => {
       HAFSQL_SSL: true,
       HIVE_RPC_NODES: DEFAULT_HIVE_RPC_NODES,
       SERVER_SIGNING_ENABLED: false,
+      IMAGE_UPLOAD_ENABLED: false,
+      IMAGE_HOSTER_URL: "https://images.hive.blog",
     });
   });
 
@@ -69,6 +73,9 @@ describe("parseServerEnv", () => {
     });
     expect(parseServerEnv({ SERVER_SIGNING_ENABLED: "" }).SERVER_SIGNING_ENABLED).toBe(false);
     expect(() => parseServerEnv({ SERVER_SIGNING_ENABLED: "maybe" })).toThrow("SERVER_SIGNING_ENABLED");
+    // Image uploads have their own switch, also off unless set.
+    expect(parseServerEnv({ IMAGE_UPLOAD_ENABLED: "true" }).IMAGE_UPLOAD_ENABLED).toBe(true);
+    expect(parseServerEnv({}).IMAGE_UPLOAD_ENABLED).toBe(false);
   });
 
   it("never carries the app account's posting key", () => {
