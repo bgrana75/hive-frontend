@@ -285,6 +285,23 @@ the logged-out tab from the real home page, the rest from `/dev/ui` because they
 - **Settings → Privacy**: a card after the voting card with what is stored in plain words, a "Personalise my feed"
   switch (saved at once), and "Clear my reading history" behind a confirmation dialog.
 
+## Videos on post cards (built 2026-12-23)
+
+Screens: `docs/mockups/built/card-video-1280.png` (the `/dev/ui` demo: 3Speak, YouTube, Skatehive) and
+`card-video-390.png` (a real 3Speak card on a phone).
+
+**Built, not yet approved** (raise with the owner):
+- A post whose body leads with a video we play (3Speak, YouTube, Skatehive, PeakD, Liketu) shows it where the
+  card's image goes: the same facade as in a post's body (the still, the round play mark, the source's name at the
+  bottom left) in a 16:9 box. The still is shown whole and never enlarged: a small or upright still sits centred on
+  the muted panel instead of being cropped and blown up. A Skatehive file has no still: the panel and the mark only.
+- Pressing it plays the video in the card, in the same box (nothing below moves; a tall video is letterboxed).
+  3Speak and YouTube start on that one press; one video plays at a time on the page, and one scrolled away pauses.
+  The title still opens the post; a modified click (new tab) opens the video's own page.
+- On phones the card shows the video (as it shows an image), not the excerpt.
+- Excerpts (cards, page descriptions, link previews) leave out the lines that only link to the video
+  ("▶ Watch on 3speak.tv", "▶ Watch Video", "Watch clip").
+
 ## Snaps (built 2026-12-23)
 
 Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).

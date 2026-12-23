@@ -83,6 +83,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
 | `languages` | | our `content` table (stored titles and bodies) | none (rows with a NULL `language`; at most 10,000 a pass) | `content.data.ts` `backfillLanguages` |
+| `video-embeds` | | our `content` table (stored bodies) | none (rows with a NULL `video_embed`; at most 10,000 a pass) | `content.data.ts` `backfillVideoEmbeds` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
@@ -346,7 +347,7 @@ then reads Hive API nodes instead, through the hive-rpc gateway (its node failov
 | `replies` | `comments_table` replies by id | comments_table id | the blocks have them, but our `reply` key is HafSQL's id, which the chain does not give | skipped: its cursor waits and catches up |
 | `communities` | `hive_communities`, all | id during a sync | `bridge.list_communities`, ~45 pages of 100 | skipped: re-synced every 6 h anyway; the directory changes slowly |
 | `snap-communities` | `comments_table` tags of old snaps, by key | none | not needed: chain rows get `snap_community` from the mapper (the bridge's metadata tags) | skipped: only the HafSQL backlog needs it |
-| `automated`, `derived`, `languages`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
+| `automated`, `derived`, `languages`, `video-embeds`, `series`, `profiles`, `retention` | none (our database) | — | — | run as usual |
 
 **Why blocks plus `get_post`, and not `bridge.get_ranked_posts` / `get_account_posts`:** the blocks are complete
 and ordered (no listing quirks: hivemind's ranked lists leave out some muted or deleted content and page by
@@ -482,3 +483,33 @@ Spanish communities from a Hive API node), checked by reading them:
 So precision is high on the read samples; the cost is recall on short text (most snaps are `und`). A
 dependency would not change that much for snaps: n-gram detectors (`franc` and its smaller builds, pure JS; `cld3` /
 `fastText` lid.176, native or WASM with a model of megabytes) are also unreliable on a sentence or two. Not added.
+
+## 11. Lead videos and video-link lines in excerpts (migration `20261228090000_content_video_embed`, 2026-12-23)
+
+`content.video_embed`: the source URL of the video a body leads with, "" when it leads with none, null = not derived
+yet. `leadVideoOf` (`src/domain/content/content.ts`, pure): the first picture or player in the body, in order; when
+that is a video we play in place (`embedOf`, the renderer's one detection: an `<iframe>` / `<video>` source, or a
+link alone on its line whose text is the URL, any link for a video file), its URL. Read back through
+`postVideoOf` (`src/domain/post/post-video.ts`), which checks it again with `embedOf`, for the card's
+`PostSummary.video`; the card's still is the post's first image (`images[0]`), else the provider's own still
+(YouTube), proxied.
+
+- **Source: the body, not `json_metadata.video`.** The renderer plays what the body says, so the card plays the
+  same video the page does, and the mirror keeps the body (not json_metadata), so the backfill needs no HafSQL.
+  For 3Speak the two agree: its app writes `json_metadata.video.url` = the body's first line
+  (`https://play.3speak.tv/embed?v=…`) and `video.thumbnail` = `json_metadata.image[0]`, a full-size
+  images.hive.blog image, which is what `images[0]` already holds (checked on `@vitorinov1deos/relquia-78`).
+- New and edited rows get it from the mapper (`toContentRecord`) on both sources (HafSQL and the chain, which
+  maps through the same function).
+- Rows stored before: the `video-embeds` stream (full pass only), from the stored body, 500 a batch, at most 20
+  batches (10,000 rows) a pass, then a no-op. Measured on the whole mirror (19,020 rows, 2026-12-23): `leadVideoOf`
+  takes 178 ms in all (under 0.01 ms a row), so two passes of a few seconds each, mostly reading bodies. It
+  finds 1,176 rows that lead with a video: posts 3Speak 443, YouTube 202, Liketu 9; snaps 3Speak 376, YouTube 139,
+  Skatehive 4, PeakD 3.
+
+The same migration changes the excerpt rule: `excerptOf` leaves out a line that is only a link to a video we play
+or to a 3Speak page, behind "▶" or emphasis or not ("▶ [Watch on 3speak.tv](…)", "*[▶ Watch Video](…)*",
+"[Watch clip](…mp4)"). The migration sets `excerpt` to NULL on the ~1,100 rows whose body links to a video host
+(one 0.4 s scan); feeds derive a NULL excerpt from the body at read time, and the `derived` stream writes them
+again from the stored body in its next pass (about 1 s). 508 stored excerpts change.
+
