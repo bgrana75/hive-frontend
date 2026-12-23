@@ -1,17 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-
+import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
-import { toast } from "@/components/ui/toast";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
 import { ALL_POSTS, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
+
+/** A scope in a list key: "all", "community:hive-123", "topic:photography", "author:name". */
+const scopeKey = (scope: PostScope) => (scope.kind === "all" ? "all" : `${scope.kind}:${scope.kind === "topic" ? scope.tag : scope.name}`);
 
 /** Cards whose image loads at once: what fits above the fold on a desktop. */
 const EAGER_IMAGES = 2;
@@ -25,8 +26,12 @@ export type PostFeedProps = {
   initialPage: PostFeedPage;
   /** Posts the community's moderators pinned, shown first with a "Pinned" badge and not repeated below. */
   pinned?: PostSummary[];
-  /** A list that is not a feed tab (the Saved page): its own Load-more Server Action, used instead of the tab's. */
-  loadMore?: (cursor: string) => Promise<{ success: boolean; data?: PostFeedPage }>;
+  /**
+   * A list that is not a feed tab (the Saved page, New users, a profile's Blog view): its own
+   * Load-more Server Action, used instead of the tab's, and its key in the list memory (`personal`:
+   * per user).
+   */
+  source?: { key: string; load: (cursor: string) => Promise<PageResult<PostFeedPage>>; personal?: boolean };
   /** What an empty list says, when not the feed's default. */
   empty?: { title: string; description: string };
 };
@@ -35,13 +40,26 @@ export type PostFeedProps = {
  * A posts feed: the cards, then "Load more" until the end. Later pages come from a Server Action
  * that reads the same DAL as the first (the cached public feed, or the per-user Following feed);
  * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it), on a profile the author.
- * Remount it (`key={sort}`) to start over in another order.
+ * Remount it (`key={sort}`) to start over in another order. The loaded pages are a remembered list
+ * (`usePagedList`): going back to the feed brings them back as they were.
  */
-export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], loadMore: loadMoreAction, empty }: PostFeedProps) {
+export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], source, empty }: PostFeedProps) {
   const t = useTranslations("Feed");
-  const [pages, setPages] = useState<PostFeedPage[]>([initialPage]);
-  const [loading, startLoading] = useTransition();
-  const nextCursor = pages[pages.length - 1].nextCursor;
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: source?.key ?? `posts:${sort}:${scopeKey(scope)}`,
+    initialPage,
+    nextCursor: (page) => page.nextCursor,
+    load: (cursor) =>
+      source
+        ? source.load(cursor)
+        : sort === "following"
+          ? loadMoreFollowingPosts(cursor)
+          : sort === "for-you"
+            ? loadMoreForYouPosts(cursor)
+            : loadMorePosts(sort, cursor, scope),
+    errorMessage: t("loadMoreError"),
+    personal: source ? source.personal : sort === "following" || sort === "for-you",
+  });
   const hideCommunity = scope.kind === "community";
   const hideAuthor = scope.kind === "author";
 
@@ -68,22 +86,6 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], lo
     );
   }
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = loadMoreAction
-        ? await loadMoreAction(nextCursor)
-        : sort === "following"
-          ? await loadMoreFollowingPosts(nextCursor)
-          : sort === "for-you"
-            ? await loadMoreForYouPosts(nextCursor)
-            : await loadMorePosts(sort, nextCursor, scope);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
-    });
-  };
-
   return (
     <div className="flex flex-col gap-2 sm:gap-3.5">
       {pinned.map((post, index) => (
@@ -106,7 +108,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], lo
           hideAuthor={hideAuthor}
         />
       ))}
-      <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
     </div>
   );
 }

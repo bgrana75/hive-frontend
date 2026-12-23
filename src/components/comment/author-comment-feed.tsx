@@ -1,11 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-
+import { usePagedList } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
-import { toast } from "@/components/ui/toast";
 import type { AuthorCommentPage } from "@/domain/comment/comment";
 import { loadMoreAuthorComments } from "@/domain/comment/comment.actions";
 
@@ -17,9 +15,13 @@ import { AuthorCommentCard } from "./author-comment-card";
  */
 export function AuthorCommentFeed({ author, initialPage }: { author: string; initialPage: AuthorCommentPage }) {
   const t = useTranslations("Profile");
-  const [pages, setPages] = useState<AuthorCommentPage[]>([initialPage]);
-  const [loading, startLoading] = useTransition();
-  const nextCursor = pages[pages.length - 1].nextCursor;
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: `comments:${author}`,
+    initialPage,
+    nextCursor: (page) => page.nextCursor,
+    load: (cursor) => loadMoreAuthorComments(author, cursor),
+    errorMessage: t("loadMoreError"),
+  });
   const seen = new Set<string>();
   const items = pages.flatMap((page) =>
     page.comments.flatMap((comment) => {
@@ -29,17 +31,7 @@ export function AuthorCommentFeed({ author, initialPage }: { author: string; ini
     }),
   );
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = await loadMoreAuthorComments(author, nextCursor);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
-    });
-  };
-
-  if (items.length === 0 && nextCursor === null) {
+  if (items.length === 0 && done) {
     return <EmptyState title={t("comments.empty.title")} description={t("comments.empty.description", { name: author })} />;
   }
 
@@ -48,7 +40,7 @@ export function AuthorCommentFeed({ author, initialPage }: { author: string; ini
       {items.map(({ comment, reference }) => (
         <AuthorCommentCard key={comment.key} comment={comment} reference={reference} />
       ))}
-      <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
     </div>
   );
 }

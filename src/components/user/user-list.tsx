@@ -1,13 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-
+import { usePagedList } from "@/components/list/use-paged-list";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast";
 import type { ProfileList } from "@/domain/user/profile-tabs";
 import type { UserListPage } from "@/domain/user/user";
 import { loadMoreUsers } from "@/domain/user/user.actions";
@@ -20,9 +18,13 @@ import { UserRows } from "./user-row";
  */
 export function UserList({ account, list, initialPage }: { account: string; list: ProfileList; initialPage: UserListPage }) {
   const t = useTranslations("Profile");
-  const [pages, setPages] = useState<UserListPage[]>([initialPage]);
-  const [loading, startLoading] = useTransition();
-  const nextCursor = pages[pages.length - 1].nextCursor;
+  const { pages, loading, done, loadMore } = usePagedList({
+    listKey: `users:${account}:${list}`,
+    initialPage,
+    nextCursor: (page) => page.nextCursor,
+    load: (cursor) => loadMoreUsers(account, list, cursor),
+    errorMessage: t("loadMoreError"),
+  });
   const seen = new Set<string>();
   const users = pages.flatMap((page) =>
     page.users.filter((user) => {
@@ -40,20 +42,10 @@ export function UserList({ account, list, initialPage }: { account: string; list
     );
   }
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = await loadMoreUsers(account, list, nextCursor);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
-    });
-  };
-
   return (
     <Card flushOnPhone>
       <UserRows users={users} label={t(`lists.${list}.title`, { name: account })} />
-      <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
     </Card>
   );
 }

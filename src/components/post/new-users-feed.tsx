@@ -40,7 +40,7 @@ export function NewUsersPosts({ window, initialPage }: { window: NewUsersWindow;
     <PostFeed
       sort="new-users"
       initialPage={initialPage}
-      loadMore={(cursor) => loadMoreNewUsersPosts(window, cursor)}
+      source={{ key: `new-users:${window}`, load: (cursor) => loadMoreNewUsersPosts(window, cursor) }}
       empty={{ title: t("empty.title"), description: t("empty.description") }}
     />
   );

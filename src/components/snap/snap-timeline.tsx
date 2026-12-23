@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 
 import { useContentPreferences } from "@/components/content/posting-provider";
-
+import { useRememberedState } from "@/components/list/use-remembered-state";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
@@ -48,14 +48,19 @@ export function SnapTimeline({
   const compose = showsOwnSnaps ? composeContext : null;
   const { preferences, known } = useContentPreferences();
   const hideAutomated = Boolean(author) || !known || preferences.hideAutomated;
-  // The pages shown and whether they hide automated accounts' snaps (the server's page does).
-  const [timeline, setTimeline] = useState<{ hideAutomated: boolean; pages: SnapTimelinePage[] }>({ hideAutomated: true, pages: [initialPage] });
+  const { container, community } = filter;
+  // The pages shown and whether they hide automated accounts' snaps (the server's page does): a
+  // remembered list, so going back to the timeline brings back what was loaded.
+  const [timeline, setTimeline] = useRememberedState<{ hideAutomated: boolean; pages: SnapTimelinePage[] }>(
+    `snaps:${author ?? "*"}:${container ?? "*"}:${community ?? "*"}`,
+    { hideAutomated: true, pages: [initialPage] },
+    { pages: (shown) => shown.pages.length },
+  );
   // Back to hiding (rare: the setting changed in another tab): the shared page again, at once.
   const shown = hideAutomated && !timeline.hideAutomated ? { hideAutomated: true, pages: [initialPage] } : timeline;
   const pages = shown.pages;
   const [loading, startLoading] = useTransition();
   const nextCursor = pages[pages.length - 1].nextCursor;
-  const { container, community } = filter;
 
   useEffect(() => {
     if (hideAutomated || !timeline.hideAutomated) return;

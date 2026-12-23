@@ -10,4 +10,8 @@ afterEach(async () => {
   if (typeof document === "undefined") return;
   const { cleanup } = await import("@testing-library/react");
   cleanup();
+  // Lists are remembered per history entry in sessionStorage (src/components/list): each test
+  // starts on a fresh entry with nothing remembered.
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
 });
