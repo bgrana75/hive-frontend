@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { listId, PUBLIC_LIST, type RememberedList } from "@/lib/list-memory";
@@ -65,6 +65,9 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   // A new visit on a page Next.js kept alive (Home clicked again) never shows the old memory.
   const restored: RememberedList<T> | null = sameVisit && own.mounted ? remembered : null;
   const value: T = sameVisit && own.value !== null ? own.value : (restored?.value ?? initial);
+  // Once a visit or list changes, the memory read at mount no longer applies to this instance
+  // (state adjusted while rendering, as React recommends for state derived from props).
+  if (!sameVisit) setOwn({ visit: bfcacheId, key: listKey, value: null, mounted: false });
 
   // What is showing, for the stable setter and for saving on the way out.
   const latest = useRef({ visit: bfcacheId, key: listKey, value, pages, viewer });
@@ -83,10 +86,6 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     });
   }, []);
 
-  // Once a visit changes, the memory read at mount no longer applies to this instance.
-  useEffect(() => {
-    if (!sameVisit) setOwn({ visit: bfcacheId, key: listKey, value: null, mounted: false });
-  }, [sameVisit, bfcacheId, listKey]);
 
   // Back to where the reader was, once per remembered list, after it has rendered.
   const scrolledFor = useRef<RememberedList<T> | null>(null);

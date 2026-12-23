@@ -36,7 +36,7 @@ const post = (id: number): PostSummary => ({
   createdAt: "2026-12-18T12:00:00.000Z",
   replyCount: 0,
   likeCount: 0,
-  payout: { amount: "$1.00", paidOut: false, milliHbd: 1000 },
+  payout: { paidOut: false, milliHbd: 1000 },
   mobileMedia: "none",
 });
 const page = (ids: number[], nextCursor: string | null): PostFeedPage => ({ posts: ids.map(post), nextCursor, asOf: "2026-12-19T12:00:00.000Z" });

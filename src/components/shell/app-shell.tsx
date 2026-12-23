@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { LanguageSelect } from "@/components/locale/language-select";
 
+import { RouteChangeNote } from "./back-link";
 import { MobileTabBar, SideNav, SideNavView, TabBarView } from "./shell-nav";
 import { TopBar } from "./top-bar";
 
@@ -25,6 +26,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         {t("skipToContent")}
       </a>
+      <Suspense fallback={null}>
+        <RouteChangeNote />
+      </Suspense>
       <TopBar />
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-20 sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
         <div className="sticky top-21 hidden w-57 shrink-0 lg:block">

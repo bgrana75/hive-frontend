@@ -34,7 +34,8 @@
       "create": "Create",
       "alerts": "Alerts",
       "profile": "Profile"
-    }
+    },
+    "back": "Back"
   },
   "Feed": {
     "heading": "Posts",
@@ -187,7 +188,6 @@
     "editedAt": "Edited {date}",
     "tagsLabel": "Tags",
     "payoutNote": "{days, plural, =0 {Rewards pay out today.} one {Rewards pay out in # day.} other {Rewards pay out in # days.}} After that the arrows go away and the final amount stays.",
-    "back": "Back",
     "loading": "Loading the post",
     "error": {
       "title": "This post could not load",
@@ -1410,7 +1410,6 @@
     },
     "detail": {
       "title": "Snap by @{name}",
-      "back": "Back to Snaps",
       "error": {
         "title": "This snap could not load",
         "description": "Something went wrong on our side. Try again in a moment."

@@ -72,7 +72,7 @@ export function SnapTimeline({
     return () => {
       current = false;
     };
-  }, [hideAutomated, timeline.hideAutomated, container, community]);
+  }, [hideAutomated, timeline.hideAutomated, container, community, setTimeline]);
 
   const seen = new Set<string>();
   const items = pages.flatMap((page) =>
