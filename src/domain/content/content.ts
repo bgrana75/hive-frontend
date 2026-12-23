@@ -119,7 +119,7 @@ export const TAG_ALIASES: Readonly<Record<string, string>> = {};
 /** Tags kept per item, in the author's order. Hive front-ends allow up to 10. */
 export const MAX_TAGS = 10;
 /** Hive's tag length limit. Longer values are not real tags. */
-const MAX_TAG_LENGTH = 24;
+export const MAX_TAG_LENGTH = 24;
 /** Image URLs kept per item (the card needs one; a gallery a few). */
 export const MAX_IMAGES = 10;
 const MAX_URL_LENGTH = 1_000;

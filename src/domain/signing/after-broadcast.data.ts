@@ -25,6 +25,10 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
     invalidateCommentThreads([root, { author: parentAuthor, permlink: parentPermlink }]);
     if (mode === "create") await recordInterestSignal(account, "comment", contentKey(root.author, root.permlink));
   },
+  // A post's page and the feeds are refreshed once HafSQL has it: the author's pending view asks
+  // (checkPostPublished, src/domain/post/post-publish.data.ts). Nothing to do before the chain.
+  post: async () => {},
+  editPost: async () => {},
   deleteComment: async (account, { permlink, root }) => {
     invalidateCommentThreads([root, { author: account, permlink }]);
   },

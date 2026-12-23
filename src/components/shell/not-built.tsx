@@ -11,7 +11,6 @@ import { PageLayout } from "./page-layout";
 
 /** Features that have a route but no page yet. Each is a key of the `NotBuilt` messages. */
 export type NotBuiltFeature =
-  | "createPost"
   | "search"
   | "community"
   | "communities"
@@ -31,22 +30,29 @@ export type NotBuiltFeature =
  * yet is `export default () => <NotBuiltPage feature="…" />` plus `notBuiltMetadata`.
  */
 export function NotBuiltPage({ feature }: { feature: NotBuiltFeature }) {
-  const t = useTranslations("NotBuilt");
   return (
     <PageLayout>
-      <div className="px-3 pt-3 sm:px-0 sm:pt-0">
-        <h1 className="sr-only">{t(`${feature}.title`)}</h1>
-        <EmptyState
-          title={t(`${feature}.title`)}
-          description={t(`${feature}.description`)}
-          action={
-            <Button variant="secondary" nativeButton={false} render={<Link href={routes.home()} />}>
-              {t("back")}
-            </Button>
-          }
-        />
-      </div>
+      <NotBuiltNotice feature={feature} />
     </PageLayout>
+  );
+}
+
+/** The notice of NotBuiltPage without the page columns, for a page that composes its own (the post page's "not found"). */
+export function NotBuiltNotice({ feature }: { feature: NotBuiltFeature }) {
+  const t = useTranslations("NotBuilt");
+  return (
+    <div className="px-3 pt-3 sm:px-0 sm:pt-0">
+      <h1 className="sr-only">{t(`${feature}.title`)}</h1>
+      <EmptyState
+        title={t(`${feature}.title`)}
+        description={t(`${feature}.description`)}
+        action={
+          <Button variant="secondary" nativeButton={false} render={<Link href={routes.home()} />}>
+            {t("back")}
+          </Button>
+        }
+      />
+    </div>
   );
 }
 

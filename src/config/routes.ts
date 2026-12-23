@@ -27,7 +27,11 @@ export const routes = {
   search: (query?: string) => (query ? `/search?q=${encodeURIComponent(query)}` : "/search"),
   /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
   login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
-  createPost: () => "/submit",
+  /** The post composer; `community` preselects where to post (`/submit?community=hive-123`). */
+  createPost: (options: { community?: string } = {}) =>
+    options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
+  /** The composer editing one of the viewer's own posts (the author is the session's account). */
+  editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
   alerts: () => "/notifications",
   forYou: () => "/for-you",
   following: () => "/following",

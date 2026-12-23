@@ -23,6 +23,8 @@ import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { PendingPostCard } from "@/components/post/pending-post";
+import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
@@ -66,6 +68,7 @@ import {
   OwnerMenuDemo,
   RelationDemo,
   SliderDemo,
+  TagsDemo,
   ToastDemo,
   TooltipDemo,
   VoteWeightDemo,
@@ -188,6 +191,39 @@ export default function DevUiPage() {
             <UserCard user={toUserRef(s("postAuthor"))} title={sidebar("author")} />
           </div>
         </Stack>
+        <Stack label={t("labels.postComposer")}>
+          <div data-demo="post-composer">
+            <PostComposer mode="create" account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.postComposerEdit")}>
+          <div data-demo="post-composer-edit">
+            <PostComposer
+              mode="edit"
+              account={s("postAuthor")}
+              post={{ permlink: "demo-post", title: s("postTitle"), body: s("composerText"), tags: [s("tag")], category: s("tag"), community: null }}
+            />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pendingPost")}>
+          <div data-demo="pending-post">
+            <PendingPostCard
+              url={routes.post(s("postAuthor"), "demo-post")}
+              watch={false}
+              pending={{
+                mode: "create",
+                author: s("postAuthor"),
+                permlink: "demo-post",
+                title: s("postTitle"),
+                body: s("composerText"),
+                tags: [s("tag")],
+                community: { name: "hive-194913", title: s("community") },
+                digest: "0".repeat(64),
+                sentAt: Date.parse(SAMPLE_NOW),
+              }}
+            />
+          </div>
+        </Stack>
         <Stack label={t("labels.postSkeletons")}>
           <PostDetailSkeleton />
           <CommentThreadSkeleton />
@@ -237,6 +273,7 @@ export default function DevUiPage() {
           <TextField label={t("fields.disabled")} defaultValue={t("fields.disabledValue")} disabled />
           <TextareaField label={t("fields.comment")} placeholder={t("fields.commentPlaceholder")} hint={t("fields.commentHint")} />
           <SliderDemo label={t("fields.slider")} />
+          <TagsDemo initial={["photography", "travel"]} />
           <SelectField
             label={t("fields.language")}
             placeholder={t("fields.languagePlaceholder")}

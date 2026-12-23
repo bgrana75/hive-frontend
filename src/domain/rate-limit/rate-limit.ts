@@ -38,6 +38,13 @@ export const RATE_LIMITS = {
   commentMinute: { limit: 6, windowMs: 60_000 },
   commentDay: { limit: 100, windowMs: 86_400_000 },
   deleteCommentMinute: { limit: 10, windowMs: 60_000 },
+  /**
+   * New root posts: the chain allows one per 5 minutes per account, so a busy human never meets
+   * the first; the daily cap bounds what a stolen session can publish under the user's name.
+   * Edits of posts count as comments (commentMinute, commentDay).
+   */
+  postFiveMinutes: { limit: 1, windowMs: 5 * 60_000 },
+  postDay: { limit: 10, windowMs: 86_400_000 },
   /** Follows, unfollows, joins and leaves together. */
   socialMinute: { limit: 20, windowMs: 60_000 },
   socialDay: { limit: 300, windowMs: 86_400_000 },
@@ -47,6 +54,10 @@ export const RATE_LIMITS = {
   viewerState: { limit: 240, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */
   votePower: { limit: 60, windowMs: 60_000 },
+  /** Community searches from the post composer's picker, per account or IP (typing is debounced). */
+  communitySearch: { limit: 120, windowMs: 60_000 },
+  /** "Is my post on chain yet?" checks after publishing, per account (one every few seconds for a minute or two). */
+  postPublishCheck: { limit: 60, windowMs: 60_000 },
   /** Composer previews rendered by the server, per account. */
   contentPreview: { limit: 60, windowMs: 60_000 },
   /** Google sign-ins started per IP address. */

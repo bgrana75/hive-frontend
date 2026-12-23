@@ -45,7 +45,7 @@ describe("MarkdownComposer", () => {
     await user.type(screen.getByRole("textbox", { name: "Your reply" }), "*hi*");
     await user.click(screen.getByRole("tab", { name: "Preview" }));
     expect(await screen.findByText("rendered: *hi*")).toBeTruthy();
-    expect(preview).toHaveBeenCalledWith("*hi*");
+    expect(preview).toHaveBeenCalledWith("*hi*", "comment");
     await user.click(screen.getByRole("tab", { name: "Write" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Your reply" }).value).toBe("*hi*");
   });

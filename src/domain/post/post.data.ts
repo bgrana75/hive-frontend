@@ -46,8 +46,8 @@ import {
   type PostPage,
   type PostSort,
   type PostSummary,
-  type TopicRef,
 } from "./post";
+import { toTopicRef } from "./topic";
 
 /**
  * The posts DAL: feeds read from our mirror (`content`, kind POST), never from HafSQL at request
@@ -120,9 +120,6 @@ const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
   c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd`;
 
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
-
-/** The ONE place a tag becomes a TopicRef. */
-const toTopicRef = (tag: string): TopicRef => ({ tag, url: routes.topic(tag) });
 
 /**
  * The ONE place a feed row becomes a PostSummary. Add a card field or rule here and nowhere else.

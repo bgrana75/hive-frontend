@@ -87,7 +87,7 @@ export async function signForUser(session: Session, action: SigningAction, rawIn
   const operations = builder.build(account, parsed.data);
   const auditId = await audit(account, action, detail, "started");
   try {
-    const { txId } = await signer.signAndBroadcast(operations);
+    const { txId } = await signer.signAndBroadcast(operations, account);
     await finishAudit(auditId, "broadcast", null, txId);
     return { ok: true, txId };
   } catch (error) {

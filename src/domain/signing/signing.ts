@@ -4,6 +4,7 @@ import { SITE } from "@/config/site";
 import { commentInputSchema, deleteCommentInputSchema, deleteCommentOperation, replyOperation } from "@/domain/comment/comment-operation";
 import { communityMembershipInputSchema, communityMembershipOperation } from "@/domain/community/community";
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
+import { postInputSchema, postOperation } from "@/domain/post/post-operation";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
 import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
@@ -54,6 +55,23 @@ export const SIGNING_BUILDERS = {
   comment: builder({
     input: commentInputSchema,
     build: (account, input) => [replyOperation(account, input, SITE.hiveApp)],
+    limits: ["commentMinute", "commentDay"],
+    recordLimit: "postingRecord",
+  }),
+  /**
+   * A new root post (default rewards, no comment_options). Its own limits mirror the chain's one
+   * root post per 5 minutes, plus a daily cap.
+   */
+  post: builder({
+    input: postInputSchema.refine(({ mode }) => mode === "create"),
+    build: (account, input) => [postOperation(account, input, SITE.hiveApp)],
+    limits: ["postFiveMinutes", "postDay"],
+    recordLimit: "postingRecord",
+  }),
+  /** An edit of the user's own root post (same permlink and category); counted with comments and their edits. */
+  editPost: builder({
+    input: postInputSchema.refine(({ mode }) => mode === "edit"),
+    build: (account, input) => [postOperation(account, input, SITE.hiveApp)],
     limits: ["commentMinute", "commentDay"],
     recordLimit: "postingRecord",
   }),

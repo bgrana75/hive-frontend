@@ -12,6 +12,7 @@ import { CommentSortTabs } from "@/components/comment/comment-sort-tabs";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPhoneHeader } from "@/components/post/post-phone-header";
 import { PageLayout } from "@/components/shell/page-layout";
 import { Card } from "@/components/ui/card";
@@ -60,7 +61,9 @@ async function PostView({ params, searchParams }: Props) {
   return (
     <>
       <PostPhoneHeader community={post.community} />
-      <PostDetail post={post} />
+      <PendingPostSwitch state="found" url={post.url}>
+        <PostDetail post={post} />
+      </PendingPostSwitch>
       <CommentSection
         post={{ author: post.author.name, permlink: post.permlink }}
         anchor={focus ?? { author: post.author.name, permlink: post.permlink }}

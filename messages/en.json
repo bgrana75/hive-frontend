@@ -109,7 +109,8 @@
       "save": "save posts",
       "reply": "reply",
       "follow": "follow people",
-      "join": "join communities"
+      "join": "join communities",
+      "post": "create posts"
     },
     "actionNames": {
       "like": "Liking",
@@ -118,7 +119,8 @@
       "save": "Saving posts",
       "reply": "Replying",
       "follow": "Following people",
-      "join": "Joining communities"
+      "join": "Joining communities",
+      "post": "Posting"
     }
   },
   "Share": {
@@ -127,10 +129,6 @@
   },
   "NotBuilt": {
     "back": "Back to the feed",
-    "createPost": {
-      "title": "Create a post",
-      "description": "Writing posts from here is coming soon."
-    },
     "search": {
       "title": "Search",
       "description": "Search across posts, communities and people is coming soon."
@@ -376,7 +374,10 @@
       "composerError": "Composer, error",
       "inlineReply": "Inline reply (under a comment)",
       "inlineEdit": "Editing your comment",
-      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)"
+      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)",
+      "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
+      "postComposerEdit": "Post composer: editing a post (its place is fixed)",
+      "pendingPost": "Just posted: the author's pending view until Hive has the post"
     },
     "fields": {
       "searchLabel": "Search",
@@ -824,7 +825,8 @@
       "edit": "your edit",
       "delete": "the deletion",
       "follow": "the follow",
-      "community": "the change to your communities"
+      "community": "the change to your communities",
+      "post": "your post"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -842,7 +844,9 @@
       "vote-unchanged": "You have already voted this way on this post.",
       "vote-changes-exhausted": "Hive lets you change a vote on one post only a few times, and this one has reached the limit.",
       "payout-lockout": "This post pays out within 12 hours, and Hive does not allow raising its payout now.",
-      "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted."
+      "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted.",
+      "post-interval": "Hive allows one new post every 5 minutes, so {what} was not sent. Try again in a few minutes.",
+      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address."
     }
   },
   "Composer": {
@@ -875,5 +879,62 @@
     "labelEdit": "Edit your comment",
     "failed": "Your comment was not posted. The text is still here.",
     "editLoadFailed": "Your comment could not be loaded for editing."
+  },
+  "PostComposer": {
+    "titleCreate": "Create a post",
+    "titleEdit": "Edit your post",
+    "postTo": "Post to",
+    "myBlog": "My blog",
+    "myBlogDetail": "@{account}",
+    "members": "{count, plural, one {# member} other {# members}}",
+    "pickerPlaceholder": "Search communities",
+    "pickerOpen": "Show communities",
+    "searching": "Searching…",
+    "suggestions": "Popular communities",
+    "noMatches": "No community matches “{query}”.",
+    "searchFailed": "Communities could not be searched. Try again.",
+    "communityLocked": "A post stays where it was posted.",
+    "title": "Title",
+    "titlePlaceholder": "An interesting title",
+    "body": "Body",
+    "bodyPlaceholder": "Write your post. Markdown works; paste an image link to show the image.",
+    "tags": "Tags",
+    "tagsHintBlog": "Up to {max} tags. The first one is the post's topic.",
+    "tagsHintCommunity": "Up to {max} tags.",
+    "tagsPlaceholder": "Add a tag and press Enter",
+    "removeTag": "Remove {tag}",
+    "tagProblems": {
+      "community": "That is a community: choose it under “Post to”.",
+      "too-long": "A tag has at most {max} characters.",
+      "format": "Tags use lower-case letters, digits and hyphens."
+    },
+    "errors": {
+      "titleEmpty": "Add a title.",
+      "titleTooLong": "The title is too long: Hive allows {max, number} bytes.",
+      "tagsRequired": "Add at least one tag: it is the post's topic.",
+      "tagsTooMany": "Too many tags: at most {max}.",
+      "rateLimited": "This site sends one new post every 5 minutes per account. Try again in a few minutes.",
+      "summary": "Check the highlighted fields."
+    },
+    "submit": "Post",
+    "submitEdit": "Save changes",
+    "cancel": "Cancel",
+    "draftRestored": "Your draft was restored.",
+    "discardDraft": "Discard draft",
+    "editUnavailable": {
+      "title": "This post cannot be edited here",
+      "description": "It is not one of your posts, or it could not be loaded. Try again in a moment."
+    },
+    "edit": "Edit post"
+  },
+  "PendingPost": {
+    "sending": {
+      "create": "Publishing your post…",
+      "edit": "Saving your edit…"
+    },
+    "waiting": "Sent. It shows here as soon as Hive has it, usually within a few seconds.",
+    "slow": "Hive is taking longer than usual. Your post was sent; this page updates when it arrives.",
+    "checkNow": "Check again",
+    "label": "Pending"
   }
 }

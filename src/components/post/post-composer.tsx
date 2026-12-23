@@ -1,0 +1,243 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+
+import { useRequireLogin } from "@/components/auth/use-require-login";
+import type { Session } from "@/domain/session/session";
+import { CommunityLink } from "@/components/community/community-link";
+import { CommunityPicker } from "@/components/community/community-picker";
+import { MarkdownComposer } from "@/components/content/markdown-composer";
+import { usePostingErrorMessage } from "@/components/content/use-posting-error";
+import { StackedField } from "@/components/form/field-parts";
+import { TagsField } from "@/components/form/tags-field";
+import { TextField } from "@/components/form/text-field";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { routes } from "@/config/routes";
+import { toCommunityRef, type CommunityRef } from "@/domain/community/community";
+import { MAX_TAG_LENGTH } from "@/domain/content/content";
+import { postPermlink } from "@/domain/content/permlink";
+import { submitPostingAction } from "@/domain/signing/posting.chain";
+import {
+  MAX_POST_TITLE_BYTES,
+  parsePostTag,
+  postCategory,
+  postFormProblems,
+  postTagLimit,
+  type EditablePost,
+  type PostInput,
+} from "@/domain/post/post-operation";
+import { postDigest } from "@/domain/post/post-publish";
+
+import { savePendingPost } from "./pending-post-store";
+import { usePostDraft, type PostDraft } from "./use-post-draft";
+
+export type PostComposerProps = {
+  /** The session's account (the author). */
+  account: string;
+} & ({ mode: "create"; post?: undefined; community?: CommunityRef | null } | { mode: "edit"; post: EditablePost; community?: undefined });
+
+const noSubscription = () => () => {};
+
+/**
+ * The post composer (`/submit`): where to post (own blog or a community), title, body (the shared
+ * markdown composer with the preview from THE content renderer), tags, a draft on the device, and
+ * Post. Editing a post is the same form, prefilled, with its place fixed. Both signing routes go
+ * through `submitPostingAction` (the wallet signs, or the server for a server-signing session).
+ * After sending, the post's page shows it as pending until HafSQL has it (pending-post.tsx).
+ *
+ * The draft lives in this device's storage, so the form renders in the browser only (a skeleton on
+ * the server), never with a hydration mismatch.
+ */
+export function PostComposer(props: PostComposerProps) {
+  const inBrowser = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+  return inBrowser ? <PostComposerForm {...props} /> : <PostComposerSkeleton />;
+}
+
+const toDraftCommunity = (community: CommunityRef | null | undefined) => (community ? { name: community.name, title: community.title } : null);
+
+function initialDraft(props: PostComposerProps): PostDraft {
+  if (props.mode === "edit") {
+    const { post } = props;
+    return { title: post.title, body: post.body, tags: post.tags, community: toDraftCommunity(post.community) };
+  }
+  return { title: "", body: "", tags: [], community: toDraftCommunity(props.community) };
+}
+
+function PostComposerForm(props: PostComposerProps) {
+  const { account, mode } = props;
+  const t = useTranslations("PostComposer");
+  const router = useRouter();
+  const requireLogin = useRequireLogin();
+  const messageOf = usePostingErrorMessage();
+  const bodyId = useId();
+  const draftKey = props.mode === "edit" ? `post-edit:${account}/${props.post.permlink}` : `post:new:${account}`;
+  const { draft, update, clear, restored } = usePostDraft(draftKey, initialDraft(props));
+  const [tried, setTried] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A new post keeps its permlink across retries: a retry after an unclear failure (the post may
+  // have landed) then edits that post instead of publishing it twice.
+  const permlink = useRef<string | null>(props.mode === "edit" ? props.post.permlink : null);
+
+  // A community named in the URL (`?community=`) wins over the draft's.
+  const preselected = props.mode === "create" ? props.community : null;
+  useEffect(() => {
+    if (preselected && draft.community?.name !== preselected.name) update({ community: toDraftCommunity(preselected) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  const community = props.mode === "edit" ? props.post.community : draft.community ? toCommunityRef(draft.community.name, draft.community.title) : null;
+  const communityName = community?.name ?? null;
+  const tagLimit = postTagLimit(communityName);
+  const problems = postFormProblems({ mode, title: draft.title, tags: draft.tags, community: communityName });
+  const hasProblems = Object.keys(problems).length > 0;
+  const shown = tried ? problems : {};
+
+  const change = (next: Partial<PostDraft>) => {
+    update(next);
+    if (error) setError(null);
+  };
+
+  const send = async (session: Session) => {
+    setTried(true);
+    if (hasProblems || pending) return;
+    const title = draft.title.trim();
+    const target = (permlink.current ??= postPermlink(title));
+    const category = props.mode === "edit" ? props.post.category : postCategory(communityName, draft.tags);
+    if (category === null) return;
+    const input: PostInput = { mode, permlink: target, title, body: draft.body, tags: draft.tags, community: communityName, category };
+    setPending(true);
+    setError(null);
+    const result = await submitPostingAction(session, mode === "create" ? "post" : "editPost", input);
+    if (!result.ok) {
+      setPending(false);
+      if (result.error === "permlink-taken" && mode === "create") permlink.current = null;
+      setError(result.error === "rate-limited" && mode === "create" ? t("errors.rateLimited") : messageOf(result.error, mode === "create" ? "post" : "edit"));
+      return;
+    }
+    const url = routes.post(session.account, target);
+    savePendingPost(url, {
+      mode,
+      author: session.account,
+      permlink: target,
+      title,
+      body: input.body,
+      tags: input.tags,
+      community: toDraftCommunity(community),
+      digest: await postDigest(title, input.body),
+      sentAt: Date.now(),
+    });
+    clear();
+    router.push(url);
+  };
+  const submit = () => requireLogin("post", (session) => void send(session))();
+
+  const parseTag = (text: string) => {
+    const parsed = parsePostTag(text);
+    if (parsed === null) return null;
+    return parsed.ok ? { ok: true as const, value: parsed.tag } : { ok: false as const, message: t(`tagProblems.${parsed.problem}`, { max: MAX_TAG_LENGTH }) };
+  };
+
+  return (
+    <Card as="section" padding="lg" flushOnPhone aria-labelledby="composer-title" data-slot="post-composer">
+      <h1 id="composer-title" className="text-xl font-bold">
+        {mode === "create" ? t("titleCreate") : t("titleEdit")}
+      </h1>
+      {restored ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground" role="status">
+          {t("draftRestored")}
+          <Button variant="ghost" size="sm" disabled={pending} onClick={clear}>
+            {t("discardDraft")}
+          </Button>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-4 pt-1">
+        {props.mode === "edit" ? (
+          <div className="flex flex-col gap-2">
+            <Label>{t("postTo")}</Label>
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              {community ? <CommunityLink community={community} /> : <span className="font-medium">{t("myBlog")}</span>}
+              <span className="text-[13px] text-muted-foreground">{t("communityLocked")}</span>
+            </p>
+          </div>
+        ) : (
+          <StackedField label={t("postTo")}>
+            {(field) => (
+              <CommunityPicker
+                id={field.controlId}
+                account={account}
+                value={community}
+                disabled={pending}
+                onChange={(next) => change({ community: toDraftCommunity(next) })}
+              />
+            )}
+          </StackedField>
+        )}
+        <TextField
+          label={t("title")}
+          placeholder={t("titlePlaceholder")}
+          value={draft.title}
+          onValueChange={(title) => change({ title })}
+          readOnly={pending}
+          required
+          error={shown.title === "empty" ? t("errors.titleEmpty") : shown.title === "too-long" ? t("errors.titleTooLong", { max: MAX_POST_TITLE_BYTES }) : undefined}
+        />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={bodyId}>{t("body")}</Label>
+          <MarkdownComposer
+            id={bodyId}
+            variant="post"
+            value={draft.body}
+            onChange={(body) => change({ body })}
+            onSubmit={submit}
+            onCancel={() => router.push(props.mode === "edit" ? routes.post(account, props.post.permlink) : routes.home())}
+            submitLabel={mode === "create" ? t("submit") : t("submitEdit")}
+            placeholder={t("bodyPlaceholder")}
+            label={t("body")}
+            pending={pending}
+            error={error ?? (tried && hasProblems ? t("errors.summary") : null)}
+            beforeActions={
+              <TagsField
+                label={t("tags")}
+                hint={communityName === null ? t("tagsHintBlog", { max: tagLimit }) : t("tagsHintCommunity", { max: tagLimit })}
+                placeholder={t("tagsPlaceholder")}
+                values={draft.tags}
+                onChange={(tags) => change({ tags })}
+                parse={parseTag}
+                max={tagLimit}
+                removeLabel={(tag) => t("removeTag", { tag })}
+                disabled={pending}
+                required={mode === "create" && communityName === null}
+                error={shown.tags === "required" ? t("errors.tagsRequired") : shown.tags === "too-many" ? t("errors.tagsTooMany", { max: tagLimit }) : undefined}
+              />
+            }
+          />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** The composer's frame while it loads in the browser. */
+export function PostComposerSkeleton() {
+  return (
+    <Card as="section" padding="lg" flushOnPhone aria-busy>
+      <Skeleton className="h-7 w-48" />
+      <div className="flex flex-col gap-4 pt-1">
+        <Skeleton className="h-10 w-full rounded-full" />
+        <Skeleton className="h-10 w-full rounded-full" />
+        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-10 w-full rounded-full" />
+      </div>
+    </Card>
+  );
+}

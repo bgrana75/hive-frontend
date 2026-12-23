@@ -55,3 +55,13 @@ describe("chainErrorFromServer", () => {
     expect(chainErrorFromServer("unavailable")).toBe("failed");
   });
 });
+
+describe("root post refusals", () => {
+  it("tells the 5-minute post rule and a taken permlink apart from the 3-second rule, from a wallet or the server", () => {
+    expect(chainErrorFrom({ error: "You may only post once every 5 minutes." })).toBe("post-interval");
+    expect(chainErrorFrom({ error: "You may only comment once every 3 seconds." })).toBe("too-soon");
+    expect(chainErrorFrom({ error: "The parent of a comment cannot change." })).toBe("permlink-taken");
+    expect(chainErrorFromServer("post-interval")).toBe("post-interval");
+    expect(chainErrorFromServer("permlink-taken")).toBe("permlink-taken");
+  });
+});

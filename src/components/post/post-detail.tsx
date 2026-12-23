@@ -9,13 +9,14 @@ import type { PostDetail as PostDetailDto } from "@/domain/post/post";
 
 import { PostActions } from "./post-actions";
 import { PostMeta } from "./post-meta";
+import { PostOwnerActions } from "./post-owner-actions";
 
 /** The id of the comment section, for the comment count link in the action row. */
 export const COMMENTS_ID = "comments";
 
 /**
  * A post on its own page (docs/mockups/post.light.dc.html): community or topic, author and age;
- * the title (the page's one h1); tags; the body; the action row; and, while the payout window is
+ * Edit for its author; the title (the page's one h1); tags; the body; the action row; and, while the payout window is
  * open, what happens to the vote arrows. A hidden post (moderation, NSFW) shows its notice in
  * place of the body until the reader opens it.
  */
@@ -23,7 +24,10 @@ export function PostDetail({ post }: { post: PostDetailDto }) {
   const t = useTranslations("Post");
   return (
     <Card as="article" padding="lg" flushOnPhone aria-labelledby="post-title" data-slot="post-detail">
-      <PostMeta post={post} reference={post.asOf} editedAt={post.editedAt} />
+      <div className="flex items-start justify-between gap-2">
+        <PostMeta post={post} reference={post.asOf} editedAt={post.editedAt} />
+        <PostOwnerActions author={post.author.name} permlink={post.permlink} />
+      </div>
       <h1 id="post-title" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
         {post.title}
       </h1>

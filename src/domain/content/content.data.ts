@@ -270,6 +270,15 @@ const toContentColumns = (record: ContentRecord) => ({
   payout_hbd: record.payoutHbd,
 });
 
+/**
+ * Writes one post or snap read from the chain (`chainContentByKey`) into the mirror now, with the
+ * ingest's own write. For content its author just published or edited here, so their page and the
+ * feeds have it before the next pass (src/domain/post/post-publish.data.ts). Chain data only.
+ */
+export async function mirrorChainRecord(record: ContentRecord): Promise<void> {
+  await inTransaction((tx) => bulkUpsert(tx, CONTENT_WRITE, [toContentColumns(record)]));
+}
+
 const mapRows = (rows: readonly HafsqlContentRow[]) =>
   rows.map(toContentRecord).filter((record) => record !== null);
 

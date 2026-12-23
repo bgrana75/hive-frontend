@@ -33,3 +33,10 @@ describe("rate limit windows", () => {
     }
   });
 });
+
+describe("root post limits", () => {
+  it("follow the chain's one root post per 5 minutes, with a daily cap", () => {
+    expect(RATE_LIMITS.postFiveMinutes).toEqual({ limit: 1, windowMs: 5 * 60_000 });
+    expect(RATE_LIMITS.postDay).toEqual({ limit: 10, windowMs: 86_400_000 });
+  });
+});
