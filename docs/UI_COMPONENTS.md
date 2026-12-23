@@ -56,9 +56,9 @@ no cookies, so pages stay static under `cacheComponents`. (A strict CSP later ne
 | `border` | `#2A303B` | `#E2E5EA` | decorative 1px borders |
 | `input` | `#5F6878` | `#868D99` | form-field, checkbox, radio, switch boundaries (**new**) |
 | `ring` | `#9AA3B2` | `#555C69` | focus outline |
-| `destructive` | `#FF8A80` | `#B91C1C` | error text and borders (**new**) |
+| `destructive` / `destructive-foreground` | `#FF8A80` / `#0E1116` | `#B91C1C` / `#FFFFFF` | error text and borders; a voted down arrow (filled) |
 | `like` / `like-surface` / `like-border` / `like-foreground` | `#FF7A96` / `#2A1620` / `#5A2636` / `#0E1116` | `#BE123C` / `#FFF1F3` / `#F9C6D0` / `#FFFFFF` | the heart pill, filled when pressed |
-| `payout` | `#5BD08A` | `#166534` | payout amount; pressed upvote |
+| `payout` / `payout-foreground` | `#5BD08A` / `#0E1116` | `#166534` / `#FFFFFF` | payout amount; a voted up arrow (filled) |
 | `overlay` | black 60% | `#14171C` 40% | dialog backdrop |
 
 | Pair (text on background) | Night | Light |
@@ -69,6 +69,8 @@ no cookies, so pages stay static under `cacheComponents`. (A strict CSP later ne
 | like on like-surface / card / page / accent | 6.87 / 6.97 / 7.63 / 5.96 | 5.72 / 6.29 / 5.71 / 5.30 |
 | like-foreground on like (pressed) | 7.63 | 6.29 |
 | payout on card / page | 8.91 / 9.76 | 7.13 / 6.48 |
+| payout-foreground on payout (voted up arrow) | 9.76 | 7.13 |
+| destructive-foreground on destructive (voted down arrow) | 8.28 | 6.47 |
 | destructive on card / page | 7.56 / 8.28 | 6.47 / 5.88 |
 | ring vs card / page (non-text, needs 3:1) | 6.79 / 7.43 | 6.73 / 6.11 |
 | input boundary vs card / page (non-text, needs 3:1) | 3.07 / 3.37 | 3.34 / 3.04 |
@@ -140,7 +142,7 @@ mean the parent is a Client Component.
 | Component | File | Props | Use / not |
 |---|---|---|---|
 | `LikeButton` | `src/components/like/like-button.tsx` | `liked`, `count` (number, shown compact: 1.2K), `onToggle`, `pending` (ignores clicks, stays focusable, `aria-busy`), `size` md (tinted pill) / sm (comments). `aria-pressed`; name "Like 86". | The heart only. Never next to or inside the vote badge |
-| `VoteBadge` | `src/components/vote/vote-badge.tsx` | `amount` (formatted by the domain), `paidOut` (only the final amount, hint on hover), `vote` up/down/null (pressed arrow: payout / destructive colour), `votePercent`, `estimated` (≈ before the amount, explained to screen readers), `onUpvote`, `onDownvote` (an arrow was pressed: open the control; never a vote), `pending`, `size` md/sm; `weightPanel` + `weightOpen` / `onWeightOpenChange` + `weightFocus` (the slider ref): the weight control in a `PopoverSheet` anchored to the badge, focus back on the arrow when it closes; `onIntent` loads the viewer's voting power on hover/focus | The Hive vote. Its own bordered group, "Hive vote". Wired by `useVoteBadge(target, payout)` (`use-vote-badge.tsx`): every arrow opens the weight control at the remembered weight (a pressed arrow shows the current vote with Remove), only its button votes, first downvote shows the explainer first, logged out opens login |
+| `VoteBadge` | `src/components/vote/vote-badge.tsx` | `amount` (formatted by the domain), `paidOut` (only the final amount, hint on hover), `vote` up/down/null (the voted arrow is a filled circle: payout green up, destructive red down, icon in the matching foreground), `votePercent`, `estimated` (≈ before the amount, explained to screen readers), `onUpvote`, `onDownvote` (an arrow was pressed: open the control; never a vote), `pending`, `size` md/sm; `weightPanel` + `weightOpen` / `onWeightOpenChange` + `weightFocus` (the slider ref): the weight control in a `PopoverSheet` anchored to the badge, focus back on the arrow when it closes; `onIntent` loads the viewer's voting power on hover/focus | The Hive vote. Its own bordered group, "Hive vote". Wired by `useVoteBadge(target, payout)` (`use-vote-badge.tsx`): every arrow opens the weight control at the remembered weight (a pressed arrow shows the current vote with Remove), only its button votes, first downvote shows the explainer first, logged out opens login |
 | `VoteWeightPanel` | `src/components/vote/vote-weight-panel.tsx` | `direction` + `onDirectionChange`, `percent` + `onPercentChange`, `estimate`, `manaPercent`, `loading`, `currentPercent` (the viewer's vote), `onVote`, `onRemove`, `pending`, `sliderRef` | The approved weight control (opens for every vote), shown by VoteBadge | Settings (VoteWeightSettings) |
 | `VoteWeightPicker` | `src/components/vote/vote-weight-picker.tsx` | `value`, `onChange`, `label` | Slider 1–100 % plus the 10/25/50/75/100 presets; shared by the panel and Settings | — |
 | `VoteWeightSettings` | `src/components/vote/vote-weight-settings.tsx` | `initial` (VotePreferences) | /settings "Voting": the upvote and downvote starting weights of the weight control, Save | — |
