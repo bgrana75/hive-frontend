@@ -251,7 +251,7 @@ from `/dev/ui`, the logged-out redirect from the real page).
 ## Profile (built 2026-12-23)
 
 Screens: `docs/mockups/built/profile-*.png` (Night at 1280 and 390, Posts also Light): a busy profile (acidyo),
-a new account (elitecrw), a bot (pizzabot), likes (mengao), an unknown account.
+a new account (elitecrw), the following list, likes (mengao), an unknown account.
 
 **Built, not yet approved** (raise with the owner):
 - `/@account` and its tabs share one layout: the header card, then a row of link tabs (Posts, Snaps, Comments,

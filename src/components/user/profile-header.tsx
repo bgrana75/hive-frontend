@@ -12,8 +12,10 @@ import { ProfileCover } from "./profile-cover";
 import { ProfileOwnerAction } from "./profile-owner-action";
 import { UserAvatar } from "./user-avatar";
 
-/** Bleeds the cover to the card's edges on phones, where the card itself has 12px padding (Card `flushOnPhone`). */
-const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:-mx-3 max-sm:-mt-3 max-sm:rounded-none sm:h-40";
+/** The cover band, edge to edge in the unpadded card (square corners on phones, as Card `flushOnPhone`). */
+const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:rounded-none sm:h-40";
+/** The text under the cover: the card's own padding (12px on phones, 24px from `sm`), which `padding="none"` leaves out. */
+const BODY = "flex flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-5.5";
 
 /**
  * The top of a profile (Reddit / X style): the cover picture (through the image proxy; a plain band
@@ -30,7 +32,7 @@ export function ProfileHeader({ profile }: { profile: UserProfile }) {
       <div className={COVER_FRAME}>
         {profile.coverUrl ? <ProfileCover src={profile.coverUrl} /> : null}
       </div>
-      <div className="flex flex-col gap-3 sm:px-6 sm:pb-5.5">
+      <div className={BODY}>
         <div className="flex items-end justify-between gap-3">
           <div className="-mt-11 rounded-full border-4 border-card bg-card">
             <UserAvatar user={profile} size="2xl" decorative />
@@ -106,7 +108,7 @@ export function ProfileHeaderSkeleton() {
   return (
     <Card padding="none" flushOnPhone aria-hidden data-slot="profile-header">
       <div className={COVER_FRAME} />
-      <div className="flex flex-col gap-3 sm:px-6 sm:pb-5.5">
+      <div className={BODY}>
         <div className="-mt-11 w-fit rounded-full border-4 border-card bg-card">
           <Skeleton className="size-22 rounded-full" />
         </div>
