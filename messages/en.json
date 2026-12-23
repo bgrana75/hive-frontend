@@ -565,6 +565,7 @@
       "relativeTime": "Relative time",
       "contentImage": "Content image (fixed height, lazy, via the Hive image proxy)",
       "renderedContent": "Rendered content (torture test)",
+      "cardVideos": "Post cards that lead with a video: 3Speak with its still, YouTube with its own still, a Skatehive file with none (press play: plays in the card)",
       "videoFiles": "Video files: Skatehive, Liketu, a failing one, and links that stay links (press play: loads from the host)",
       "hiddenPost": "Hidden post notice",
       "hiddenComment": "Hidden comment notice",

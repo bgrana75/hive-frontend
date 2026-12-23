@@ -57,6 +57,7 @@ import {
   type PostSort,
   type PostSummary,
 } from "./post";
+import { postVideoOf } from "./post-video";
 import { toTopicRef } from "./topic";
 
 /**
@@ -132,6 +133,8 @@ interface PostRow {
   /** Only selected while `excerpt` is not derived yet (see `backfillExcerpts`). */
   body: string | null;
   image: string | null;
+  /** `content.video_embed`: the video the body leads with ("" none, null not derived yet). */
+  video_embed: string | null;
   community: string | null;
   community_title: string | null;
   topic: string | null;
@@ -150,7 +153,7 @@ interface PostRow {
 
 const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
   CASE WHEN c.excerpt IS NULL THEN c.body END AS body,
-  c.images[1] AS image, c.community, m.title AS community_title, c.tags[1] AS topic, c.created_at,
+  c.images[1] AS image, c.video_embed, c.community, m.title AS community_title, c.tags[1] AS topic, c.created_at,
   c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd,
   ${REBLOG_COUNT_COLUMN} AS reblog_count`;
 
@@ -162,7 +165,10 @@ const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author
  */
 export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
   const excerpt = row.excerpt ?? excerptOf(row.body ?? "");
-  const thumbnailUrl = row.image === null ? null : proxiedImageUrl(row.image);
+  const lead = postVideoOf(row.video_embed);
+  const still = row.image ?? lead?.still ?? null;
+  const thumbnailUrl = still === null ? null : proxiedImageUrl(still);
+  const video = lead?.video ?? null;
   const topic = row.community === null && row.topic ? toTopicRef(row.topic) : null;
   return {
     id: row.id,
@@ -172,6 +178,7 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
     title: row.title.trim(),
     excerpt,
     thumbnailUrl,
+    video,
     community: row.community === null ? null : toCommunityRef(row.community, row.community_title),
     topic,
     createdAt: row.created_at.toISOString(),
@@ -181,7 +188,7 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
       { createdAt: row.created_at, pendingPayoutHbd: row.pending_payout_hbd, payoutHbd: row.payout_hbd },
       asOf,
     ),
-    mobileMedia: mobileMediaOf(thumbnailUrl, excerpt),
+    mobileMedia: mobileMediaOf(thumbnailUrl, excerpt, video),
     ...(row.reblog_count === null || row.reblog_count === undefined ? {} : { reblogCount: Number(row.reblog_count) }),
     ...withRebloggedBy(row),
   };
@@ -365,6 +372,7 @@ function toChainPostRow(
     excerpt: record.excerpt,
     body: null,
     image: record.images[0] ?? null,
+    video_embed: record.videoEmbed,
     community: record.community,
     community_title: community?.title ?? null,
     topic: record.tags[0] ?? null,
@@ -716,8 +724,8 @@ export async function getPostSummariesByIds(ids: readonly number[], asOf: Date):
 
 /** A post page's DTO cut back to its card (no body), for lists of posts read by key. A new card field must be added here too (the type says so). */
 function summaryOf(detail: PostDetail): PostSummary {
-  const { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, reblogCount } = detail;
-  return { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, ...(reblogCount === undefined ? {} : { reblogCount }) };
+  const { id, author, permlink, url, title, excerpt, thumbnailUrl, video, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, reblogCount } = detail;
+  return { id, author, permlink, url, title, excerpt, thumbnailUrl, video, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, ...(reblogCount === undefined ? {} : { reblogCount }) };
 }
 
 /**

@@ -61,6 +61,7 @@ import {
   contentKey,
   contentKindOf,
   excerptOf,
+  leadVideoOf,
   normaliseTags,
   taggedCommunityOf,
   SHARED_MUTE_LISTS,
@@ -229,6 +230,8 @@ export interface ContentRecord {
   app: string | null;
   appName: string | null;
   images: string[];
+  /** The video the body leads with (`leadVideoOf`), "" when none. */
+  videoEmbed: string;
   imageCount: number;
   wordCount: number;
   bodyFingerprint: string;
@@ -275,6 +278,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     app,
     appName,
     images: contentImages(row.metadata, body),
+    videoEmbed: leadVideoOf(body) ?? "",
     imageCount: bodyImages(body).length,
     wordCount: wordCount(body),
     bodyFingerprint: bodyFingerprint(body),
@@ -309,6 +313,7 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "app", type: "text" },
     { name: "app_name", type: "text" },
     { name: "images", type: "text[]" },
+    { name: "video_embed", type: "text" },
     { name: "image_count", type: "integer" },
     { name: "word_count", type: "integer" },
     { name: "body_fingerprint", type: "text" },
@@ -339,6 +344,7 @@ const toContentColumns = (record: ContentRecord) => ({
   app: record.app,
   app_name: record.appName,
   images: record.images,
+  video_embed: record.videoEmbed,
   image_count: record.imageCount,
   word_count: record.wordCount,
   body_fingerprint: record.bodyFingerprint,
@@ -964,6 +970,54 @@ export async function backfillLanguages(): Promise<StreamResult> {
   const durationMs = Math.round(performance.now() - started);
   await finishRun("languages", { completed: done, count: written, durationMs });
   return { stream: "languages", read, written, hafsql: emptyQueryStats() };
+}
+
+/** Rows per `video-embeds` batch, and batches per pass: a bounded pass (10,000 rows), the rest next pass. */
+const VIDEO_EMBED_BATCH_SIZE = 500;
+const VIDEO_EMBED_BATCHES_PER_PASS = 20;
+
+const VIDEO_EMBED_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "video_embed", type: "text" },
+  ],
+};
+
+/**
+ * Fills `content.video_embed` for stored rows that lack it (null): rows mirrored before the column
+ * existed (migration 20261228090000). From the stored body (`leadVideoOf`), no HafSQL. At most
+ * VIDEO_EMBED_BATCHES_PER_PASS batches per pass; new and edited rows get it from the mapper, so this
+ * is a no-op once the backlog is done.
+ */
+export async function backfillVideoEmbeds(): Promise<StreamResult> {
+  const started = performance.now();
+  let written = 0;
+  let read = 0;
+  let done = false;
+  for (let afterId = 0, batch = 0; batch < VIDEO_EMBED_BATCHES_PER_PASS; batch += 1) {
+    const rows = await getDb().content.findMany({
+      where: { id: { gt: afterId }, videoEmbed: null },
+      select: { id: true, author: true, permlink: true, body: true },
+      orderBy: { id: "asc" },
+      take: VIDEO_EMBED_BATCH_SIZE,
+    });
+    read += rows.length;
+    if (rows.length > 0) {
+      afterId = rows[rows.length - 1].id;
+      const updates = rows.map(({ author, permlink, body }) => ({ author, permlink, video_embed: leadVideoOf(body) ?? "" }));
+      written += await inTransaction((tx) => bulkUpdate(tx, VIDEO_EMBED_WRITE, updates));
+    }
+    if (rows.length < VIDEO_EMBED_BATCH_SIZE) {
+      done = true;
+      break;
+    }
+  }
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("video-embeds", { completed: done, count: written, durationMs });
+  return { stream: "video-embeds", read, written, hafsql: emptyQueryStats() };
 }
 
 /**

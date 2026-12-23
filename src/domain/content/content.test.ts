@@ -12,6 +12,7 @@ import {
   displayedEditTime,
   EXCERPT_MAX_LENGTH,
   excerptOf,
+  leadVideoOf,
   formatPayout,
   isImageUrl,
   isPaidOut,
@@ -243,7 +244,61 @@ describe("decodeEntities", () => {
   });
 });
 
+// As 3Speak's app writes a post today (2026-12): the player URL on its own line, a footer below.
+const THREESPEAK_POST = [
+  "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef",
+  "",
+  "Olá sejam bem vindo ao canal",
+  "",
+  "---",
+  "▶ [Watch on 3speak.tv](https://3speak.tv/@vitorinov1deos/relquia-78)",
+  "",
+  "[![](https://3speak.tv/banners/vitorinov1deos.png)](https://3speak.tv/user/vitorinov1deos)",
+].join("\n");
+
+describe("leadVideoOf", () => {
+  it("finds the video a 3Speak post leads with, before its channel banner", () => {
+    expect(leadVideoOf(THREESPEAK_POST)).toBe("https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef");
+  });
+
+  it("takes the real forms: old 3Speak links, YouTube alone on a line, iframes and video files", () => {
+    expect(leadVideoOf("Intro text\n\nhttps://3speak.tv/watch?v=ahmadmanga/getting-good-monsters-with-642\n")).toBe(
+      "https://3speak.tv/watch?v=ahmadmanga/getting-good-monsters-with-642",
+    );
+    expect(leadVideoOf("Look:\n<https://www.youtube.com/watch?v=dQw4w9WgXcQ>")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(leadVideoOf('kickflip\n<iframe src="https://ipfs.skatehive.app/ipfs/bafybeiabc" allowfullscreen></iframe>')).toBe(
+      "https://ipfs.skatehive.app/ipfs/bafybeiabc",
+    );
+    expect(leadVideoOf('<video src="//ipfs.hivetasks.com/ipfs/QmVideo" controls></video>')).toBe("https://ipfs.hivetasks.com/ipfs/QmVideo");
+    expect(leadVideoOf("Poem\n[Watch clip](https://media.liketu.social/liketu/clips/a/clip-x/play_480p.mp4)")).toBe(
+      "https://media.liketu.social/liketu/clips/a/clip-x/play_480p.mp4",
+    );
+  });
+
+  it("is null when a picture comes first, or the video is only mentioned in text", () => {
+    expect(leadVideoOf("![cover](https://images.hive.blog/a.jpg)\n\nhttps://youtu.be/dQw4w9WgXcQ")).toBeNull();
+    expect(leadVideoOf("See https://youtu.be/dQw4w9WgXcQ for more")).toBeNull();
+    expect(leadVideoOf("[my video](https://youtu.be/dQw4w9WgXcQ)")).toBeNull();
+    expect(leadVideoOf("https://vimeo.com/123456\n")).toBeNull();
+    expect(leadVideoOf("Just words.")).toBeNull();
+  });
+});
+
 describe("excerptOf", () => {
+  it("leaves out the lines that only link to the video", () => {
+    expect(excerptOf(THREESPEAK_POST)).toBe("Olá sejam bem vindo ao canal");
+    expect(excerptOf("https://play.3speak.tv/embed?v=teamhumble/6lhenut9\n\n*[▶ Watch Video](https://play.3speak.tv/embed?v=teamhumble/6lhenut9)*\n\n---\n\nthe italians")).toBe(
+      "the italians",
+    );
+    expect(excerptOf("Poem\n[Watch clip](https://media.liketu.social/liketu/clips/a/clip-x/play_480p.mp4)")).toBe("Poem");
+    expect(excerptOf("Snap text\n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/shorts?v=winanda/the-secret-storm-wont-tear-773)")).toBe("Snap text");
+  });
+
+  it("keeps other link lines and links inside text", () => {
+    expect(excerptOf("[Read the docs](https://example.com/docs)")).toBe("Read the docs");
+    expect(excerptOf("I said [watch on 3speak](https://3speak.tv/@a/b) yesterday")).toBe("I said watch on 3speak yesterday");
+  });
+
   it("returns short text whole", () => {
     expect(excerptOf("Just a **short** note.")).toBe("Just a short note.");
   });

@@ -374,7 +374,11 @@ Rules:
   own host), video files played in place (`videoSourceOf` in `src/domain/media/video.ts` over the host allow-list
   `VIDEO_HOSTS` in `src/config/video.ts`: Skatehive, PeakD and Liketu; the renderer makes them click-to-load facades
   through `embedOf` in `src/domain/content/embed.ts`, the browser plays them in the one `VideoPlayer`; they load from
-  their host, never through the image proxy, and only after a press), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
+  their host, never through the image proxy, and only after a press), a pressed facade becoming a player
+  (`EmbedPlayer`, `src/components/content/embed-player.tsx`, for bodies and cards; one playing at a time and paused
+  when scrolled away: `watchPlayback` in `video-playback.ts`; iframe players driven by `postMessage`, `FRAME_CONTROLS`),
+  the video a post leads with (`leadVideoOf` in `content.ts`, stored as `content.video_embed` by the mapper; the
+  card's `PostSummary.video` from `postVideoOf`, `src/domain/post/post-video.ts`; shown by `CardVideo`), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
   optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
   rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;

@@ -70,6 +70,7 @@ import { communityRules, toCommunityRef, type CommunityExtras, type CommunityPro
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
+import { postVideoOf } from "@/domain/post/post-video";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
 import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef, type UserProfile } from "@/domain/user/user";
@@ -133,6 +134,14 @@ function sampleSnap(author: string, text: string): SnapSummary {
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
 
+/** Card videos from real posts' `content.video_embed`, through the mapper's own rule (`postVideoOf`). */
+const CARD_VIDEOS = {
+  threeSpeak: postVideoOf("https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef"),
+  threeSpeakStill: "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image",
+  youtube: postVideoOf("https://www.youtube.com/watch?v=yUeSDgCqxl0"),
+  skatehive: postVideoOf("https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme"),
+};
+
 /** A Google-linked session the app account does not sign for yet (the steps' third step). */
 const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null } as const;
 
@@ -174,6 +183,7 @@ export default function DevUiPage() {
     likeCount: 86,
     payout: { paidOut: false, milliHbd: 14_990 },
     mobileMedia: "image",
+    video: null,
   };
 
   const sampleCommunity: CommunityProfile = {
@@ -237,6 +247,13 @@ export default function DevUiPage() {
         <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
         <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
+        <Stack label={t("labels.cardVideos")}>
+          <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="card-videos">
+            <PostCard post={{ ...samplePost, id: 30, video: CARD_VIDEOS.threeSpeak?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.threeSpeakStill) }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 31, video: CARD_VIDEOS.youtube?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.youtube?.still ?? "") }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 32, video: CARD_VIDEOS.skatehive?.video ?? null, thumbnailUrl: null }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
       </Section>
 
       <Section title={t("sections.following")} description={t("descriptions.following")}>

@@ -565,6 +565,7 @@
       "relativeTime": "Tempo relativo",
       "contentImage": "Imagem do conteúdo (altura fixa, carregamento adiado, pelo proxy de imagens da Hive)",
       "renderedContent": "Conteúdo renderizado (teste de tortura)",
+      "cardVideos": "Cards de post que começam com um vídeo: 3Speak com a sua imagem, YouTube com a imagem do YouTube, um arquivo do Skatehive sem imagem (aperte play: toca no próprio card)",
       "videoFiles": "Arquivos de vídeo: Skatehive, Liketu, um que falha, e links que continuam links (aperte play: carrega do servidor de origem)",
       "hiddenPost": "Aviso de post oculto",
       "hiddenComment": "Aviso de comentário oculto",

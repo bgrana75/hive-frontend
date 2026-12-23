@@ -44,6 +44,7 @@ describe("toContentRecord", () => {
       app: "ecency/4.0.3-mobile",
       appName: "ecency",
       images: ["https://i.ecency.com/a.jpg"],
+      videoEmbed: "",
       imageCount: 1,
       wordCount: 3,
       bodyFingerprint: expect.stringMatching(/^[0-9a-f]{16}$/),
@@ -88,6 +89,13 @@ describe("toContentRecord", () => {
       "Hoje fui ao mercado com a minha mãe e compramos frutas para a semana. Não estava muito cheio, então foi rápido e ainda deu tempo de tomar um café.";
     expect(toContentRecord({ ...post, body })?.language).toBe("pt");
     expect(toContentRecord({ ...post, parent_author: "peak.snaps", title: "The title is ignored for a snap", body })?.language).toBe("pt");
+  });
+
+  it("stores the video the body leads with, and leaves the 3Speak footer out of the excerpt", () => {
+    const body = "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef\n\nRelíquia\n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/@vitorinov1deos/relquia-78)";
+    const record = toContentRecord({ ...post, body });
+    expect(record?.videoEmbed).toBe("https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef");
+    expect(record?.excerpt).toBe("Relíquia");
   });
 
   it("returns null for an ordinary reply", () => {

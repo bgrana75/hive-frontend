@@ -34,6 +34,7 @@ const post = (id: number, title: string): PostSummary => ({
   likeCount: 0,
   payout: { paidOut: false, milliHbd: 1000 },
   mobileMedia: "none",
+  video: null,
 });
 
 const page = (posts: PostSummary[], nextCursor: string | null = null): PostFeedPage => ({ posts, nextCursor, asOf: "2026-12-19T12:00:00.000Z" });

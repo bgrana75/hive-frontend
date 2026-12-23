@@ -60,6 +60,7 @@ const post: PostDetailDto = {
   likeCount: 3,
   payout,
   mobileMedia: "excerpt",
+  video: null,
   bodyHtml: "<p>Snow.</p>",
   tags: [],
   editedAt: null,

@@ -21,6 +21,8 @@ export type VideoPlayerProps = {
   name: string;
   /** Start playing at once: the reader just pressed play on the facade. */
   autoPlay?: boolean;
+  /** Stay 16:9 whatever the file's shape (feed cards: nothing below moves; a tall video is letterboxed). */
+  fixedRatio?: boolean;
 };
 
 /**
@@ -28,10 +30,10 @@ export type VideoPlayerProps = {
  * until it plays (`preload="none"`), one at a time on the page and paused when scrolled away
  * (`watchVideo`). Starts as the facade's 16:9 box, then takes the file's shape once known (after
  * the press), capped at 70% of the screen's height: a tall phone video is letterboxed, so a card
- * never grows past one screen. A file that cannot be played is tried as a picture (through the
+ * never grows past one screen (`fixedRatio`: stays 16:9, for feed cards). A file that cannot be played is tried as a picture (through the
  * image proxy, as every content image), then becomes a link to it.
  */
-export function VideoPlayer({ src, name, autoPlay = false }: VideoPlayerProps) {
+export function VideoPlayer({ src, name, autoPlay = false, fixedRatio = false }: VideoPlayerProps) {
   const t = useTranslations("Content");
   const ref = useRef<HTMLVideoElement>(null);
   // A file that will not play may be a picture (IPFS gateways serve both by CID): show it through
@@ -77,7 +79,7 @@ export function VideoPlayer({ src, name, autoPlay = false }: VideoPlayerProps) {
           className="absolute inset-0 size-full object-contain"
           onLoadedMetadata={(event) => {
             const { videoWidth, videoHeight } = event.currentTarget;
-            if (videoWidth > 0 && videoHeight > 0) setRatio(videoWidth / videoHeight);
+            if (!fixedRatio && videoWidth > 0 && videoHeight > 0) setRatio(videoWidth / videoHeight);
           }}
           onError={() => setStage("image")}
         />

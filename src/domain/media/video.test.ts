@@ -80,3 +80,10 @@ describe("3Speak player URLs", () => {
     }
   });
 });
+
+describe("YouTube player URLs", () => {
+  it("play from youtube-nocookie.com with the JS API on (our pause command), keeping the start", () => {
+    expect(embedPlayerUrl("youtube", "dQw4w9WgXcQ")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&enablejsapi=1");
+    expect(embedPlayerUrl("youtube", "dQw4w9WgXcQ?start=90")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&enablejsapi=1&start=90");
+  });
+});

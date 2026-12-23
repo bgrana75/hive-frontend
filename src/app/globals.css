@@ -302,41 +302,50 @@
     & :where(.hc-pull-right) {
       @apply sm:float-right sm:ms-4;
     }
-    /* Video facade: a 16:9 link with a still and a play mark; clicking loads the player in place. */
-    & :where(.hc-embed, .hc-embed-frame) {
-      @apply relative block aspect-video w-full overflow-hidden rounded-lg bg-muted no-underline;
-    }
-    & :where(.hc-embed-thumb) {
-      @apply absolute inset-0 size-full rounded-none object-cover;
-    }
-    & :where(.hc-embed-play) {
-      @apply absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full border border-border bg-card/90;
-    }
-    & :where(.hc-embed-play)::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 54%;
-      translate: -50% -50%;
-      border-block: 12px solid transparent;
-      border-inline-start: 20px solid var(--foreground);
-    }
-    & :where(.hc-embed:hover .hc-embed-play) {
-      @apply bg-card;
-    }
-    & :where(.hc-embed-label) {
-      @apply absolute start-3 bottom-3 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-foreground;
-    }
     /* The small link under an iframe video to its own site ("Open on 3Speak"). */
     & :where(.hc-embed-source) {
       @apply mt-1.5 inline-block text-xs text-muted-foreground;
     }
-    & :where(.hc-embed-frame iframe) {
-      @apply absolute inset-0 size-full border-0;
-    }
-    /* Where a video file plays in place: the VideoPlayer inside sizes itself. */
+    /* Where a pressed facade's player mounts (EmbedPlayer): the player inside sizes itself. */
     & :where(.hc-video-frame) {
       @apply block w-full;
     }
+  }
+  /*
+   * Video facade: a 16:9 link with a still and a play mark; pressing it loads the player in place.
+   * Outside .hive-content so a post card's video (CardVideo) is the same box as a body's.
+   * A still marked data-fit="contain" is shown whole and never enlarged (cards: a small or
+   * upright still sits on the muted panel instead of being cropped and blown up).
+   */
+  .hc-embed,
+  .hc-embed-frame {
+    @apply relative block aspect-video w-full overflow-hidden rounded-lg bg-muted no-underline;
+  }
+  .hc-embed-thumb {
+    @apply absolute inset-0 size-full rounded-none object-cover;
+  }
+  .hc-embed-play {
+    @apply absolute top-1/2 left-1/2 size-16 -translate-1/2 rounded-full border border-border bg-card/90;
+  }
+  .hc-embed-play::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 54%;
+    translate: -50% -50%;
+    border-block: 12px solid transparent;
+    border-inline-start: 20px solid var(--foreground);
+  }
+  .hc-embed:hover .hc-embed-play {
+    @apply bg-card;
+  }
+  .hc-embed-label {
+    @apply absolute start-3 bottom-3 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-foreground;
+  }
+  .hc-embed-frame iframe {
+    @apply absolute inset-0 size-full border-0;
+  }
+  .hc-embed-thumb[data-fit="contain"] {
+    object-fit: scale-down;
   }
 }

@@ -4,6 +4,7 @@ import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { parseAsset } from "@/domain/asset/asset";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 
+import { embedOf, isVideoLink, type Embed } from "./embed";
 import { isAccountName, isCommunityName, isPermlink } from "./hive-identifiers";
 
 /**
@@ -267,6 +268,56 @@ export function bodyImages(body: string): string[] {
   return [...new Set(found.map(({ url }) => url))];
 }
 
+/** `<iframe>`, `<video>` and `<source>` sources: what the renderer turns into a player when it is one we play. */
+const MEDIA_SOURCE = /<(?:iframe|video|source)\b[^>]*?\bsrc\s*=\s*["']?((?:https?:)?\/\/[^"'\s>]+)/gi;
+/** A line holding only a link: a bare URL (`<…>` allowed) or a markdown link, as the renderer makes a facade of it. */
+const LINK_LINE = /^[ \t]*(?:<?(https?:\/\/[^\s<>]+?)>?|\[([^\]\n]*)\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\))[ \t]*$/gim;
+
+/**
+ * The video a body leads with, or null: the first picture or player in the body, in order, when that
+ * is a video we play in place (`embedOf`, the renderer's one detection). Its source URL, as written:
+ * the card shows it as a video (`PostSummary.video`), and `embedOf(url, { embedded: true })`
+ * validates it again when read. A player is a `<iframe>` / `<video>` source, or a link alone on its
+ * line whose text is the URL (any link, for video files), the same links the renderer plays. A body
+ * whose first picture comes before its video leads with the picture.
+ */
+export function leadVideoOf(body: string): string | null {
+  const found: { index: number; video: string | null }[] = [];
+  for (const pattern of [MARKDOWN_IMAGE, HTML_IMAGE, BARE_IMAGE_URL]) {
+    const first = pattern.exec(body);
+    pattern.lastIndex = 0;
+    if (first) found.push({ index: first.index, video: null });
+  }
+  for (const match of body.matchAll(MEDIA_SOURCE)) {
+    const source = match[1].replace(/^\/\//, "https://");
+    if (embedOf(source, { embedded: true })) {
+      found.push({ index: match.index, video: source });
+      break;
+    }
+  }
+  for (const match of body.matchAll(LINK_LINE)) {
+    const [, bare, text, linked] = match;
+    const href = bare ?? linked;
+    const embed: Embed | null = embedOf(href);
+    if (embed && (bare !== undefined || text.trim() === href || embed.provider === "video")) {
+      found.push({ index: match.index, video: href });
+      break;
+    }
+  }
+  found.sort((a, b) => a.index - b.index);
+  return found[0]?.video ?? null;
+}
+
+/**
+ * A line that is only a link to a video we play or its 3Speak page, maybe behind "▶" or emphasis
+ * ("▶ [Watch on 3speak.tv](https://3speak.tv/…)", "*[▶ Watch Video](https://play.3speak.tv/embed?…)*",
+ * "[Watch clip](https://media.liketu.social/…mp4)"). Apps add one under their player; in an excerpt
+ * it is noise.
+ */
+const VIDEO_LINK_LINE = /^[ \t]*[*_]*[ \t]*(?:▶\uFE0F?[ \t]*)?\[([^\]\n]*)\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\)[*_]*[ \t]*$/gm;
+
+const withoutVideoLinkLines = (body: string) => body.replace(VIDEO_LINK_LINE, (line, _text: string, href: string) => (isVideoLink(href) ? "" : line));
+
 /** A whole `<img …>` tag, for `withoutImages`. */
 const HTML_IMAGE_TAG = /<img\b[^>]*>/gi;
 
@@ -459,12 +510,13 @@ export function toPlainText(body: string): string {
 }
 
 /**
- * A short plain-text preview of a body: `toPlainText` without a trailing run of hashtags, cut at
+ * A short plain-text preview of a body: `toPlainText` without a trailing run of hashtags and without
+ * lines that only link to the video the body plays (`VIDEO_LINK_LINE`), cut at
  * a word boundary near `maxLength` characters (code points, so emoji are never split) with "…".
  * A single very long word is cut hard. Display clamps it further to two or three lines.
  */
 export function excerptOf(body: string, maxLength: number = EXCERPT_MAX_LENGTH): string {
-  const text = toPlainText(body).replace(TRAILING_HASHTAGS, "").trim();
+  const text = toPlainText(withoutVideoLinkLines(body)).replace(TRAILING_HASHTAGS, "").trim();
   const chars = Array.from(text);
   if (chars.length <= maxLength) return text;
   let cut = chars.slice(0, maxLength).join("");

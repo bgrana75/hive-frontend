@@ -15,6 +15,7 @@ const row: Row = {
   excerpt: "Oh, wait, I mean it's winter.",
   body: null,
   image: "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg",
+  video_embed: "",
   community: "hive-194913",
   community_title: "Photography Lovers",
   topic: "photography",
@@ -52,6 +53,39 @@ describe("toPostSummary", () => {
       likeCount: 86,
       payout: { paidOut: false, milliHbd: 14990 },
       mobileMedia: "image",
+      video: null,
+    });
+  });
+
+  describe("a post that leads with a video", () => {
+    it("carries the video, with the post's image as its still", () => {
+      const post = toPostSummary({ ...row, video_embed: "https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef" }, asOf);
+      expect(post.video).toEqual({
+        provider: "3speak",
+        id: "vitorinov1deos/oinu4gef",
+        url: "https://play.3speak.tv/watch?v=vitorinov1deos/oinu4gef",
+        name: "3Speak",
+      });
+      expect(post.thumbnailUrl).toMatch(/^https:\/\/images\.hive\.blog\/p\//);
+    });
+
+    it("uses YouTube's own still, proxied, when the post has no image, and shows the video on phones", () => {
+      const post = toPostSummary({ ...row, image: null, excerpt: "Some words", video_embed: "https://youtu.be/dQw4w9WgXcQ" }, asOf);
+      expect(post.video?.provider).toBe("youtube");
+      expect(post.thumbnailUrl).toMatch(/^https:\/\/images\.hive\.blog\/p\//);
+      expect(post.mobileMedia).toBe("image");
+    });
+
+    it("plays a video file with no still at all", () => {
+      const post = toPostSummary({ ...row, image: null, video_embed: "https://ipfs.skatehive.app/ipfs/bafybeiabc" }, asOf);
+      expect(post.video).toMatchObject({ provider: "video", name: "Skatehive" });
+      expect(post.thumbnailUrl).toBeNull();
+      expect(post.mobileMedia).toBe("image");
+    });
+
+    it("ignores a stored URL that is not one we play, and rows not derived yet", () => {
+      expect(toPostSummary({ ...row, video_embed: "https://vimeo.com/1" }, asOf).video).toBeNull();
+      expect(toPostSummary({ ...row, video_embed: null }, asOf).video).toBeNull();
     });
   });
 
