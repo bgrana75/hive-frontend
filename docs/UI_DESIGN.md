@@ -91,6 +91,9 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
 - Keyboard: Enter or Space on an arrow opens it with focus on the slider (arrows 1 %, Page Up/Down 10 %,
   Home/End); Tab reaches the presets and buttons; Enter on the button votes; Escape closes without voting and
   focus returns to the arrow.
+- The viewer's own vote: the voted arrow is a filled circle, green for an upvote and red for a downvote (fixed
+  2026-12-23 after the owner did not see an earlier vote: a coloured icon alone was too weak next to the
+  green amount, especially in Light).
 - The amount is plain text (no chevron any more: the arrows are the way in). While a vote is pending the
   amount shows "≈" with the estimate added.
 

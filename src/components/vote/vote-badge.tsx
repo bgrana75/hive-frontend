@@ -10,6 +10,16 @@ import { PopoverSheet } from "@/components/ui/popover";
 
 export type VoteDirection = "up" | "down";
 
+/**
+ * The badge group. A voted arrow is a filled circle (upvote: payout green, downvote: destructive
+ * red, icon in the matching foreground; 6.5:1 or more in both themes), so "you voted" reads at a
+ * glance next to the green amount; hover does not undo it.
+ */
+const VOTED_ARROWS =
+  "inline-flex items-center rounded-full border border-border bg-card " +
+  "[&_[data-direction=up][aria-pressed=true]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
+  "[&_[data-direction=down][aria-pressed=true]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground";
+
 export type VoteBadgeProps = {
   /** The payout, already formatted by the domain (e.g. "$14.99"). */
   amount: string;
@@ -99,7 +109,7 @@ export function VoteBadge({
       data-slot="vote-badge"
       onPointerEnter={onIntent}
       onFocus={onIntent}
-      className="inline-flex items-center rounded-full border border-border bg-card [&_[data-direction=down][aria-pressed=true]]:text-destructive [&_[data-direction=up][aria-pressed=true]]:text-payout"
+      className={VOTED_ARROWS}
     >
       <Button
         variant="ghost"
