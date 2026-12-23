@@ -8,9 +8,9 @@ import type { PayoutDisplay } from "@/domain/content/content";
 /**
  * The actions every Hive comment (post, snap, reply) offers, wired once: the heart (a real like,
  * optimistic), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate), and
- * the actions not built yet (tip, save), which open login when logged out and show the shared
- * "coming soon" message when logged in. PostActions
- * and the comment thread both use it; a new action is wired here.
+ * the action not built yet (tip), which opens login when logged out and shows the shared
+ * "coming soon" message when logged in. Save is a post's own (PostActions, over `useFlag`).
+ * PostActions and the comment thread both use it; a new action is wired here.
  */
 export function useContentActions(target: { author: string; permlink: string }, likeCount: number, payout: PayoutDisplay) {
   const requireLogin = useRequireLogin();
@@ -25,7 +25,6 @@ export function useContentActions(target: { author: string; permlink: string }, 
     },
     vote,
     onTip: requireLogin("tip"),
-    onSave: requireLogin("save"),
     onReply: requireLogin("reply"),
     requireLogin,
   };

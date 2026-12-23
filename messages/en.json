@@ -46,7 +46,8 @@
     "sorts": {
       "hot": "Hot",
       "new": "New",
-      "following": "Following"
+      "following": "Following",
+      "for-you": "For you"
     },
     "loading": "Loading posts",
     "empty": {
@@ -82,6 +83,27 @@
       "error": {
         "title": "Your Following feed could not load",
         "description": "We could not read who you follow from Hive right now. Try again in a moment."
+      }
+    },
+    "forYou": {
+      "loggedOut": {
+        "title": "Posts picked for you",
+        "description": "Log in with your Hive account and this feed learns from what you like, save and read here, never from votes or payouts.",
+        "action": "Log in"
+      },
+      "noPosts": {
+        "title": "Nothing new for you right now",
+        "description": "You have seen the recent posts that match your interests. Hot has what everyone is reading now.",
+        "action": "Browse Hot"
+      },
+      "error": {
+        "title": "Your For you feed could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      },
+      "notice": {
+        "cold": "This is Hot for now. Like and save posts you enjoy, and this feed will follow your interests.",
+        "off": "Personalisation is off, so this is the same feed everyone sees.",
+        "settings": "Change it in Settings"
       }
     }
   },
@@ -198,7 +220,8 @@
       "follow": "follow people",
       "join": "join communities",
       "snap": "post snaps",
-      "post": "create posts"
+      "post": "create posts",
+      "uploadImage": "upload images"
     },
     "actionNames": {
       "like": "Liking",
@@ -209,7 +232,8 @@
       "follow": "Following people",
       "join": "Joining communities",
       "snap": "Posting snaps",
-      "post": "Posting"
+      "post": "Posting",
+      "uploadImage": "Uploading images"
     }
   },
   "Share": {
@@ -329,6 +353,33 @@
       "cancel": "Cancel",
       "confirm": "Downvote",
       "continue": "Continue"
+    },
+    "voters": {
+      "open": "Pending payout {amount}. Show who voted",
+      "openCount": "Pending payout {amount}, {count, plural, one {# vote} other {# votes}}. Show who voted",
+      "openPaid": "Final payout {amount}. Show who voted",
+      "openPaidCount": "Final payout {amount}, {count, plural, one {# vote} other {# votes}}. Show who voted",
+      "title": "Votes · {amount} pending",
+      "titleCount": "{count, plural, one {# vote} other {# votes}} · {amount} pending",
+      "titlePaid": "Votes · {amount} paid",
+      "titlePaidCount": "{count, plural, one {# vote} other {# votes}} · {amount} paid",
+      "sort": "Sort votes",
+      "sortValue": "Biggest",
+      "sortNewest": "Newest",
+      "list": "Voters",
+      "you": "You ·",
+      "weightUp": "{percent} %",
+      "weightDown": "−{percent} %",
+      "downvote": "Downvote",
+      "shareUp": "{amount}",
+      "shareDown": "−{amount}",
+      "shareTiny": "< {amount}",
+      "shareHint": "Each vote's share of the payout, from its weight in rshares. The chain settles the exact amounts at payout.",
+      "more": "Show more",
+      "loading": "Loading votes…",
+      "empty": "No votes yet.",
+      "error": "The votes could not be loaded.",
+      "retry": "Try again"
     }
   },
   "Tip": {
@@ -347,6 +398,7 @@
     "sections": {
       "composed": "Composed examples",
       "following": "Following feed",
+      "forYou": "For you, Saved and privacy",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -361,11 +413,13 @@
       "post": "Post page",
       "account": "Account and wallet",
       "communities": "Communities and topics",
+      "notifications": "Notifications",
       "profile": "Profile"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
       "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
+      "forYou": "The home feed's For you tab (ranked by the logged-in user's interests), its hint while there are no signals, the note when personalisation is off, the logged-out and empty states; the Saved page; Settings → Privacy. Logged-in pages need a session, so they are checked here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -380,6 +434,7 @@
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
       "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
       "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card.",
+      "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
       "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header."
     },
     "labels": {
@@ -450,6 +505,8 @@
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
       "voteWeight": "Vote badge with the weight control (an arrow opens it; estimated amount)",
       "voteWeightOpen": "Vote weight control (press an arrow; the comment badge already has an upvote, so its arrow offers Remove)",
+      "voters": "Who voted (click the amount; sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "votersOpen": "Who voted, opened (Show more pages through the list; Biggest / Newest)",
       "voteSettings": "Starting vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
       "composerEmpty": "Composer, empty",
@@ -475,6 +532,24 @@
       "followingLoggedOut": "Logged out",
       "followingNoFollows": "Follows nobody",
       "followingNoPosts": "No recent posts",
+      "forYouFeed": "For you, with posts",
+      "forYouCold": "For you, no signals yet (Hot, with a hint)",
+      "forYouOff": "For you, personalisation off",
+      "forYouLoggedOut": "For you, logged out",
+      "forYouNoPosts": "For you, nothing left",
+      "savedPage": "Saved page",
+      "savedEmpty": "Saved page, nothing saved",
+      "privacySettings": "Settings → Privacy",
+      "privacySettingsOff": "Settings → Privacy, personalisation off",
+      "notificationsList": "List with every kind (unread first rows)",
+      "notificationsEmpty": "Empty (Replies tab)",
+      "notificationsUnavailable": "Hive data unavailable: likes only, with the notice",
+      "notificationsLoading": "Loading",
+      "notificationsError": "Error",
+      "notificationsBadges": "Alerts badges (phone tab bar, desktop top bar)",
+      "notificationsSettings": "Settings toggles",
+      "composerUpload": "Image upload (a stand-in: pick, paste or drop an image; it uploads for 4 s, then appears)",
+      "composerUploadFailed": "Image upload that fails (the stand-in answers: too large)",
       "profileHeader": "Profile header",
       "profileHeaderQuiet": "Profile header, new account",
       "profileActions": "Edit profile / Follow / Following",
@@ -596,6 +671,9 @@
       "secondCommunity": "Hive Gaming",
       "secondAbout": "Games, gamers and everything in between.",
       "topicTag": "photography",
+      "notificationReply": "This is exactly the light I was hoping for last week. Which lens did you use for the lake shots?",
+      "notificationMention": "Morning walk with @erikah and the first frost of the year. Coffee after?",
+      "notificationMemo": "Thanks for the tutorial, it helped a lot!",
       "profileName": "Erika H.",
       "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
       "profileLocation": "Lisbon"
@@ -793,7 +871,8 @@
     "loggedOutEverywhere": "You are logged out on all devices.",
     "logoutFailed": "Logging out failed. Try again.",
     "settings": "Settings",
-    "finishSignIn": "Finish signing in"
+    "finishSignIn": "Finish signing in",
+    "saved": "Saved"
   },
   "Wallet": {
     "names": {
@@ -924,6 +1003,44 @@
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "description": "To build your For you feed, this site keeps a private record of your reading here:",
+      "stored": {
+        "impressions": "which posts were shown to you in a feed,",
+        "opens": "which posts you opened,",
+        "reading": "how long you read them (only while the page is in front of you, at most 10 minutes per post)."
+      },
+      "promise": "It is stored on our server, not on the blockchain, tied to your account and never shown to anyone. Raw records are deleted after 90 days. Your likes, saves, follows and communities shape the feed too; votes and payouts never do.",
+      "toggle": "Personalise my feed",
+      "toggleHint": "Off: nothing more is recorded and For you shows the same posts as Hot. Your existing history is kept until you clear it.",
+      "turnedOn": "Personalisation is on.",
+      "turnedOff": "Personalisation is off. Nothing more is recorded.",
+      "saveFailed": "Your choice could not be saved. Try again.",
+      "clear": "Clear my reading history",
+      "clearHint": "Deletes every record of what you were shown, opened and read. Likes and saved posts stay.",
+      "confirmTitle": "Clear your reading history?",
+      "confirmBody": "Every record of what you were shown, opened and read here is deleted now and cannot be brought back. Your For you feed is rebuilt from your likes, saves, follows and communities.",
+      "cancel": "Cancel",
+      "confirm": "Clear history",
+      "cleared": "Your reading history is cleared.",
+      "clearFailed": "Your reading history could not be cleared. Try again."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose what shows under All and counts on the Alerts badge. Each tab on the notifications page still lists its own kind.",
+      "kinds": {
+        "reply": "Replies to your posts, snaps and comments",
+        "mention": "Mentions of you",
+        "like": "Likes on your content",
+        "follow": "New followers",
+        "reblog": "Reblogs of your posts",
+        "vote": "Hive votes on your content",
+        "wallet": "Incoming transfers and delegations"
+      },
+      "voteHint": "Votes are rewards, not interest. Off by default.",
+      "saveFailed": "Your notification settings could not be saved. Try again."
     }
   },
   "Posting": {
@@ -938,7 +1055,8 @@
       "follow": "the follow",
       "community": "the change to your communities",
       "snap": "your snap",
-      "post": "your post"
+      "post": "your post",
+      "save": "the save"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -971,7 +1089,7 @@
       "italic": "Italic",
       "link": "Link",
       "quote": "Quote",
-      "image": "Image by URL"
+      "uploadImage": "Upload an image"
     },
     "placeholderText": "text",
     "previewEmpty": "Nothing to preview yet.",
@@ -992,7 +1110,20 @@
     "failed": "Your comment was not posted. The text is still here.",
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
-    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
+    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count).",
+    "upload": {
+      "placeholder": "Uploading image {number}…",
+      "inProgress": "{count, plural, one {Uploading an image…} other {Uploading # images…}}",
+      "errors": {
+        "not-logged-in": "Log in to upload images.",
+        "too-large": "That image is too large: the limit is {max} MB.",
+        "wrong-type": "Only JPEG, PNG, GIF and WebP images can be uploaded.",
+        "rate-limited": "You have uploaded many images just now. Try again in a few minutes.",
+        "upload-off": "Image upload is off right now. You can still paste a link to an image.",
+        "unavailable": "The image could not be uploaded. Try again, or paste a link to an image.",
+        "failed": "The image could not be uploaded. Try again, or paste a link to an image."
+      }
+    }
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1096,6 +1227,91 @@
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
     }
   },
+  "Saved": {
+    "title": "Saved",
+    "description": "Posts you saved. Only you can see this list.",
+    "empty": {
+      "title": "No saved posts yet",
+      "description": "Press Save on any post to keep it here for later."
+    },
+    "error": {
+      "title": "Your saved posts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    }
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "link": "Notifications",
+    "badge": "{count, plural, one {# unread notification} other {# unread notifications}}",
+    "unread": "Unread",
+    "markAllRead": "Mark all as read",
+    "settingsLink": "Settings",
+    "filters": {
+      "label": "Show",
+      "all": "All",
+      "replies": "Replies",
+      "mentions": "Mentions",
+      "likes": "Likes",
+      "follows": "Follows",
+      "votes": "Votes",
+      "wallet": "Wallet"
+    },
+    "targets": {
+      "post": "post",
+      "snap": "snap",
+      "comment": "comment"
+    },
+    "sentence": {
+      "reply": "<strong>{first}</strong> replied to your {target}",
+      "mention": "<strong>{first}</strong> mentioned you in a {target}",
+      "like": "{count, plural, =1 {<strong>{first}</strong> liked your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> liked your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} liked your {target}}}",
+      "vote": "{count, plural, =1 {<strong>{first}</strong> voted on your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> voted on your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} voted on your {target}}}",
+      "reblog": "{count, plural, =1 {<strong>{first}</strong> reblogged your {target}} =2 {<strong>{first}</strong> and <strong>{second}</strong> reblogged your {target}} other {<strong>{first}</strong>, <strong>{second}</strong> and {others, plural, one {# other} other {# others}} reblogged your {target}}}",
+      "follow": "<strong>{first}</strong> followed you",
+      "transfer": "<strong>{first}</strong> sent you {amount}",
+      "delegation": "<strong>{first}</strong> delegated {amount} to you"
+    },
+    "voteValue": "{amount} reward",
+    "memo": "Memo: {memo}",
+    "memoEncrypted": "Encrypted memo",
+    "votesNote": "Hive votes are rewards paid in HIVE and HBD, separate from likes. Only votes worth {amount} or more are listed, grouped per post. They stay out of All and the badge unless you turn them on in Settings.",
+    "unavailable": "Some notifications could not load because Hive data is unavailable right now. Likes from this site are shown; try again in a moment.",
+    "error": {
+      "title": "Your notifications could not load",
+      "description": "Hive data and our database did not answer. Try again in a moment."
+    },
+    "loadMoreFailed": "More notifications could not load. Try again.",
+    "empty": {
+      "all": {
+        "title": "No notifications yet",
+        "description": "Replies, mentions, likes and new followers will show up here."
+      },
+      "replies": {
+        "title": "No replies yet",
+        "description": "Replies to your posts, snaps and comments will show up here."
+      },
+      "mentions": {
+        "title": "No mentions yet",
+        "description": "When someone writes @ and your name, it shows up here."
+      },
+      "likes": {
+        "title": "No likes yet",
+        "description": "Likes on your posts, snaps and comments will show up here."
+      },
+      "follows": {
+        "title": "No new followers yet",
+        "description": "Accounts that follow you will show up here."
+      },
+      "votes": {
+        "title": "No Hive votes to show",
+        "description": "Votes on your content worth more than a few cents will show up here."
+      },
+      "wallet": {
+        "title": "Nothing in your wallet yet",
+        "description": "Incoming transfers and delegations will show up here."
+      }
+    }
+  },
   "Profile": {
     "handle": "@{name}",
     "separator": "·",
@@ -1106,7 +1322,6 @@
     "joined": "Joined {date}",
     "followers": "<strong>{formatted}</strong> {count, plural, one {follower} other {followers}}",
     "following": "<strong>{formatted}</strong> following",
-    "posts": "<strong>{formatted}</strong> {count, plural, one {post} other {posts}}",
     "editProfile": "Edit profile",
     "tabsLabel": "Profile sections",
     "tabs": {

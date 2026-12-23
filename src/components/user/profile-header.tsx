@@ -19,8 +19,8 @@ const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:-mx-3 max-sm:-m
  * The top of a profile (Reddit / X style): the cover picture (through the image proxy; a plain band
  * when the profile has none), the large avatar over its edge, Follow (or "Edit profile" on your own
  * profile), the display name as the page's h1, @name and reputation, the about line, location,
- * website (nofollow) and joined date, and the followers / following / posts counts, the first two
- * linking to their lists. Public and cacheable: only the button knows the viewer.
+ * website (nofollow) and joined date, and the followers / following counts linking to their
+ * lists. (No posts count: hivemind's counts comments too.) Public and cacheable: only the button knows the viewer.
  */
 export function ProfileHeader({ profile }: { profile: UserProfile }) {
   const t = useTranslations("Profile");
@@ -95,15 +95,6 @@ export function ProfileHeader({ profile }: { profile: UserProfile }) {
               })}
             </Link>
           </li>
-          {profile.postCount !== null ? (
-            <li>
-              {t.rich("posts", {
-                count: profile.postCount,
-                formatted: format.number(profile.postCount),
-                strong: (chunks) => <strong className="font-semibold text-foreground">{chunks}</strong>,
-              })}
-            </li>
-          ) : null}
         </ul>
       </div>
     </Card>

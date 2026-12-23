@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildInterestProfile,
+  decay,
+  EMPTY_PROFILE,
+  evidencePoints,
+  expectedReadingMs,
+  parseAffinityMap,
+  PROFILE,
+  readingCompletion,
+  readingPoints,
+  withRelations,
+  type ProfileEvidence,
+} from "./interest-profile";
+
+const now = new Date("2026-12-22T12:00:00Z");
+const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+
+const like = (overrides: Partial<ProfileEvidence> = {}): ProfileEvidence =>
+  ({ kind: "like", author: "alice", community: "hive-1", tags: ["photo", "travel"], at: now, ...overrides }) as ProfileEvidence;
+const reading = (overrides: Partial<Extract<ProfileEvidence, { kind: "reading" }>> = {}): ProfileEvidence => ({
+  kind: "reading",
+  author: "bob",
+  community: null,
+  tags: ["food"],
+  at: now,
+  impressions: 1,
+  opened: true,
+  dwellMs: 0,
+  wordCount: 460,
+  imageCount: 0,
+  ...overrides,
+});
+
+describe("reading time", () => {
+  it("expects words ÷ 230 per minute plus 4 s per image", () => {
+    expect(expectedReadingMs(460, 0)).toBe(120_000);
+    expect(expectedReadingMs(230, 3)).toBe(72_000);
+  });
+
+  it("gives 1, 2 and 3 points at 30, 60 and 90 % completion, nothing for a bounce or an unknown length", () => {
+    expect(readingPoints(4_999, 10, 0)).toBe(0);
+    expect(readingPoints(36_000, 460, 0)).toBe(1);
+    expect(readingPoints(72_000, 460, 0)).toBe(2);
+    expect(readingPoints(108_000, 460, 0)).toBe(3);
+    expect(readingPoints(600_000, null, null)).toBe(0);
+    expect(readingCompletion(10_000_000, 460, 0)).toBe(1);
+  });
+
+  it("counts a post shown and never opened as a small negative, once", () => {
+    expect(evidencePoints(reading({ opened: false, impressions: 5 }))).toBe(PROFILE.weights.shownNotOpened);
+    expect(evidencePoints(reading({ opened: true, dwellMs: 1_000 }))).toBe(0);
+  });
+});
+
+describe("decay", () => {
+  it("halves every 30 days", () => {
+    expect(decay(now, now)).toBe(1);
+    expect(decay(daysAgo(30), now)).toBeCloseTo(0.5, 10);
+    expect(decay(daysAgo(60), now)).toBeCloseTo(0.25, 10);
+  });
+});
+
+describe("buildInterestProfile", () => {
+  it("gives a like's points to its author and community, split across its tags", () => {
+    const profile = buildInterestProfile("me", [like()], now);
+    expect(profile).toEqual({ authors: { alice: 3 }, communities: { "hive-1": 3 }, tags: { photo: 1.5, travel: 1.5 }, signals: 1 });
+  });
+
+  it("weighs a save 4, a comment 3 and reading by completion, decayed by age", () => {
+    const profile = buildInterestProfile(
+      "me",
+      [
+        like({ kind: "save", author: "carol", community: null, tags: [] }),
+        like({ kind: "comment", author: "carol", community: null, tags: [], at: daysAgo(30) }),
+        reading({ dwellMs: 108_000 }),
+      ],
+      now,
+    );
+    expect(profile.authors.carol).toBeCloseTo(4 + 1.5, 10);
+    expect(profile.authors.bob).toBe(3);
+    expect(profile.tags.food).toBe(3);
+    expect(profile.signals).toBe(3);
+  });
+
+  it("ignores the account's own posts and keeps only positive affinities", () => {
+    const profile = buildInterestProfile("me", [like({ author: "me" }), reading({ opened: false, author: "dave", tags: ["x"] })], now);
+    expect(profile).toEqual(EMPTY_PROFILE);
+  });
+
+  it("keeps the strongest PROFILE.maxEntries per map", () => {
+    const many = Array.from({ length: PROFILE.maxEntries + 20 }, (_, index) => like({ author: `a${index}`, community: null, tags: [], at: daysAgo(index) }));
+    const profile = buildInterestProfile("me", many, now);
+    expect(Object.keys(profile.authors)).toHaveLength(PROFILE.maxEntries);
+    expect(profile.authors.a0).toBe(3);
+    expect(profile.authors[`a${PROFILE.maxEntries + 19}`]).toBeUndefined();
+  });
+
+  it("uses only the first five tags of a post", () => {
+    const profile = buildInterestProfile("me", [like({ tags: ["a", "b", "c", "d", "e", "f"] })], now);
+    expect(Object.keys(profile.tags)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("withRelations", () => {
+  it("adds follows to authors and joined communities, each +5 and one signal", () => {
+    const profile = withRelations({ ...EMPTY_PROFILE, authors: { alice: 1 }, signals: 1 }, { following: ["alice", "bob"], joined: ["hive-1"] });
+    expect(profile.authors).toEqual({ alice: 6, bob: 5 });
+    expect(profile.communities).toEqual({ "hive-1": 5 });
+    expect(profile.signals).toBe(4);
+  });
+});
+
+describe("parseAffinityMap", () => {
+  it("keeps finite positive numbers only", () => {
+    expect(parseAffinityMap({ a: 1, b: -1, c: "2", d: Number.NaN })).toEqual({ a: 1 });
+    expect(parseAffinityMap(null)).toEqual({});
+    expect(parseAffinityMap([1])).toEqual({});
+  });
+});

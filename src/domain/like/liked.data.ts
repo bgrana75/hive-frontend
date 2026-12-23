@@ -19,7 +19,7 @@ import { decodeLikedCursor, encodeLikedCursor, LIKED_PAGE_SIZE, type LikedCursor
  * reads the post and snap DALs, which read like.data.ts for counts.
  *
  * A page: the account's likes by `like (account, liked_at DESC)` (migration
- * 20261224000000_like_by_account; without it the primary key's account prefix and a sort), then
+ * 20261224070000_like_by_account; without it the primary key's account prefix and a sort), then
  * the liked items as their normal cards from our mirror, and the few the mirror does not hold
  * (older than 30 days) from HafSQL by key in one lookup. A liked reply (likes are allowed on any
  * comment) is not shown: the tab lists posts and snaps. Others see what the public lists show;

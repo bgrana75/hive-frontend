@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -110,6 +110,28 @@ describe("PostCard", () => {
     await user.click(screen.getByRole("button", { name: "Tip" }));
     expect(toast).toHaveBeenLastCalledWith("Tipping is coming soon.", { id: "coming-soon" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("logged in: Save shows the viewer's saved state and toggles it at once, through the store", async () => {
+    const user = userEvent.setup();
+    const fetchState = vi.fn(async () => ({ votes: null, follows: null, communities: null, saves: { "erikah/almost-winter": false } }));
+    const send = vi.fn(async () => ({ ok: true as const }));
+    await renderWithApp(<PostCard post={post} reference={reference} />, {
+      session: testSession(),
+      postingDeps: { fetchState, flag: { send }, schedule: (run: () => void) => setTimeout(run, 0) },
+    });
+    await waitFor(() => expect(fetchState).toHaveBeenCalledWith(expect.objectContaining({ saves: [{ author: "erikah", permlink: "almost-winter" }] })));
+    // The action row renders Save twice (labelled, and icon-only for phones); both follow one state.
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    for (const button of screen.getAllByRole("button", { name: "Save" })) expect(button.getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ account: "alice" }), "save", "erikah/almost-winter", true));
+  });
+
+  it("logged out: Save opens the login dialog", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostCard post={post} reference={reference} />);
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    expect(await screen.findByText("Log in to save posts.")).toBeTruthy();
   });
 
   it("shows the final payout without vote arrows after payout", async () => {

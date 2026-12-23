@@ -20,7 +20,7 @@ const sorted = (path: string, tab: FeedTab = POST_SORTS[0]) => (tab === POST_SOR
 
 export const routes = {
   home: () => "/",
-  /** The Posts home feed on a tab (Hot, New, Following). The default sort has the bare URL. */
+  /** The Posts home feed on a tab (Hot, New, Following, For you). The default sort has the bare URL. */
   postsFeed: (tab?: FeedTab) => sorted("/", tab),
   /**
    * Any posts feed (home, a community, a topic) on one of its tabs: what the tabs link to. A tab the
@@ -61,9 +61,12 @@ export const routes = {
     options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
   /** The composer editing one of the viewer's own posts (the author is the session's account). */
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
-  alerts: () => "/notifications",
+  /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
+  alerts: (filter?: string) => (filter && filter !== "all" ? `/notifications?filter=${encodeURIComponent(filter)}` : "/notifications"),
   forYou: () => "/for-you",
   following: () => "/following",
+  /** The logged-in user's saved posts (bookmarks). Private: only their own. */
+  saved: () => "/saved",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */
   settings: () => "/settings",
   /** Starts Google sign-in (a Route Handler that redirects to Google); `next` as for `login`. */
@@ -73,10 +76,12 @@ export const routes = {
   googleSignInFailed: (code: string) => `/login?google=${encodeURIComponent(code)}`,
   /** Where Google sends the browser back (the OAuth redirect URI, registered with Google). */
   googleCallback: () => "/api/auth/google/callback",
+  /** The composer's image upload endpoint (POST, multipart). */
+  imageUpload: () => "/api/media/upload",
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.saved()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.

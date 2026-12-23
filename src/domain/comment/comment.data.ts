@@ -333,6 +333,13 @@ const STATS_COLUMNS = Prisma.sql`count(DISTINCT r.author)::int AS human_repliers
   (count(DISTINCT r.author) FILTER (WHERE r.word_count >= ${SUBSTANTIVE_REPLY_WORDS}))::int AS engaged_repliers,
   count(*)::int AS human_replies,
   (count(*) FILTER (WHERE r.word_count < ${SUBSTANTIVE_REPLY_WORDS}))::int AS one_liner_replies`;
+/** Which of these accounts are in `automated_account` (one query by its primary key; none asked, none read). */
+export async function automatedAccounts(names: readonly string[]): Promise<Set<string>> {
+  if (names.length === 0) return new Set();
+  const rows = await getDb().automatedAccount.findMany({ where: { account: { in: [...names] } }, select: { account: true } });
+  return new Set(rows.map(({ account }) => account));
+}
+
 const NOT_AUTOMATED = Prisma.sql`NOT EXISTS (SELECT 1 FROM automated_account a WHERE a.account = r.author)`;
 
 const toReplyStats = (rows: readonly ReplyStatsRow[]) =>
@@ -553,14 +560,12 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
   const isPost = contentKindOf(anchor.parent_author) !== null;
   const shown = isPost ? rows.filter(({ level }) => level > 0) : rows;
   const authors = [...new Set(shown.map(({ author: name }) => name))];
-  const [render, automatedRows, likes] = await Promise.all([
+  const [render, automated, likes] = await Promise.all([
     getContentRenderer("comment"),
-    authors.length === 0
-      ? []
-      : getDb().automatedAccount.findMany({ where: { account: { in: authors } }, select: { account: true } }),
+    automatedAccounts(authors),
     likeCounts(shown),
   ]);
-  const context: ThreadContext = { asOf, render, automated: new Set(automatedRows.map(({ account }) => account)), likes };
+  const context: ThreadContext = { asOf, render, automated, likes };
   return {
     comments: shown.map((row) => toComment(row, context)),
     rootKey: isPost ? contentKey(anchor.author, anchor.permlink) : contentKey(anchor.parent_author, anchor.parent_permlink),

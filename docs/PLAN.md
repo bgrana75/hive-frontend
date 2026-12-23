@@ -47,7 +47,7 @@
 | # | Task | Days |
 |---|---|---|
 | 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge whose arrows always open the weight control (approved, owner 2026-12-23: no one-click votes), estimates and starting weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: 3.2. | 2 |
-| 3.2 | Post composer with image upload, tags, community picker. **Built 2026-12-22** (`feature/create-post`): `/submit` (community picker, title, markdown body with preview, tags, drafts), root posts through both signing routes (allow-list entry, 1 / 5 min and 10 / day), the pending view on the post page, Edit for the author. Not built: image upload (paste links for now; options in the report), deleting a root post. | 2.5 |
+| 3.2 | Post composer with image upload, tags, community picker. **Built 2026-12-22** (`feature/create-post`): `/submit` (community picker, title, markdown body with preview, tags, drafts), root posts through both signing routes (allow-list entry, 1 / 5 min and 10 / day), the pending view on the post page, Edit for the author. Image upload **built 2026-12-24** (`feature/image-upload`): signed by the app account, stored on the image hoster under its name, in the one composer (posts, comments, snaps); off until `IMAGE_UPLOAD_ENABLED`. Not built: deleting a root post. | 2.5 |
 
 ## Phase 4 — Likes (3–5 days)
 
@@ -68,9 +68,9 @@
 
 | # | Task | Days |
 |---|---|---|
-| 6.1 | Event tracking: impressions, views, dwell normalised by length, actions. | 2 |
-| 6.2 | Interest profiles: cold start from follows, subscriptions, reblogs and comments; updates from likes, dwell, bookmarks. Topic picker at first login. | 3 |
-| 6.3 | For You feed for posts: scoring, feed rules, "not interested", templated-post detection. | 3 |
+| 6.1 | Event tracking: impressions, views, dwell normalised by length, actions. **Built 2026-12-24 on `feature/for-you-feed`, not yet approved:** impressions, opens and dwell for logged-in readers (`src/domain/reading`, `/api/reading/events`), 90-day retention. | 2 |
+| 6.2 | Interest profiles: cold start from follows, subscriptions, reblogs and comments; updates from likes, dwell, bookmarks. Topic picker at first login. **Built 2026-12-24 (branch):** profile from likes, saves, comments, reading, follows and joins; ingest stream `profiles`. Not built: reblogs, topic picker. | 3 |
+| 6.3 | For You feed for posts: scoring, feed rules, "not interested", templated-post detection. **Built 2026-12-24 (branch):** the home tab For you (RECOMMENDER §12), Settings → Privacy, `feed:report --for-you`. Not built: "not interested". | 3 |
 | 6.4 | For You for snaps, with its own ranking. | 2 |
 
 ## Phase 7 — Add-ons and the rest (about 2 weeks)
@@ -79,8 +79,8 @@
 |---|---|---|
 | 7.1 | Label provider interface; CombFlow provider; local language detection; language filter. | 2 |
 | 7.2 | Wallet: balances, transfers, power up/down, delegation, savings, history. | 3 |
-| 7.3 | Notifications. | 1.5 |
-| 7.4 | Bookmarks and search (full-text index on the mirror). | 2.5 |
+| 7.3 | Notifications. **Built 2026-12-22** (`feature/notifications`, not merged): `/notifications` with filter tabs (All, Replies, Mentions, Likes, Follows, Votes, Wallet), grouped likes / votes / reblogs, Load more; unread badge on the phone Alerts tab and a desktop bell through the viewer-state batch; auto mark-read on opening All and "Mark all as read"; per-kind settings on /settings (votes off by default). Sources: hivemind's notification cache and incoming transfers / delegations from HafSQL per user (cached a minute), likes from our index. Migration `20261224050000_notifications` (not applied). | 1.5 |
+| 7.4 | Bookmarks and search (full-text index on the mirror). **Bookmarks built 2026-12-24 (branch `feature/for-you-feed`):** Save on every post card and page, the Saved page (`/saved`, account menu). | 2.5 |
 
 ## Later, only with usage data
 

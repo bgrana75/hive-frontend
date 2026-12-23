@@ -50,7 +50,6 @@ interface HafsqlProfileRow {
   reputation: string;
   followers: number;
   following: number;
-  post_count: string | null;
   posting_json_metadata: string | null;
   json_metadata: string | null;
 }
@@ -79,7 +78,6 @@ export function toUserProfile(row: HafsqlProfileRow): UserProfile {
     joinedAt: row.created_at.toISOString(),
     followers: row.followers,
     following: row.following,
-    postCount: row.post_count === null ? null : Number(row.post_count),
   };
 }
 
@@ -100,10 +98,8 @@ async function cachedUserProfile(account: string): Promise<UserProfile | null> {
   cacheLife(PROFILE_CACHE_LIFE);
   cacheTag(userTag(account));
   const [row] = await hafsql.query<HafsqlProfileRow>(
-    `SELECT v.name, v.created_at, v.reputation, v.followers, v.following, l.post_count,
-            v.posting_json_metadata, v.json_metadata
+    `SELECT v.name, v.created_at, v.reputation, v.followers, v.following, v.posting_json_metadata, v.json_metadata
      FROM hivemind_app.hive_accounts_view v
-     LEFT JOIN hivemind_app.hive_accounts_info_view_lite l ON l.id = v.id
      WHERE v.name = $1`,
     [account],
     READ_OPTIONS,

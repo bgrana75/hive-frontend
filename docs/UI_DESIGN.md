@@ -91,13 +91,34 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
 - Keyboard: Enter or Space on an arrow opens it with focus on the slider (arrows 1 %, Page Up/Down 10 %,
   Home/End); Tab reaches the presets and buttons; Enter on the button votes; Escape closes without voting and
   focus returns to the arrow.
-- The amount is plain text (no chevron any more: the arrows are the way in). While a vote is pending the
-  amount shows "≈" with the estimate added.
+- The viewer's own vote: the voted arrow is a filled circle, green for an upvote and red for a downvote (fixed
+  2026-12-23 after the owner did not see an earlier vote: a coloured icon alone was too weak next to the
+  green amount, especially in Light).
+- The amount has no chevron (the arrows are the way in to voting). While a vote is pending the amount shows "≈"
+  with the estimate added. It opens the voters list (below, built, not yet approved).
 
 **Built, not yet approved** (raise with the owner):
+- Who voted (2026-12-23; `actions-voters-*.jpg`): the payout amount between the arrows is a button. It is plain
+  text in the payout colour with no icon and no border (so it never reads as a third arrow); hover and an open
+  list give it a soft surface, and the keyboard gets the usual focus ring. Clicking it (no hover popups: phones have
+  no hover and the arrows already open the weight control) opens the list in a `PopoverSheet`: a popover under
+  the badge on desktop, a bottom sheet on phones. Its title is the count and the amount ("128 votes · $2.01
+  pending", "… paid" after payout; the count comes from a count query, not from the rows loaded). Inside: Biggest /
+  Newest tabs, then rows of avatar, @name (link to the profile), the weight ("50 %"; a downvote in red with
+  its arrow, "−50 %"), the vote's share of the payout ("$0.42", "−$0.75", "< $0.001" for a tiny vote) and when it
+  was cast. The viewer's own vote is pinned first and marked "You ·". 20 rows per page in a scroll area with a fixed
+  height (320px; half the screen on phones), "Show more" for the next 20. A one-line note under it says the
+  shares are estimates from rshares. Loaded only when opened, never with the feed. The paid-out badge opens it too.
+  Same control on post cards, the post page, snaps and comments. The heart's likers are not part of it: votes
+  and likes stay apart.
 - Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
   mana) before the weight control; "Continue" or "Cancel" ("Downvote" when the downvote was chosen on the
   control's tab). Remembered per device.
+- Image upload in the composer (2026-12-24): the toolbar's image button opens the file picker (it no longer
+  inserts an image-by-URL template; pasting a link still works); paste or drop images on the field. Each image
+  shows as "![Uploading image 1…]()" in the text at once, the line under the field says "Uploading an image…"
+  and the submit button waits; on success the placeholder becomes the image's markdown, on failure it goes
+  away and the reason shows under the field in red. A dragged file outlines the field.
 - Comment composer: Write / Preview tabs, a ghost-button toolbar (bold, italic, link, quote, image), a byte
   counter from 80 % of the limit, Ctrl/Cmd+Enter to post, the draft kept per target on the device for 7 days.
   The post page has an "Add a comment" button that opens it above the thread; Reply opens it inline under the
@@ -161,6 +182,27 @@ Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populate
 - Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
 - Reblogs are not shown yet.
 
+## For you, Saved and privacy (built 2026-12-24, branch `feature/for-you-feed`)
+
+Screens: `docs/mockups/built/for-you-*.jpg`, `saved-page-*.jpg`, `settings-privacy-*.jpg` (Night; 1280 and 390;
+the logged-out tab from the real home page, the rest from `/dev/ui` because they need a session).
+
+**Built, not yet approved** (raise with the owner):
+- A fourth home tab, **For you**, after Following (`/?sort=for-you`, the same pill tabs), shown logged out too. The
+  left navigation's "For you" entry links to it and is highlighted there; `/for-you` redirects to it. Open: should it
+  come before Following, and should it be the default tab for logged-in users?
+- Logged out: EmptyState "Posts picked for you" with a primary "Log in" that returns to the tab.
+- No signals yet: a quiet one-line card above the feed ("This is Hot for now. Like and save posts you enjoy, and this
+  feed will follow your interests."). Personalisation off: a one-line card with "Change it in Settings". Nothing left
+  to show: "Nothing new for you right now", "Browse Hot". Error: "For you could not load", "Try again".
+- Exploration posts look like every other card (no badge).
+- **Save** in the action row now works (it was coming soon): optimistic, rolls back on failure, logged out it opens
+  login ("Log in to save posts.").
+- **Saved page** (`/saved`, "Saved" in the account menu, login required): heading, "Only you can see this list.",
+  the normal PostCards newest saved first, Load more, an EmptyState when empty.
+- **Settings → Privacy**: a card after the voting card with what is stored in plain words, a "Personalise my feed"
+  switch (saved at once), and "Clear my reading history" behind a confirmation dialog.
+
 ## Snaps (built 2026-12-23)
 
 Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
@@ -178,6 +220,34 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
 
+## Notifications (built 2026-12-22)
+
+Screens: `docs/mockups/built/notifications-*.png` (Night 1280 and 390, Light 1280 and 390; the list and states
+from `/dev/ui`, the logged-out redirect from the real page).
+
+**Built, not yet approved** (raise with the owner):
+- `/notifications` ("Alerts"): title, a ghost "Settings" link, filter tabs in the small pill size (All, Replies,
+  Mentions, Likes, Follows, Votes, Wallet; `?filter=`), then one card of rows (edge to edge on phones), newest
+  first, Load more. Logged out: the login page, back here afterwards.
+- A row, X-style: the kind's icon in a left column (heart in the like colour, up arrow in the payout colour,
+  the others muted), up to three overlapping avatars, one sentence with the names in bold ("@a, @b and 5 others
+  liked your post"), the reply / mention / memo text (two lines), the user's own post as a quiet quoted line,
+  the age; unread rows have a dot on the right and a faint tint. The whole row is one link (to the reply in
+  its thread, the post, or the follower's / sender's profile; wallet rows should lead to the wallet page once
+  it exists).
+- Likes, votes and reblogs group per post; replies, mentions, follows and wallet events never group. Votes
+  show their total ("· $0.45 reward") in the payout colour and only from $0.02; they are off in All and the
+  badge until switched on in Settings; the Votes tab explains why.
+- Encrypted memos show "Encrypted memo", never the text. Transfers under 0.01 are left out (memo spam).
+- Opening All marks everything shown as read (the dots stay until the page is left); "Mark all as read" (ghost,
+  top right of the list) appears while any row is unread.
+- Unread badge: a small pill in the primary colours ("99+" past 99) on the phone tab bar's Alerts icon, and on
+  a new bell button in the desktop top bar (from `lg`, logged in only), before the theme toggle. The bell is
+  a new top-bar element: Reddit has one in the same place.
+- Hive data unavailable: a one-line notice above the list, likes still shown. Error, empty (per tab) and loading
+  states from the shared components.
+- Settings: a "Notifications" card on /settings with one switch per kind, applied at once.
+
 ## Profile (built 2026-12-23)
 
 Screens: `docs/mockups/built/profile-*.png` (Night at 1280 and 390, Posts also Light): a busy profile (acidyo),
@@ -189,8 +259,7 @@ a new account (elitecrw), a bot (pizzabot), likes (mengao), an unknown account.
 - Header (Reddit / X style): a cover band (the profile's cover through the image proxy; a plain band when it has
   none or the image is gone), the 88px avatar over its lower edge, Follow (primary) on the right, or "Edit
   profile" (to Settings) on your own profile; display name as h1, @name with the reputation in an outline badge,
-  the about line, location · website (nofollow, without the scheme) · joined month, then "followers · following ·
-  posts" counts; followers and following open their lists.
+  the about line, location · website (nofollow, without the scheme) · joined month, then "followers · following" counts; followers and following open their lists.
 - Posts tab: the normal post cards without the author on the meta line. Snaps tab: the normal snap cards (an
   account's own automated snaps are shown on its own profile). Comments tab: a card per reply, "On <post title>
   by @author · age" (both link to the comment in its thread), the body, the compact comment action row.

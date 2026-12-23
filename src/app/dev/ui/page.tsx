@@ -26,6 +26,8 @@ import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
+import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
+import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
@@ -72,19 +74,31 @@ import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
 import {
+  AlertsBadgesDemo,
+  NotificationSettingsDemo,
+  NotificationsDemo,
+  NotificationsEmptyDemo,
+  NotificationsErrorDemo,
+  NotificationsLoadingDemo,
+  NotificationsUnavailableDemo,
+} from "./notifications-demo";
+import {
   ActionBarDemo,
   ComposerDemo,
+  ComposerUploadDemo,
   SnapComposerDemo,
   DialogDemo,
   DropdownDemo,
   LikeDemo,
   LoadMoreDemo,
   OwnerMenuDemo,
+  ReadingPrivacyDemo,
   RelationDemo,
   SliderDemo,
   TagsDemo,
   ToastDemo,
   TooltipDemo,
+  VotersDemo,
   VoteWeightDemo,
 } from "./demos";
 
@@ -129,6 +143,7 @@ export default function DevUiPage() {
   const s = useTranslations("DevUi.sample");
   const content = useTranslations("Content");
   const sidebar = useTranslations("Sidebar");
+  const saved = useTranslations("Saved");
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
@@ -172,7 +187,6 @@ export default function DevUiPage() {
     joinedAt: "2017-06-02T10:00:00.000Z",
     followers: 12_480,
     following: 312,
-    postCount: 4_210,
   };
   const joinedSample = [
     { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
@@ -208,6 +222,71 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.followingNoPosts")}>
           <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.forYou")} description={t("descriptions.forYou")}>
+        <Stack label={t("labels.forYouFeed")}>
+          <PostSortTabs sort="for-you" />
+          <PostCard post={{ ...samplePost, id: 5 }} reference={SAMPLE_NOW} />
+          <PostCard post={{ ...samplePost, id: 6, author: toUserRef(s("commentAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") } }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.forYouCold")}>
+          <ForYouNotice mode="cold" />
+          <PostCard post={{ ...samplePost, id: 7 }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.forYouOff")}>
+          <ForYouNotice mode="off" />
+        </Stack>
+        <Stack label={t("labels.forYouLoggedOut")}>
+          <ForYouFeedEmpty reason="logged-out" />
+        </Stack>
+        <Stack label={t("labels.forYouNoPosts")}>
+          <ForYouFeedEmpty reason="no-posts" />
+        </Stack>
+        <Stack label={t("labels.savedPage")}>
+          <div className="flex flex-col gap-1">
+            <p className="text-[22px] leading-tight font-bold sm:text-[26px]">{saved("title")}</p>
+            <p className="text-sm text-muted-foreground">{saved("description")}</p>
+          </div>
+          <PostCard post={{ ...samplePost, id: 8 }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.savedEmpty")}>
+          <EmptyState title={saved("empty.title")} description={saved("empty.description")} />
+        </Stack>
+        <Stack label={t("labels.privacySettings")}>
+          <div className="max-w-md">
+            <ReadingPrivacyDemo initial />
+          </div>
+        </Stack>
+        <Stack label={t("labels.privacySettingsOff")}>
+          <div className="max-w-md">
+            <ReadingPrivacyDemo initial={false} />
+          </div>
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.notifications")} description={t("descriptions.notifications")}>
+        <Stack label={t("labels.notificationsList")}>
+          <NotificationsDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsEmpty")}>
+          <NotificationsEmptyDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsUnavailable")}>
+          <NotificationsUnavailableDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsLoading")}>
+          <NotificationsLoadingDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsError")}>
+          <NotificationsErrorDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsBadges")}>
+          <AlertsBadgesDemo />
+        </Stack>
+        <Stack label={t("labels.notificationsSettings")}>
+          <NotificationSettingsDemo />
         </Stack>
       </Section>
 
@@ -333,7 +412,7 @@ export default function DevUiPage() {
           <ProfileHeader profile={sampleProfile} />
         </Stack>
         <Stack label={t("labels.profileHeaderQuiet")}>
-          <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, postCount: 0, reputation: 25 }} />
+          <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, reputation: 25 }} />
         </Stack>
         <Row label={t("labels.profileActions")}>
           <EditProfileButton />
@@ -488,6 +567,18 @@ export default function DevUiPage() {
             <VoteWeightDemo amount={s("postPayout")} />
           </div>
         </Stack>
+        <Row label={t("labels.voters")}>
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} />
+          <VotersDemo amount={s("commentPayout")} milliHbd={3} size="sm" />
+          <VotersDemo amount={s("finalPayout")} milliHbd={13240} paidOut />
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} status="loading" />
+          <VotersDemo amount={s("postPayout")} milliHbd={14990} status="error" />
+        </Row>
+        <Stack label={t("labels.votersOpen")}>
+          <div className="flex min-h-[34rem] items-start justify-end" data-demo="voters-open">
+            <VotersDemo amount={s("postPayout")} milliHbd={14990} />
+          </div>
+        </Stack>
         <Stack label={t("labels.voteSettings")}>
           <div className="max-w-md">
             <VoteWeightSettings initial={{ upPercent: 50, downPercent: 100 }} />
@@ -511,6 +602,16 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.composerError")}>
           <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
+        <Stack label={t("labels.composerUpload")}>
+          <div data-demo="composer-upload">
+            <ComposerUploadDemo account={s("postAuthor")} url={SAMPLE_IMAGE} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.composerUploadFailed")}>
+          <div data-demo="composer-upload-failed">
+            <ComposerUploadDemo account={s("postAuthor")} url={SAMPLE_IMAGE} error="too-large" delayMs={1500} />
+          </div>
         </Stack>
         <Stack label={t("labels.snapComposer")}>
           <SnapComposerDemo />

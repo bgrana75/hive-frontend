@@ -36,6 +36,18 @@ export function recoverSigningKey(message: string, signature: string): string | 
   }
 }
 
+/** The prefix the Hive image hoster puts before the file's bytes before hashing (its upload challenge). */
+export const IMAGE_SIGNING_CHALLENGE = "ImageSigningChallenge";
+
+/**
+ * The image hoster's upload challenge for `image`: SHA-256 of "ImageSigningChallenge" followed by
+ * the file's raw bytes (openhive-network/imagehoster `src/upload.ts`). The only digest
+ * `SigningKey.signImageUpload` signs.
+ */
+export function imageChallengeDigest(image: Uint8Array): Uint8Array {
+  return createHash("sha256").update(IMAGE_SIGNING_CHALLENGE, "utf8").update(image).digest();
+}
+
 /** A Hive operation as `[name, body]`, as broadcast. */
 export type HiveOperation = readonly [name: string, body: Readonly<Record<string, unknown>>];
 
@@ -61,6 +73,13 @@ export interface SigningKey {
   readonly publicKey: string;
   /** Signs `transaction` (chain id + serialised bytes, SHA-256). Returns the signed copy and its id. */
   signTransaction(transaction: UnsignedTransaction): { transaction: SignedTransaction; txId: string };
+  /**
+   * Signs the image hoster's upload challenge for these file bytes (`imageChallengeDigest`), as 130
+   * hex characters. It hashes the bytes itself with the challenge prefix, so it cannot be made to
+   * sign a transaction digest or any other chosen 32 bytes: the result is only good for uploading
+   * exactly this file.
+   */
+  signImageUpload(image: Uint8Array): string;
 }
 
 /** Builds a SigningKey from a WIF private key, or null when the text is not a valid key. */
@@ -78,6 +97,9 @@ export function loadSigningKey(wif: string): SigningKey | null {
       const tx = new Transaction({ transaction: toTransactionType(transaction) });
       const signed = tx.sign(key);
       return { transaction: { ...transaction, signatures: [...signed.signatures] }, txId: tx.digest().txId };
+    },
+    signImageUpload(image) {
+      return key.sign(imageChallengeDigest(image)).customToString();
     },
   };
   // Nothing about the key may leak through logging or serialisation of this object.

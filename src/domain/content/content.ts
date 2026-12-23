@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseAsset } from "@/domain/asset/asset";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 
-import { isAccountName, isCommunityName } from "./hive-identifiers";
+import { isAccountName, isCommunityName, isPermlink } from "./hive-identifiers";
 
 /**
  * Shared behaviour of Hive "comments": root posts, snaps and (later) replies are all Hive comments
@@ -138,6 +138,10 @@ export function contentKindOf(parentAuthor: string): ContentKind | null {
 
 /** The identity of a Hive comment as one string, for maps and sets: `author/permlink`. */
 export const contentKey = (author: string, permlink: string) => `${author}/${permlink}`;
+
+/** A Hive comment's key from outside (a request body, an action input), checked by the chain's identifier rules. */
+export const contentTargetSchema = z.object({ author: z.string().refine(isAccountName), permlink: z.string().refine(isPermlink) });
+export type ContentTarget = z.infer<typeof contentTargetSchema>;
 
 /** A `contentKey` back to its parts. */
 export function parseContentKey(key: string): { author: string; permlink: string } {

@@ -2,12 +2,15 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { ErrorBoundary } from "@/components/ui/error-state";
+import { getForYouFeed } from "@/domain/feed/for-you.data";
 import { followingEmptyReason } from "@/domain/feed/following";
 import { getFollowingFeed } from "@/domain/feed/following.data";
 import { parseFeedTab, type FeedTab, type PostScope, type PostSort } from "@/domain/post/post";
 import { getPinnedPosts, getPostFeed } from "@/domain/post/post.data";
 
 import { FollowingFeedEmpty } from "./following-feed-empty";
+import { ForYouFeedEmpty } from "./for-you-feed-empty";
+import { ForYouNotice } from "./for-you-notice";
 import { PostFeed } from "./post-feed";
 import { PostFeedSkeleton } from "./post-feed-skeleton";
 import { PostSortTabs } from "./post-sort-tabs";
@@ -18,9 +21,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * The ONE composition of a posts feed on a page: the scope's tabs and the feed, for any scope
  * (home, a community, a topic). The tab comes from the URL, so it streams in behind Suspense:
  * before it is known the tabs show with none selected over the skeleton. A community's Hot feed
- * starts with its pinned posts; failing to read them never fails the feed. Home's Following tab
- * is the per-user feed (`getFollowingFeed`: session read at request time, never a shared cache),
- * with its own empty states.
+ * starts with its pinned posts; failing to read them never fails the feed. Home's Following and
+ * For you tabs are per-user feeds (`getFollowingFeed`, `getForYouFeed`: session read at request
+ * time, never a shared cache), with their own empty states.
  */
 export function ScopedPostFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
   return (
@@ -50,13 +53,13 @@ function FeedFallback({ scope }: { scope: PostScope }) {
 async function SortedFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
   const t = await getTranslations("Feed");
   const sort = parseFeedTab(scope, (await searchParams).sort);
-  const error = sort === "following" ? "following.error" : "error";
+  const error = sort === "following" ? "following.error" : sort === "for-you" ? "forYou.error" : "error";
   return (
     <>
       <SortTabsRow sort={sort} scope={scope} />
       <ErrorBoundary title={t(`${error}.title`)} description={t(`${error}.description`)}>
         <Suspense key={sort} fallback={<PostFeedSkeleton />}>
-          {sort === "following" ? <FollowingFirstPage /> : <FirstPage sort={sort} scope={scope} />}
+          {sort === "following" ? <FollowingFirstPage /> : sort === "for-you" ? <ForYouFirstPage /> : <FirstPage sort={sort} scope={scope} />}
         </Suspense>
       </ErrorBoundary>
     </>
@@ -81,6 +84,24 @@ async function FollowingFirstPage() {
   return (
     <div className="px-3 sm:px-0">
       <FollowingFeedEmpty reason={reason ?? "no-posts"} />
+    </div>
+  );
+}
+
+/** For you (home only) is per user: read with the session at request time, never from a shared cache. */
+async function ForYouFirstPage() {
+  const result = await getForYouFeed(null);
+  if (result.status !== "ok" || result.page.posts.length === 0) {
+    return (
+      <div className="px-3 sm:px-0">
+        <ForYouFeedEmpty reason={result.status === "ok" ? "no-posts" : "logged-out"} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 sm:gap-3.5">
+      <ForYouNotice mode={result.mode} />
+      <PostFeed key="for-you" sort="for-you" initialPage={result.page} />
     </div>
   );
 }

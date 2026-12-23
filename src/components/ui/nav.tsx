@@ -114,16 +114,19 @@ export function TabBar({ label, children }: { label: string; children: ReactNode
   );
 }
 
-export function TabBarItem({ active = false, icon: Icon, children, ...props }: NavLinkProps & { icon: IconComponent }) {
+/** `badge`: a CountBadge shown on the icon's corner (unread notifications on Alerts). */
+export function TabBarItem({ active = false, icon: Icon, badge, children, ...props }: NavLinkProps & { icon: IconComponent; badge?: ReactNode }) {
   return (
     <li className="flex flex-1">
       <Link
         aria-current={active ? "page" : undefined}
-        className="focus-ring flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground [&_svg]:size-[22px]"
+        className="focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground [&_svg]:size-[22px]"
         {...props}
       >
         <Icon aria-hidden />
         {children}
+        {/* After the label, so it is read "Alerts, 3 unread"; drawn on the icon's top right corner. */}
+        {badge ? <span className="absolute top-1.5 left-1/2 ml-1 flex">{badge}</span> : null}
       </Link>
     </li>
   );

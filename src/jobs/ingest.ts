@@ -1,8 +1,9 @@
 /**
  * `pnpm ingest`: one ingest pass, then exit (docs/INGEST.md). Mirrors communities, new posts and
  * snaps, replies and likes from HafSQL into our database, refreshes recent content, derives the
- * feed's quality facts, and prunes what is kept only for a while (old content, signing audit rows,
- * expired pending actions). Every stream resumes from its cursor, so an interrupted pass loses
+ * feed's quality facts, rebuilds the For-you interest profiles that changed, and prunes what is
+ * kept only for a while (old content, signing audit rows, expired pending actions, old reading
+ * events). Every stream resumes from its cursor, so an interrupted pass loses
  * nothing.
  *
  * Two modes over ONE stream list: the full pass (`pnpm ingest`, every 5 minutes) runs every
@@ -26,6 +27,7 @@ import {
 import { describeResult, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
 import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
 import { pruneRetention } from "@/domain/ingest/retention.data";
+import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
 import { ingestLikes } from "@/domain/like/like.data";
 import { createLogger } from "@/server/logger";
 
@@ -48,6 +50,8 @@ const STREAMS: readonly Stream[] = [
   { name: "refresh", run: refreshContent, light: false },
   { name: "derived", run: backfillDerived, light: false },
   { name: "series", run: computeSeries, light: true },
+  // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
+  { name: "profiles", run: () => rebuildInterestProfiles(), light: true },
   { name: "retention", run: () => pruneRetention(), light: false },
 ];
 

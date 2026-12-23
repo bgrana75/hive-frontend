@@ -48,8 +48,6 @@ export interface UserProfile extends User {
   joinedAt: string;
   followers: number;
   following: number;
-  /** Posts and comments the account has written (hivemind's count); null when it could not be counted. */
-  postCount: number | null;
 }
 
 // ---------------------------------------------------------------------------------------------
