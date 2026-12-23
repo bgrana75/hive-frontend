@@ -21,9 +21,11 @@ import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
+import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PostSortTabs } from "@/components/post/post-sort-tabs";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
@@ -150,6 +152,23 @@ export default function DevUiPage() {
             <ActionBarDemo variant="snap" likes={12} replies={3} amount={s("snapPayout")} />
           </div>
         </Card>
+      </Section>
+
+      <Section title={t("sections.following")} description={t("descriptions.following")}>
+        <Stack label={t("labels.followingFeed")}>
+          <PostSortTabs sort="following" />
+          <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} />
+          <PostCard post={{ ...samplePost, id: 4, author: toUserRef(s("commentAuthor")), thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.followingLoggedOut")}>
+          <FollowingFeedEmpty reason="logged-out" />
+        </Stack>
+        <Stack label={t("labels.followingNoFollows")}>
+          <FollowingFeedEmpty reason="no-follows" />
+        </Stack>
+        <Stack label={t("labels.followingNoPosts")}>
+          <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
       </Section>
 
       <Section title={t("sections.post")} description={t("descriptions.post")}>

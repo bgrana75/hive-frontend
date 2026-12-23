@@ -246,6 +246,11 @@ Rules:
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
   `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
   penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
+  The home tabs are `HOME_FEEDS` in `post.ts` (Hot, New, Following). The Following feed is
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
+  plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
+  per user and uncached. Unranked by design (`docs/RECOMMENDER.md` §12).
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its

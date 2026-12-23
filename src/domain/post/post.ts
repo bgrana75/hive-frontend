@@ -23,6 +23,19 @@ export const isPostSort = (value: unknown): value is PostSort =>
 /** A sort from an untrusted value (a search param); anything unknown is the default. */
 export const parsePostSort = (value: unknown): PostSort => (isPostSort(value) ? value : POST_SORTS[0]);
 
+/**
+ * The home feed tabs, as they appear in the URL (`?sort=following`): the public sorts, then
+ * Following (posts by the accounts the logged-in user follows; src/domain/feed/following.data.ts).
+ */
+export const HOME_FEEDS = [...POST_SORTS, "following"] as const;
+export type HomeFeed = (typeof HOME_FEEDS)[number];
+
+export const isHomeFeed = (value: unknown): value is HomeFeed =>
+  typeof value === "string" && (HOME_FEEDS as readonly string[]).includes(value);
+
+/** A home feed from an untrusted value (a search param); anything unknown is the default sort. */
+export const parseHomeFeed = (value: unknown): HomeFeed => (isHomeFeed(value) ? value : POST_SORTS[0]);
+
 /** Posts per feed page. */
 export const POST_PAGE_SIZE = 20;
 /** How far back Hot looks for candidates (RECOMMENDER.md §9: the last 7 days). */

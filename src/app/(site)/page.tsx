@@ -4,13 +4,16 @@ import { Suspense } from "react";
 import { PopularCommunities } from "@/components/community/popular-communities";
 import { PopularCommunitiesSkeleton } from "@/components/community/popular-communities-skeleton";
 import { LikesExplainer } from "@/components/like/likes-explainer";
+import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { PostFeed } from "@/components/post/post-feed";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { PostSortTabs } from "@/components/post/post-sort-tabs";
 import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { getPopularCommunities } from "@/domain/community/community.data";
-import { parsePostSort, type PostSort } from "@/domain/post/post";
+import { followingEmptyReason } from "@/domain/feed/following";
+import { getFollowingFeed } from "@/domain/feed/following.data";
+import { parseHomeFeed, type PostSort } from "@/domain/post/post";
 import { getPostFeed } from "@/domain/post/post.data";
 
 /**
@@ -44,17 +47,25 @@ function FeedFallback() {
 
 async function SortedFeed({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const t = await getTranslations("Feed");
-  const sort = parsePostSort((await searchParams).sort);
+  const sort = parseHomeFeed((await searchParams).sort);
   return (
     <>
       <div className="px-3 pt-2.5 sm:p-0">
         <PostSortTabs sort={sort} />
       </div>
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense key={sort} fallback={<PostFeedSkeleton />}>
-          <FirstPage sort={sort} />
-        </Suspense>
-      </ErrorBoundary>
+      {sort === "following" ? (
+        <ErrorBoundary title={t("following.error.title")} description={t("following.error.description")}>
+          <Suspense key={sort} fallback={<PostFeedSkeleton />}>
+            <FollowingFirstPage />
+          </Suspense>
+        </ErrorBoundary>
+      ) : (
+        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+          <Suspense key={sort} fallback={<PostFeedSkeleton />}>
+            <FirstPage sort={sort} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </>
   );
 }
@@ -62,6 +73,20 @@ async function SortedFeed({ searchParams }: Pick<PageProps<"/">, "searchParams">
 async function FirstPage({ sort }: { sort: PostSort }) {
   const page = await getPostFeed(sort, null);
   return <PostFeed key={sort} sort={sort} initialPage={page} />;
+}
+
+/** Following is per user: read with the session at request time, never from a shared cache. */
+async function FollowingFirstPage() {
+  const result = await getFollowingFeed(null);
+  const reason = followingEmptyReason(result);
+  if (result.status === "ok" && reason === null) {
+    return <PostFeed key="following" sort="following" initialPage={result.page} />;
+  }
+  return (
+    <div className="px-3 sm:px-0">
+      <FollowingFeedEmpty reason={reason ?? "no-posts"} />
+    </div>
+  );
 }
 
 async function HomeSidebar() {

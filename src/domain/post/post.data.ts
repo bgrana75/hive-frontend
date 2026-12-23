@@ -301,8 +301,14 @@ async function cachedPostFeed(sort: PostSort, cursor: FeedCursor | null): Promis
     : hotPage(cursor?.sort === "hot" ? cursor : null);
 }
 
-/** New: newest first, keyset on (created_at, id). */
-async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Promise<PostFeedPage> {
+/**
+ * New: newest first, keyset on (created_at, id). `narrowedBy` is an extra `AND …` over `c`, for
+ * feeds that are New over fewer posts (Following: src/domain/feed/following.data.ts). Uncached.
+ */
+export async function newPage(
+  cursor: Extract<FeedCursor, { sort: "new" }> | null,
+  narrowedBy: Prisma.Sql = Prisma.empty,
+): Promise<PostFeedPage> {
   const asOf = new Date();
   const after = cursor
     ? Prisma.sql`AND (c.created_at, c.id) < (${new Date(cursor.createdAt)}, ${cursor.id})`
@@ -310,7 +316,7 @@ async function newPage(cursor: Extract<FeedCursor, { sort: "new" }> | null): Pro
   const rows = await getDb().$queryRaw<PostRow[]>`
     SELECT ${POST_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
-    WHERE ${IS_PUBLIC_POST} ${after}
+    WHERE ${IS_PUBLIC_POST} ${narrowedBy} ${after}
     ORDER BY c.created_at DESC, c.id DESC
     LIMIT ${POST_PAGE_SIZE + 1}`;
   const page = rows.slice(0, POST_PAGE_SIZE);

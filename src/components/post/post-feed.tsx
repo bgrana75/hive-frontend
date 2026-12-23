@@ -6,7 +6,8 @@ import { useState, useTransition } from "react";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
-import type { PostFeedPage, PostSort } from "@/domain/post/post";
+import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
+import type { HomeFeed, PostFeedPage } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
@@ -15,7 +16,7 @@ import { PostCard } from "./post-card";
 const EAGER_IMAGES = 2;
 
 export type PostFeedProps = {
-  sort: PostSort;
+  sort: HomeFeed;
   /** The first page, rendered on the server. */
   initialPage: PostFeedPage;
 };
@@ -47,7 +48,7 @@ export function PostFeed({ sort, initialPage }: PostFeedProps) {
   const loadMore = () => {
     if (nextCursor === null) return;
     startLoading(async () => {
-      const result = await loadMorePosts(sort, nextCursor);
+      const result = sort === "following" ? await loadMoreFollowingPosts(nextCursor) : await loadMorePosts(sort, nextCursor);
       const page = result.data;
       if (result.success && page) setPages((current) => [...current, page]);
       else toast.error(t("loadMoreError"));

@@ -10,14 +10,14 @@
 
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isPermlink } from "../domain/content/hive-identifiers";
-import { POST_SORTS, type PostSort } from "../domain/post/post";
+import { POST_SORTS, type HomeFeed } from "../domain/post/post";
 
 const segment = (value: string) => encodeURIComponent(value);
 
 export const routes = {
   home: () => "/",
-  /** The Posts home feed in a sort order. The default sort has the bare URL. */
-  postsFeed: (sort: PostSort = POST_SORTS[0]) => (sort === POST_SORTS[0] ? "/" : `/?sort=${sort}`),
+  /** The Posts home feed in a sort order, or Following. The default sort has the bare URL. */
+  postsFeed: (sort: HomeFeed = POST_SORTS[0]) => (sort === POST_SORTS[0] ? "/" : `/?sort=${sort}`),
   snaps: () => "/snaps",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   user: (account: string) => `/@${segment(account)}`,

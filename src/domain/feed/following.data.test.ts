@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { encodeCursor, POST_PAGE_SIZE } from "@/domain/post/post";
+import { testSession } from "@/test/app-providers";
+
+import { FOLLOWING_MAX_ACCOUNTS } from "./following";
+
+/**
+ * The Following feed DAL: the session's account only; one HafSQL read (follows and mutes) cached
+ * per account; New's public-post query narrowed to the authors, with its cursor and page size; no
+ * query at all for someone who follows nobody; a HafSQL failure is thrown to the page's boundary.
+ */
+
+const m = vi.hoisted(() => ({
+  session: null as unknown,
+  graph: [] as { name: string; muted: boolean }[],
+  pending: [] as { kind: string; target: string; value: number }[],
+  pendingFails: false,
+  hafsql: vi.fn(),
+  rows: [] as unknown[],
+  queries: [] as { sql: string; values: unknown[] }[],
+  tags: [] as string[],
+  revalidated: [] as unknown[][],
+}));
+
+vi.mock("next/cache", () => ({
+  cacheLife: () => undefined,
+  cacheTag: (...tags: string[]) => m.tags.push(...tags),
+  revalidateTag: (...args: unknown[]) => m.revalidated.push(args),
+}));
+vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.session }));
+vi.mock("@/domain/viewer/viewer.data", () => ({
+  pendingActions: async () => {
+    if (m.pendingFails) throw new Error("db");
+    return m.pending;
+  },
+}));
+vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.hafsql } }));
+vi.mock("@/server/db", async () => {
+  const { Prisma: P } = await import("@/generated/prisma/client");
+  return {
+    getDb: () => ({
+      $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const query = P.sql(strings, ...values);
+        m.queries.push({ sql: query.text, values: query.values });
+        return m.rows;
+      },
+    }),
+  };
+});
+
+const { getFollowingFeed, invalidateFollowedAccounts } = await import("./following.data");
+
+const created = new Date("2026-12-21T10:00:00Z");
+const row = (id: number, author: string) => ({
+  id,
+  author,
+  permlink: `p${id}`,
+  title: `Post ${id}`,
+  excerpt: "text",
+  body: null,
+  image: null,
+  community: null,
+  community_title: null,
+  topic: "life",
+  created_at: new Date(created.getTime() - id * 60_000),
+  reply_count: 0,
+  like_count: 0,
+  pending_payout_hbd: BigInt(0),
+  payout_hbd: BigInt(0),
+});
+
+beforeEach(() => {
+  m.session = testSession("alice");
+  m.graph = [
+    { name: "bob", muted: false },
+    { name: "carol", muted: false },
+    { name: "carol", muted: true },
+  ];
+  m.pending = [];
+  m.pendingFails = false;
+  m.rows = [];
+  m.queries = [];
+  m.tags = [];
+  m.revalidated = [];
+  m.hafsql.mockReset();
+  m.hafsql.mockImplementation(async () => m.graph);
+});
+
+describe("getFollowingFeed", () => {
+  it("is not-logged-in without a session, and reads nothing", async () => {
+    m.session = null;
+    expect(await getFollowingFeed(null)).toEqual({ status: "not-logged-in" });
+    expect(m.hafsql).not.toHaveBeenCalled();
+    expect(m.queries).toHaveLength(0);
+  });
+
+  it("reads the session's follows and mutes in one bounded HafSQL query, cached under the account's tag", async () => {
+    await getFollowingFeed(null);
+    expect(m.hafsql).toHaveBeenCalledTimes(1);
+    const [sql, params] = m.hafsql.mock.calls[0];
+    expect(sql).toContain("hafsql.follows WHERE follower_name = $1");
+    expect(sql).toContain("hafsql.mutes WHERE muter_name = $1");
+    expect(params).toEqual(["alice", FOLLOWING_MAX_ACCOUNTS]);
+    expect(m.tags).toEqual(["following:alice"]);
+  });
+
+  it("queries public root posts by the followed authors (mutes removed, pending follows added), newest first", async () => {
+    m.pending = [{ kind: "follow", target: "dave", value: 1 }];
+    m.rows = [row(1, "bob"), row(2, "dave")];
+    const result = await getFollowingFeed(null);
+    expect(result).toMatchObject({ status: "ok", followingCount: 2, page: { nextCursor: null } });
+    expect(result.status === "ok" && result.page.posts.map(({ author }) => author.name)).toEqual(["bob", "dave"]);
+
+    const [{ sql, values }] = m.queries;
+    // The public-post rule, exactly as the home feed applies it.
+    expect(sql).toContain("c.kind = 'POST'");
+    expect(sql).toContain("NOT c.deleted");
+    expect(sql).toContain("m.is_nsfw IS NOT TRUE");
+    expect(sql).toContain("c.moderation IS NULL OR c.moderation &");
+    expect(sql).toMatch(/c\.author = ANY\(\$\d+::text\[\]\)/);
+    expect(sql).toContain("ORDER BY c.created_at DESC, c.id DESC");
+    expect(values).toContainEqual(["bob", "dave"]);
+    expect(values).toContain(POST_PAGE_SIZE + 1);
+    // Unranked: no Hot ranking inputs, no automated-account penalty.
+    expect(sql).not.toContain("automated_account");
+  });
+
+  it("pages with New's keyset cursor", async () => {
+    m.rows = Array.from({ length: POST_PAGE_SIZE + 1 }, (_, index) => row(index + 1, "bob"));
+    const first = await getFollowingFeed(null);
+    if (first.status !== "ok") throw new Error("expected a page");
+    expect(first.page.posts).toHaveLength(POST_PAGE_SIZE);
+    expect(first.page.nextCursor).not.toBeNull();
+    expect(m.queries[0].sql).not.toContain("(c.created_at, c.id) <");
+
+    m.rows = [];
+    await getFollowingFeed(first.page.nextCursor);
+    const second = m.queries[1];
+    expect(second.sql).toContain("(c.created_at, c.id) <");
+    const last = first.page.posts.at(-1);
+    expect(second.values).toContain(last?.id);
+  });
+
+  it("ignores a malformed cursor or a Hot cursor (first page)", async () => {
+    await getFollowingFeed("not-a-cursor");
+    await getFollowingFeed(encodeCursor({ sort: "hot", asOf: created.toISOString(), score: 1, id: 3 }));
+    for (const { sql } of m.queries) expect(sql).not.toContain("(c.created_at, c.id) <");
+  });
+
+  it("asks our database nothing for someone who follows nobody (or only people they mute)", async () => {
+    m.graph = [{ name: "zed", muted: true }];
+    const result = await getFollowingFeed(null);
+    expect(result).toMatchObject({ status: "ok", followingCount: 0, page: { posts: [], nextCursor: null } });
+    expect(m.queries).toHaveLength(0);
+  });
+
+  it("throws when HafSQL cannot give the follow list (the page shows its degraded state)", async () => {
+    m.hafsql.mockRejectedValue(new Error("HafSQL is unavailable"));
+    await expect(getFollowingFeed(null)).rejects.toThrow("unavailable");
+  });
+
+  it("keeps working when pending actions cannot be read", async () => {
+    m.pendingFails = true;
+    m.rows = [row(1, "bob")];
+    expect(await getFollowingFeed(null)).toMatchObject({ status: "ok", followingCount: 1 });
+  });
+});
+
+describe("invalidateFollowedAccounts", () => {
+  it("marks only that account's follow list stale", () => {
+    invalidateFollowedAccounts("alice");
+    expect(m.revalidated).toEqual([["following:alice", "max"]]);
+  });
+});

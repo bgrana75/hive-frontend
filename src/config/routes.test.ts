@@ -18,6 +18,7 @@ describe("routes", () => {
     expect(routes.postsFeed()).toBe("/");
     expect(routes.postsFeed("hot")).toBe("/");
     expect(routes.postsFeed("new")).toBe("/?sort=new");
+    expect(routes.postsFeed("following")).toBe("/?sort=following");
   });
 
   it("builds community, section and stub URLs", () => {

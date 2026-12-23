@@ -62,7 +62,7 @@
 |---|---|---|
 | 5.1 | Entity `snap`: one timeline across all microblog containers, snap page, threads. | 3 |
 | 5.2 | Snap composer, replies, reblogs, quote-snaps. | 2.5 |
-| 5.3 | Hashtags, mentions, trending tags, Following tab. | 2 |
+| 5.3 | Hashtags, mentions, trending tags, Following tab. **Following tab built 2026-12-22** (`feature/following-feed`): on-chain follows minus mutes, newest first, unranked; reblogs not yet. | 2 |
 
 ## Phase 6 — Recommender v1 (1–2 weeks)
 

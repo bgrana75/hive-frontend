@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeCursor, encodeCursor, FEED_CURSOR_MAX_LENGTH, mobileMediaOf, parsePostSort } from "./post";
+import { decodeCursor, encodeCursor, FEED_CURSOR_MAX_LENGTH, mobileMediaOf, parseHomeFeed, parsePostSort } from "./post";
 
 const asOf = new Date("2026-12-19T12:00:00Z");
 
@@ -37,6 +37,10 @@ describe("parsePostSort and mobileMediaOf", () => {
     expect(parsePostSort("new")).toBe("new");
     expect(parsePostSort("trending")).toBe("hot");
     expect(parsePostSort(undefined)).toBe("hot");
+    expect(parsePostSort("following")).toBe("hot");
+    expect(parseHomeFeed("following")).toBe("following");
+    expect(parseHomeFeed("new")).toBe("new");
+    expect(parseHomeFeed(["following"])).toBe("hot");
   });
 
   it("shows the image, else the excerpt, on phones", () => {
