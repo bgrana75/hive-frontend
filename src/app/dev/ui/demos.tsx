@@ -18,6 +18,7 @@ import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
 import { LikeControl } from "@/components/like/like-control";
 import { LikersPanel } from "@/components/like/likers-panel";
+import { ProfileEditForm, type ProfileEditDeps } from "@/components/user/profile-edit-form";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,6 +52,7 @@ import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
 import { LIKERS_PAGE_SIZE, withViewerLike, type Liker } from "@/domain/like/like";
 import { NO_VIEWER } from "@/domain/session/session";
+import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
@@ -471,17 +473,8 @@ export function ReadingPrivacyDemo({ initial }: { initial: boolean }) {
  * "uploads" for `delayMs`, then becomes `url`, or fails with `error`.
  */
 export function ComposerUploadDemo({ account, url, error = null, delayMs = 4000 }: { account: string; url: string; error?: ImageUploadError | null; delayMs?: number }) {
-  const [viewer] = useState(() =>
-    Promise.resolve({
-      ...NO_VIEWER,
-      session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const },
-    }),
-  );
-  const upload = (file: File) =>
-    new Promise<ImageUploadResult>((resolve) => {
-      void file;
-      setTimeout(() => resolve(error ? { ok: false, error } : { ok: true, url }), delayMs);
-    });
+  const viewer = useDemoViewer(account);
+  const upload = demoUpload(url, error, delayMs);
   return (
     <SessionProvider viewerPromise={viewer}>
       <UploadComposer upload={upload} />
@@ -503,5 +496,53 @@ function UploadComposer({ upload }: { upload: (file: File) => Promise<ImageUploa
       label={t("labelPost")}
       uploadImage={upload}
     />
+  );
+}
+
+/** A sample logged-in viewer for one demo only (no session exists). */
+function useDemoViewer(account: string) {
+  const [viewer] = useState(() =>
+    Promise.resolve({
+      ...NO_VIEWER,
+      session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const },
+    }),
+  );
+  return viewer;
+}
+
+/** A stand-in for the upload route: "uploads" for `delayMs`, then becomes `url` or fails with `error`. */
+const demoUpload =
+  (url: string, error: ImageUploadError | null, delayMs: number) =>
+  (file: File): Promise<ImageUploadResult> =>
+    new Promise((resolve) => {
+      void file;
+      setTimeout(() => resolve(error ? { ok: false, error } : { ok: true, url }), delayMs);
+    });
+
+/**
+ * The profile editor with stand-ins for the chain read, the posting switch and the upload (nothing
+ * is sent anywhere): Save "sends" for a moment and says so in a toast. With `brokenMetadata` the
+ * account's metadata is not JSON, so Save asks before replacing it.
+ */
+export function ProfileEditDemo({ profile, imageUrl, brokenMetadata = false }: { profile: EditableProfile; imageUrl: string; brokenMetadata?: boolean }) {
+  const viewer = useDemoViewer(profile.account);
+  const toasts = useTranslations("DevUi.toasts");
+  const initial = brokenMetadata ? { ...profile, base: "{not json", baseValid: false } : profile;
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const deps: Partial<ProfileEditDeps> = {
+    read: async () => ({ success: true, data: initial }),
+    send: async () => {
+      await pause(1200);
+      return { ok: true, value: { txId: "0".repeat(40), recorded: true } };
+    },
+    check: async () => ({ success: true, data: { updated: true } }),
+    wait: () => pause(300),
+    upload: demoUpload(imageUrl, null, 1500),
+    done: () => toast(toasts("profileSaved")),
+  };
+  return (
+    <SessionProvider viewerPromise={viewer}>
+      <ProfileEditForm initial={initial} deps={deps} />
+    </SessionProvider>
   );
 }

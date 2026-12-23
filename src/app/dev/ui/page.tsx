@@ -52,6 +52,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
 import { ProfileTabs } from "@/components/user/profile-tabs";
@@ -66,6 +67,7 @@ import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
+import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef, type UserProfile } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
@@ -90,6 +92,7 @@ import {
   ActionBarDemo,
   ComposerDemo,
   ComposerUploadDemo,
+  ProfileEditDemo,
   SnapComposerDemo,
   DialogDemo,
   DropdownDemo,
@@ -191,6 +194,19 @@ export default function DevUiPage() {
     joinedAt: "2017-06-02T10:00:00.000Z",
     followers: 12_480,
     following: 312,
+  };
+  const sampleEditableProfile: EditableProfile = {
+    account: s("postAuthor"),
+    fields: {
+      name: s("profileName"),
+      about: s("profileAbout"),
+      location: s("profileLocation"),
+      website: "https://example.com/",
+      profileImage: "",
+      coverImage: SAMPLE_IMAGE,
+    },
+    base: "{}",
+    baseValid: true,
   };
   const joinedSample = [
     { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
@@ -433,6 +449,15 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.profileSkeleton")}>
           <ProfileHeaderSkeleton />
+        </Stack>
+        <Stack label={t("labels.profileEdit")}>
+          <ProfileEditDemo profile={sampleEditableProfile} imageUrl={SAMPLE_IMAGE} />
+        </Stack>
+        <Stack label={t("labels.profileEditBroken")}>
+          <ProfileEditDemo profile={sampleEditableProfile} imageUrl={SAMPLE_IMAGE} brokenMetadata />
+        </Stack>
+        <Stack label={t("labels.profileEditSkeleton")}>
+          <ProfileEditSkeleton />
         </Stack>
       </Section>
 

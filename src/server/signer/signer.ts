@@ -3,6 +3,7 @@ import "server-only";
 import { loadSigningKey, type HiveOperation, type SigningKey, type UnsignedTransaction } from "@/server/hive-crypto";
 import type { HeadBlock } from "@/server/hive-rpc";
 import { chainRuleOf, isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
+import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 
 /**
  * The server signer (docs/AUTH.md §4): the only code that holds the app account's posting key.
@@ -44,10 +45,11 @@ const MAX_APP_LENGTH = 100;
  * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
  * is the one wallet operation on it: the account's own rewards into its own balances, with exact
  * asset texts and at least one non-zero amount. Nothing that moves money elsewhere (transfer,
- * power, delegation, savings) is ever on it.
+ * power, delegation, savings) is ever on it. `account_update2` is on it only as a profile update:
+ * the posting metadata and nothing else (no keys, no authorities, no `json_metadata`).
  */
 export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like", "follow", "community"]);
-const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment", "claim_reward_balance"]);
+const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment", "claim_reward_balance", "account_update2"]);
 
 export type SignerStatus =
   | "ready"
@@ -243,6 +245,17 @@ export function signableAccount(operation: HiveOperation): string | null {
       if (!hasKeys(body, ["account", "reward_hive", "reward_hbd", "reward_vests"]) || !isName(account)) return null;
       if (!isAssetText(hive, 3, "HIVE") || !isAssetText(hbd, 3, "HBD") || !isAssetText(vests, 6, "VESTS")) return null;
       return [hive, hbd, vests].some((text) => /[1-9]/.test(text.split(" ")[0])) ? account : null;
+    }
+    case "account_update2": {
+      // A profile update only: exactly these four keys, so no owner / active / posting / memo_key;
+      // `json_metadata` empty (the chain leaves it unchanged); the posting metadata a JSON object
+      // with a `profile` object, within the size cap; no extensions.
+      const { account, json_metadata: legacy, posting_json_metadata: metadata, extensions } = body;
+      if (!hasKeys(body, ["account", "json_metadata", "posting_json_metadata", "extensions"]) || !isName(account)) return null;
+      if (legacy !== "" || !Array.isArray(extensions) || extensions.length !== 0) return null;
+      if (typeof metadata !== "string" || bytes(metadata) > MAX_POSTING_JSON_METADATA_BYTES) return null;
+      const parsed = parseJson(metadata);
+      return isPlainObject(parsed) && isPlainObject(parsed.profile) ? account : null;
     }
     case "delete_comment": {
       const { author, permlink } = body;

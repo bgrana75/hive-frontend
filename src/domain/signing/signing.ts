@@ -8,6 +8,7 @@ import { postInputSchema, postOperation } from "@/domain/post/post-operation";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
 import { snapInputSchema, snapOperation } from "@/domain/snap/snap";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
+import { profileUpdateInputSchema, profileUpdateOperation } from "@/domain/user/profile-edit";
 import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
 import { claimRewardsInputSchema, claimRewardsOperation } from "@/domain/wallet/wallet-operation";
 import type { ChainRule } from "@/lib/hive-errors";
@@ -114,6 +115,18 @@ export const SIGNING_BUILDERS = {
     input: claimRewardsInputSchema,
     build: (account, input) => [claimRewardsOperation(account, input)],
     limits: ["claimRewardsHour", "claimRewardsDay"],
+    recordLimit: "postingRecord",
+  }),
+  /**
+   * Editing the user's own profile: `account_update2` changing only `posting_json_metadata`, merged
+   * into the current value the browser read from the chain right before sending (profile-edit.ts).
+   * Posting authority suffices on chain for exactly this shape; keys, authorities and the older
+   * `json_metadata` need the active key and are never touched.
+   */
+  updateProfile: builder({
+    input: profileUpdateInputSchema,
+    build: (account, input) => [profileUpdateOperation(account, input)],
+    limits: ["profileUpdateHour", "profileUpdateDay"],
     recordLimit: "postingRecord",
   }),
 } as const;

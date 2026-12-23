@@ -28,6 +28,24 @@ export type PostingAuthorityUpdateOperation = [
   { account: string; posting: AuthorityJson; json_metadata: ""; posting_json_metadata: ""; extensions: [] },
 ];
 
+/**
+ * Longest `posting_json_metadata` the app writes or the server signs, in UTF-8 bytes. Profiles are
+ * small (in a sample of 914 accounts, 2026-12-23: median 355 B, 99th percentile 1.8 KB, largest
+ * 6.8 KB; some apps keep token lists there), and an update must keep every key it does not edit, so
+ * the cap sits well above real data while keeping the transaction far under the chain's 64 KiB.
+ */
+export const MAX_POSTING_JSON_METADATA_BYTES = 16_384;
+
+/**
+ * `account_update2` changing ONLY the profile (`posting_json_metadata`), which posting authority may
+ * sign: no owner, active, posting or memo key fields, `json_metadata` empty (the chain leaves it
+ * unchanged), no extensions. Built by `profileUpdateOperation` (src/domain/user/profile-edit.ts).
+ */
+export type ProfileUpdateOperation = [
+  "account_update2",
+  { account: string; json_metadata: ""; posting_json_metadata: string; extensions: [] },
+];
+
 /** A Hive vote: weight in basis points, -10000 (full downvote) to 10000 (full upvote); 0 removes the vote. */
 export type VoteOperation = ["vote", { voter: string; author: string; permlink: string; weight: number }];
 
@@ -75,7 +93,13 @@ export type MoneyOperation =
   | CancelTransferFromSavingsOperation;
 
 /** Operations signed with the posting key (in the wallet, or by the server signer). */
-export type PostingOperation = CustomJsonOperation | VoteOperation | CommentOperation | DeleteCommentOperation | ClaimRewardBalanceOperation;
+export type PostingOperation =
+  | CustomJsonOperation
+  | VoteOperation
+  | CommentOperation
+  | DeleteCommentOperation
+  | ClaimRewardBalanceOperation
+  | ProfileUpdateOperation;
 /** Operations that need the active key: always signed in the user's own wallet, never by the server. */
 export type ActiveOperation = PostingAuthorityUpdateOperation | MoneyOperation;
 

@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { transactionSigners, type HiveOperation, type SignedTransaction } from "@/server/hive-crypto";
 import { generateTestKey, recoverFromDigest, referenceImageSignature } from "@/server/hive-crypto/testing";
 import { snapOperation } from "@/domain/snap/snap";
+import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 
 import { createSigner, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
 
@@ -421,6 +422,81 @@ describe("claiming rewards in the allow-list", () => {
       expect(isSignableOperation(operation)).toBe(false);
       await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
     }
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("profile updates in the allow-list", () => {
+  const KEY = "STM6LLegbAgLAy28EHrffBVuANFWcFgmqRMW13wBmTExqFE9SCkg4";
+  const AUTHORITY = { weight_threshold: 1, account_auths: [["hivebrapp", 1]], key_auths: [[KEY, 1]] };
+  const metadata = JSON.stringify({ profile: { name: "Alice", version: 2 }, tokens: [{ symbol: "HIVE" }] });
+  const update = (body: Record<string, unknown> = {}): HiveOperation => [
+    "account_update2",
+    { account: "alice", json_metadata: "", posting_json_metadata: metadata, extensions: [], ...body },
+  ];
+  const without = (key: string): HiveOperation => {
+    const [name, body] = update();
+    const rest: Record<string, unknown> = { ...body };
+    delete rest[key];
+    return [name, rest];
+  };
+
+  it("accepts the account's posting metadata alone: a JSON object with a profile object, within the cap", () => {
+    expect(isSignableOperation(update())).toBe(true);
+    expect(isSignableOperation(update({ posting_json_metadata: JSON.stringify({ profile: {} }) }))).toBe(true);
+    const padded = JSON.stringify({ profile: { about: "a".repeat(MAX_POSTING_JSON_METADATA_BYTES - 40) } });
+    expect(Buffer.byteLength(padded)).toBeLessThanOrEqual(MAX_POSTING_JSON_METADATA_BYTES);
+    expect(isSignableOperation(update({ posting_json_metadata: padded }))).toBe(true);
+  });
+
+  it("refuses any key, authority or memo key change", () => {
+    for (const extra of [{ owner: AUTHORITY }, { active: AUTHORITY }, { posting: AUTHORITY }, { memo_key: KEY }]) {
+      expect(isSignableOperation(update(extra)), JSON.stringify(Object.keys(extra))).toBe(false);
+    }
+  });
+
+  it("refuses a non-empty json_metadata, extensions, or any missing or extra key", () => {
+    for (const operation of [
+      update({ json_metadata: "{}" }),
+      update({ json_metadata: JSON.stringify({ profile: { name: "x" } }) }),
+      update({ json_metadata: null }),
+      update({ extensions: [[0, {}]] }),
+      update({ extensions: {} }),
+      update({ app: "x" }),
+      without("json_metadata"),
+      without("extensions"),
+      without("posting_json_metadata"),
+      without("account"),
+    ]) {
+      expect(isSignableOperation(operation)).toBe(false);
+    }
+  });
+
+  it("refuses posting metadata that is not a JSON object with a profile object, or over the cap", () => {
+    const over = JSON.stringify({ profile: { about: "a".repeat(MAX_POSTING_JSON_METADATA_BYTES) } });
+    for (const value of ["", "not json", "[]", "null", '"text"', "42", JSON.stringify({ tokens: [] }), JSON.stringify({ profile: "x" }), JSON.stringify({ profile: [] }), over, 7, null]) {
+      expect(isSignableOperation(update({ posting_json_metadata: value })), String(value).slice(0, 30)).toBe(false);
+    }
+  });
+
+  it("refuses a bad account name", () => {
+    for (const account of ["Mallory", "a", "", 3, "alice-with-a-very-long-name"]) {
+      expect(isSignableOperation(update({ account }))).toBe(false);
+    }
+  });
+
+  it("signs an update only for the session's own account; the signature verifies against the app key", async () => {
+    const { key, sent, signer } = setup();
+    await signer.signAndBroadcast([update()], "alice");
+    expect(sent[0].operations).toEqual([update()]);
+    expect(transactionSigners(sent[0]).signers).toEqual([key.publicKey]);
+    await expect(signer.signAndBroadcast([update()], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+  });
+
+  it("still refuses the posting authority change the Settings page sends with the active key", async () => {
+    const { deps, signer } = setup();
+    const grant: HiveOperation = ["account_update2", { account: "alice", posting: AUTHORITY, json_metadata: "", posting_json_metadata: "", extensions: [] }];
+    await expect(signer.signAndBroadcast([grant], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
     expect(deps.broadcast).not.toHaveBeenCalled();
   });
 });
