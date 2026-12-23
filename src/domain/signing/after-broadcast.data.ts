@@ -3,6 +3,7 @@ import "server-only";
 import { invalidateCommentThreads } from "@/domain/comment/comment.data";
 import { contentKey } from "@/domain/content/content";
 import { invalidateFollowedAccounts } from "@/domain/feed/following.data";
+import { invalidateUserProfile } from "@/domain/user/profile-edit.data";
 import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-profile/interest-profile.data";
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
@@ -53,6 +54,9 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   },
   // The wallet page re-reads the balances (the chain has them in the next block).
   claimRewards: async (account) => invalidateWallet(account),
+  // The header re-reads at once; Hive's database has the new profile a few blocks later, and the
+  // editor asks until it does (syncUpdatedProfile), then the header is expired again.
+  updateProfile: async (account) => invalidateUserProfile(account),
 };
 
 /** Runs `action`'s effects for a validated input. */

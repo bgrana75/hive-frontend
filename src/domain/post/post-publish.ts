@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { contentTargetSchema } from "@/domain/content/content";
+import { SHA256_HEX, sha256Hex } from "@/lib/sha256";
 
 /**
  * After a post is sent: how the author's browser knows it is on chain, and what it shows until
@@ -21,13 +22,9 @@ export const PENDING_POST_MAX_AGE_MS = 15 * 60_000;
  * compares it with the post HafSQL holds, so an edit counts as published only once the new text
  * is there. Web Crypto: the same function in the browser and on the server.
  */
-export async function postDigest(title: string, body: string): Promise<string> {
-  const data = new TextEncoder().encode(`${title.trim()}\n${body}`);
-  const hash = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+export const postDigest = (title: string, body: string): Promise<string> => sha256Hex(`${title.trim()}\n${body}`);
 
-export const postDigestSchema = z.string().regex(/^[0-9a-f]{64}$/);
+export const postDigestSchema = z.string().regex(SHA256_HEX);
 
 /** The just-sent post as its author's browser keeps it (sessionStorage), keyed by its URL. */
 export const pendingPostSchema = contentTargetSchema.extend({

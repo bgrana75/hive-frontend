@@ -54,10 +54,10 @@ export interface UserProfile extends User {
 // Profile metadata (`posting_json_metadata`, older accounts `json_metadata`)
 
 /** Longest display name, location and about kept (others front-ends cut them shorter still). */
-const DISPLAY_NAME_MAX_LENGTH = 40;
-const LOCATION_MAX_LENGTH = 60;
-const ABOUT_MAX_LENGTH = 300;
-const WEBSITE_MAX_LENGTH = 200;
+export const DISPLAY_NAME_MAX_LENGTH = 40;
+export const LOCATION_MAX_LENGTH = 60;
+export const ABOUT_MAX_LENGTH = 300;
+export const WEBSITE_MAX_LENGTH = 200;
 
 const text = z
   .unknown()
@@ -75,8 +75,11 @@ const profileSchema = z
   })
   .catch({});
 
+/** The profile fields a metadata JSON string holds (strings only; anything else is left out). */
+export type MetadataProfile = z.infer<typeof profileSchema>;
+
 /** The `profile` object of a metadata JSON string, or {} when it has none or is not JSON. */
-function profileOf(json: string | null): z.infer<typeof profileSchema> {
+export function profileOf(json: string | null): MetadataProfile {
   if (!json) return {};
   try {
     const parsed: unknown = JSON.parse(json);

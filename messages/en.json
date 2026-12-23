@@ -216,7 +216,8 @@
       "join": "join communities",
       "snap": "post snaps",
       "post": "create posts",
-      "uploadImage": "upload images"
+      "uploadImage": "upload images",
+      "editProfile": "edit your profile"
     },
     "actionNames": {
       "like": "Liking",
@@ -228,7 +229,8 @@
       "join": "Joining communities",
       "snap": "Posting snaps",
       "post": "Posting",
-      "uploadImage": "Uploading images"
+      "uploadImage": "Uploading images",
+      "editProfile": "Editing your profile"
     }
   },
   "Share": {
@@ -292,6 +294,10 @@
     },
     "error": {
       "retry": "Try again"
+    },
+    "imageField": {
+      "upload": "Upload",
+      "uploading": "Uploading…"
     }
   },
   "Theme": {
@@ -558,7 +564,10 @@
       "profileActions": "Edit profile / Follow / Following",
       "profileTabs": "Profile tabs",
       "userRows": "User rows",
-      "profileSkeleton": "Profile header loading"
+      "profileSkeleton": "Profile header loading",
+      "profileEdit": "Edit profile (Save and Upload are stand-ins)",
+      "profileEditBroken": "Edit profile, metadata not JSON: Save asks first",
+      "profileEditSkeleton": "Edit profile loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -640,7 +649,8 @@
       "error": "Your wallet rejected the request.",
       "reply": "The reply box would open here.",
       "tip": "The tip dialog would open here.",
-      "share": "The share sheet would open here."
+      "share": "The share sheet would open here.",
+      "profileSaved": "Profile saved (demo: nothing was sent)."
     },
     "sample": {
       "dot": "·",
@@ -1078,7 +1088,8 @@
       "snap": "your snap",
       "post": "your post",
       "claim": "the reward claim",
-      "save": "the save"
+      "save": "the save",
+      "profile": "your profile update"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -1452,7 +1463,7 @@
         "power-down-cancel": "Stopped the power down",
         "power-down-payment": "Power down payment",
         "power-down-routed": "Power down payment routed to",
-          "power-down-received": "Power down payment from",
+        "power-down-received": "Power down payment from",
         "delegate": "Delegated to",
         "delegate-remove": "Removed the delegation to",
         "delegation-received": "Delegation from",
@@ -1799,5 +1810,48 @@
         "description": "They come from the Hive database, which did not answer. The other tabs still work."
       }
     }
+  },
+  "ProfileEdit": {
+    "title": "Edit profile",
+    "metaTitle": "Edit profile",
+    "onChain": "Your profile is stored on the Hive blockchain and shown by every Hive app. Anything other apps keep there is left as it is.",
+    "invalidMetadata": "Your profile data on Hive is not valid JSON, so no app can read it. Saving will replace it; you will be asked to confirm.",
+    "fields": {
+      "name": "Display name",
+      "about": "About",
+      "location": "Location",
+      "website": "Website",
+      "profileImage": "Profile picture",
+      "coverImage": "Cover image"
+    },
+    "hints": {
+      "about": "Up to {max} characters.",
+      "image": "Paste a link to an image, or upload one."
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved. Updating your profile…",
+    "errors": {
+      "tooLong": "Too long: at most {max} characters.",
+      "invalid": {
+        "name": "Use one line of plain text.",
+        "about": "Remove the control characters.",
+        "location": "Use one line of plain text.",
+        "website": "Enter a web address, like example.com or https://example.com.",
+        "profileImage": "Enter a link to an image, starting with https://.",
+        "coverImage": "Enter a link to an image, starting with https://."
+      },
+      "readFailed": "Your current profile could not be read from Hive, so nothing was sent. Try again in a moment.",
+      "rateLimited": "You have saved your profile many times just now. Try again later.",
+      "tooLarge": "Your profile data on Hive is too large to update here, so nothing was sent."
+    },
+    "reset": {
+      "title": "Replace your profile data?",
+      "body": "Your profile data on Hive is not valid JSON. Saving replaces all of it with just the fields on this page. Anything another app kept there is lost.",
+      "cancel": "Cancel",
+      "confirm": "Replace and save"
+    },
+    "error": "Your profile could not be loaded from Hive right now. Try again in a moment.",
+    "notFound": "This account was not found on Hive."
   }
 }

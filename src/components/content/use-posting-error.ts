@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast";
 import { routes } from "@/config/routes";
 
 /** What failed, for the message ("…, so your vote was not sent"). Keys of `Posting.what`. */
-export type PostingSubject = "like" | "vote" | "comment" | "snap" | "edit" | "delete" | "follow" | "community" | "post" | "save" | "claim";
+export type PostingSubject = "like" | "vote" | "comment" | "snap" | "edit" | "delete" | "follow" | "community" | "post" | "save" | "claim" | "profile";
 
 /** Errors after which the wallet must be connected again: the toast offers to log in. */
 const RECONNECT: ReadonlySet<ChainErrorCode> = new Set(["not-connected", "wrong-account"]);

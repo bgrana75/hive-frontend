@@ -283,7 +283,7 @@ a new account (elitecrw), the following list, likes (mengao), an unknown account
   Likes, Communities, Wallet; each a real URL, the row scrolls sideways on phones), then the tab. No right sidebar.
 - Header (Reddit / X style): a cover band (the profile's cover through the image proxy; a plain band when it has
   none or the image is gone), the 88px avatar over its lower edge, Follow (primary) on the right, or "Edit
-  profile" (to Settings) on your own profile; display name as h1, @name with the reputation in an outline badge,
+  profile" (to the profile editor) on your own profile; display name as h1, @name with the reputation in an outline badge,
   the about line, location · website (nofollow, without the scheme) · joined month, then "followers · following" counts; followers and following open their lists.
 - Posts tab: the normal post cards without the author on the meta line. Snaps tab: the normal snap cards (an
   account's own automated snaps are shown on its own profile). Comments tab: a card per reply, "On <post title>
@@ -295,6 +295,13 @@ a new account (elitecrw), the following list, likes (mengao), an unknown account
   Follow; Load more.
 - An unknown account: "Account not found" in the shell, like an unknown community. A name in capitals redirects
   to the lower-case address.
+- Edit profile (`/settings/profile`, 2026-12-23): one card like the post composer: "Edit profile", a line saying the
+  profile lives on Hive and other apps' data is kept, then Display name, About, Location, Website, Profile
+  picture and Cover image (a link field with an Upload button each), Cancel (back to the profile) and Save
+  (primary; disabled until something changed). Field problems show under each field after Save. Saving says
+  "Saved. Updating your profile…" and opens the profile once Hive's database has it (at most ~20 s). Metadata
+  that is not valid JSON shows a note, and Save first asks "Replace your profile data?" in a dialog. No image
+  previews in the form (the profile header shows them after saving).
 
 ## Wallet (built 2026-12-22)
 

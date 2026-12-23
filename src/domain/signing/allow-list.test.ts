@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { isSignableBatch } from "@/server/signer/signer";
 
+import { EMPTY_PROFILE_FIELDS } from "@/domain/user/profile-edit";
+
 import { buildPostingOperations } from "./signing";
 
 /**
@@ -28,6 +30,9 @@ describe("registry builders against the gateway allow-list", () => {
     ["comment", { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hi #x @y", root: { author: "bob", permlink: "post" } }],
     ["deleteComment", { permlink: "re-bob-abc123", root: { author: "bob", permlink: "post" } }],
     ["claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }],
+    ["updateProfile", { fields: { ...EMPTY_PROFILE_FIELDS, name: "Alice" }, base: "", reset: false }],
+    ["updateProfile", { fields: { ...EMPTY_PROFILE_FIELDS, about: "x" }, base: '{"profile":{"about":"old"},"app":{"k":[1,2]}}', reset: false }],
+    ["updateProfile", { fields: EMPTY_PROFILE_FIELDS, base: "{not json", reset: true }],
   ] as const)("%s builds an operation the signer accepts", (action, input) => {
     const operations = buildPostingOperations("alice", action, input);
     expect(operations).not.toBeNull();
@@ -49,5 +54,31 @@ describe("claimRewards", () => {
     { rewardHive: "1.000 HIVE", rewardHbd: "0.000 HBD", rewardVests: "0.000000 VESTS", account: "bob" },
   ])("refuses a malformed or empty input %#", (input) => {
     expect(buildPostingOperations("alice", "claimRewards", input)).toBeNull();
+  });
+});
+
+describe("updateProfile", () => {
+  it("builds only the account's own posting metadata, keeping every other key", () => {
+    const operations = buildPostingOperations("alice", "updateProfile", {
+      fields: { ...EMPTY_PROFILE_FIELDS, name: "Alice" },
+      base: '{"profile":{"name":"Old","about":"gone"},"tokens":[1]}',
+      reset: false,
+    });
+    expect(operations).toEqual([
+      ["account_update2", { account: "alice", json_metadata: "", posting_json_metadata: '{"profile":{"name":"Alice","version":2},"tokens":[1]}', extensions: [] }],
+    ]);
+  });
+
+  it("refuses metadata that is not JSON without a confirmed reset, and fields that fail their checks", () => {
+    for (const input of [
+      { fields: EMPTY_PROFILE_FIELDS, base: "{not json", reset: false },
+      { fields: { ...EMPTY_PROFILE_FIELDS, website: "javascript:alert(1)" }, base: "", reset: false },
+      { fields: { ...EMPTY_PROFILE_FIELDS, profileImage: "ftp://files.example/a.jpg" }, base: "", reset: false },
+      { fields: { ...EMPTY_PROFILE_FIELDS, name: "x".repeat(41) }, base: "", reset: false },
+      { fields: EMPTY_PROFILE_FIELDS, base: JSON.stringify({ blob: "x".repeat(16_384) }), reset: false },
+      { fields: EMPTY_PROFILE_FIELDS, base: "" },
+    ]) {
+      expect(buildPostingOperations("alice", "updateProfile", input)).toBeNull();
+    }
   });
 });

@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   invalidateFollowing: vi.fn(),
   invalidateVoters: vi.fn(),
   invalidateWallet: vi.fn(),
+  invalidateProfile: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
@@ -19,6 +20,7 @@ vi.mock("@/domain/comment/comment.data", () => ({ invalidateCommentThreads: m.in
 vi.mock("@/domain/feed/following.data", () => ({ invalidateFollowedAccounts: m.invalidateFollowing }));
 vi.mock("@/domain/vote/vote.data", () => ({ invalidateVoters: m.invalidateVoters }));
 vi.mock("@/domain/wallet/wallet.data", () => ({ invalidateWallet: m.invalidateWallet }));
+vi.mock("@/domain/user/profile-edit.data", () => ({ invalidateUserProfile: m.invalidateProfile }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
@@ -31,6 +33,14 @@ describe("afterBroadcast", () => {
   it("claimRewards: the claimer's own cached wallet is expired, nothing else", async () => {
     await afterBroadcast("alice", "claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }, TX);
     expect(m.invalidateWallet).toHaveBeenCalledWith("alice");
+    expect(m.signal).not.toHaveBeenCalled();
+    expect(m.pending).not.toHaveBeenCalled();
+  });
+
+  it("updateProfile: the account's own cached profile is expired, nothing else", async () => {
+    const fields = { name: "Alice", about: "", location: "", website: "", profileImage: "", coverImage: "" };
+    await afterBroadcast("alice", "updateProfile", { fields, base: "", reset: false }, TX);
+    expect(m.invalidateProfile).toHaveBeenCalledWith("alice");
     expect(m.signal).not.toHaveBeenCalled();
     expect(m.pending).not.toHaveBeenCalled();
   });

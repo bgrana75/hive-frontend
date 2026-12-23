@@ -307,7 +307,12 @@ Rules:
   Followers / following: `getUserList`. Wallet: the wallet entity's page. Page helpers:
   `src/components/user/profile-page.tsx`. A new tab is a `PROFILE_TABS` entry plus its page under
   `user/[account]/` (it gets the header and tab bar from the layout, and its own `ProfileTabFrame`); Hive
-  front-ends' tab links map to ours in `HIVE_TAB_EQUIVALENTS` (`routes.ts`).
+  front-ends' tab links map to ours in `HIVE_TAB_EQUIVALENTS` (`routes.ts`). Editing one's own profile
+  (`/settings/profile`, `routes.editProfile`): `profile-edit.ts` (field rules, the merge into the current
+  `posting_json_metadata` that keeps every other key, `profileUpdateOperation`: the `updateProfile` posting
+  action, `account_update2` with only the posting metadata) and `profile-edit.data.ts` (the metadata fresh from
+  Hive RPC right before saving, the "is it in hivemind yet" check, `invalidateUserProfile`); `docs/AUTH.md` §9
+  "Profile updates".
 - **Notifications** are `src/domain/notification/`: `notification.ts` (kinds, filters, per-kind settings and
   defaults, thresholds, `mergePage` across sources with one time cursor, `groupNotifications`, unread rules)
   and `notification.data.ts` (hivemind's `hive_notification_cache` and HafSQL's incoming transfers and
