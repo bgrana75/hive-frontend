@@ -4,7 +4,6 @@ import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import { toCommunityRef } from "@/domain/community/community";
 import { getCommunityExtras } from "@/domain/community/community.data";
 import {
@@ -173,7 +172,6 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
     payout: payoutDisplay(
       { createdAt: row.created_at, pendingPayoutHbd: row.pending_payout_hbd, payoutHbd: row.payout_hbd },
       asOf,
-      SITE.defaultLocale,
     ),
     mobileMedia: mobileMediaOf(thumbnailUrl, excerpt),
   };

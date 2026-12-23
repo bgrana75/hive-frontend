@@ -1,4 +1,4 @@
-import { DEFAULT_CONTENT_PREFERENCES, type ContentPreferences } from "@/domain/content/content-preference";
+import { DEFAULT_CONTENT_PREFERENCES, type ContentPreferences, type ContentPreferencesUpdate } from "@/domain/content/content-preference";
 
 /**
  * The viewer's content choices in the browser (Settings → Content), read through the one batched
@@ -54,11 +54,11 @@ export function createContentPreferenceStore({ fetchPreferences }: ContentPrefer
     ensure() {
       if (!asked && account) read();
     },
-    /** Settings saved a change. */
-    set(preferences: ContentPreferences) {
+    /** Settings saved a change: the choices it names, the others as they were. */
+    update(change: ContentPreferencesUpdate) {
       generation++;
       asked = true;
-      value = preferences;
+      value = { ...(value ?? DEFAULT_CONTENT_PREFERENCES), ...change };
       emit();
     },
   };

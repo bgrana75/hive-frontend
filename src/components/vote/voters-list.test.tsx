@@ -26,7 +26,7 @@ vi.mock("@/domain/content/content.actions", () => ({ previewBody: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
 const voter = (name: string, weight: number, rshares: number, votedAt = "2026-12-23T09:00:00.000Z"): Voter => ({ voter: toUserRef(name), weight, rshares, votedAt });
-const post = { author: toUserRef("bob"), permlink: "p", url: "/@bob/p", title: "P", likeCount: 0, replyCount: 0, payout: { amount: "$2.00", paidOut: false, milliHbd: 2000 } };
+const post = { author: toUserRef("bob"), permlink: "p", url: "/@bob/p", title: "P", likeCount: 0, replyCount: 0, payout: { paidOut: false, milliHbd: 2000 } };
 const result = (data: Partial<VotersResult>) => ({ success: true, data: { voters: [], next: null, summary: null, mine: null, asOf: "2026-12-23T10:00:00.000Z", ...data } });
 
 async function open(session: Session | null = testSession("mengao"), liveCount: number | null = null) {

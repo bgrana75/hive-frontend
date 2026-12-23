@@ -51,7 +51,6 @@ describe("chainHistoryRows", () => {
     const entry = toHistoryEntry({ seq: rows[0].seq, opTypeId: rows[0].op_type_id, at: rows[0].timestamp, body: rows[0].body?.value }, {
       account: "aafeng",
       ratio: { fundUnits: "1000", sharesUnits: "2000000000" },
-      locale: "en",
     });
     expect(entry).toMatchObject({ id: "702662", kind: "transfer-in" });
   });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined }));
 
+import { formatAmount, type Amount } from "./wallet";
 import { outgoingSchema, toWalletBalances, walletAccountSchema, type AccountFacts, type ChainFacts } from "./wallet.data";
 
 /**
@@ -50,20 +51,23 @@ const FACTS: AccountFacts = {
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 
+/** An amount as the English UI writes it. */
+const shown = (amount: Amount) => formatAmount(amount, "en");
+
 describe("toWalletBalances", () => {
-  const wallet = toWalletBalances(FACTS, CHAIN, [{ delegator: "alice", vests: "1626.488851", timestamp: null }], NOW, "en");
+  const wallet = toWalletBalances(FACTS, CHAIN, [{ delegator: "alice", vests: "1626.488851", timestamp: null }], NOW);
 
   it("shows liquid and savings balances exactly", () => {
-    expect([wallet.hive.display, wallet.hbd.display, wallet.savings.hive.display, wallet.savings.hbd.display]).toEqual(["0.810", "0.085", "0.000", "0.010"]);
+    expect([shown(wallet.hive), shown(wallet.hbd), shown(wallet.savings.hive), shown(wallet.savings.hbd)]).toEqual(["0.810", "0.085", "0.000", "0.010"]);
     expect(wallet.savings.hbdInterestPercent).toBe(8);
   });
 
   it("converts VESTS to HP with the share price, floored to 3 decimals", () => {
-    expect(wallet.hivePower.own.display).toBe("928,128.645");
-    expect(wallet.hivePower.delegatedOut.display).toBe("644,389.097");
-    expect(wallet.hivePower.received.display).toBe("35.809");
+    expect(shown(wallet.hivePower.own)).toBe("928,128.645");
+    expect(shown(wallet.hivePower.delegatedOut)).toBe("644,389.097");
+    expect(shown(wallet.hivePower.received)).toBe("35.809");
     // own − delegated + received − the next power-down instalment
-    expect(wallet.hivePower.effective.display).toBe("243,868.583");
+    expect(shown(wallet.hivePower.effective)).toBe("243,868.583");
   });
 
   it("limits delegation and power down to what is free", () => {
@@ -73,21 +77,21 @@ describe("toWalletBalances", () => {
 
   it("reads a running power down: weekly amount, next date, what is left", () => {
     expect(wallet.powerDown).toEqual({
-      weeklyHp: expect.objectContaining({ display: "39,906.775", symbol: "HP" }),
+      weeklyHp: { units: "39906775", symbol: "HP" },
       nextAt: "2026-12-25T01:23:15.000Z",
-      remainingHp: expect.objectContaining({ display: "279,347.426" }),
+      remainingHp: { units: "279347426", symbol: "HP" },
       remainingWeeks: 7,
     });
   });
 
   it("lists unclaimed rewards and the exact claim texts", () => {
     expect(wallet.rewards.pending).toBe(true);
-    expect(wallet.rewards.hp.display).toBe("7.203");
+    expect(shown(wallet.rewards.hp)).toBe("7.203");
     expect(wallet.rewards.claim).toEqual({ rewardHive: "0.000 HIVE", rewardHbd: "0.000 HBD", rewardVests: "11509.913684 VESTS" });
   });
 
   it("orders outgoing delegations largest first and maps incoming ones", () => {
-    expect(wallet.delegations.outgoing.map((entry) => [entry.account.name, entry.hp.display])).toEqual([
+    expect(wallet.delegations.outgoing.map((entry) => [entry.account.name, shown(entry.hp)])).toEqual([
       ["meno", "76,830.373"],
       ["enrique89", "21,686.522"],
     ]);
@@ -96,8 +100,8 @@ describe("toWalletBalances", () => {
 
   it("estimates the value from the internal price feed", () => {
     // (0.810 + 0 + 928,128.645 HIVE) × feed + 0.085 + 0.010 HBD = 29,729.263 HBD
-    expect(wallet.estimatedValue).toBe("$29,729.26");
-    expect(wallet.feedPrice).toBe("0.032 HBD");
+    expect(wallet.estimatedValueMilliHbd).toBe("29729263");
+    expect(wallet.feedPrice).toEqual({ units: "32", symbol: "HBD" });
   });
 
   it("has no power down when the chain says none, and no value without a feed", () => {
@@ -106,10 +110,9 @@ describe("toWalletBalances", () => {
       { ...CHAIN, price: null },
       null,
       NOW,
-      "en",
     );
     expect(idle.powerDown).toBeNull();
-    expect(idle.estimatedValue).toBeNull();
+    expect(idle.estimatedValueMilliHbd).toBeNull();
     expect(idle.delegations.incoming).toBeNull();
     expect(idle.hivePower.delegatableVests).toBe("453348261312291");
   });

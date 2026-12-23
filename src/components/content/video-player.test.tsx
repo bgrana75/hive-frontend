@@ -16,7 +16,7 @@ import { watchVideo } from "./video-playback";
 
 const SKATEHIVE = "https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme";
 const facade = (url: string, name = "Skatehive") =>
-  `<a href="${url}" class="hc-embed" data-embed="video" data-embed-id="${url}" aria-label="Play the ${name} video" rel="nofollow noopener noreferrer ugc" target="_blank"><span class="hc-embed-play"></span><span class="hc-embed-label">${name}</span></a>`;
+  `<a href="${url}" class="hc-embed" data-embed="video" data-embed-id="${url}" rel="nofollow noopener noreferrer ugc" target="_blank"><span class="hc-embed-play"></span><span class="hc-embed-label">${name}</span></a>`;
 
 type Observed = { callback: IntersectionObserverCallback; target: Element | null };
 let observers: Observed[] = [];
@@ -77,7 +77,8 @@ describe("RenderedBody with a video file", () => {
 
   it("refuses a facade whose URL is not on the allow-list (the page's HTML is not trusted)", () => {
     renderWithIntl(<RenderedBody html={facade("https://evil.example/x.mp4", "Evil")} />);
-    const link = screen.getByRole("link", { name: "Play the Evil video" });
+    // Not on the allow-list: no player, and no accessible name of ours.
+    const link = screen.getByRole("link", { name: "Evil" });
     const notPrevented = fireEvent.click(link);
     expect(notPrevented).toBe(true);
     expect(document.querySelector("video")).toBeNull();

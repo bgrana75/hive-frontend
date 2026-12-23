@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-import { HIVE_PATH_REWRITES } from "./src/config/routes";
+import { PATH_REWRITES } from "./src/config/routes";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   experimental: {
     agentUpgrade: false,
+    // The root layout is the dynamic `[locale]` segment, so unknown URLs get src/app/global-not-found.tsx.
+    globalNotFound: true,
   },
   // User images are resized by the Hive image proxy, never by this server (src/domain/media).
   images: {
@@ -19,9 +21,10 @@ const nextConfig: NextConfig = {
     deviceSizes: [390, 480, 640, 750, 828, 1080, 1448],
     imageSizes: [64, 128, 256],
   },
-  // Hive-style public URLs (/@author/permlink, /@account) → their route folders.
+  // Every page lives under the locale segment; Hive-style public URLs (/@author/permlink, /@account)
+  // → their route folders, and unprefixed paths → English (src/config/routes.ts, docs/I18N.md §2).
   async rewrites() {
-    return [...HIVE_PATH_REWRITES];
+    return [...PATH_REWRITES];
   },
   turbopack: {
     rules: {

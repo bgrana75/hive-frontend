@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -42,14 +42,15 @@ type Demo = (typeof DEMOS)[number];
 function stateFor(
   demo: Demo,
   wallet: WalletBalances,
+  locale: string,
 ): {
   request: WalletActionRequest;
   state: WalletFlowState;
   method: SessionMethod;
 } {
   const account = wallet.account;
-  const transfer = planOf(transferOperation(account, "blocktrades", BigInt(25_000), "HIVE", ""), wallet);
-  const sent = planOf(transferOperation(account, "alice", BigInt(1_500), "HBD", "Thanks for the photos"), wallet);
+  const transfer = planOf(transferOperation(account, "blocktrades", BigInt(25_000), "HIVE", ""), wallet, locale);
+  const sent = planOf(transferOperation(account, "alice", BigInt(1_500), "HBD", "Thanks for the photos"), wallet, locale);
   switch (demo) {
     case "tip":
       return {
@@ -73,7 +74,7 @@ function stateFor(
         kind: "delegate-remove",
         to: wallet.delegations.outgoing[0]?.account.name ?? "alice",
       };
-      const plan = directPlan(request, wallet, account);
+      const plan = directPlan(request, wallet, account, locale);
       return {
         request,
         state: plan ? { step: "review", plan } : { step: "form" },
@@ -137,15 +138,16 @@ function stateFor(
  */
 export function WalletDemo({ wallet }: { wallet: WalletBalances }) {
   const t = useTranslations("DevUi.wallet");
+  const locale = useLocale();
   const [current, setCurrent] = useState<{
     request: WalletActionRequest;
     state: WalletFlowState;
     method: SessionMethod;
   } | null>(null);
-  const openDemo = (demo: Demo) => setCurrent(stateFor(demo, wallet));
+  const openDemo = (demo: Demo) => setCurrent(stateFor(demo, wallet, locale));
   const close = () => setCurrent(null);
   const openRequest = (request: WalletActionRequest) => {
-    const plan = isDirectRequest(request) ? directPlan(request, wallet, wallet.account) : null;
+    const plan = isDirectRequest(request) ? directPlan(request, wallet, wallet.account, locale) : null;
     setCurrent({
       request,
       state: plan ? { step: "review", plan } : { step: "form" },

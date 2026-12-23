@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { Card, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { RelativeTime } from "@/components/ui/relative-time";
 import { toast } from "@/components/ui/toast";
 import { UserLink } from "@/components/user/user-link";
 import { routes } from "@/config/routes";
-import { HISTORY_FILTER_NAMES, type HistoryEntry, type HistoryFilter, type HistoryPage } from "@/domain/wallet/wallet";
+import { formatAmountWithSymbol, HISTORY_FILTER_NAMES, type HistoryEntry, type HistoryFilter, type HistoryPage } from "@/domain/wallet/wallet";
 import { loadMoreWalletHistory } from "@/domain/wallet/wallet.actions";
 
 import { useWalletDate } from "./use-wallet-date";
@@ -80,6 +80,7 @@ export function HistoryFilters({ account, filter }: { account: string; filter: H
 
 function HistoryRow({ entry, reference }: { entry: HistoryEntry; reference: string }) {
   const t = useTranslations("WalletPage.history");
+  const locale = useLocale();
   const dateOf = useWalletDate();
   const direction = entry.amounts.find((amount) => amount.sign !== "none")?.sign ?? "none";
   const Icon =
@@ -108,9 +109,9 @@ function HistoryRow({ entry, reference }: { entry: HistoryEntry; reference: stri
           </p>
           <span className="flex flex-col items-end text-sm tabular-nums">
             {entry.amounts.map((amount) => (
-              <span key={`${amount.symbol}-${amount.display}`} className={amount.sign === "in" ? "font-semibold text-payout" : "font-semibold"}>
+              <span key={`${amount.symbol}-${amount.units}`} className={amount.sign === "in" ? "font-semibold text-payout" : "font-semibold"}>
                 {SIGN[amount.sign] ? `${SIGN[amount.sign]} ` : null}
-                {amount.display}
+                {formatAmountWithSymbol(amount, locale)}
               </span>
             ))}
           </span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useState, type FormEvent, type ReactNode } from "react";
 
 import { AmountField } from "@/components/form/amount-field";
@@ -9,9 +9,8 @@ import { TextareaField } from "@/components/form/textarea-field";
 import { Button } from "@/components/ui/button";
 import { WarningIcon } from "@/components/ui/icons";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SITE } from "@/config/site";
 import { formatUnits, vestsToHp } from "@/domain/asset/asset";
-import { amountOf, powerDownSchedule, type Amount, type WalletBalances } from "@/domain/wallet/wallet";
+import { amountOf, formatAmountWithSymbol, powerDownSchedule, type WalletBalances } from "@/domain/wallet/wallet";
 import { checkAccountExists } from "@/domain/wallet/wallet.actions";
 import {
   cancelSavingsWithdrawOperation,
@@ -56,10 +55,8 @@ export type WalletActionRequest =
 
 export type WalletActionKind = WalletActionRequest["kind"];
 
-const locale = SITE.defaultLocale;
-
-/** The plan for an operation: the review is read from the operation itself. */
-export function planOf(operation: MoneyOperation, wallet: WalletBalances, context: Parameters<typeof reviewOf>[3] = {}): WalletPlan {
+/** The plan for an operation: the review is read from the operation itself, written in `locale`. */
+export function planOf(operation: MoneyOperation, wallet: WalletBalances, locale: string, context: Parameters<typeof reviewOf>[3] = {}): WalletPlan {
   return {
     operation,
     review: reviewOf(operation, wallet.ratio, locale, context),
@@ -72,18 +69,18 @@ const DIRECT_KINDS: ReadonlySet<WalletActionKind> = new Set(["power-down-cancel"
 export const isDirectRequest = (request: WalletActionRequest) => DIRECT_KINDS.has(request.kind);
 
 /** The actions that need no form (cancel, remove): their plan at once, or null for the others. */
-export function directPlan(request: WalletActionRequest, wallet: WalletBalances, account: string): WalletPlan | null {
+export function directPlan(request: WalletActionRequest, wallet: WalletBalances, account: string, locale: string): WalletPlan | null {
   switch (request.kind) {
     case "power-down-cancel":
-      return planOf(powerDownOperation(account, BigInt(0)), wallet);
+      return planOf(powerDownOperation(account, BigInt(0)), wallet, locale);
     case "delegate-remove": {
       const current = wallet.delegations.outgoing.find((entry) => entry.account.name === request.to);
-      return planOf(delegateOperation(account, request.to, BigInt(0)), wallet, {
+      return planOf(delegateOperation(account, request.to, BigInt(0)), wallet, locale, {
         currentDelegationVests: current?.vests ?? null,
       });
     }
     case "savings-cancel":
-      return planOf(cancelSavingsWithdrawOperation(account, request.requestId), wallet);
+      return planOf(cancelSavingsWithdrawOperation(account, request.requestId), wallet, locale);
     default:
       return null;
   }
@@ -132,7 +129,6 @@ function useAmountErrorText() {
   return (error: AmountError | null, available: string) => (error ? t(error, { available }) : undefined);
 }
 
-const availableText = (amount: Amount) => `${amount.display} ${amount.symbol}`;
 
 type RecipientProblem = "not-found" | "check-failed" | null;
 
@@ -164,6 +160,7 @@ function Warning({ children }: { children: ReactNode }) {
 export function TransferForm({ request, wallet, account, onReview }: FormProps<"transfer">) {
   const recipientProblem = useContext(RecipientCheck);
   const t = useTranslations("WalletActions");
+  const locale = useLocale();
   const amountError = useAmountErrorText();
   const [symbol, setSymbol] = useState<LiquidSymbol>(request.symbol ?? "HIVE");
   const [to, setTo] = useState(request.to ?? "");
@@ -183,7 +180,7 @@ export function TransferForm({ request, wallet, account, onReview }: FormProps<"
     const memoError = checkMemo(memo);
     const next = {
       to: recipient.error ? t(`fields.recipientErrors.${recipient.error}`) : undefined,
-      amount: amountError(amountCheck.error, availableText(balance)),
+      amount: amountError(amountCheck.error, formatAmountWithSymbol(balance, locale)),
       memo: memoError ? t(`fields.memoErrors.${memoError}`) : undefined,
     };
     setErrors(next);
@@ -192,7 +189,7 @@ export function TransferForm({ request, wallet, account, onReview }: FormProps<"
     const problem = await recipientProblem(recipient.name);
     setBusy(false);
     if (problem) return setErrors({ ...next, to: t(`fields.recipientErrors.${problem}`) });
-    onReview(planOf(transferOperation(account, recipient.name, amountCheck.units, symbol, memo.trim()), wallet));
+    onReview(planOf(transferOperation(account, recipient.name, amountCheck.units, symbol, memo.trim()), wallet, locale));
   };
 
   return (
@@ -221,7 +218,7 @@ export function TransferForm({ request, wallet, account, onReview }: FormProps<"
         label={t("fields.amount", { symbol })}
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
-        hint={t("fields.available", { amount: availableText(balance) })}
+        hint={t("fields.available", { amount: formatAmountWithSymbol(balance, locale) })}
         error={errors.amount}
         maxAction={{
           label: t("fields.max"),
@@ -246,6 +243,7 @@ export function TransferForm({ request, wallet, account, onReview }: FormProps<"
 export function PowerUpForm({ wallet, account, onReview }: FormProps<"power-up">) {
   const recipientProblem = useContext(RecipientCheck);
   const t = useTranslations("WalletActions");
+  const locale = useLocale();
   const amountError = useAmountErrorText();
   const [to, setTo] = useState(account);
   const [amount, setAmount] = useState("");
@@ -257,7 +255,7 @@ export function PowerUpForm({ wallet, account, onReview }: FormProps<"power-up">
     const amountCheck = checkAmount(amount, BigInt(wallet.hive.units));
     const next = {
       to: recipient.error ? t(`fields.recipientErrors.${recipient.error}`) : undefined,
-      amount: amountError(amountCheck.error, availableText(wallet.hive)),
+      amount: amountError(amountCheck.error, formatAmountWithSymbol(wallet.hive, locale)),
     };
     setErrors(next);
     if (next.to || next.amount || amountCheck.units === null) return;
@@ -271,7 +269,7 @@ export function PowerUpForm({ wallet, account, onReview }: FormProps<"power-up">
           to: t(`fields.recipientErrors.${problem}`),
         });
     }
-    onReview(planOf(powerUpOperation(account, recipient.name, amountCheck.units), wallet));
+    onReview(planOf(powerUpOperation(account, recipient.name, amountCheck.units), wallet, locale));
   };
 
   return (
@@ -290,7 +288,7 @@ export function PowerUpForm({ wallet, account, onReview }: FormProps<"power-up">
         label={t("fields.amount", { symbol: "HIVE" })}
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
-        hint={t("fields.available", { amount: availableText(wallet.hive) })}
+        hint={t("fields.available", { amount: formatAmountWithSymbol(wallet.hive, locale) })}
         error={errors.amount}
         maxAction={{
           label: t("fields.max"),
@@ -303,22 +301,23 @@ export function PowerUpForm({ wallet, account, onReview }: FormProps<"power-up">
 
 export function PowerDownForm({ wallet, account, onReview }: FormProps<"power-down">) {
   const t = useTranslations("WalletActions");
+  const locale = useLocale();
   const dateOf = useWalletDate();
   const amountError = useAmountErrorText();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | undefined>();
   const maxVests = BigInt(wallet.hivePower.powerDownableVests);
   const maxHp = vestsToHp(maxVests, wallet.ratio);
-  const available = availableText(amountOf(maxHp, "HP", locale));
+  const available = formatAmountWithSymbol(amountOf(maxHp, "HP"), locale);
   const preview = checkHpAmount(amount, wallet.ratio, maxVests);
-  const schedule = preview.error === null && preview.vests !== null ? powerDownSchedule(preview.vests, wallet.ratio, new Date(), locale) : [];
+  const schedule = preview.error === null && preview.vests !== null ? powerDownSchedule(preview.vests, wallet.ratio, new Date()) : [];
 
   const submit = () => {
     const check = checkHpAmount(amount, wallet.ratio, maxVests);
     setError(amountError(check.error, available));
     if (check.error || check.vests === null) return;
     onReview(
-      planOf(powerDownOperation(account, check.vests), wallet, {
+      planOf(powerDownOperation(account, check.vests), wallet, locale, {
         poweringDown: wallet.powerDown !== null,
       }),
     );
@@ -330,7 +329,7 @@ export function PowerDownForm({ wallet, account, onReview }: FormProps<"power-do
       {wallet.powerDown ? (
         <Warning>
           {t("replacesPowerDown", {
-            weekly: `${wallet.powerDown.weeklyHp.display} HP`,
+            weekly: formatAmountWithSymbol(wallet.powerDown.weeklyHp, locale),
           })}
         </Warning>
       ) : null}
@@ -357,7 +356,7 @@ export function PowerDownForm({ wallet, account, onReview }: FormProps<"power-do
                     date: dateOf(week.at, false),
                   })}
                 </span>
-                <span className="text-foreground">{week.hp.display} HP</span>
+                <span className="text-foreground">{formatAmountWithSymbol(week.hp, locale)}</span>
               </li>
             ))}
           </ol>
@@ -370,6 +369,7 @@ export function PowerDownForm({ wallet, account, onReview }: FormProps<"power-do
 export function DelegateForm({ request, wallet, account, onReview }: FormProps<"delegate">) {
   const recipientProblem = useContext(RecipientCheck);
   const t = useTranslations("WalletActions");
+  const locale = useLocale();
   const amountError = useAmountErrorText();
   const [to, setTo] = useState(request.to ?? "");
   const [amount, setAmount] = useState("");
@@ -380,7 +380,7 @@ export function DelegateForm({ request, wallet, account, onReview }: FormProps<"
   // A delegation is set to a new total: what is free now plus what this delegatee already has.
   const maxVests = BigInt(wallet.hivePower.delegatableVests) + BigInt(current?.vests ?? "0");
   const maxHp = vestsToHp(maxVests, wallet.ratio);
-  const available = availableText(amountOf(maxHp, "HP", locale));
+  const available = formatAmountWithSymbol(amountOf(maxHp, "HP"), locale);
 
   const submit = async () => {
     const check = checkHpAmount(amount, wallet.ratio, maxVests);
@@ -395,7 +395,7 @@ export function DelegateForm({ request, wallet, account, onReview }: FormProps<"
     setBusy(false);
     if (problem) return setErrors({ ...next, to: t(`fields.recipientErrors.${problem}`) });
     onReview(
-      planOf(delegateOperation(account, recipient.name, check.vests), wallet, {
+      planOf(delegateOperation(account, recipient.name, check.vests), wallet, locale, {
         currentDelegationVests: current?.vests ?? null,
       }),
     );
@@ -417,7 +417,7 @@ export function DelegateForm({ request, wallet, account, onReview }: FormProps<"
       {current ? (
         <p className="text-sm">
           {t("currentDelegation", {
-            amount: `${current.hp.display} HP`,
+            amount: formatAmountWithSymbol(current.hp, locale),
             account: current.account.name,
           })}
         </p>
@@ -439,6 +439,7 @@ export function DelegateForm({ request, wallet, account, onReview }: FormProps<"
 
 export function SavingsForm({ request, wallet, account, onReview }: FormProps<"savings-deposit" | "savings-withdraw">) {
   const t = useTranslations("WalletActions");
+  const locale = useLocale();
   const amountError = useAmountErrorText();
   const deposit = request.kind === "savings-deposit";
   const [symbol, setSymbol] = useState<LiquidSymbol>(request.symbol ?? "HBD");
@@ -448,12 +449,12 @@ export function SavingsForm({ request, wallet, account, onReview }: FormProps<"s
 
   const submit = () => {
     const check = checkAmount(amount, BigInt(source.units));
-    setError(amountError(check.error, availableText(source)));
+    setError(amountError(check.error, formatAmountWithSymbol(source, locale)));
     if (check.error || check.units === null) return;
     const operation = deposit
       ? savingsDepositOperation(account, account, check.units, symbol, "")
       : savingsWithdrawOperation(account, account, check.units, symbol, nextSavingsRequestId(wallet.savingsRequestIds, new Date()), "");
-    onReview(planOf(operation, wallet));
+    onReview(planOf(operation, wallet, locale));
   };
 
   return (
@@ -471,7 +472,7 @@ export function SavingsForm({ request, wallet, account, onReview }: FormProps<"s
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
         hint={t(deposit ? "fields.available" : "fields.availableSavings", {
-          amount: availableText(source),
+          amount: formatAmountWithSymbol(source, locale),
         })}
         error={error}
         maxAction={{

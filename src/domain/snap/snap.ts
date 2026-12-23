@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { commentOperation, MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { payoutDisplay, SNAP_CONTAINERS, withoutImages, type ContentVisibility, type PayoutDisplay } from "@/domain/content/content";
 import { isCommunityName, isPermlink } from "@/domain/content/hive-identifiers";
@@ -255,7 +254,7 @@ export function pendingSnapSummary(
     bodyHtml,
     replyCount: 0,
     likeCount: 0,
-    payout: payoutDisplay({ createdAt: now, pendingPayoutHbd: BigInt(0), payoutHbd: BigInt(0) }, now, SITE.defaultLocale),
+    payout: payoutDisplay({ createdAt: now, pendingPayoutHbd: BigInt(0), payoutHbd: BigInt(0) }, now),
   };
 }
 

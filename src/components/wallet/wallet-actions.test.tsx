@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { sampleWallet } from "@/app/dev/ui/wallet-sample";
+import { sampleWallet } from "@/app/[locale]/dev/ui/wallet-sample";
 import { Button } from "@/components/ui/button";
 import type { Session } from "@/domain/session/session";
 import type { WalletBalances } from "@/domain/wallet/wallet";

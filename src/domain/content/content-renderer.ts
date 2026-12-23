@@ -40,10 +40,13 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
 
 export type RenderVariant = "post" | "comment";
 
+/**
+ * The output holds no words of the site's own: it is cached once for every reader whatever their
+ * language (docs/I18N.md §3). A video facade's accessible name ("Play the YouTube video") is set in
+ * the browser by RenderedBody, from the messages file.
+ */
 export interface RenderOptions {
   variant: RenderVariant;
-  /** The accessible name of a video facade, from the messages file ("Play the YouTube video"). */
-  playLabel: (provider: string) => string;
 }
 
 /** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
@@ -204,7 +207,7 @@ function dimension(value: string | undefined): string | null {
   return n > 0 && n <= MAX_IMAGE_DIMENSION ? String(n) : null;
 }
 
-type Settings = (typeof VARIANTS)[RenderVariant] & { playLabel: RenderOptions["playLabel"] };
+type Settings = (typeof VARIANTS)[RenderVariant];
 
 /**
  * An `<img>` through the Hive image proxy (src and a 1x/2x srcset), lazy, with the author's width
@@ -258,7 +261,6 @@ function embedFacade(embed: Embed, settings: Settings): Element {
       class: "hc-embed",
       "data-embed": embed.provider,
       "data-embed-id": embed.id,
-      "aria-label": settings.playLabel(name),
       rel: EXTERNAL_REL,
       target: "_blank",
     },
@@ -452,8 +454,8 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * A Hive body as safe HTML for `variant`. The result is meant for `dangerouslySetInnerHTML` inside
  * the `.hive-content` wrapper (RenderedBody); nothing else may be done to it.
  */
-export function renderBody(body: string, { variant, playLabel }: RenderOptions): string {
-  const settings: Settings = { ...VARIANTS[variant], playLabel };
+export function renderBody(body: string, { variant }: RenderOptions): string {
+  const settings: Settings = VARIANTS[variant];
   const html = markdown.render(prepareSource(body));
   const document = parseDocument(html);
   const rebuilt = convertChildren(null, document.children, { inLink: false, inCode: false, depth: 0 }, settings);

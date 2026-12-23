@@ -6,8 +6,7 @@ import { IMAGE_PROXY_ORIGIN, proxiedImageUrl } from "@/domain/media/media";
 
 import { EXTERNAL_REL, linkTarget, linkifyText, prepareSource, renderBody, type RenderVariant } from "./content-renderer";
 
-const playLabel = (provider: string) => `Play the ${provider} video`;
-const html = (body: string, variant: RenderVariant = "post") => renderBody(body, { variant, playLabel });
+const html = (body: string, variant: RenderVariant = "post") => renderBody(body, { variant });
 
 /** Every element of a rendered body, for structural assertions. */
 function elements(output: string): Element[] {
@@ -171,7 +170,8 @@ describe("renderBody: embeds", () => {
     expect(facade.name).toBe("a");
     expect(facade.attribs["data-embed"]).toBe("youtube");
     expect(facade.attribs["data-embed-id"]).toBe("dQw4w9WgXcQ");
-    expect(facade.attribs["aria-label"]).toBe("Play the YouTube video");
+    // No words of the site's own: the browser names the facade in the reader's language.
+    expect(facade.attribs["aria-label"]).toBeUndefined();
     expect(facade.attribs.href).toBe(YOUTUBE);
     // The still comes through the image proxy, never from YouTube on page view.
     const [still] = elements(out).filter((el) => el.name === "img");
@@ -205,7 +205,7 @@ describe("renderBody: embeds", () => {
       const body = `Gm Gm família !!\nFlip for restart 🛹\n<iframe src="${SKATEHIVE}" \n    title="Gm Gm família"\n    width="100%" \n    height="400"\n    frameborder="0"\n    loading="lazy"\n    allowfullscreen>\n</iframe>\n`;
       const out = html(body);
       const [facade] = facadesOf(out);
-      expect(facade.attribs).toMatchObject({ href: SKATEHIVE, "data-embed": "video", "data-embed-id": SKATEHIVE, "aria-label": "Play the Skatehive video" });
+      expect(facade.attribs).toMatchObject({ href: SKATEHIVE, "data-embed": "video", "data-embed-id": SKATEHIVE });
       expect(facadesOf(out)).toHaveLength(1);
       // No visible URL text and nothing that loads on page view.
       expect(out.split(SKATEHIVE).length - 1).toBe(2);
@@ -216,9 +216,9 @@ describe("renderBody: embeds", () => {
     it("turns PeakD's <video> and a <video><source> into facades", () => {
       const peakd = "https://ipfs.hivetasks.com/ipfs/bafybeighe3arsdenniknnjmv6lnjuolqez6mttey364suq2vddhse5io74";
       const out = html(`<video src="${peakd}" controls></video>\n\n<video controls><source src="${SKATEHIVE}" type="video/mp4"></video>`);
-      expect(facadesOf(out).map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"], el.attribs["aria-label"]])).toEqual([
-        ["video", peakd, "Play the PeakD video"],
-        ["video", SKATEHIVE, "Play the Skatehive video"],
+      expect(facadesOf(out).map((el) => [el.attribs["data-embed"], el.attribs["data-embed-id"]])).toEqual([
+        ["video", peakd],
+        ["video", SKATEHIVE],
       ]);
     });
 
@@ -227,7 +227,6 @@ describe("renderBody: embeds", () => {
       const out = html(`🎬 Clip · 0:44\n[Watch clip](${clip})\nTags: #poetry`);
       const [facade] = facadesOf(out);
       expect(facade.attribs["data-embed-id"]).toBe(clip);
-      expect(facade.attribs["aria-label"]).toBe("Play the Liketu video");
       expect(out).not.toContain("Watch clip");
     });
 

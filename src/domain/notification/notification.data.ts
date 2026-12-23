@@ -2,7 +2,6 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
-import { SITE } from "@/config/site";
 import { decimalTextToUnits, vestsToHp, type VestingRatio } from "@/domain/asset/asset";
 import { automatedAccounts } from "@/domain/comment/comment.data";
 import { SHARED_MUTE_LISTS } from "@/domain/content/content";
@@ -252,11 +251,10 @@ export function toWalletEvent(row: WalletRow, ratio: VestingRatio): Notification
   const base = { id: `${row.kind}:${row.id}`, kind: row.kind, actor: row.actor, createdAt: row.created_at.toISOString(), target: null, source: null };
   if (row.kind === "delegation") {
     const hp = vestsToHp(decimalTextToUnits(row.amount, VESTS_PRECISION), ratio);
-    return { ...base, amount: `${amountOf(hp, "HP", SITE.defaultLocale).display} HP` };
+    return { ...base, amount: amountOf(hp, "HP") };
   }
   const symbol = row.symbol === "HBD" ? "HBD" : "HIVE";
-  const amount = amountOf(decimalTextToUnits(row.amount, LIQUID_PRECISION), symbol, SITE.defaultLocale);
-  return { ...base, amount: `${amount.display} ${symbol}`, ...notificationMemo(row.memo) };
+  return { ...base, amount: amountOf(decimalTextToUnits(row.amount, LIQUID_PRECISION), symbol), ...notificationMemo(row.memo) };
 }
 
 async function readWallet(account: string, before: string | null): Promise<SourceRead[]> {

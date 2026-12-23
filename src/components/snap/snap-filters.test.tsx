@@ -103,7 +103,7 @@ describe("a filtered timeline", () => {
       bodyHtml: "<p>hi</p>",
       replyCount: 0,
       likeCount: 0,
-      payout: { amount: "$0.00", paidOut: false, milliHbd: 0 },
+      payout: { paidOut: false, milliHbd: 0 },
     };
     await renderWithApp(<SnapTimeline initialPage={{ ...page, snaps: [snap] }} filter={{ container: "peak.snaps", community: "hive-178315" }} />);
     await user.click(screen.getByRole("button", { name: /Load more/ }));

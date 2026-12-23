@@ -99,7 +99,7 @@ describe("toComment", () => {
       depth: 1,
       replyCount: 4,
       likeCount: 3,
-      payout: { amount: "$0.01", paidOut: false, milliHbd: 12 },
+      payout: { paidOut: false, milliHbd: 12 },
       visibility: { hidden: false, reasons: [] },
       automated: false,
       canDelete: false,

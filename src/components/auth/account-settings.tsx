@@ -30,12 +30,14 @@ import { useLogout } from "./use-logout";
  */
 export function AccountSettings({
   settings,
+  language = null,
   voting = null,
   notifications = null,
   content = null,
   privacy = null,
 }: {
   settings: LinkSettings;
+  language?: ReactNode;
   voting?: ReactNode;
   notifications?: ReactNode;
   content?: ReactNode;
@@ -100,6 +102,8 @@ export function AccountSettings({
           <AppAuthorityPanel account={unlinked.account} state={unlinked.authority} canGrant={false} reauthRequired={false} />
         </Card>
       ) : null}
+
+      {language}
 
       {voting}
 

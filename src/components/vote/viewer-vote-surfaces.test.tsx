@@ -30,7 +30,7 @@ vi.mock("@/domain/content/content.actions", () => ({ previewBody: vi.fn() }));
 vi.mock("@/domain/comment/comment.actions", () => ({ loadCommentSource: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
-const payout = { amount: "$2.01", paidOut: false, milliHbd: 2010 };
+const payout = { paidOut: false, milliHbd: 2010 };
 const author = { name: "davedickeyyall", avatarUrl: "", profileUrl: "/@davedickeyyall" };
 
 /** The viewer state as the server answers it: an 80 % upvote on `voted`, nothing on the rest. */

@@ -33,7 +33,7 @@ const post = {
   title: "p1",
   likeCount: 0,
   replyCount: 0,
-  payout: { amount: "$1.00", paidOut: false, milliHbd: 1000 },
+  payout: { paidOut: false, milliHbd: 1000 },
 };
 const OK = { ok: true as const, value: { txId: "a".repeat(40), recorded: true } };
 

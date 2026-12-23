@@ -1,10 +1,9 @@
 import { z } from "zod";
 
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import { excerptOf, formatPayout, SNAP_CONTAINERS } from "@/domain/content/content";
 import { toUserRef, type UserRef } from "@/domain/user/user";
-import { memoOf } from "@/domain/wallet/wallet";
+import { formatAmountWithSymbol, memoOf, type Amount } from "@/domain/wallet/wallet";
 
 /**
  * Notifications ("Alerts"): what happened to the logged-in user's account, newest first. Pure; the
@@ -188,8 +187,8 @@ export interface NotificationEvent {
   source: ContentRef | null;
   /** Votes: hivemind's estimate in milli-HBD. */
   milliHbd?: number;
-  /** Transfers ("1.500 HIVE") and delegations ("25.000 HP"), formatted by the DAL. */
-  amount?: string;
+  /** Transfers (HIVE, HBD) and delegations (HP): exact amounts, written by the component. */
+  amount?: Amount;
   /** Transfers: the memo; null when empty. Encrypted memos are never sent. */
   memo?: string | null;
   memoEncrypted?: boolean;
@@ -276,7 +275,7 @@ export interface NotificationItem {
   /** What the reply or mention was written in (a mention "in a snap"). */
   sourceKind: ContentRefKind | null;
   /** Votes (the group's total), transfers, delegations. */
-  amount: string | null;
+  amount: NotificationAmount | null;
   memo: string | null;
   memoEncrypted: boolean;
 }
@@ -292,7 +291,17 @@ export interface GroupingDeps {
     /** The viewer's own wallet, at the history of that kind (a transfer or a delegation they received). */
     wallet: (kind: "transfer" | "delegation") => string;
   };
-  formatMilliHbd: (milliHbd: number) => string;
+}
+
+/**
+ * A row's value: a vote's payout or an exact wallet amount. Data only, so a cached page serves every
+ * language; the component writes it with `formatNotificationAmount` (docs/I18N.md §3).
+ */
+export type NotificationAmount = { kind: "payout"; milliHbd: number } | { kind: "asset"; amount: Amount };
+
+/** "$0.25" for a vote, "1,000.000 HP" for a delegation, in `locale`. */
+export function formatNotificationAmount(value: NotificationAmount, locale: string): string {
+  return value.kind === "payout" ? formatPayout(BigInt(value.milliHbd), locale) : formatAmountWithSymbol(value.amount, locale);
 }
 
 /**
@@ -330,7 +339,7 @@ function toItem(key: string, group: readonly NotificationEvent[], deps: Grouping
     target,
     excerpt: newest.source && (newest.kind === "reply" || newest.kind === "mention") ? newest.source.excerpt || null : null,
     sourceKind: newest.source?.kind ?? null,
-    amount: newest.kind === "vote" ? deps.formatMilliHbd(totalMilliHbd) : (newest.amount ?? null),
+    amount: newest.kind === "vote" ? { kind: "payout", milliHbd: totalMilliHbd } : newest.amount ? { kind: "asset", amount: newest.amount } : null,
     memo: newest.memo ?? null,
     memoEncrypted: newest.memoEncrypted ?? false,
   };
@@ -344,7 +353,6 @@ export function notificationGrouping(viewer: string): GroupingDeps {
   return {
     toUserRef,
     url: { content: routes.post, user: routes.user, wallet: (kind) => routes.userWallet(viewer, WALLET_HISTORY_OF[kind]) },
-    formatMilliHbd: (milliHbd: number) => formatPayout(BigInt(milliHbd), SITE.defaultLocale),
   };
 }
 

@@ -6,12 +6,12 @@ import { useState, useTransition } from "react";
 import { SwitchField } from "@/components/form/choice-field";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
-import type { ContentPreferences } from "@/domain/content/content-preference";
+import type { ContentPreferences, ContentPreferencesUpdate } from "@/domain/content/content-preference";
 import { saveContentPreferences } from "@/domain/content/content-preference.actions";
 
 import { useContentPreferences } from "./posting-provider";
 
-export type ContentSettingsActions = { save: (preferences: ContentPreferences) => Promise<{ success: boolean }> };
+export type ContentSettingsActions = { save: (update: ContentPreferencesUpdate) => Promise<{ success: boolean }> };
 
 const SERVER_ACTIONS: ContentSettingsActions = { save: saveContentPreferences };
 
@@ -29,12 +29,11 @@ export function ContentSettings({ initial, actions = SERVER_ACTIONS }: { initial
 
   const change = (hideAutomated: boolean) => {
     const previous = preferences;
-    const next = { ...preferences, hideAutomated };
-    setPreferences(next);
+    setPreferences({ ...preferences, hideAutomated });
     startSaving(async () => {
-      const result = await actions.save(next);
+      const result = await actions.save({ hideAutomated });
       if (result.success) {
-        store.set(next);
+        store.update({ hideAutomated });
         toast.success(t(hideAutomated ? "hidden" : "shown"), { id: "content-preferences" });
       } else {
         setPreferences(previous);

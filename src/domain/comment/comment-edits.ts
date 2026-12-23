@@ -1,6 +1,5 @@
 import { routes } from "@/config/routes";
-import { SITE } from "@/config/site";
-import { contentKey, formatPayout } from "@/domain/content/content";
+import { contentKey } from "@/domain/content/content";
 import { toUserRef } from "@/domain/user/user";
 
 import type { CommentNode } from "./comment";
@@ -71,7 +70,7 @@ export function pendingCommentNode({
     depth,
     replyCount: 0,
     likeCount: 0,
-    payout: { amount: formatPayout(BigInt(0), SITE.defaultLocale), paidOut: false, milliHbd: 0 },
+    payout: { paidOut: false, milliHbd: 0 },
     visibility: { hidden: false, reasons: [] },
     automated: false,
     canDelete: true,

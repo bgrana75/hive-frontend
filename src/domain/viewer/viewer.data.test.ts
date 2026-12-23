@@ -98,7 +98,7 @@ describe("getViewerState", () => {
 
   it("adds the session account's content choices only when asked, null when they cannot be read", async () => {
     const asked = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });
-    expect(asked).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, preferences: { hideAutomated: false } } });
+    expect(asked).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, preferences: { hideAutomated: false, locale: null } } });
     expect(m.preferences).toHaveBeenLastCalledWith("alice");
     m.preferences.mockRejectedValueOnce(new Error("db down"));
     const failed = await getViewerState({ votes: [], follows: [], communities: [], preferences: true });

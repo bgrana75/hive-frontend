@@ -52,7 +52,7 @@ describe("automated comments and the viewer's setting", () => {
 
   it("setting on (the default): folded, and Show peeks without changing the setting", async () => {
     const user = userEvent.setup();
-    const fetchPreferences = await renderThread({ preferences: { hideAutomated: true } });
+    const fetchPreferences = await renderThread({ preferences: { hideAutomated: true, locale: null } });
     await waitFor(() => expect(fetchPreferences).toHaveBeenCalledTimes(1));
     expect(screen.queryByText("Beep, a bot wrote this")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show" }));
@@ -61,7 +61,7 @@ describe("automated comments and the viewer's setting", () => {
 
   it("setting off: shown after the people, with the row to fold them", async () => {
     const user = userEvent.setup();
-    await renderThread({ preferences: { hideAutomated: false } });
+    await renderThread({ preferences: { hideAutomated: false, locale: null } });
     expect(await screen.findByText("Beep, a bot wrote this")).toBeTruthy();
     expect(screen.getByText("1 automated comment")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Hide" }));
