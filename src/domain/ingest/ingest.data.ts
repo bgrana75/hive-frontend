@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getDb, isDbConfigured } from "@/server/db";
 import { hafsql, type QueryOptions } from "@/server/hafsql";
 
-import { BACKFILL_DAYS, PAGE_PAUSE_MS, type IngestStream, type QueryStats } from "./ingest";
+import { BACKFILL_DAYS, PAGE_PAUSE_MS, recordCalls, type IngestStream, type QueryStats } from "./ingest";
 
 /**
  * Ingest bookkeeping shared by every stream: the cursor table, metered HafSQL access, the pause
@@ -156,10 +156,7 @@ export function meteredHafsql(stats: QueryStats): MeteredQuery {
     try {
       return await hafsql.query(sql, params, options);
     } finally {
-      const ms = Math.round(performance.now() - start);
-      stats.queries += 1;
-      stats.totalMs += ms;
-      stats.maxMs = Math.max(stats.maxMs, ms);
+      recordCalls(stats, 1, performance.now() - start);
     }
   };
 }

@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { CHAIN_ACTIVE_WINDOW_MS, STALE_BLOCKS } from "./ingest-source";
+
+/**
+ * The pass's source from live probes (`decidePassSource`): HafSQL errors are classified by the
+ * request-time fallback's `hafsqlOutageOf`; the chain head comes from a Hive API node. Then the
+ * hand-back to HafSQL and the status /api/health shows.
+ */
+
+const m = vi.hoisted(() => ({
+  query: vi.fn(),
+  chainHead: vi.fn(),
+  forced: false,
+  rows: [] as { stream: string; cursor: string | null; completedAt: Date | null; updatedAt: Date }[],
+  updateMany: vi.fn(),
+}));
+
+vi.mock("@/config/env", () => ({
+  env: {
+    get INGEST_FORCE_FALLBACK() {
+      return m.forced;
+    },
+  },
+}));
+vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.query));
+vi.mock("./chain-blocks.data", () => ({ readChainHead: m.chainHead }));
+vi.mock("@/server/db", () => ({
+  getDb: () => ({
+    ingestState: {
+      findUnique: async ({ where }: { where: { stream: string } }) => m.rows.find(({ stream }) => stream === where.stream) ?? null,
+      findMany: async () => m.rows,
+      updateMany: m.updateMany,
+    },
+  }),
+}));
+
+const { HafsqlUnavailableError, HafsqlConfigError } = await import("@/server/hafsql/errors");
+const { decidePassSource, endChainFallback, readIngestSourceHealth } = await import("./ingest-source.data");
+
+const LIB = 1_000_000;
+const head = { lib: LIB, libTime: new Date("2026-12-23T16:00:00Z") };
+
+beforeEach(() => {
+  m.query.mockReset();
+  m.chainHead.mockReset().mockResolvedValue(head);
+  m.forced = false;
+  m.rows = [];
+  m.updateMany.mockReset();
+});
+
+describe("decidePassSource: outage classification", () => {
+  it("HafSQL answers near the head: HafSQL", async () => {
+    m.query.mockResolvedValue([{ block_num: String(LIB - 2) }]);
+    expect(await decidePassSource()).toMatchObject({ source: "hafsql", reason: "healthy", lagBlocks: 2, head, wasOnChain: false });
+  });
+
+  it.each([
+    ["breaker-open", new HafsqlUnavailableError()],
+    ["not-configured", new HafsqlConfigError(["HAFSQL_HOST"])],
+    ["timeout", Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" })],
+    ["unavailable", Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" })],
+    ["unavailable", Object.assign(new Error("sorry, too many clients"), { code: "53300" })],
+  ])("%s: the chain", async (reason, error) => {
+    m.query.mockRejectedValue(error);
+    expect(await decidePassSource()).toMatchObject({ source: "chain", reason });
+  });
+
+  it("a SQL bug in the probe is not an outage: HafSQL, so the streams surface it", async () => {
+    m.query.mockRejectedValue(Object.assign(new Error('relation "x" does not exist'), { code: "42P01" }));
+    expect(await decidePassSource()).toMatchObject({ source: "hafsql", reason: "probe-failed" });
+  });
+
+  it("staleness: HafSQL answering but STALE_BLOCKS + 1 behind: the chain", async () => {
+    m.query.mockResolvedValue([{ block_num: LIB - STALE_BLOCKS - 1 }]);
+    expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "stale" });
+  });
+
+  it("on the chain already (cursor set), HafSQL 50 blocks behind: stays on the chain", async () => {
+    m.rows = [{ stream: "chain", cursor: String(LIB - 5), completedAt: null, updatedAt: new Date() }];
+    m.query.mockResolvedValue([{ block_num: LIB - 50 }]);
+    expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "stale", wasOnChain: true });
+  });
+
+  it("no Hive API node answers: HafSQL", async () => {
+    m.chainHead.mockRejectedValue(new Error("no node"));
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    expect(await decidePassSource()).toMatchObject({ source: "hafsql", reason: "chain-unreachable", head: null });
+  });
+
+  it("INGEST_FORCE_FALLBACK: the chain, without asking HafSQL", async () => {
+    m.forced = true;
+    expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "forced" });
+    expect(m.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("hand-back and health", () => {
+  it("endChainFallback clears the chain cursor", async () => {
+    await endChainFallback();
+    expect(m.updateMany).toHaveBeenCalledWith({ where: { stream: "chain" }, data: { cursor: null } });
+  });
+
+  it("on the chain: source chain, lag from the chain cursor", async () => {
+    const now = Date.now();
+    m.rows = [
+      { stream: "chain", cursor: String(LIB - 40), completedAt: null, updatedAt: new Date(now - 20_000) },
+      { stream: "content", cursor: "1", completedAt: new Date(now - 3_600_000), updatedAt: new Date(now - 3_600_000) },
+    ];
+    expect(await readIngestSourceHealth({ chainLib: LIB, hafsqlHead: null }, now)).toEqual({
+      source: "chain",
+      chainRunAt: new Date(now - 20_000).toISOString(),
+      behindBlocks: 40,
+      behindSeconds: 120,
+      caughtUpAt: new Date(now - 3_600_000).toISOString(),
+    });
+  });
+
+  it("a chain cursor not written for CHAIN_ACTIVE_WINDOW_MS no longer counts as running on the chain", async () => {
+    const now = Date.now();
+    m.rows = [{ stream: "chain", cursor: String(LIB - 40), completedAt: null, updatedAt: new Date(now - CHAIN_ACTIVE_WINDOW_MS - 1) }];
+    expect(await readIngestSourceHealth({ chainLib: LIB, hafsqlHead: LIB - 3 }, now)).toMatchObject({ source: "hafsql", behindBlocks: 3 });
+  });
+});

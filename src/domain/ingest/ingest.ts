@@ -35,7 +35,11 @@ export type IngestStream =
   | "derived"
   | "series"
   | "profiles"
-  | "retention";
+  | "retention"
+  /** The block source's cursor (docs/INGEST.md §8): the last block read; null while on HafSQL. */
+  | "chain"
+  /** The chain refresh's rotation cursor: the last content id it refreshed. */
+  | "chain-refresh";
 
 /** What one stream did in one pass. Counts only: no bodies, no settings. */
 export interface StreamResult {
@@ -49,6 +53,8 @@ export interface StreamResult {
   /** Set when the stream did nothing on purpose (e.g. communities synced recently). */
   skipped?: string;
   hafsql: QueryStats;
+  /** Hive API calls, when the stream read the chain (docs/INGEST.md §8). */
+  rpc?: QueryStats;
 }
 
 /** HafSQL query timings for one stream. */
@@ -60,9 +66,17 @@ export interface QueryStats {
 
 export const emptyQueryStats = (): QueryStats => ({ queries: 0, totalMs: 0, maxMs: 0 });
 
-/** One log line's fields for a stream result: `read=… written=… hafsql=3q/540ms(max 210ms) …`. */
+/** Adds `count` calls that took `ms` in all (the slowest counted as the whole batch) to `stats`. */
+export function recordCalls(stats: QueryStats, count: number, ms: number): void {
+  const rounded = Math.round(ms);
+  stats.queries += count;
+  stats.totalMs += rounded;
+  stats.maxMs = Math.max(stats.maxMs, rounded);
+}
+
+/** One log line's fields for a stream result: `read=… written=… hafsql=3q/540ms(max 210ms) rpc=5c/900ms(…) …`. */
 export function describeResult(result: StreamResult, durationMs: number): string {
-  const { read, written, details, skipped, hafsql } = result;
+  const { read, written, details, skipped, hafsql, rpc } = result;
   const parts = skipped
     ? [`skipped (${skipped})`]
     : [
@@ -72,6 +86,9 @@ export function describeResult(result: StreamResult, durationMs: number): string
       ];
   if (hafsql.queries > 0) {
     parts.push(`hafsql=${hafsql.queries}q/${hafsql.totalMs}ms(max ${hafsql.maxMs}ms)`);
+  }
+  if (rpc && rpc.queries > 0) {
+    parts.push(`rpc=${rpc.queries}c/${rpc.totalMs}ms(max ${rpc.maxMs}ms)`);
   }
   parts.push(`took=${durationMs}ms`);
   return parts.join(" ");

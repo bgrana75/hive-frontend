@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { getDb, isDbConfigured } from "@/server/db";
-import { HafsqlConfigError, hafsql, fallbackReader } from "@/server/hafsql";
+import { readIngestSourceHealth, readHafsqlHead } from "@/domain/ingest/ingest-source.data";
+import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
+import { HafsqlConfigError, fallbackReader } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { isFallbackActive, overallStatus, type GatewayHealth, type SystemHealth } from "./system";
@@ -37,27 +39,41 @@ async function measure(
   }
 }
 
-/** Latest block: primary-key lookup, the cheapest real query on HafSQL. One attempt, no retry. */
-const checkHafsql = () =>
+/** The newest block each check saw, for the ingest's lag (null when the check failed). */
+interface Heads {
+  hafsql: number | null;
+  chainLib: number | null;
+}
+
+/** Latest block: primary-key lookup, the cheapest real query on HafSQL (the ingest's probe). One attempt, no retry. */
+const checkHafsql = (heads: Heads) =>
   measure(
-    () =>
-      hafsql.query(
-        "SELECT block_num FROM hafsql.dynamic_global_properties ORDER BY block_num DESC LIMIT 1",
-        [],
-        { timeoutMs: CHECK_TIMEOUT_MS, maxAttempts: 1 },
-      ),
+    async () => {
+      heads.hafsql = await readHafsqlHead();
+    },
     (error) => error instanceof HafsqlConfigError,
   );
 
-const checkHiveRpc = () =>
-  measure((signal) =>
-    hiveRpc.call(
+const checkHiveRpc = (heads: Heads) =>
+  measure(async (signal) => {
+    const props = await hiveRpc.call(
       "condenser_api.get_dynamic_global_properties",
       [],
-      z.object({ head_block_number: z.number() }),
+      z.object({ head_block_number: z.number(), last_irreversible_block_num: z.number() }),
       { signal },
-    ),
-  );
+    );
+    heads.chainLib = props.last_irreversible_block_num;
+  });
+
+/** The ingest's source and lag, from its state rows; null without a database or when the read fails. */
+async function ingestHealth(heads: Heads): Promise<IngestSourceHealth | null> {
+  if (!isDbConfigured()) return null;
+  try {
+    return await readIngestSourceHealth({ chainLib: heads.chainLib, hafsqlHead: heads.hafsql });
+  } catch {
+    return null;
+  }
+}
 
 const checkDatabase = () =>
   isDbConfigured() ? measure(() => getDb().$queryRaw`SELECT 1`) : Promise.resolve(NOT_CONFIGURED);
@@ -68,9 +84,10 @@ const checkDatabase = () =>
  */
 export async function getSystemHealth(): Promise<SystemHealth> {
   await connection();
+  const heads: Heads = { hafsql: null, chainLib: null };
   const [hafsqlHealth, hiveRpcHealth, databaseHealth] = await Promise.all([
-    checkHafsql(),
-    checkHiveRpc(),
+    checkHafsql(heads),
+    checkHiveRpc(heads),
     checkDatabase(),
   ]);
   const gateways = { hafsql: hafsqlHealth, hiveRpc: hiveRpcHealth, database: databaseHealth };
@@ -79,6 +96,6 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     status: overallStatus(gateways),
     checkedAt: new Date().toISOString(),
     gateways,
-    fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()) },
+    fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest: await ingestHealth(heads) },
   };
 }

@@ -509,7 +509,8 @@ the same DTO by the same mapper.
   expire 120 s. Next.js keeps the shortest of several `cacheLife` calls. A thrown error is never cached.
 - A partial answer carries `degraded: true` on the DTO (`Degradable`, `src/domain/source/source.ts`) and the page
   shows the one `DegradedNotice`.
-- Fallback content is never written to our mirror (`post-publish.data.ts` mirrors only `source: "primary"`).
+- Request-time fallback content is never written to our mirror (`post-publish.data.ts` mirrors only
+  `source: "primary"`). The ingest job's own fallback does write it (below).
 
 **Budgets (`FALLBACK_BUDGET_MS`):** lookup 2.5 s (keyed single-row reads; HafSQL normally answers in
 50–300 ms), viewer 2 s (the viewer-state batch must not hold the page's buttons), list 3.5 s (follow graph,
@@ -539,9 +540,13 @@ a slow-but-working HafSQL is not abandoned, but a hung one does not cost more th
 **Not wired (and why):** notifications (`bridge.account_notifications` lacks reply targets, excerpts and
 moderation; incoming transfers would need history parsing; the page already degrades with a notice); author
 tabs past the mirror (`authorChainPage`: hivemind id cursors do not map onto `get_account_posts` paging);
-incoming delegations (no RPC lists them by delegatee); people search and the user directory; ingest jobs.
+incoming delegations (no RPC lists them by delegatee); people search and the user directory. (The ingest job has its own fallback, below.)
 
-**Ingest fallback (design note, not built):** the ingest job could read new posts by block from
-`block_api.get_block_range` / `account_history_api.enum_virtual_ops` when HafSQL is down, keeping the same
-cursor (block number). It is cheap to wait instead: the mirror is minutes behind at worst, and request-time
-reads already fall back. Revisit if HafSQL outages last hours.
+**Ingest fallback (built 2026-12-23, `docs/INGEST.md` §8):** the ingest job decides its source once per
+pass with the same `hafsqlOutageOf`, plus a staleness trigger (HafSQL more than 100 blocks behind the
+chain's last irreversible block; back below 20). On the chain, new, edited and deleted posts and snaps and
+likes come from `block_api.get_block_range` (what changed) plus `bridge.get_post` (what it is now), written
+through the content mirror's own mapper and write; the refresh re-reads a bounded rotation with
+`bridge.get_post`. Its own cursor is a block number in `ingest_state` (`chain`); HafSQL's cursors do not move
+during a fallback, so HafSQL re-reads the outage once it is back. Unlike request-time fallback answers, these
+rows ARE mirrored: the ingest's job is to keep the mirror fresh, and the next HafSQL pass rewrites them.

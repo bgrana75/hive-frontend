@@ -16,18 +16,32 @@ import {
   readStreamState,
   type BulkWrite,
   type MeteredQuery,
+  type Tx,
 } from "@/domain/ingest/ingest.data";
 import {
   emptyQueryStats,
+  recordCalls,
   REFRESH_WINDOW_HOURS,
   RETENTION_DAYS,
+  type QueryStats,
   type StreamResult,
 } from "@/domain/ingest/ingest";
+import { CHAIN_REFRESH_NEWEST, CHAIN_REFRESH_ROTATING } from "@/domain/ingest/ingest-source";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
 
-import { bridgeEditedAt, bridgeModerationFacts, bridgePayout, bridgeRoot, bridgeSourceId, bridgeTags, readBridgePosts, type BridgePost } from "./bridge.data";
+import {
+  BRIDGE_MAX_KEYS,
+  bridgeEditedAt,
+  bridgeModerationFacts,
+  bridgePayout,
+  bridgeRoot,
+  bridgeSourceId,
+  bridgeTags,
+  readBridgePosts,
+  type BridgePost,
+} from "./bridge.data";
 import {
   authorStandingColumns,
   HIVEMIND_POST_COLUMNS,
@@ -94,7 +108,7 @@ const CONTENT_COLUMNS = `c.id, c.author, c.permlink, c.parent_author, c.parent_p
 
 /**
  * Root posts (except the containers' own posts) and snaps. `$containers` is the parameter holding
- * SNAP_CONTAINERS. Mirrors `contentKindOf`.
+ * SNAP_CONTAINERS. The same rule as `isMirroredComment` (content.ts); change both together.
  */
 export const isMirrored = (containers: string) =>
   `((c.parent_author = '' AND c.author <> ALL(${containers})) OR c.parent_author = ANY(${containers}))`;
@@ -137,6 +151,29 @@ export async function commentCreatedAt(
     for (const row of rows) created.set(contentKey(row.author, row.permlink), row.created);
   }
   return created;
+}
+
+/**
+ * `commentCreatedAt` without HafSQL, for the chain source: the mirror's own rows first, then
+ * bridge.get_post for the rest (`calls` counts them). Missing keys do not exist on chain.
+ */
+export async function chainCommentCreatedAt(keys: readonly ContentKeys[], calls: QueryStats): Promise<Map<string, Date>> {
+  const created = new Map<string, Date>();
+  if (keys.length === 0) return created;
+  const mirrored = await getDb().content.findMany({
+    where: { OR: keys.map(({ author, permlink }) => ({ author, permlink })) },
+    select: { author: true, permlink: true, createdAt: true },
+  });
+  for (const row of mirrored) created.set(contentKey(row.author, row.permlink), row.createdAt);
+  const rest = keys.filter(({ author, permlink }) => !created.has(contentKey(author, permlink)));
+  for (const [key, post] of await readBridgePostsMetered(rest, calls)) created.set(key, post.created);
+  return created;
+}
+
+/** When the newest mirrored post or snap was created; null for an empty mirror. Where the chain source takes over. */
+export async function newestMirroredAt(): Promise<Date | null> {
+  const { _max } = await getDb().content.aggregate({ _max: { createdAt: true } });
+  return _max.createdAt;
 }
 
 /** What we store for a post or snap, before the reply stats the refresh pass adds. */
@@ -424,6 +461,49 @@ const STATS_WRITE: BulkWrite = {
 };
 
 /**
+ * Where the thread reply count scans `comments_table` from: below the lowest HafSQL id of the
+ * items. Rows written by the chain source carry a negative stand-in id (`bridgeSourceId`) until
+ * HafSQL rewrites them; those are left out, or the scan would cover the whole table.
+ */
+export function replyScanStart(items: readonly { sourceId: number }[]): number {
+  const lowest = items.reduce((min, { sourceId }) => (sourceId > 0 ? Math.min(min, sourceId) : min), Infinity);
+  return Number.isFinite(lowest) ? lowest - 1 : 0;
+}
+
+/** An item's state after publication, from HafSQL or the Hive API: what the refresh writes. */
+interface RefreshedState {
+  deleted: boolean;
+  moderation: number;
+  pending_payout_value: string | null;
+  payout: string | null;
+}
+
+type HumanStats = Awaited<ReturnType<typeof humanReplyStats>>;
+
+/** The ONE place a refreshed item becomes its STATS_WRITE row, whichever source read it. */
+function statsRow(
+  { author, permlink, kind }: { author: string; permlink: string; kind: ContentKind },
+  current: RefreshedState,
+  replyCount: number,
+  human: HumanStats,
+) {
+  const humanStats = (kind === "SNAP" ? human.bySnap : human.byRoot).get(contentKey(author, permlink));
+  return {
+    author,
+    permlink,
+    deleted: current.deleted,
+    reply_count: replyCount,
+    human_repliers: humanStats?.humanRepliers ?? 0,
+    engaged_repliers: humanStats?.engagedRepliers ?? 0,
+    human_replies: humanStats?.humanReplies ?? 0,
+    one_liner_replies: humanStats?.oneLinerReplies ?? 0,
+    moderation: current.moderation,
+    pending_payout_hbd: toMilliHbd(current.pending_payout_value),
+    payout_hbd: toMilliHbd(current.payout),
+  };
+}
+
+/**
  * Re-reads everything that changes after publication for content younger than
  * REFRESH_WINDOW_HOURS: deleted flag, payout, reply counts, moderation, and the body of anything
  * edited since we stored it. Idempotent: only rows whose values differ are written.
@@ -447,7 +527,7 @@ export async function refreshContent(): Promise<StreamResult> {
     await finishRun("refresh", { completed: true, count: 0, durationMs: 0 });
     return { stream: "refresh", read: 0, written: 0, hafsql: stats };
   }
-  const fromId = mirrored.reduce((min, { sourceId }) => Math.min(min, sourceId), Infinity) - 1;
+  const fromId = replyScanStart(mirrored);
 
   const { state, standing } = await readState(query, mirrored);
 
@@ -494,25 +574,12 @@ export async function refreshContent(): Promise<StreamResult> {
     );
   }
 
-  const updates = mirrored.flatMap(({ author, permlink, kind }) => {
-    const key = contentKey(author, permlink);
+  const updates = mirrored.flatMap((item) => {
+    const key = contentKey(item.author, item.permlink);
     const current = state.get(key);
     if (!current) return [];
-    const humanStats = (kind === "SNAP" ? human.bySnap : human.byRoot).get(key);
     return [
-      {
-        author,
-        permlink,
-        deleted: current.deleted,
-        reply_count: replyCounts.get(key) ?? 0,
-        human_repliers: humanStats?.humanRepliers ?? 0,
-        engaged_repliers: humanStats?.engagedRepliers ?? 0,
-        human_replies: humanStats?.humanReplies ?? 0,
-        one_liner_replies: humanStats?.oneLinerReplies ?? 0,
-        moderation: moderationOfFacts(current, standing.get(author)),
-        pending_payout_hbd: toMilliHbd(current.pending_payout_value),
-        payout_hbd: toMilliHbd(current.payout),
-      },
+      statsRow(item, { ...current, moderation: moderationOfFacts(current, standing.get(item.author)) }, replyCounts.get(key) ?? 0, human),
     ];
   });
   for (const batch of chunks(updates, REFRESH_BATCH_SIZE)) {
@@ -572,6 +639,131 @@ export async function moderateNewContent(): Promise<StreamResult> {
   const durationMs = Math.round(performance.now() - started);
   await finishRun("moderation", { completed: true, count: written, durationMs });
   return { stream: "moderation", read: unchecked.length, written, hafsql: stats };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The chain source of the mirror (docs/INGEST.md §8): when HafSQL is down or far behind, the
+// ingest reads Hive API nodes instead. Bridge posts become the row the HafSQL path stores through
+// the same row shape (`bridgeLookupRow`) and the same mapper (`toContentRecord`), and are written by
+// the same write (CONTENT_WRITE), so search triggers, community and tag fields and snap detection
+// behave the same. What the bridge cannot say is stored as the request-time fallback stores it
+// (`listed` false, the id a negative stand-in), and the next HafSQL pass or refresh corrects it.
+
+/** A bridge post as the mirror record and moderation mask the HafSQL path would give; null for a reply. */
+export function bridgeMirrorRow(post: BridgePost): { record: ContentRecord; moderation: number } | null {
+  const row = bridgeLookupRow(post, bridgeRoot(post));
+  const record = toContentRecord(row);
+  return record ? { record, moderation: moderationOfFacts(row, row) } : null;
+}
+
+const DELETED_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  touch: "updated_at",
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "deleted", type: "boolean" },
+  ],
+};
+
+/** HafSQL ids of the given items already in the mirror, keyed with `contentKey`. */
+async function storedSourceIds(tx: Tx, keys: readonly ContentKeys[]): Promise<Map<string, number>> {
+  if (keys.length === 0) return new Map();
+  const rows = await tx.content.findMany({
+    where: { OR: keys.map(({ author, permlink }) => ({ author, permlink })) },
+    select: { author: true, permlink: true, sourceId: true },
+  });
+  return new Map(rows.map((row) => [contentKey(row.author, row.permlink), row.sourceId]));
+}
+
+/**
+ * Writes posts and snaps read from the Hive API, and marks `deleted` items, inside the caller's
+ * transaction. A row already mirrored keeps its HafSQL id (the bridge has none); a new row gets
+ * the stand-in until HafSQL's content stream re-reads it. Moderation comes from the bridge's facts.
+ * Returns rows inserted or changed.
+ */
+export async function writeChainContent(tx: Tx, posts: readonly BridgePost[], deleted: readonly ContentKeys[]): Promise<number> {
+  const rows = posts.map(bridgeMirrorRow).filter((row) => row !== null);
+  const ids = await storedSourceIds(tx, rows.map(({ record }) => record));
+  const records = rows.map(({ record }) => ({ ...record, sourceId: ids.get(contentKey(record.author, record.permlink)) ?? record.sourceId }));
+  let written = await bulkUpsert(tx, CONTENT_WRITE, records.map(toContentColumns));
+  written += await bulkUpdate(
+    tx,
+    MODERATION_WRITE,
+    rows.map(({ record, moderation }) => ({ author: record.author, permlink: record.permlink, moderation })),
+  );
+  written += await bulkUpdate(tx, DELETED_WRITE, deleted.map(({ author, permlink }) => ({ author, permlink, deleted: true })));
+  return written;
+}
+
+/** Posts by key from the Hive API, BRIDGE_MAX_KEYS per batch; `calls` counts one per key. Missing keys are left out. */
+export async function readBridgePostsMetered(keys: readonly ContentKeys[], calls: QueryStats): Promise<Map<string, BridgePost>> {
+  const found = new Map<string, BridgePost>();
+  for (const batch of chunks(keys, BRIDGE_MAX_KEYS)) {
+    const started = performance.now();
+    for (const post of await readBridgePosts(batch)) found.set(contentKey(post.author, post.permlink), post);
+    recordCalls(calls, batch.length, performance.now() - started);
+  }
+  return found;
+}
+
+/**
+ * The refresh on the chain (full pass, when the ingest runs on the Hive API): bridge.get_post for
+ * the CHAIN_REFRESH_NEWEST newest items of the refresh window and the next CHAIN_REFRESH_ROTATING
+ * of a rotation through it (cursor `chain-refresh`: the last content id refreshed), instead of every
+ * item. Writes what `refreshContent` writes: payout, moderation, the deleted flag (a key the bridge
+ * no longer has is deleted), edits (the whole row, through `writeChainContent`) and the reply count,
+ * which is hivemind's `children` (every depth; for snaps HafSQL counts direct replies only, until
+ * the next HafSQL refresh). Human reply stats come from our own reply mirror, as always.
+ */
+export async function refreshContentFromChain(): Promise<StreamResult> {
+  const started = performance.now();
+  const rpc = emptyQueryStats();
+  const since = new Date(Date.now() - REFRESH_WINDOW_HOURS * 3_600_000);
+  const select = { id: true, author: true, permlink: true, kind: true, editedAt: true } as const;
+  const state = await readStreamState("chain-refresh");
+  const after = Number(state.cursor ?? 0);
+  const newest = await getDb().content.findMany({ where: { createdAt: { gte: since } }, select, orderBy: { createdAt: "desc" }, take: CHAIN_REFRESH_NEWEST });
+  let rotating = await getDb().content.findMany({ where: { createdAt: { gte: since }, id: { gt: after } }, select, orderBy: { id: "asc" }, take: CHAIN_REFRESH_ROTATING });
+  if (rotating.length < CHAIN_REFRESH_ROTATING) {
+    // The end of the window: wrap around to its start.
+    const wrapped = await getDb().content.findMany({ where: { createdAt: { gte: since }, id: { lte: after } }, select, orderBy: { id: "asc" }, take: CHAIN_REFRESH_ROTATING - rotating.length });
+    rotating = [...rotating, ...wrapped];
+  }
+  const items = [...new Map([...newest, ...rotating].map((item) => [contentKey(item.author, item.permlink), item])).values()];
+  const next = rotating.length > 0 ? String(rotating[rotating.length - 1].id) : state.cursor;
+
+  const posts = await readBridgePostsMetered(items, rpc);
+  const human = await humanReplyStats();
+  const missing = items.filter(({ author, permlink }) => !posts.has(contentKey(author, permlink)));
+  const edited = items.flatMap(({ author, permlink, editedAt }) => {
+    const post = posts.get(contentKey(author, permlink));
+    const lastEdited = post ? bridgeEditedAt(post) : null;
+    return post && lastEdited && (editedAt === null || lastEdited.getTime() > editedAt.getTime()) ? [post] : [];
+  });
+  const updates = items.flatMap((item) => {
+    const post = posts.get(contentKey(item.author, item.permlink));
+    if (!post) return [];
+    const facts = bridgeModerationFacts(post);
+    return [statsRow(item, { deleted: false, moderation: moderationOfFacts(facts, facts), ...bridgePayout(post) }, post.children, human)];
+  });
+  const written = await commitPage("chain-refresh", state.cursor, next, async (tx) => {
+    let count = await writeChainContent(tx, edited, missing);
+    for (const batch of chunks(updates, REFRESH_BATCH_SIZE)) count += await bulkUpdate(tx, STATS_WRITE, batch);
+    return count;
+  });
+
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("refresh", { completed: true, count: written, durationMs });
+  return {
+    stream: "refresh",
+    read: items.length,
+    written,
+    details: { edited: edited.length, missing: missing.length },
+    hafsql: emptyQueryStats(),
+    rpc,
+  };
 }
 
 /** Rows per derived-columns batch (bodies and titles, from our own database). */

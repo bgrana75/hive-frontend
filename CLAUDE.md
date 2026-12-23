@@ -76,7 +76,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm test` | Vitest, once (`*.test.ts(x)` next to the code). Unit tests only, no network. Component tests start with `// @vitest-environment jsdom` and render with `renderWithIntl` from `src/test/render.tsx`, or `renderWithApp` from `src/test/app-providers.tsx` when they need the session, login dialog or like store (mock `@/chain` with `src/test/chain-mock.ts`). |
 | `pnpm test:integration` | Only `*.integration.test.ts`, live against the services in `.env`. Never part of `check`. Keep it light: the public HafSQL node is shared. |
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
-| `pnpm ingest` | One full ingest pass (HafSQL → our DB), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
+| `pnpm ingest` | One full ingest pass (HafSQL → our DB; Hive API nodes when HafSQL is down or behind), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
 | `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
@@ -254,7 +254,8 @@ Rules:
   that their mappers call, not three copies. That module is `src/domain/content/`: `content.ts` (pure: kind,
   tags, images, word count, payout parsing, `SNAP_CONTAINERS`) and `content.data.ts` (the mirror table `content`,
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
-  `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
+  `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/` (with the
+  pass's source and the block source, `ingest-source.ts`, `chain-blocks.ts`, `chain-ingest.data.ts`). Feed rules (Hot score,
   penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
   Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
   `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
@@ -399,7 +400,13 @@ Rules:
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
   the **fallback** for request-time HafSQL reads (content, threads, follows, profiles, voters, viewer state,
   community extras, wallet history) through `readWithFallback`, never scattered try/catch; fallback answers are
-  cached for 30 s and never mirrored. `docs/HAFSQL_NOTES.md` §16.
+  cached for 30 s and never mirrored. `docs/HAFSQL_NOTES.md` §16. The **ingest job** has its own fallback:
+  once per pass it picks HafSQL or the chain (`decidePassSource`, `src/domain/ingest/ingest-source(.data).ts`:
+  the same `hafsqlOutageOf`, or HafSQL more than 100 blocks behind); on the chain, posts, snaps, edits, deletes
+  and likes come from `block_api.get_block_range` + `bridge.get_post` through the content mirror's own mapper and
+  write (`ingestChainBlocks`, `src/domain/ingest/chain-ingest.data.ts`), with its own block cursor, while HafSQL's
+  cursors wait and re-read the outage afterwards. `INGEST_FORCE_FALLBACK` forces it; `/api/health` shows it under
+  `fallback.ingest`. `docs/INGEST.md` §8.
 - **Notifications** read HafSQL per user at request time (one indexed query for hivemind's notification cache,
   one for incoming transfers and delegations, cached a minute per account), not an ingest stream: they
   concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them

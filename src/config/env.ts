@@ -47,6 +47,13 @@ const serverEnvSchema = z.object({
   HAFSQL_FORCE_FALLBACK: z.stringbool().default(false),
 
   /**
+   * The ingest job reads the chain from Hive API nodes (block_api + bridge) instead of HafSQL on
+   * every pass, as it does on its own when HafSQL is down or far behind (docs/INGEST.md §8). For
+   * trying the ingest fallback locally, against a throwaway database; never on in production.
+   */
+  INGEST_FORCE_FALLBACK: z.stringbool().default(false),
+
+  /**
    * Google sign-in (docs/AUTH.md §9), an OAuth client of type "Web application". Both or neither:
    * without them the Google button is not offered and everything else works.
    */
