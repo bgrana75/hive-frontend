@@ -62,11 +62,8 @@ interface ViewerFacts {
 }
 
 async function viewerFacts(account: string, asOf: Date): Promise<ViewerFacts> {
-  const windowStart = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
-  const [personalise, stored, seen, graph, joined, pending] = await Promise.all([
-    getPersonalise(account),
-    readInterestProfile(account),
-    seenStats(account, windowStart, asOf),
+  const [personal, graph, joined, pending] = await Promise.all([
+    personalFacts(account, asOf),
     readFollowGraph(account).catch((error: unknown) => {
       log.info(`follow graph unavailable: ${error instanceof Error ? error.name : "unknown"}`);
       return EMPTY_GRAPH;
@@ -75,14 +72,31 @@ async function viewerFacts(account: string, asOf: Date): Promise<ViewerFacts> {
     pendingActions(account).catch(() => []),
   ]);
   const viewer = { account, muted: new Set(graph.muted) };
-  if (!personalise) return { personalise, profile: EMPTY_PROFILE, seen: new Map(), viewer };
-  const profile = stored ?? (await ensureInterestProfile(account, asOf));
+  if (!personal) return { personalise: true, profile: EMPTY_PROFILE, seen: new Map(), viewer };
+  if (!personal.personalise) return { personalise: false, profile: EMPTY_PROFILE, seen: new Map(), viewer };
   return {
-    personalise,
-    profile: withRelations(profile, { following: followedAuthors(graph, pending), joined: joinedWithPending(joined, pending) }),
-    seen,
+    personalise: true,
+    profile: withRelations(personal.profile, { following: followedAuthors(graph, pending), joined: joinedWithPending(joined, pending) }),
+    seen: personal.seen,
     viewer,
   };
+}
+
+/**
+ * The viewer's own rows in our database: preference, profile (built on the first visit), reading
+ * history. Null when any of them cannot be read (a table not migrated yet, a database error): the
+ * feed then falls back to Hot with exploration, never an error page.
+ */
+async function personalFacts(account: string, asOf: Date): Promise<{ personalise: boolean; profile: InterestProfile; seen: Map<number, SeenStats> } | null> {
+  try {
+    const windowStart = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
+    const [personalise, stored, seen] = await Promise.all([getPersonalise(account), readInterestProfile(account), seenStats(account, windowStart, asOf)]);
+    if (!personalise) return { personalise, profile: EMPTY_PROFILE, seen: new Map() };
+    return { personalise, profile: stored ?? (await ensureInterestProfile(account, asOf)), seen };
+  } catch (error) {
+    log.info(`personal data unavailable, showing Hot: ${error instanceof Error ? error.name : "unknown"}`);
+    return null;
+  }
 }
 
 /**

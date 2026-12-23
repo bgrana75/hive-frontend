@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   query: vi.fn(),
   pending: [] as { kind: string; target: string; value: number }[],
   summaries: vi.fn(async (names: readonly string[]) => names.map((name) => ({ name }))),
+  unread: vi.fn(async (account: string) => (account === "alice" ? 3 : 0)),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -21,6 +22,7 @@ vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: async () =
 vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.query } }));
 vi.mock("@/server/db", () => ({ getDb: () => ({ pendingAction: { findMany: async () => m.pending } }) }));
 vi.mock("@/domain/community/community.data", () => ({ getCommunitySummaries: m.summaries }));
+vi.mock("@/domain/notification/notification.data", () => ({ getUnreadNotificationCount: m.unread }));
 
 const { getViewerCommunities, getViewerState } = await import("./viewer.data");
 
@@ -46,6 +48,18 @@ beforeEach(() => {
 });
 
 describe("getViewerState", () => {
+  it("adds the unread notification count only when asked, null when it cannot be read", async () => {
+    expect(await getViewerState({ votes: [], follows: [], communities: [], notifications: true })).toEqual({
+      status: "ok",
+      state: { votes: {}, follows: {}, communities: {}, notifications: 3 },
+    });
+    m.unread.mockRejectedValueOnce(new Error("hafsql down"));
+    const failed = await getViewerState({ votes: [], follows: [], communities: [], notifications: true });
+    expect(failed.status === "ok" && failed.state.notifications).toBeNull();
+    const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
+    expect(unasked.status === "ok" && "notifications" in unasked.state).toBe(false);
+  });
+
   it("reads each part in one query for the session's account and answers every item asked for", async () => {
     expect(await getViewerState(request)).toEqual({
       status: "ok",

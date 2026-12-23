@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { useSession } from "@/components/auth/session-provider";
 import { JoinedCommunitiesNav } from "@/components/community/joined-communities";
+import { AlertsBadge } from "@/components/notification/alerts-badge";
 import { routes } from "@/config/routes";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
@@ -52,7 +53,13 @@ export function TabBarView({ pathname, account = null }: { pathname: string | nu
   return (
     <TabBar label={t("tabs.label")}>
       {tabItems(account, pathname).map((item) => (
-        <TabBarItem key={item.label} href={item.href} icon={item.icon} active={pathname !== null && item.matches(pathname)}>
+        <TabBarItem
+          key={item.label}
+          href={item.href}
+          icon={item.icon}
+          active={pathname !== null && item.matches(pathname)}
+          badge={item.label === "tabs.alerts" ? <AlertsBadge /> : undefined}
+        >
           {t(item.label)}
         </TabBarItem>
       ))}

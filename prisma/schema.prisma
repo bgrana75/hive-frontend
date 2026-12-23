@@ -366,6 +366,31 @@ model SigningAudit {
   @@map("signing_audit")
 }
 
+/// One image upload from the composer (docs/AUTH.md §9 "Image uploads"). The hoster stores every
+/// upload under the app account's name, so this is how one is traced back to the user who sent it.
+/// One row per attempt, written before anything is signed. No IPs, no signatures, no file names.
+/// Kept IMAGE_UPLOAD_AUDIT_RETENTION_DAYS (90) days, then deleted by the retention stream.
+model ImageUploadAudit {
+  id          BigInt   @id @default(autoincrement())
+  /// The Hive account of the session that uploaded.
+  account     String
+  /// The file's size in bytes as received (before metadata was stripped).
+  sizeBytes   Int      @map("size_bytes")
+  /// The type its bytes say ("image/jpeg"); null when it is not an accepted image.
+  contentType String?  @map("content_type")
+  /// The URL on the image hoster once uploaded.
+  url         String?
+  /// "started", "uploaded", "refused" (a check failed before signing) or "failed" (signing or the hoster).
+  outcome     String
+  /// Why it was refused or failed (a stable code).
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([account, createdAt])
+  @@index([createdAt])
+  @@map("image_upload_audit")
+}
+
 /// A posting action this app broadcast for a user (vote, follow, community join) that HafSQL may not
 /// show yet: hivemind trails the chain by a few blocks, and the viewer-state reads are cached
 /// briefly. It only changes what THAT user sees (their own arrow, Follow or Join button) until it
@@ -483,4 +508,18 @@ model ReadingPreference {
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("reading_preference")
+}
+
+/// A user's private notification state (docs/HAFSQL_NOTES.md §7, src/domain/notification): when they last
+/// read their notifications, and which kinds they want in "All" and the unread count. Off-chain, tied to the
+/// account, never shown to anyone else. No row = never read, default kinds (NOTIFICATION_DEFAULTS).
+model NotificationState {
+  account    String    @id
+  /// Notifications newer than this are unread; null = none read yet. Only ever moves forward.
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz(3)
+  /// Per-kind on/off ({ "vote": false, … }); a missing key takes its default.
+  settings   Json      @default("{}")
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("notification_state")
 }

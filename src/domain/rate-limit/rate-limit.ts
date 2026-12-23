@@ -66,6 +66,16 @@ export const RATE_LIMITS = {
   bookmark: { limit: 60, windowMs: 60_000 },
   /** Reading-privacy changes (personalisation on / off, clearing the history) per account. */
   readingPrivacy: { limit: 20, windowMs: 60_000 },
+  /**
+   * Image uploads (docs/AUTH.md §9 "Image uploads"). The hoster counts every upload against the
+   * app account, so all users share one quota there (300 a week in its default config, when it is
+   * enforced): per account, a few posts' worth of pictures; globally, a ceiling well under what
+   * one minute or one day can take from the shared quota.
+   */
+  imageUploadTenMinutes: { limit: 10, windowMs: 10 * 60_000 },
+  imageUploadDay: { limit: 50, windowMs: 86_400_000 },
+  imageUploadGlobalMinute: { limit: 20, windowMs: 60_000 },
+  imageUploadGlobalDay: { limit: 300, windowMs: 86_400_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */

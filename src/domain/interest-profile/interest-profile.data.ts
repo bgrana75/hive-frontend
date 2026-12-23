@@ -3,6 +3,7 @@ import "server-only";
 import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
 import { getDb } from "@/server/db";
+import { createLogger } from "@/server/logger";
 
 import {
   buildInterestProfile,
@@ -30,6 +31,8 @@ import {
 /** Signal kinds: commenting on a post, following an author, joining a community. */
 export type InterestSignalKind = "comment" | "follow" | "community";
 
+const log = createLogger("interest-profile");
+
 /** Records (or repeats) a signal: one row per account, kind and target; a repeat bumps `count` and `last_at`. */
 export async function recordInterestSignal(account: string, kind: InterestSignalKind, target: string): Promise<void> {
   const now = new Date();
@@ -49,11 +52,16 @@ export async function removeInterestSignal(account: string, kind: InterestSignal
 
 /** Marks the account's profile for a rebuild (creating the row when there is none). */
 export async function markProfileDirty(account: string, now: Date = new Date()): Promise<void> {
-  await getDb().interestProfile.upsert({
-    where: { account },
-    create: { account, dirtyAt: now },
-    update: { dirtyAt: now },
-  });
+  // A hint for the next rebuild, never worth failing the caller (a save, a posting effect) for.
+  try {
+    await getDb().interestProfile.upsert({
+      where: { account },
+      create: { account, dirtyAt: now },
+      update: { dirtyAt: now },
+    });
+  } catch (error) {
+    log.info(`profile not marked for a rebuild: ${error instanceof Error ? error.name : "unknown"}`);
+  }
 }
 
 /** Deletes the account's profile (with their reading history: Settings → Clear). It is rebuilt from likes and saves on next use. */

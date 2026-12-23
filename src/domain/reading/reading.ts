@@ -51,7 +51,7 @@ export type ReadingReport = z.infer<typeof readingReportSchema>;
 export type ReadingReportResult =
   | { status: "stored"; count: number }
   | { status: "off" }
-  | { status: "forbidden" | "not-logged-in" | "rate-limited" | "invalid" };
+  | { status: "forbidden" | "not-logged-in" | "rate-limited" | "invalid" | "unavailable" };
 
 /**
  * The events worth storing from one report: impressions and opens once per post, dwell summed per

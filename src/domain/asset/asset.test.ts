@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { AssetParseError, assetSchema, parseAsset } from "./asset";
+import { AssetParseError, assetSchema, parseAsset, vestsToHp } from "./asset";
 
 describe("parseAsset", () => {
   it.each([
@@ -74,5 +74,17 @@ describe("assetSchema", () => {
     const result = z.object({ balance: assetSchema }).safeParse({ balance: "nope" });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["balance"]);
+  });
+});
+
+describe("vestsToHp", () => {
+  it("divides by the VESTS-per-HIVE rate (never multiplies)", () => {
+    expect(vestsToHp(2_000_000, 2_000)).toBe(1_000);
+    expect(vestsToHp(1597.763396, 1597.763396)).toBe(1);
+  });
+
+  it("gives 0 for a missing rate or a bad amount", () => {
+    expect(vestsToHp(1_000, 0)).toBe(0);
+    expect(vestsToHp(Number.NaN, 2_000)).toBe(0);
   });
 });

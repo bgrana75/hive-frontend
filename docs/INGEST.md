@@ -82,7 +82,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
-| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
+| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 
 (`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 
@@ -129,6 +129,9 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
   query. Not measured: the tables are not on the live database yet.
 - **Retention** deletes content older than `RETENTION_DAYS` (30) and raw reading events (impressions, opens,
   dwell) older than 90 days; the interest profiles built from them are kept. Likes are kept: a like never expires.
+  Signing and image upload audit rows go after 90 days, expired pending actions at once. Each part runs on its own:
+  when one fails (say a table not migrated yet), the others still delete and the run is recorded, then the stream
+  fails naming the part (`retention: failed after …ms: retention part(s) failed (the others ran): reading events: …`).
 
 All ingest constants are in `src/domain/ingest/ingest.ts`; the container and shared mute lists in
 `src/domain/content/content.ts`; every feed threshold (bot detector, series, penalties, caps) in

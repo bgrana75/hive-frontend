@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   due: [] as { account: string }[],
   upserts: [] as unknown[],
   finished: vi.fn(),
+  upsertFails: false,
 }));
 
 vi.mock("@/domain/ingest/ingest.data", () => ({
@@ -37,6 +38,7 @@ vi.mock("@/server/db", () => ({
     },
     interestProfile: {
       upsert: async (args: unknown) => {
+        if (m.upsertFails) throw new Error('relation "interest_profile" does not exist');
         m.upserts.push(args);
         return args;
       },
@@ -44,7 +46,7 @@ vi.mock("@/server/db", () => ({
   }),
 }));
 
-const { rebuildInterestProfiles, PROFILE_REBUILDS_PER_PASS } = await import("./interest-profile.data");
+const { markProfileDirty, rebuildInterestProfiles, PROFILE_REBUILDS_PER_PASS } = await import("./interest-profile.data");
 
 beforeEach(() => {
   m.state = { profiles: null, likes: "500" };
@@ -53,6 +55,14 @@ beforeEach(() => {
   m.due = [];
   m.upserts = [];
   m.finished.mockReset();
+  m.upsertFails = false;
+});
+
+describe("markProfileDirty", () => {
+  it("never fails its caller (a save, a posting effect), even when the table is missing", async () => {
+    m.upsertFails = true;
+    await expect(markProfileDirty("alice")).resolves.toBeUndefined();
+  });
 });
 
 describe("rebuildInterestProfiles", () => {

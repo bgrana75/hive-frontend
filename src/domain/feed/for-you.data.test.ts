@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   session: null as unknown,
   personalise: true,
   stored: null as InterestProfile | null,
+  profileError: null as Error | null,
   built: vi.fn(),
   seen: new Map<number, SeenStats>(),
   seenArgs: [] as unknown[][],
@@ -35,7 +36,10 @@ vi.mock("@/domain/reading/reading.data", () => ({
   },
 }));
 vi.mock("@/domain/interest-profile/interest-profile.data", () => ({
-  readInterestProfile: async () => m.stored,
+  readInterestProfile: async () => {
+    if (m.profileError) throw m.profileError;
+    return m.stored;
+  },
   ensureInterestProfile: async (...args: unknown[]) => {
     m.built(...args);
     return m.stored ?? EMPTY_PROFILE;
@@ -82,6 +86,7 @@ beforeEach(() => {
   m.personalise = true;
   m.stored = { ...EMPTY_PROFILE, authors: { carol: 3 }, signals: 1 };
   m.built.mockReset();
+  m.profileError = null;
   m.summaries.mockReset();
   m.seen = new Map();
   m.seenArgs = [];
@@ -143,5 +148,12 @@ describe("getForYouFeed", () => {
     expect((m.seenArgs[1][2] as Date).toISOString()).toBe(first.page.asOf);
     const shown = [...m.summaries.mock.calls[0][0], ...m.summaries.mock.calls[1][0]];
     expect(new Set(shown).size).toBe(29);
+  });
+
+  it("falls back to Hot with exploration (cold) when the viewer's own rows cannot be read, e.g. tables not migrated yet", async () => {
+    m.profileError = new Error('relation "interest_profile" does not exist');
+    const result = await getForYouFeed(null);
+    expect(result.status === "ok" && result.mode).toBe("cold");
+    expect(m.summaries).toHaveBeenCalledWith([1, 3, 4]);
   });
 });

@@ -179,8 +179,34 @@ WHERE n.dst = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
 ORDER BY n.id DESC LIMIT 30;                                             -- 265 ms
 ```
 
-`type_id` 17 is a vote (payload is the vote value). The full type table is not mapped yet; take it from the
-hivemind source before building the notifications tab. Mentions are also in `hivemind_app.hive_mentions`.
+Mentions are also in `hivemind_app.hive_mentions`.
+
+**Types we show** (probed 2026-12-22 against acidyo, gtg, ecency, peak.snaps): 12 reply to a post, 13 reply to a
+comment (`dst_post_id` = the replied-to content, `post_id` = the reply), 14 reblog, 15 follow, 16 mention
+(`post_id` = the mentioning content), 17 vote (`post_id` = the voted content, payload the value as `"($0.19)"`).
+Community types (2 subscribe, 4 role, 9 …) are not shown. The cache holds about 90 days. `bridge.account_notifications`
+reads the same table with `score >= 25`; we use the same minimum. Columns: `id`, `block_num`, `type_id`, `dst`,
+`src`, `dst_post_id`, `post_id`, `created_at` (zone-less UTC), `score`, `community`, `community_title`, `payload`.
+
+**Our page query** (`SOCIAL_SQL` in `src/domain/notification/notification.data.ts`): a `MATERIALIZED` CTE over
+`dst = (SELECT id …)`, `type_id = ANY($2)`, `score >= 25`, `created_at < $cursor`, the vote payload parsed and
+filtered (`>= $0.02`) in SQL, `ORDER BY created_at DESC LIMIT 31`; then the actor (`hive_accounts_view`,
+`is_grayed`, listed in the shared mute lists), the source post (types 12, 13, 16: permlink, roles, parent,
+`left(body, 500)`) and the target post with the moderation columns (`HIVEMIND_POST_COLUMNS`). Bodies capped at 500
+characters: full bodies tripled the transfer time.
+Timings from the dev machine (each includes ~510 ms for the gateway's three round trips): 0.85–0.9 s warm;
+execution 4.5–16 ms, planning 117–163 ms; cold first runs 1.2–4.3 s before the body cap.
+
+**Incoming transfers and delegations** (`WALLET_SQL`): `operation_transfer_table` by `(to_account, id)` with
+`from_account <> $1` and `amount >= 0.01` (sub-cent memo spam is common), and
+`operation_delegate_vesting_shares_table` by `delegatee` with `vesting_shares > 0`, each bounded below by
+`id_from_timestamp(now() - 90 days, true)` and above by the cursor, `LIMIT 31` per part; the current
+`vests_per_hive` from `dynamic_global_properties` converts VESTS. 0.5–1.2 s wall, execution 3–34 ms.
+Traps: `hafsql.id_from_timestamp(t, true)` returns **NULL for a time after the head block** (so the first page has
+no upper bound, not `now()`), and for an upper bound use `id_from_timestamp(cursor, false)` (the first id of that
+block): rounding up returns an id inside the block, so operations at exactly the cursor's second are read twice.
+The `feature/wallet-page` branch reads transfer history too; after merge the incoming-transfer read should be one
+query in `src/domain/wallet`.
 
 ## 8. Search
 
@@ -320,6 +346,5 @@ FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1);
 
 - Comment tree timing on a post with thousands of replies.
 - Following timeline with 1,000+ authors.
-- Notification `type_id` meanings.
 - `hafsql.market_bucket_*` (price history) and `hafsql.balances_history` for the wallet.
 - `hivemind_app.hive_accounts_info_view` timing for profile pages.

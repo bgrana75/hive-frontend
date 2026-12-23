@@ -106,3 +106,11 @@ export const assetSchema = z.unknown().transform((value, ctx): Asset => {
     return z.NEVER;
   }
 });
+
+/**
+ * VESTS as Hive Power. `vestsPerHive` is HafSQL's `dynamic_global_properties.vests_per_hive` (VESTS per
+ * HIVE, so divide: hafsql-hive skill §4). Both in whole units. NaN or a zero rate gives 0.
+ */
+export function vestsToHp(vests: number, vestsPerHive: number): number {
+  return vestsPerHive > 0 && Number.isFinite(vests) ? vests / vestsPerHive : 0;
+}

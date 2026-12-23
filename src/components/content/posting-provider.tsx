@@ -10,6 +10,7 @@ import {
   type JoinedCommunitiesStore,
   type JoinedCommunitiesStoreDeps,
 } from "@/components/community/joined-communities-store";
+import { createUnreadStore, type UnreadStore } from "@/components/notification/unread-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { SITE } from "@/config/site";
 import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
@@ -34,6 +35,7 @@ interface PostingStores {
   votes: VoteStore;
   flags: FlagStore;
   joined: JoinedCommunitiesStore;
+  unread: UnreadStore;
 }
 
 const PostingContext = createContext<PostingStores | null>(null);
@@ -43,6 +45,7 @@ export type PostingDeps = {
   vote?: Partial<VoteStoreDeps>;
   flag?: Partial<FlagStoreDeps>;
   joined?: Partial<JoinedCommunitiesStoreDeps>;
+  fetchUnread?: () => Promise<number | null>;
   schedule?: (run: () => void, ms: number) => unknown;
 };
 
@@ -54,6 +57,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     const joined = createJoinedCommunitiesStore({ fetchJoined: fetchJoinedCommunities, ...deps.joined });
     return {
       joined,
+      unread: createUnreadStore({ fetchUnread: deps.fetchUnread ?? (async () => (await viewer.request({ notifications: true })).notifications ?? null) }),
       votes: createVoteStore({
         fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
         loadContext: async () => {
@@ -95,6 +99,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     stores.votes.setSender(sender);
     stores.flags.setSender(sender);
     stores.joined.setAccount(sender?.account ?? null);
+    stores.unread.setAccount(sender?.account ?? null);
   }, [session, stores]);
   return <PostingContext value={stores}>{children}</PostingContext>;
 }
@@ -156,4 +161,15 @@ export function useFlag(kind: FlagKind, target: string) {
     pending: item?.phase === "sending",
     toggle: (sender: FlagSender) => flags.toggle(kind, target, sender),
   };
+}
+
+/**
+ * The viewer's unread notification count for the Alerts badges (undefined while unknown, null when
+ * there is none to show), and the ways to change it.
+ */
+export function useUnreadNotifications(): { count: number | null | undefined; refresh: () => void; clear: () => void } {
+  const { unread } = usePostingStores();
+  useEffect(() => unread.ensure(), [unread]);
+  const count = useSyncExternalStore(unread.subscribe, unread.get, () => undefined);
+  return { count, refresh: unread.refresh, clear: unread.clear };
 }

@@ -8,6 +8,7 @@ const STATUS: Record<ReadingReportResult["status"], number> = {
   "not-logged-in": 401,
   forbidden: 403,
   "rate-limited": 429,
+  unavailable: 503,
 };
 
 /**
@@ -21,7 +22,11 @@ const STATUS: Record<ReadingReportResult["status"], number> = {
 export async function POST(request: Request) {
   const text = await request.text().catch(() => "");
   const parsed = text.length <= MAX_READING_BODY_BYTES ? readingReportSchema.safeParse(safeJson(text)) : null;
-  const result: ReadingReportResult = parsed?.success ? await recordReadingReport(parsed.data) : { status: "invalid" };
+  // Our database not answering (or a table not migrated yet) drops the report: reading signals are
+  // best effort, and the browser does not retry.
+  const result: ReadingReportResult = parsed?.success
+    ? await recordReadingReport(parsed.data).catch((): ReadingReportResult => ({ status: "unavailable" }))
+    : { status: "invalid" };
   return Response.json({ status: result.status }, { status: STATUS[result.status], headers: { "Cache-Control": "no-store" } });
 }
 

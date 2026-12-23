@@ -32,6 +32,8 @@ export const viewerStateRequestSchema = z.object({
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
   /** Posts whose Save button is shown: whether the viewer saved them (our database, src/domain/bookmark). */
   saves: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).optional(),
+  /** The unread notification count for the Alerts badge (src/domain/notification). */
+  notifications: z.boolean().optional(),
 });
 export type ViewerStateRequest = z.infer<typeof viewerStateRequestSchema>;
 
@@ -52,6 +54,8 @@ export interface ViewerState {
   communities: Record<string, boolean> | null;
   /** Keyed `contentKey(author, permlink)`; absent when not asked for. */
   saves?: Record<string, boolean> | null;
+  /** Unread notifications (capped), when asked for; null when not asked or not readable. */
+  notifications?: number | null;
 }
 
 /** What the viewer's pending actions are about. */

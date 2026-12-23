@@ -53,7 +53,8 @@ export const routes = {
     options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
   /** The composer editing one of the viewer's own posts (the author is the session's account). */
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
-  alerts: () => "/notifications",
+  /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
+  alerts: (filter?: string) => (filter && filter !== "all" ? `/notifications?filter=${encodeURIComponent(filter)}` : "/notifications"),
   forYou: () => "/for-you",
   following: () => "/following",
   /** The logged-in user's saved posts (bookmarks). Private: only their own. */
@@ -67,6 +68,8 @@ export const routes = {
   googleSignInFailed: (code: string) => `/login?google=${encodeURIComponent(code)}`,
   /** Where Google sends the browser back (the OAuth redirect URI, registered with Google). */
   googleCallback: () => "/api/auth/google/callback",
+  /** The composer's image upload endpoint (POST, multipart). */
+  imageUpload: () => "/api/media/upload",
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
