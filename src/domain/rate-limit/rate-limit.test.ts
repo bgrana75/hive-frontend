@@ -40,3 +40,12 @@ describe("root post limits", () => {
     expect(RATE_LIMITS.postDay).toEqual({ limit: 10, windowMs: 86_400_000 });
   });
 });
+
+describe("image upload limits", () => {
+  it("cap each account (10 per 10 minutes, 50 a day) and everyone together (the hoster's quota is shared)", () => {
+    expect(RATE_LIMITS.imageUploadTenMinutes).toEqual({ limit: 10, windowMs: 10 * 60_000 });
+    expect(RATE_LIMITS.imageUploadDay).toEqual({ limit: 50, windowMs: 86_400_000 });
+    expect(RATE_LIMITS.imageUploadGlobalMinute.limit).toBeLessThan(RATE_LIMITS.imageUploadGlobalDay.limit);
+    expect(RATE_LIMITS.imageUploadGlobalDay.limit).toBeLessThanOrEqual(300);
+  });
+});

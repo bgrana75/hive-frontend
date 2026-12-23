@@ -125,6 +125,7 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | The signer gateway (`@/server/signer`) | `src/domain/signing` |
 | The app account's key (`src/config/signer-key.ts`) | `src/server/signer` |
 | `jose` (OpenID Connect) | `src/server/google` |
+| The image hoster gateway and `sharp` | `src/server/image-hoster`, `src/domain/media/*.data.ts` |
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
@@ -140,7 +141,8 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
-| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
+| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account), `signer.signImageUpload(bytes)` (only the image hoster's challenge for exactly those bytes, under the app account's name) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key or a signature. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit); image uploads through `signImageForUpload` (`image-signing.data.ts`), which also needs `IMAGE_UPLOAD_ENABLED`. |
+| Image hoster | `uploadToImageHoster(upload)` from `@/server/image-hoster` | The Hive image hoster (`IMAGE_HOSTER_URL`, default images.hive.blog): one multipart POST, 30 s timeout, zod-checked answer, no cache. Only `src/domain/media/*.data.ts` calls it, and only they use `sharp` (`boundaries/image-hoster`). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
@@ -282,7 +284,9 @@ Rules:
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
   own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
-  optimistic thread changes (`src/domain/comment/comment-edits.ts`), post tags in the composer (`parsePostTag`
+  optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
+  rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;
+  the browser side `useImageUpload` in the one `MarkdownComposer`), post tags in the composer (`parsePostTag`
   in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
   `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
   page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
@@ -372,6 +376,11 @@ Rules:
   server only verifies signatures over texts it issued, against public keys read from the chain
   (`docs/AUTH.md` §8, §9). The app account's key lives only in the server environment (`HIVEBRAPP_POSTING_KEY`),
   is read only by `src/server/signer`, and server signing is behind the kill switch `SERVER_SIGNING_ENABLED`.
+- Image uploads (any logged-in user) are signed by the app account and stored on the image hoster under its
+  name (the hoster accepts no delegated authority): only the hoster's upload challenge for those exact bytes
+  can be signed that way, behind `IMAGE_UPLOAD_ENABLED` as well. Files are checked by their bytes (JPEG, PNG,
+  GIF, WebP; 10 MB), stripped of EXIF and GPS metadata, sent under a generic file name, rate-limited per
+  account and globally, and audited per user (`image_upload_audit`, 90 days). `docs/AUTH.md` §9 "Image uploads".
 - A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,

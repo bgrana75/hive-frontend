@@ -26,6 +26,14 @@ describe("VoteBadge", () => {
     expect(screen.getByRole("button", { name: "Downvote with your Hive stake" }).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("a voted arrow is a filled circle in the vote's colour, so it reads as voted in both themes (regression)", () => {
+    renderWithIntl(<VoteBadge amount="$2.01" vote="up" />);
+    const group = screen.getByRole("group", { name: "Hive vote" });
+    expect(group.className).toContain("[&_[data-direction=up][aria-pressed=true]]:bg-payout");
+    expect(group.className).toContain("[&_[data-direction=up][aria-pressed=true]]:text-payout-foreground");
+    expect(group.className).toContain("[&_[data-direction=down][aria-pressed=true]]:bg-destructive");
+  });
+
   it("after payout: only the final amount, no arrows", () => {
     renderWithIntl(<VoteBadge amount="$13.24" paidOut />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);

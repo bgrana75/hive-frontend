@@ -4,7 +4,7 @@
  * without a browser.
  */
 
-export type MarkdownFormat = "bold" | "italic" | "link" | "quote" | "image";
+export type MarkdownFormat = "bold" | "italic" | "link" | "quote";
 
 export interface TextEdit {
   text: string;
@@ -19,7 +19,6 @@ const WRAPS: Partial<Record<MarkdownFormat, string>> = { bold: "**", italic: "_"
  * - bold / italic wrap it (or remove the wrap when it is already there); empty selection places
  *   the cursor between the markers;
  * - link: `[text](url)` with "url" selected (an empty selection gets "text" too);
- * - image: `![](url)` with "url" selected, on its own line;
  * - quote: `> ` at the start of every selected line.
  */
 export function applyMarkdownFormat(text: string, start: number, end: number, format: MarkdownFormat, placeholder = { text: "text", url: "https://" }): TextEdit {
@@ -37,12 +36,6 @@ export function applyMarkdownFormat(text: string, start: number, end: number, fo
     const label = selected || placeholder.text;
     const inserted = `[${label}](${placeholder.url})`;
     const urlStart = start + label.length + 3;
-    return { text: before + inserted + after, selectionStart: urlStart, selectionEnd: urlStart + placeholder.url.length };
-  }
-  if (format === "image") {
-    const lead = before === "" || before.endsWith("\n") ? "" : "\n";
-    const inserted = `${lead}![${selected}](${placeholder.url})`;
-    const urlStart = start + lead.length + selected.length + 4;
     return { text: before + inserted + after, selectionStart: urlStart, selectionEnd: urlStart + placeholder.url.length };
   }
   // quote

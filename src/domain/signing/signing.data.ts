@@ -41,6 +41,7 @@ const SIGNER_ERRORS: Record<SignerErrorKind, SigningError> = {
   "authority-missing": "authority-missing",
   rejected: "failed",
   unavailable: "unavailable",
+  "image-upload-off": "server-signing-off",
 };
 
 /**

@@ -1,6 +1,6 @@
 /** Actions that need a logged-in Hive account. Keys of the `Auth.actions` messages. */
-export const LOGIN_ACTIONS = ["like", "vote", "tip", "save", "reply", "snap", "follow", "join", "post"] as const;
+export const LOGIN_ACTIONS = ["like", "vote", "tip", "save", "reply", "snap", "follow", "join", "post", "uploadImage"] as const;
 export type LoginAction = (typeof LOGIN_ACTIONS)[number];
 
 /** Actions that work once logged in. The others show the shared "coming soon" message. */
-export const BUILT_ACTIONS: ReadonlySet<LoginAction> = new Set(["like", "vote", "reply", "snap", "follow", "join", "post"]);
+export const BUILT_ACTIONS: ReadonlySet<LoginAction> = new Set(["like", "vote", "reply", "snap", "follow", "join", "post", "uploadImage"]);

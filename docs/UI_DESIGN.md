@@ -91,6 +91,9 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
 - Keyboard: Enter or Space on an arrow opens it with focus on the slider (arrows 1 %, Page Up/Down 10 %,
   Home/End); Tab reaches the presets and buttons; Enter on the button votes; Escape closes without voting and
   focus returns to the arrow.
+- The viewer's own vote: the voted arrow is a filled circle, green for an upvote and red for a downvote (fixed
+  2026-12-23 after the owner did not see an earlier vote: a coloured icon alone was too weak next to the
+  green amount, especially in Light).
 - The amount is plain text (no chevron any more: the arrows are the way in). While a vote is pending the
   amount shows "≈" with the estimate added.
 
@@ -98,6 +101,11 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
 - Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
   mana) before the weight control; "Continue" or "Cancel" ("Downvote" when the downvote was chosen on the
   control's tab). Remembered per device.
+- Image upload in the composer (2026-12-24): the toolbar's image button opens the file picker (it no longer
+  inserts an image-by-URL template; pasting a link still works); paste or drop images on the field. Each image
+  shows as "![Uploading image 1…]()" in the text at once, the line under the field says "Uploading an image…"
+  and the submit button waits; on success the placeholder becomes the image's markdown, on failure it goes
+  away and the reason shows under the field in red. A dragged file outlines the field.
 - Comment composer: Write / Preview tabs, a ghost-button toolbar (bold, italic, link, quote, image), a byte
   counter from 80 % of the limit, Ctrl/Cmd+Enter to post, the draft kept per target on the device for 7 days.
   The post page has an "Add a comment" button that opens it above the thread; Reply opens it inline under the

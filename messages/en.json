@@ -194,7 +194,8 @@
       "follow": "follow people",
       "join": "join communities",
       "snap": "post snaps",
-      "post": "create posts"
+      "post": "create posts",
+      "uploadImage": "upload images"
     },
     "actionNames": {
       "like": "Liking",
@@ -205,7 +206,8 @@
       "follow": "Following people",
       "join": "Joining communities",
       "snap": "Posting snaps",
-      "post": "Posting"
+      "post": "Posting",
+      "uploadImage": "Uploading images"
     }
   },
   "Share": {
@@ -477,7 +479,9 @@
       "notificationsLoading": "Loading",
       "notificationsError": "Error",
       "notificationsBadges": "Alerts badges (phone tab bar, desktop top bar)",
-      "notificationsSettings": "Settings toggles"
+      "notificationsSettings": "Settings toggles",
+      "composerUpload": "Image upload (a stand-in: pick, paste or drop an image; it uploads for 4 s, then appears)",
+      "composerUploadFailed": "Image upload that fails (the stand-in answers: too large)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -983,7 +987,7 @@
       "italic": "Italic",
       "link": "Link",
       "quote": "Quote",
-      "image": "Image by URL"
+      "uploadImage": "Upload an image"
     },
     "placeholderText": "text",
     "previewEmpty": "Nothing to preview yet.",
@@ -1004,7 +1008,20 @@
     "failed": "Your comment was not posted. The text is still here.",
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
-    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
+    "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count).",
+    "upload": {
+      "placeholder": "Uploading image {number}…",
+      "inProgress": "{count, plural, one {Uploading an image…} other {Uploading # images…}}",
+      "errors": {
+        "not-logged-in": "Log in to upload images.",
+        "too-large": "That image is too large: the limit is {max} MB.",
+        "wrong-type": "Only JPEG, PNG, GIF and WebP images can be uploaded.",
+        "rate-limited": "You have uploaded many images just now. Try again in a few minutes.",
+        "upload-off": "Image upload is off right now. You can still paste a link to an image.",
+        "unavailable": "The image could not be uploaded. Try again, or paste a link to an image.",
+        "failed": "The image could not be uploaded. Try again, or paste a link to an image."
+      }
+    }
   },
   "PostComposer": {
     "titleCreate": "Create a post",
