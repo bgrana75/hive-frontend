@@ -210,8 +210,16 @@ export async function rebuildInterestProfiles(now: Date = new Date()): Promise<S
       AND (p.computed_at IS NULL OR p.dirty_at > p.computed_at OR p.computed_at < ${staleBefore})
     ORDER BY p.dirty_at
     LIMIT ${PROFILE_REBUILDS_PER_PASS}`;
-  for (const { account } of due) await rebuildInterestProfile(account, now);
+  // One account failing (bad data, a lock) does not stop the others; it stays due for the next pass.
+  let failed = 0;
+  for (const { account } of due) {
+    await rebuildInterestProfile(account, now).catch((error: unknown) => {
+      failed += 1;
+      log.info(`a profile rebuild failed: ${error instanceof Error ? error.name : "unknown"}`);
+    });
+  }
+  const written = due.length - failed;
   const durationMs = Math.round(performance.now() - started);
-  await finishRun("profiles", { completed: true, count: due.length, durationMs });
-  return { stream: "profiles", read: 0, written: due.length, details: { likedDirty: liked }, hafsql: emptyQueryStats() };
+  await finishRun("profiles", { completed: true, count: written, durationMs });
+  return { stream: "profiles", read: 0, written, details: { likedDirty: liked, rebuildFailed: failed }, hafsql: emptyQueryStats() };
 }

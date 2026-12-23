@@ -84,7 +84,15 @@ describe("rebuildInterestProfiles", () => {
     const result = await rebuildInterestProfiles();
     expect(m.commits).toEqual([["profiles", "400", "500"]]);
     expect(m.executed[0]).toContain("UPDATE interest_profile");
-    expect(result.details).toEqual({ likedDirty: 2 });
+    expect(result.details).toEqual({ likedDirty: 2, rebuildFailed: 0 });
+  });
+
+  it("keeps rebuilding the others when one profile fails, and counts it", async () => {
+    m.state = { profiles: "500", likes: "500" };
+    m.due = [{ account: "alice" }, { account: "bob" }];
+    m.upsertFails = true;
+    const result = await rebuildInterestProfiles();
+    expect(result).toMatchObject({ written: 0, details: { likedDirty: 0, rebuildFailed: 2 } });
   });
 
   it("does nothing to the cursor when no like arrived", async () => {
