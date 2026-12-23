@@ -32,7 +32,7 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 | Mode | Command | Runs | Recommended interval |
 |---|---|---|---|
 | Full | `pnpm ingest` | every stream | every 5 minutes |
-| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `series`, `profiles` | every 30 seconds |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `reblogs`, `series`, `profiles` | every 30 seconds |
 
 The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
 derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
@@ -49,8 +49,8 @@ Measured end to end (2026-12-20, dev machine through the tunnel): a light pass t
 in the mirror at most ~35 s after its block reaches HafSQL, and in the feed within the cache lifetime after
 that (New 15 s, Hot 30 s; `src/domain/post/post.data.ts`).
 
-**HafSQL load of the light pass:** 2 queries when nothing is new (content page, likes page: ~0.5 s each on
-the node), 4 when something is (plus the moderation state lookup and the author lookup, ~0.5 s each). At
+**HafSQL load of the light pass:** 3 queries when nothing is new (content page, likes page: ~0.5 s each on
+the node; reblogs page, ~0.24 s), 5 when something is (plus the moderation state lookup and the author lookup, ~0.5 s each). At
 one pass per 30 s that is 4–8 queries a minute, all by primary or unique index. The full pass is ~25 queries
 every 5 minutes (refresh 21, others 1 each), as before.
 
@@ -78,13 +78,14 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `replies` | | `hafsql.comments_table`: replies (not posts, not snaps), paged by id; bodies become a fingerprint and a word count | last comments_table id stored | `comment.data.ts` `ingestReplies` |
 | `automated` | | our `reply` table | none (rewritten every pass) | `comment.data.ts` `detectAutomatedAccounts` |
 | `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
+| `reblogs` | ✓ | `hafsql.operation_custom_json_view`, `custom_id` `follow` or `reblog` with `"reblog"` in the json, paged by op id (§7c) | last operation id | `reblog/reblog.data.ts` `ingestReblogs` |
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
 | `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
 | `languages` | | our `content` table (stored titles and bodies) | none (rows with a NULL `language`; at most 10,000 a pass) | `content.data.ts` `backfillLanguages` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
-| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
+| `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 
 (`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 
@@ -277,6 +278,29 @@ written once and never refreshed or pruned (a few thousand short rows; authors w
 - Index `account_age_created_at_idx` (`created_at DESC`): the feed reads "accounts created since X" (the young
   accounts are a few hundred of the few thousand).
 
+## 7c. Reblogs (migration `20261227090000_reblog`, 2026-12-27)
+
+Table `reblog (account, author, permlink) PK, op_id, reblogged_at`, with indexes `(author, permlink)` (a post's
+count and its rebloggers), `(account, reblogged_at DESC)` (the Following feed's reblog entries, a profile's
+Blog view, the interest profile) and `(reblogged_at)` (retention). Additive: one new table, nothing else
+changes. Not applied by the coding agent; `pnpm db:migrate` applies it.
+
+- **Why a mirror table and not request-time HafSQL:** the Following feed merges reblogs of the followed
+  accounts into one ordered, keyset-paged list with their own posts. That needs a join in our database;
+  per-request HafSQL reads of `hive_reblogs` for hundreds of followed accounts would break §6 of CLAUDE.md.
+- **Volume** (HafSQL, 24 h to 2026-12-24, `docs/HAFSQL_NOTES.md` §8b): ~1,430 reblog operations a day under
+  both ids, ~1,270 stored after hivemind's rules (469 accounts, 731 posts). Our parser also drops reblogs of
+  one's own post (289 of those 1,270), so ~1,000 rows a day; 180 days ≈ 180,000 short rows (≈ 30 MB with
+  indexes). Each light pass adds one HafSQL query (~15 ms on the node, ~0.24 s round trip).
+- **First run** starts `RETENTION_DAYS` (30) back, so every mirrored post's count is complete: ~37,500 rows, ~90
+  pages, capped at 40 pages a run (three light passes).
+- **Rules** (`parseReblogOperation`, `planReblogChanges` in `src/domain/reblog/reblog.ts`): a two-element array
+  `["reblog", {account, author, permlink}]`, `account` = the single posting signer; `delete: "delete"` undoes;
+  the latest operation per (account, post) wins, a repeat changes nothing; targets are not checked (readers join
+  the mirror). Each page's writes and cursor are one transaction; the rebloggers' interest profiles are
+  marked dirty in it.
+- **Retention:** 180 days by reblog time (the interest profile's lookback).
+
 ## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)
 
 `content.snap_community`: the community a snap names in its `json_metadata.tags` (`taggedCommunityOf`: the first
@@ -317,6 +341,7 @@ then reads Hive API nodes instead, through the hive-rpc gateway (its node failov
 | `content` (light) | `comments_table` root posts and snaps by id | comments_table id | `block_api.get_block_range` (which posts and snaps were written, edited or deleted) + `bridge.get_post` per touched key (what it is now) | **wired**, `ingestChainBlocks` |
 | `moderation` (light) | hivemind facts for new rows | none | the bridge post's `stats` / `author_role` (`bridgeModerationFacts`) | **wired**, written with each chain row |
 | `likes` (light) | `operation_custom_json_view` `like` ops by op id | op id | the same blocks (custom_json `like`); targets from our mirror, else `bridge.get_post` | **wired**, in the same batch and cursor as content; the likes stream itself only expires pending likes |
+| `reblogs` (light) | `operation_custom_json_view` reblog ops by op id | op id | the same blocks (custom_json under `follow` or `reblog`), parsed by the same `parseReblogOperation` | **wired**, in the same batch and cursor as content (`writeReblogPage`); the stream itself is skipped and catches up from its cursor |
 | `refresh` | state, reply counts, edits for the 7.5-day window | none | `bridge.get_post` for the 40 newest items + a rotating 60 (cursor `chain-refresh`) | **wired**, `refreshContentFromChain` |
 | `replies` | `comments_table` replies by id | comments_table id | the blocks have them, but our `reply` key is HafSQL's id, which the chain does not give | skipped: its cursor waits and catches up |
 | `communities` | `hive_communities`, all | id during a sync | `bridge.list_communities`, ~45 pages of 100 | skipped: re-synced every 6 h anyway; the directory changes slowly |

@@ -49,6 +49,7 @@ posts, each about one round trip of ~165 ms, so read at request time, cached 30 
 | The viewer's votes on a page | `hivemind_app.hive_votes_view v JOIN unnest($2::text[], $3::text[]) k(author, permlink) ON … WHERE v.voter = $1` (unique index `(voter_id, author_id, permlink_id)`) | 169–191 ms |
 | Whom of these authors they follow | `hafsql.follows WHERE follower_name = $1 AND following_name = ANY($2)` | 184 ms |
 | Which of these communities they joined | `hafsql.community_subs WHERE account_name = $1 AND community_name = ANY($2)` | 169–175 ms |
+| Which of these posts they reblogged (2026-12-24) | `unnest($2::text[], $3::text[]) k(author, permlink)` → `hive_accounts` / `hive_permlink_data` / `hive_posts` → `hive_reblogs r ON r.post_id = hp.id WHERE r.blogger_id = (SELECT id … WHERE name = $1)` | 1.35 ms on the node, ~170 ms round trip |
 
 `hive_votes_view` columns: `voter, author, permlink, percent, rshares, weight, num_changes, is_effective`.
 `hivemind_app.hive_posts.vote_rshares` equals the sum of the votes' rshares (net rshares; checked), so a comment
@@ -241,6 +242,25 @@ Plan of record stays a full-text index on our own post mirror. Revisit this if r
   account name only.
 - The pooler rejects `statement_timeout` as a startup parameter; use the pool's per-query `timeoutMs`.
 
+## 8b. Reblogs (probed 2026-12-24, `src/domain/reblog`)
+
+**Two ids, one table.** In the 24 h to 2026-12-24 there were 1,580 custom_json ops under `follow`, of which
+835 reblog-shaped (15 undos), and 595 under the id `reblog` (some apps use it). Hivemind indexes both into
+`hivemind_app.hive_reblogs` (`id, blogger_id, post_id, created_at` zone-less, `block_num`; unique
+`(blogger_id, post_id)`, indexes on `post_id` and `block_num`): 1,270 rows for the last 28,800 blocks, from 469
+bloggers on 731 posts. 289 of them are reblogs of one's own post; 3 are of replies (one under `peak.snaps`);
+only 3 target a post older than 30 days. The last 30 days (864,000 blocks): 37,476 rows.
+
+**The operation:** `["reblog",{"account","author","permlink"}]`, undo with `"delete":"delete"`, signed with
+`required_posting_auths: [account]`; hivemind ignores one in another account's name.
+
+**Ingest page** (the `reblogs` stream): `SELECT id, timestamp, required_posting_auths, json FROM
+hafsql.operation_custom_json_view WHERE custom_id = ANY('{follow,reblog}') AND json LIKE '%"reblog"%' AND id > $2
+ORDER BY id LIMIT 500`: 14.8 ms on the node (index `hafsql_id_opid_idx`), 185–240 ms round trip.
+
+**Trap:** `hafsql.reblogs` filtered by account name took 4 s (it joins names before filtering); read
+`hive_reblogs` by `blogger_id` / `post_id` instead.
+
 ## 9. Custom JSON ingest (for likes)
 
 Reading all operations for one custom id since a point in time is fast. Tested with `follow` as a stand-in, last
@@ -254,7 +274,7 @@ ORDER BY id LIMIT 500;
 ```
 
 `id` is a bigint beyond JavaScript's safe integer range and arrives as a string. Keep it a string or `BigInt` as the
-ingest cursor. Note that the `follow` id also carries reblogs (`["reblog", {...}]`).
+ingest cursor. Note that the `follow` id also carries reblogs (`["reblog", {...}]`, §8b).
 
 ## 10. Mirroring content (the ingest job)
 
@@ -545,6 +565,7 @@ a slow-but-working HafSQL is not abandoned, but a hung one does not cost more th
 | Subscriptions (`community.subscriptions`) | hivemind | `bridge.list_all_subscriptions` | Yes, but in the node's order, not join order |
 | Viewer votes (`viewer.votes`) | votes view | `account_history_api` (vote + effective vote ops, 1,000) | Exact when the window covers the payout window; else unknown (null), never a wrong "not voted" |
 | Viewer follows / joins | as above | follow graph / subscriptions | Unknown when the graph is degraded |
+| Viewer reblogs (`viewer.reblogs`) | `hive_reblogs` by blogger | none: no bounded Hive API read answers "has A reblogged these posts" (`get_blog` pages the whole blog) | Unknown (null): the button shows "not reblogged", and pressing it is harmless (a repeat reblog is a no-op) |
 | Voters summary, page, own vote (`vote.*`) | votes view | `condenser_api.get_active_votes`, keyset paging in memory (`voterRowsPage`) | Yes |
 | Vote counts on cards (`getVoteCounts`) | one batched count query | none on purpose: one `get_active_votes` per item, each returning every vote | Not wired: the route answers 503 and badges show no number |
 | Wallet history (`wallet.history`) | `haf_operations` by account sequence | `account_history_api.get_account_history` with the op-type bitmask | Yes, assuming the node's history index equals HafSQL's `account_op_seq_no` (not verified) |

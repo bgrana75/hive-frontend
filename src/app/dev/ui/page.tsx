@@ -56,6 +56,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
+import { ProfileBlogPosts, ProfilePostViewTabs } from "@/components/user/profile-post-views";
 import { ProfileTabs } from "@/components/user/profile-tabs";
 import { UserCard } from "@/components/user/user-card";
 import { UserRows } from "@/components/user/user-row";
@@ -99,6 +100,7 @@ import {
   DialogDemo,
   DropdownDemo,
   LikeDemo,
+  ReblogDemo,
   LoadMoreDemo,
   OwnerMenuDemo,
   ReadingPrivacyDemo,
@@ -240,6 +242,12 @@ export default function DevUiPage() {
           <PostSortTabs sort="following" />
           <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} />
           <PostCard post={{ ...samplePost, id: 4, author: toUserRef(s("commentAuthor")), thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.followingReblogs")}>
+          <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="following-reblogs">
+            <PostCard post={{ ...samplePost, id: 8, author: toUserRef(s("snapAuthor")), rebloggedBy: { by: toUserRef(s("postAuthor")), others: 0 }, reblogCount: 3 }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 9, author: toUserRef(s("snapAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", rebloggedBy: { by: toUserRef(s("commentAuthor")), others: 2 }, reblogCount: 7 }} reference={SAMPLE_NOW} />
+          </div>
         </Stack>
         <Stack label={t("labels.followingLoggedOut")}>
           <FollowingFeedEmpty reason="logged-out" />
@@ -490,6 +498,16 @@ export default function DevUiPage() {
         <Stack label={t("labels.profileTabs")}>
           <ProfileTabs account={s("postAuthor")} />
         </Stack>
+        <Stack label={t("labels.profileBlog")}>
+          <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="profile-blog">
+            <ProfilePostViewTabs account={s("postAuthor")} view="blog" />
+            <PostCard post={{ ...samplePost, id: 21, reblogCount: 2 }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 22, author: toUserRef(s("snapAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", rebloggedBy: { by: toUserRef(s("postAuthor")), others: 0 }, reblogCount: 5 }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.profileBlogEmpty")}>
+          <ProfileBlogPosts account={s("postAuthor")} initialPage={{ posts: [], nextCursor: null, asOf: SAMPLE_NOW }} />
+        </Stack>
         <Stack label={t("labels.userRows")}>
           <Card>
             <UserRows users={[sampleProfile, { ...sampleProfile, name: s("commentA"), displayName: s("commentA"), about: null, reputation: 61 }]} />
@@ -625,6 +643,20 @@ export default function DevUiPage() {
           <LikeDemo liked={false} count={12} status="loading" />
           <LikeDemo liked={false} count={12} status="error" />
         </Row>
+        <Row label={t("labels.reblog")}>
+          <ReblogDemo reblogged={false} count={14} explain />
+          <ReblogDemo reblogged count={15} />
+          <ReblogDemo reblogged count={15} pending />
+          <ReblogDemo reblogged={false} count={0} />
+          <ReblogDemo reblogged={false} />
+          <ReblogDemo reblogged={false} count={4} status="loading" />
+          <ReblogDemo reblogged={false} count={4} status="error" />
+        </Row>
+        <Stack label={t("labels.rebloggersOpen")}>
+          <div className="flex min-h-[30rem] items-start gap-3" data-demo="rebloggers-open">
+            <ReblogDemo reblogged count={27} />
+          </div>
+        </Stack>
         <Row label={t("labels.vote")}>
           <VoteBadge amount={s("postPayout")} />
           <VoteBadge amount={s("postPayout")} vote="up" />
@@ -723,7 +755,7 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.actionBarCard")}>
           <div data-demo="action-bar-card">
-            <ActionBarDemo variant="card" likes={112} replies={24} votes={128} amount={s("postPayout")} />
+            <ActionBarDemo variant="card" likes={112} replies={24} votes={128} reblogs={14} amount={s("postPayout")} />
           </div>
         </Stack>
         <Stack label={t("labels.actionBarPaidOut")}>

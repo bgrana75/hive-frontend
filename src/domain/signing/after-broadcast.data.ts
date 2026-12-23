@@ -10,6 +10,7 @@ import { invalidateSnap } from "@/domain/snap/snap.data";
 import { invalidateUserProfile } from "@/domain/user/profile-edit.data";
 import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-profile/interest-profile.data";
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
+import { invalidateRebloggers } from "@/domain/reblog/rebloggers.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
 import { voteTargetKey } from "@/domain/viewer/viewer";
 import { invalidateVoters } from "@/domain/vote/vote.data";
@@ -59,6 +60,13 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
     await recordPendingAction(account, "follow", following, follow ? 1 : 0, txId);
     invalidateFollowedAccounts(account);
     await (follow ? recordInterestSignal(account, "follow", following) : removeInterestSignal(account, "follow", following));
+  },
+  // The button stays right until hivemind has it (pending); who reblogged is read again at its next
+  // opening. The interest signal comes from our reblog index, which marks the profile when it
+  // indexes the operation (reblog.data.ts), so reblogs made on other front-ends count too.
+  reblog: async (account, { author, permlink, reblog }, txId) => {
+    await recordPendingAction(account, "reblog", contentKey(author, permlink), reblog ? 1 : 0, txId);
+    invalidateRebloggers(author, permlink);
   },
   community: async (account, { community, subscribe }, txId) => {
     await recordPendingAction(account, "community", community, subscribe ? 1 : 0, txId);

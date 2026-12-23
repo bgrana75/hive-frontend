@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { decodeCursor } from "@/domain/post/post";
-import { newPage } from "@/domain/post/post.data";
+import { authoredEntries, entriesPage } from "@/domain/post/post.data";
+import { reblogEntries } from "@/domain/reblog/reblog.data";
 import { getSession } from "@/domain/session/session.data";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { pendingActions } from "@/domain/viewer/viewer.data";
@@ -18,6 +19,7 @@ import {
   FOLLOWING_MAX_LIST_MUTED,
   followedAuthors,
   followingTag,
+  rebloggedExcluded,
   type FollowGraph,
   type FollowingFeedResult,
 } from "./following";
@@ -32,9 +34,11 @@ import {
  *   follow or unfollow here (`invalidateFollowedAccounts`, from the posting action's effects).
  *   Because HafSQL lags the chain by a block or more, a follow made here is also applied at once
  *   from the user's pending actions (`followedAuthors`), until HafSQL has it.
- * - The posts come from our mirror with New's query narrowed to those authors (`newPage`): the same
- *   public-post rule and cursor. They are per user and uncached (the query takes under 20 ms with
- *   10,000 authors), and the session is read here, so nothing of this enters a shared cache.
+ * - The posts come from our mirror (`entriesPage`): those authors' posts and the posts they
+ *   reblogged (our reblog index, `reblogEntries`), each once, with New's public-post rule and cursor.
+ *   Posts reblogged from outside the mirror's 30 days are left out: 3 of 1,270 reblogs in a day
+ *   (2026-12-24), and a keyed HafSQL read per page of a per-user feed is not worth them. Per user
+ *   and uncached, and the session is read here, so nothing of this enters a shared cache.
  * - HafSQL unavailable: the follow list comes from a Hive API node (`readFollowGraph`); when both
  *   fail, `getFollowingFeed` throws and the page's error boundary shows the degraded state.
  */
@@ -152,7 +156,7 @@ export function invalidateFollowedAccounts(account: string): void {
 
 /**
  * One page of the logged-in user's Following feed after `cursor` (null for the first page; New's
- * cursor shape), or `not-logged-in`. Throws when HafSQL cannot give the follow list.
+ * cursor shape, over the time each post reached the feed), or `not-logged-in`. Throws when HafSQL cannot give the follow list.
  */
 export async function getFollowingFeed(cursor: string | null): Promise<FollowingFeedResult> {
   await connection();
@@ -164,6 +168,7 @@ export async function getFollowingFeed(cursor: string | null): Promise<Following
     return { status: "ok", followingCount: 0, page: { posts: [], nextCursor: null, asOf: new Date().toISOString() }, ...(graph.degraded ? { degraded: true } : {}) };
   }
   const after = decodeCursor("new", cursor);
-  const page = await newPage(after?.sort === "new" ? after : null, Prisma.sql`AND c.author = ANY(${authors}::text[])`);
+  const entries = Prisma.sql`${authoredEntries(authors)} UNION ALL ${reblogEntries(authors, rebloggedExcluded(graph, session.account))}`;
+  const page = await entriesPage(after?.sort === "new" ? after : null, entries);
   return { status: "ok", followingCount: authors.length, page, ...(graph.degraded ? { degraded: true } : {}) };
 }

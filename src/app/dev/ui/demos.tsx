@@ -19,6 +19,8 @@ import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
 import { LikeControl } from "@/components/like/like-control";
 import { LikersPanel } from "@/components/like/likers-panel";
+import { ReblogControl, ReblogExplainer } from "@/components/reblog/reblog-control";
+import { RebloggersPanel } from "@/components/reblog/rebloggers-panel";
 import { ProfileEditForm, type ProfileEditDeps } from "@/components/user/profile-edit-form";
 import { ContentSettings } from "@/components/content/content-settings";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
@@ -54,6 +56,7 @@ import { toCommunityRef, type CommunityRef, type CommunitySummary } from "@/doma
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
 import { LIKERS_PAGE_SIZE, withViewerLike, type Liker } from "@/domain/like/like";
+import { REBLOGGERS_PAGE_SIZE, type Reblogger } from "@/domain/reblog/reblog";
 import { NO_VIEWER } from "@/domain/session/session";
 import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef } from "@/domain/user/user";
@@ -123,6 +126,80 @@ function useDemoLikers(others: number, liked: boolean, status: "ready" | "loadin
   };
 }
 
+/**
+ * A Reblog control that toggles with a fake broadcast; `explain` shows the first-reblog confirmation
+ * before turning on; its count opens sample rebloggers (the demo viewer on top once reblogged).
+ * Without `count` it is the button alone (a post outside our index).
+ */
+export function ReblogDemo({
+  reblogged: initial,
+  count: initialCount,
+  explain = false,
+  pending: alwaysPending = false,
+  status = "ready",
+}: {
+  reblogged: boolean;
+  count?: number;
+  explain?: boolean;
+  pending?: boolean;
+  status?: "ready" | "loading" | "error";
+}) {
+  const [reblogged, setReblogged] = useState(initial);
+  const [pending, setPending] = useState(false);
+  const [explaining, setExplaining] = useState(false);
+  const flip = () => {
+    setReblogged((value) => !value);
+    setPending(true);
+    window.setTimeout(() => setPending(false), FAKE_BROADCAST_MS);
+  };
+  const others = initialCount === undefined ? null : initialCount - (initial ? 1 : 0);
+  const rebloggers = useDemoRebloggers(others ?? 0, reblogged, status);
+  return (
+    <ReblogControl
+      reblogged={reblogged}
+      count={others === null ? null : others + (reblogged ? 1 : 0)}
+      pending={pending || alwaysPending}
+      onToggle={() => (explain && !reblogged ? setExplaining(true) : flip())}
+      {...(others === null ? {} : rebloggers)}
+      explainer={
+        <ReblogExplainer
+          open={explaining}
+          onOpenChange={setExplaining}
+          onConfirm={() => {
+            setExplaining(false);
+            flip();
+          }}
+        />
+      }
+    />
+  );
+}
+
+/** The rebloggers list of a demo Reblog control, paged locally. */
+function useDemoRebloggers(others: number, reblogged: boolean, status: "ready" | "loading" | "error") {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(REBLOGGERS_PAGE_SIZE);
+  const list: Reblogger[] = [
+    ...(reblogged ? [{ reblogger: toUserRef("demo-viewer"), rebloggedAt: DEMO_REFERENCE }] : []),
+    ...DEMO_LIKERS.slice(0, Math.max(0, others)).map(({ liker, likedAt }) => ({ reblogger: liker, rebloggedAt: likedAt })),
+  ];
+  return {
+    rebloggersOpen: open,
+    onRebloggersOpenChange: setOpen,
+    rebloggersPanel: (
+      <RebloggersPanel
+        rebloggers={list.slice(0, shown)}
+        viewer="demo-viewer"
+        status={status}
+        hasMore={shown < list.length}
+        onMore={() => setShown((current) => current + REBLOGGERS_PAGE_SIZE)}
+        onRetry={() => undefined}
+        reference={DEMO_REFERENCE}
+      />
+    ),
+  };
+}
+
 export type ActionBarDemoProps = {
   variant: ActionBarVariant;
   likes: number;
@@ -131,16 +208,20 @@ export type ActionBarDemoProps = {
   paidOut?: boolean;
   /** Votes before the demo viewer's own. */
   votes: number;
+  /** Reblogs before the demo viewer's own; card variant (posts) only. */
+  reblogs?: number;
 };
 
 /** A working action bar: heart, save and vote toggle; tip and share show a toast. */
-export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes }: ActionBarDemoProps) {
+export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes, reblogs }: ActionBarDemoProps) {
   const t = useTranslations("DevUi.toasts");
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [reblogged, setReblogged] = useState(false);
   const [vote, setVote] = useState<VoteDirection | null>(null);
   const toggleVote = (direction: VoteDirection) => setVote((current) => (current === direction ? null : direction));
   const likers = useDemoLikers(likes, liked);
+  const rebloggers = useDemoRebloggers(reblogs ?? 0, reblogged, "ready");
   const count = votes + (vote ? 1 : 0);
   const voters = useDemoVoters(amount, 14_990, paidOut ?? false, count);
   return (
@@ -149,6 +230,7 @@ export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes 
       like={{ liked, count: likes + (liked ? 1 : 0), onToggle: () => setLiked((value) => !value), ...likers }}
       replies={{ count: replies, onReply: () => toast(t("reply")) }}
       vote={{ amount, count, paidOut, vote, onUpvote: () => toggleVote("up"), onDownvote: () => toggleVote("down"), ...voters }}
+      reblog={reblogs === undefined ? null : { reblogged, count: reblogs + (reblogged ? 1 : 0), onToggle: () => setReblogged((value) => !value), ...rebloggers }}
       onTip={() => toast(t("tip"))}
       save={{ saved, onToggle: () => setSaved((value) => !value) }}
       onShare={() => toast(t("share"))}

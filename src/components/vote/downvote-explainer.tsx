@@ -2,27 +2,15 @@
 
 import { useTranslations } from "next-intl";
 
+import { explainedOnce, markExplainedOnce } from "@/components/content/explained-once";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** localStorage key: set once the viewer has confirmed the downvote explanation. */
 export const DOWNVOTE_EXPLAINED_KEY = "vote:downvote-explained";
 
-export function downvoteExplained(): boolean {
-  try {
-    return window.localStorage.getItem(DOWNVOTE_EXPLAINED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function markDownvoteExplained(): void {
-  try {
-    window.localStorage.setItem(DOWNVOTE_EXPLAINED_KEY, "1");
-  } catch {
-    // Private mode: the explanation shows again next time, which is harmless.
-  }
-}
+export const downvoteExplained = (): boolean => explainedOnce(DOWNVOTE_EXPLAINED_KEY);
+export const markDownvoteExplained = (): void => markExplainedOnce(DOWNVOTE_EXPLAINED_KEY);
 
 /**
  * Shown before a viewer's first downvote: what a downvote does on Hive. `action`: `continue` (then

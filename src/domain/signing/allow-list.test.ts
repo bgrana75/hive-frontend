@@ -29,6 +29,8 @@ describe("registry builders against the gateway allow-list", () => {
     ["editPost", { ...post, mode: "edit", tags: [], community: "hive-193552", category: "hive-193552" }],
     ["comment", { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hi #x @y", root: { author: "bob", permlink: "post" } }],
     ["deleteComment", { permlink: "re-bob-abc123", root: { author: "bob", permlink: "post" } }],
+    ["reblog", { author: "bob", permlink: "post", reblog: true }],
+    ["reblog", { author: "bob.dotted", permlink: "old_style.permlink", reblog: false }],
     ["claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }],
     ["updateProfile", { fields: { ...EMPTY_PROFILE_FIELDS, name: "Alice" }, base: "", reset: false }],
     ["updateProfile", { fields: { ...EMPTY_PROFILE_FIELDS, about: "x" }, base: '{"profile":{"about":"old"},"app":{"k":[1,2]}}', reset: false }],
@@ -37,6 +39,25 @@ describe("registry builders against the gateway allow-list", () => {
     const operations = buildPostingOperations("alice", action, input);
     expect(operations).not.toBeNull();
     expect(isSignableBatch(operations ?? [])).toBe(true);
+  });
+});
+
+describe("reblog", () => {
+  it("builds the session account's reblog and undo under the follow id", () => {
+    const [reblog] = buildPostingOperations("alice", "reblog", { author: "bob", permlink: "post", reblog: true }) ?? [];
+    expect(reblog).toEqual(["custom_json", { required_auths: [], required_posting_auths: ["alice"], id: "follow", json: '["reblog",{"account":"alice","author":"bob","permlink":"post"}]' }]);
+  });
+
+  it("a reblog of one's own post is built (the wallet may send it) but the signer refuses it", () => {
+    const operations = buildPostingOperations("alice", "reblog", { author: "alice", permlink: "post", reblog: true });
+    expect(isSignableBatch(operations ?? [])).toBe(false);
+  });
+
+  it("refuses an input with another account or a bad key", () => {
+    expect(buildPostingOperations("alice", "reblog", { author: "bob", permlink: "post" })).toBeNull();
+    expect(buildPostingOperations("alice", "reblog", { author: "Bob", permlink: "post", reblog: true })).toBeNull();
+    const [operation] = buildPostingOperations("alice", "reblog", { author: "bob", permlink: "post", reblog: true, account: "carol" }) ?? [];
+    expect(JSON.stringify(operation)).not.toContain("carol");
   });
 });
 

@@ -190,7 +190,35 @@ Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populate
 - Follows nobody: "You don't follow anyone yet", a secondary "Browse Hot". Nobody followed posted within the
   mirror's 30 days: "No recent posts from people you follow", "Browse Hot".
 - Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
-- Reblogs are not shown yet.
+- Reblogs (2026-12-27, below "Reblogs"): posts reblogged by people you follow are in the feed at the time they
+  were reblogged, once each, with a "Reblogged by @name" line.
+
+## Reblogs (built 2026-12-27, branch `feature/reblogs`)
+
+Screens: `docs/mockups/built/reblogs-*.jpg` (Night and Light, 1280 and 390; from `/dev/ui`).
+
+**Built, not yet approved** (raise with the owner):
+- **Reblog control** on posts (cards and the post page), in the action row after the comment count: the reblog
+  icon (↻) and its count in the one action + count control, in the action row's quiet colour (no tinted pill:
+  the like keeps its colour as the feed's signal, the vote its green). The icon reblogs or undoes ("Reblog",
+  pressed once reblogged, the text colour and a heavier stroke); the count ("14 reblogs. Show who reblogged")
+  opens who reblogged, in the same list as the likers (newest first, avatar, @name, when, 20 per page, "Show
+  more", the note "A reblog shares the post with the reblogger's followers. It pays nothing."). A post read from
+  the chain (outside our index) shows the icon alone, without a count.
+- Not on your own posts (the chain allows it, Hive front-ends do not offer it, and it does nothing for your
+  followers). Not on snaps or comments: Hive front-ends reblog posts only (3 of 1,270 reblogs in a day were of
+  replies), and a snap's audience is the timeline, not followers.
+- The first reblog on a device opens a short dialog first: "Reblog this post?", that it shares the post with
+  everyone who follows you, that it shows in their feeds and on your blog on every Hive app, that it is public
+  and stays on the chain, and that it can be undone; "Cancel" and "Reblog". Remembered per device, like the
+  downvote explainer. Undoing needs no dialog.
+- Optimistic: the icon and the count move at once, roll back with the shared error toast on a refusal.
+  Logged out, a tap opens login and reblogs after it.
+- **"Reblogged by"**: in the Following feed and a profile's Blog view, a quiet line above the card's meta line,
+  "↻ Reblogged by @name" ("and 2 others" when several people you follow did). None when you follow the author.
+- **Profile → Posts**: a pill filter under the tab bar, "Posts" / "Posts and reblogs" (`?view=blog`, Hive's
+  `/@name/blog` maps to it). Blog lists the last 30 days (the mirror); empty: "Nothing in the last 30 days",
+  "Older posts are under Posts."
 
 ## Settings → Content: automated comments and snaps (built 2026-12-23, branch `feature/automated-filter-setting`)
 

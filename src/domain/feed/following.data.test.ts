@@ -6,7 +6,8 @@ import { FOLLOWING_MAX_ACCOUNTS, FOLLOWING_MAX_LIST_MUTED } from "./following";
 
 /**
  * The Following feed DAL: the session's account only; one HafSQL read (follows and mutes) cached
- * per account; New's public-post query narrowed to the authors, with its cursor and page size; no
+ * per account; the entries feed (the authors' posts and the posts they reblogged, each post once at
+ * its earliest entry) with New's cursor and page size; no
  * query at all for someone who follows nobody; a HafSQL failure is thrown to the page's boundary.
  */
 
@@ -79,6 +80,7 @@ const row = (id: number, author: string) => ({
   community_title: null,
   topic: "life",
   created_at: new Date(created.getTime() - id * 60_000),
+  feed_at: new Date(created.getTime() - id * 60_000),
   reply_count: 0,
   like_count: 0,
   pending_payout_hbd: BigInt(0),
@@ -138,11 +140,38 @@ describe("getFollowingFeed", () => {
     expect(sql).toContain("m.is_nsfw IS NOT TRUE");
     expect(sql).toContain("c.moderation IS NULL OR c.moderation &");
     expect(sql).toMatch(/c\.author = ANY\(\$\d+::text\[\]\)/);
-    expect(sql).toContain("ORDER BY c.created_at DESC, c.id DESC");
+    expect(sql).toContain("ORDER BY f.at DESC, f.id DESC");
     expect(values).toContainEqual(["bob", "dave"]);
     expect(values).toContain(POST_PAGE_SIZE + 1);
     // Unranked: no Hot ranking inputs, no automated-account penalty.
     expect(sql).not.toContain("automated_account");
+  });
+
+  it("adds the posts the followed accounts reblogged, once each, without the viewer's or muted authors' posts", async () => {
+    m.graph.push({ name: "spammer", rel: "list" });
+    m.rows = [
+      { ...row(1, "erin"), authored: false, rebloggers: ["bob", "dave"] },
+      { ...row(2, "bob"), authored: true, rebloggers: ["dave"] },
+      { ...row(3, "frank"), authored: false, rebloggers: ["bob"] },
+    ];
+    const result = await getFollowingFeed(null);
+    if (result.status !== "ok") throw new Error("expected a page");
+    const posts = result.page.posts;
+    // Reblogged by the first of the followed rebloggers, "and n others"; none on a followed author's own post.
+    expect(posts[0].rebloggedBy).toMatchObject({ by: { name: "bob" }, others: 1 });
+    expect(posts[1].rebloggedBy).toBeUndefined();
+    expect(posts[2].rebloggedBy).toMatchObject({ by: { name: "bob" }, others: 0 });
+
+    const [{ sql, values }] = m.queries;
+    // Both entry kinds, grouped per post at the earliest entry, newest first.
+    expect(sql).toContain("FROM reblog r JOIN content c");
+    expect(sql).toContain("UNION ALL");
+    expect(sql).toContain("min(at) AS at");
+    expect(sql).toContain("GROUP BY id");
+    expect(sql).toMatch(/r\.account = ANY\(\$\d+::text\[\]\)/);
+    // Reblogged posts by muted accounts, list-muted accounts and the viewer are left out.
+    expect(sql).toMatch(/NOT \(c\.author = ANY\(\$\d+::text\[\]\)\)/);
+    expect(values).toContainEqual(["alice", "carol", "spammer"]);
   });
 
   it("leaves out accounts muted by a mute list the user follows, even ones they follow", async () => {
@@ -163,12 +192,12 @@ describe("getFollowingFeed", () => {
     if (first.status !== "ok") throw new Error("expected a page");
     expect(first.page.posts).toHaveLength(POST_PAGE_SIZE);
     expect(first.page.nextCursor).not.toBeNull();
-    expect(m.queries[0].sql).not.toContain("(c.created_at, c.id) <");
+    expect(m.queries[0].sql).not.toContain("(f.at, f.id) <");
 
     m.rows = [];
     await getFollowingFeed(first.page.nextCursor);
     const second = m.queries[1];
-    expect(second.sql).toContain("(c.created_at, c.id) <");
+    expect(second.sql).toContain("(f.at, f.id) <");
     const last = first.page.posts.at(-1);
     expect(second.values).toContain(last?.id);
   });
@@ -176,7 +205,7 @@ describe("getFollowingFeed", () => {
   it("ignores a malformed cursor or a Hot cursor (first page)", async () => {
     await getFollowingFeed("not-a-cursor");
     await getFollowingFeed(encodeCursor({ sort: "hot", asOf: created.toISOString(), score: 1, id: 3 }));
-    for (const { sql } of m.queries) expect(sql).not.toContain("(c.created_at, c.id) <");
+    for (const { sql } of m.queries) expect(sql).not.toContain("(f.at, f.id) <");
   });
 
   it("asks our database nothing for someone who follows nobody (or only people they mute)", async () => {

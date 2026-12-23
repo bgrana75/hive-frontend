@@ -1,7 +1,7 @@
 /**
  * The interest profile (docs/RECOMMENDER.md §2–§4): what an account is interested in, as affinities
  * per author, community and tag, built from behaviour that costs nothing and earns nothing: likes,
- * saves, comments and reading, plus (at request time) follows and joined communities. Pure; runs
+ * saves, comments, reblogs and reading, plus (at request time) follows and joined communities. Pure; runs
  * anywhere. The DAL is `interest-profile.data.ts`; the feed that reads it is
  * src/domain/feed/for-you.ts.
  *
@@ -18,6 +18,12 @@ export const PROFILE = {
     like: 3,
     save: 4,
     comment: 3,
+    /**
+     * Reblogging a post: public (it goes to every follower's feed under the user's name) and earns
+     * nothing, so the strongest per-post signal, above a private save; as strong as a follow, but for
+     * one post (its author, community and tags) instead of an author for good.
+     */
+    reblog: 5,
     follow: 5,
     join: 5,
     /** A post shown at least once and never opened, once per post however often it was shown (capped). */
@@ -76,12 +82,12 @@ export interface SignalTarget {
 
 /**
  * One piece of evidence about the account, as the DAL reads it:
- * - `like`, `save`, `comment`: one each per post;
+ * - `like`, `save`, `comment`, `reblog`: one each per post;
  * - `reading`: everything the account's reading events say about one post (impressions, opened,
  *   total dwell), with the post's length when we know it.
  */
 export type ProfileEvidence =
-  | (SignalTarget & { kind: "like" | "save" | "comment"; at: Date })
+  | (SignalTarget & { kind: "like" | "save" | "comment" | "reblog"; at: Date })
   | (SignalTarget & {
       kind: "reading";
       at: Date;
