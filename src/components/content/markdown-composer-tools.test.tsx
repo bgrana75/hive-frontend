@@ -147,6 +147,29 @@ describe("MarkdownComposer tools", () => {
     await user.click(screen.getByRole("button", { name: "Table" }));
     expect(field().value).toBe("| Column 1 | Column 2 |\n| --- | --- |\n|   |   |\n|   |   |\n\n");
     expect(field().value.slice(field().selectionStart, field().selectionEnd)).toBe("Column 1");
+    // Typing goes into the selected header at once.
+    await user.keyboard("Name");
+    expect(field().value.startsWith("| Name | Column 2 |")).toBe(true);
+  });
+
+  it("puts the caret where each edit leaves it, at once, so typing lands there", async () => {
+    const user = await setup("", [0, 0], "post");
+    await user.click(screen.getByRole("button", { name: "Bold" }));
+    await user.keyboard("strong");
+    expect(field().value).toBe("**strong**");
+    await user.keyboard("{End} and");
+    field().setSelectionRange(0, 0);
+    await user.click(screen.getByRole("button", { name: "Heading" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Heading/ }));
+    await user.keyboard("A ");
+    expect(field().value).toBe("## A **strong** and");
+    field().setSelectionRange(field().value.length, field().value.length);
+    await user.keyboard("{Control>}k{/Control}");
+    const dialog = await screen.findByRole("dialog", { name: "Insert a link" });
+    await user.type(within(dialog).getByRole("textbox", { name: /Address/ }), "https://a.io");
+    await user.click(within(dialog).getByRole("button", { name: "Insert link" }));
+    await user.keyboard("!");
+    expect(field().value).toBe("## A **strong** and[https://a.io](https://a.io)!");
   });
 
   it("shows a post's word count and reading time, not a comment's", () => {
