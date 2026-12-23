@@ -5,9 +5,9 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
 import { PopoverTitle } from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { VOTE_PRESETS } from "@/domain/vote/vote";
+
+import { VoteWeightPicker } from "./vote-weight-picker";
 
 export type VoteWeightPanelProps = {
   direction: "up" | "down";
@@ -70,21 +70,7 @@ export function VoteWeightPanel({
           {loading ? t("estimating") : estimate ? t(direction === "up" ? "estimateUp" : "estimateDown", { amount: estimate }) : t("noEstimate")}
         </span>
       </div>
-      <Slider
-        value={percent}
-        onValueChange={onPercentChange}
-        min={1}
-        max={100}
-        label={t("slider")}
-        valueText={(value) => t("percent", { percent: value })}
-      />
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("presets")}>
-        {VOTE_PRESETS.map((preset) => (
-          <Button key={preset} variant="secondary" size="sm" aria-pressed={percent === preset} onClick={() => onPercentChange(preset)}>
-            {t("percent", { percent: preset })}
-          </Button>
-        ))}
-      </div>
+      <VoteWeightPicker value={percent} onChange={onPercentChange} label={t("slider")} />
       {manaPercent !== null ? (
         <p className="text-xs text-muted-foreground">{t(direction === "up" ? "manaUp" : "manaDown", { percent: manaPercent })}</p>
       ) : null}

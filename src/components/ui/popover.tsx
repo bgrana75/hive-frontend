@@ -23,7 +23,7 @@ export function PopoverContent({
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner side={side} align={align} sideOffset={sideOffset} className="isolate z-50">
-        <PopoverPrimitive.Popup data-slot="popover-content" className={`${POPUP_SURFACE} w-76 max-w-[calc(100vw-1.5rem)] p-3.5`} {...props} />
+        <PopoverPrimitive.Popup data-slot="popover-content" className={`${POPUP_SURFACE} w-80 max-w-[calc(100vw-1.5rem)] p-3.5`} {...props} />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );

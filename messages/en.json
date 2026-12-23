@@ -366,12 +366,15 @@
       "googleSteps": "Google steps: not linked; linked",
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
       "voteWeight": "Vote badge with the weight control (amount opens it; estimated amount)",
-      "voteWeightOpen": "Vote weight control, open",
+      "voteWeightOpen": "Vote weight control (press the amount to open it)",
       "voteSettings": "Default vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
       "composerEmpty": "Composer, empty",
       "composerTyping": "Composer with text (try Preview)",
-      "composerError": "Composer, error"
+      "composerError": "Composer, error",
+      "inlineReply": "Inline reply (under a comment)",
+      "inlineEdit": "Editing your comment",
+      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)"
     },
     "fields": {
       "searchLabel": "Search",

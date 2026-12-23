@@ -6,10 +6,11 @@ import { useState, useTransition } from "react";
 import { useVoteContext } from "@/components/content/posting-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
 import { toast } from "@/components/ui/toast";
-import { VOTE_PRESETS, type VotePreferences } from "@/domain/vote/vote";
+import type { VotePreferences } from "@/domain/vote/vote";
 import { saveVotePreferences } from "@/domain/vote/vote.actions";
+
+import { VoteWeightPicker } from "./vote-weight-picker";
 
 /**
  * /settings: the weight a one-click vote uses, upvote and downvote separately (default 100 %). The
@@ -40,21 +41,7 @@ export function VoteWeightSettings({ initial }: { initial: VotePreferences }) {
         <span className="text-sm font-semibold">{label}</span>
         <span className="text-sm tabular-nums">{w("percent", { percent: value[key] })}</span>
       </div>
-      <Slider
-        value={value[key]}
-        onValueChange={(percent) => setValue((current) => ({ ...current, [key]: percent }))}
-        min={1}
-        max={100}
-        label={label}
-        valueText={(percent) => w("percent", { percent })}
-      />
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${label}: ${w("presets")}`}>
-        {VOTE_PRESETS.map((preset) => (
-          <Button key={preset} variant="secondary" size="sm" aria-pressed={value[key] === preset} onClick={() => setValue((current) => ({ ...current, [key]: preset }))}>
-            {w("percent", { percent: preset })}
-          </Button>
-        ))}
-      </div>
+      <VoteWeightPicker value={value[key]} onChange={(percent) => setValue((current) => ({ ...current, [key]: percent }))} label={label} />
     </div>
   );
 

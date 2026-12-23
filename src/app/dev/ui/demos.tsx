@@ -8,6 +8,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
@@ -174,8 +175,8 @@ export function LoadMoreDemo() {
 const DEMO_POWER: VotePower = { upMana: 8.7e13, upMax: 1e14, downMana: 2.5e13, downMax: 2.5e13, rcPercent: 92, reserveRate: 10, hbdPerRshare: 1.15e-12, asOf: "" };
 
 /** The vote badge with its weight control, wired to demo state (one-click votes, panel, estimate). */
-export function VoteWeightDemo({ amount, initiallyOpen = false, size = "md" }: { amount: string; initiallyOpen?: boolean; size?: "md" | "sm" }) {
-  const [open, setOpen] = useState(initiallyOpen);
+export function VoteWeightDemo({ amount, size = "md" }: { amount: string; size?: "md" | "sm" }) {
+  const [open, setOpen] = useState(false);
   const [direction, setDirection] = useState<VoteDirection>("up");
   const [percents, setPercents] = useState({ up: 50, down: 100 });
   const [vote, setVote] = useState<{ direction: VoteDirection; percent: number } | null>(null);
@@ -214,8 +215,8 @@ export function VoteWeightDemo({ amount, initiallyOpen = false, size = "md" }: {
   );
 }
 
-/** The markdown composer with demo state: empty, with text, or showing an error. */
-export function ComposerDemo({ initial = "", error = null }: { initial?: string; error?: string | null }) {
+/** The markdown composer with demo state: a comment, an inline reply or an edit; empty, with text, or with an error. */
+export function ComposerDemo({ initial = "", error = null, mode = "comment", name = "" }: { initial?: string; error?: string | null; mode?: "comment" | "reply" | "edit"; name?: string }) {
   const t = useTranslations("Composer");
   const toasts = useTranslations("DevUi.toasts");
   const [value, setValue] = useState(initial);
@@ -225,12 +226,18 @@ export function ComposerDemo({ initial = "", error = null }: { initial?: string;
       onChange={setValue}
       onSubmit={() => toast(toasts("reply"))}
       onCancel={() => setValue("")}
-      submitLabel={t("submitReply")}
-      placeholder={t("placeholderPost")}
-      label={t("labelPost")}
+      submitLabel={mode === "edit" ? t("submitEdit") : t("submitReply")}
+      placeholder={mode === "comment" ? t("placeholderPost") : t("placeholderReply", { name })}
+      label={mode === "edit" ? t("labelEdit") : mode === "reply" ? t("labelReply", { name }) : t("labelPost")}
       error={error}
     />
   );
+}
+
+/** The author's comment menu (Edit, Delete; Delete disabled with the reason when the chain would refuse). */
+export function OwnerMenuDemo({ name, canDelete }: { name: string; canDelete: boolean }) {
+  const toasts = useTranslations("DevUi.toasts");
+  return <CommentOwnerMenu name={name} canDelete={canDelete} onEdit={() => toast(toasts("reply"))} onDelete={() => toast(toasts("reply"))} />;
 }
 
 /** Follow / Join in every state; a press flips it after a fake broadcast. */

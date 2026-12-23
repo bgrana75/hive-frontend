@@ -63,6 +63,7 @@ import {
   DropdownDemo,
   LikeDemo,
   LoadMoreDemo,
+  OwnerMenuDemo,
   RelationDemo,
   SliderDemo,
   ToastDemo,
@@ -322,8 +323,8 @@ export default function DevUiPage() {
           <VoteWeightDemo amount={s("commentPayout")} size="sm" />
         </Row>
         <Stack label={t("labels.voteWeightOpen")}>
-          <div className="flex min-h-[26rem] justify-end" data-demo="vote-weight-open">
-            <VoteWeightDemo amount={s("postPayout")} initiallyOpen />
+          <div className="flex min-h-[28rem] items-start justify-end" data-demo="vote-weight-open">
+            <VoteWeightDemo amount={s("postPayout")} />
           </div>
         </Stack>
         <Stack label={t("labels.voteSettings")}>
@@ -349,6 +350,22 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.composerError")}>
           <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
+        <Stack label={t("labels.inlineReply")}>
+          <div className="ml-4 border-l border-border pl-5 max-sm:pl-3" data-demo="inline-reply">
+            <ComposerDemo mode="reply" name={s("postAuthor")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.inlineEdit")}>
+          <div className="flex flex-col gap-2" data-demo="inline-edit">
+            <Row label={t("labels.ownerMenu")}>
+              <OwnerMenuDemo name={s("postAuthor")} canDelete />
+              <OwnerMenuDemo name={s("postAuthor")} canDelete={false} />
+            </Row>
+            <div className="ml-4 border-l border-border pl-5 max-sm:pl-3">
+              <ComposerDemo mode="edit" name={s("postAuthor")} initial={s("composerText")} />
+            </div>
+          </div>
         </Stack>
         <Stack label={t("labels.actionBarCard")}>
           <ActionBarDemo variant="card" likes={112} replies={24} amount={s("postPayout")} />
