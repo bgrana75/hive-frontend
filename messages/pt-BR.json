@@ -1,6 +1,2064 @@
 {
   "Metadata": {
-    "description": "Um frontend da Hive"
+    "title": "{siteName}: posts e snaps da Hive",
+    "titleTemplate": "%s · {siteName}",
+    "description": "Um frontend da blockchain Hive para posts e snaps. Um feed ordenado pelo que as pessoas curtem, nunca pelo pagamento."
   },
-  "NotBuilt": {}
+  "Shell": {
+    "skipToContent": "Pular para o conteúdo",
+    "home": "Início do {siteName}",
+    "sections": {
+      "label": "Seção",
+      "posts": "Posts",
+      "snaps": "Snaps"
+    },
+    "createPost": "Criar post",
+    "logIn": "Entrar",
+    "nav": {
+      "label": "Navegar",
+      "feeds": "Feeds",
+      "popular": "Em alta",
+      "forYou": "Para você",
+      "newUsers": "Novos usuários",
+      "following": "Seguindo",
+      "explore": "Explorar",
+      "communities": "Comunidades",
+      "snaps": "Snaps",
+      "yourCommunities": "Suas comunidades",
+      "allYourCommunities": "Ver todas ({count})"
+    },
+    "tabs": {
+      "label": "Principal",
+      "home": "Início",
+      "communities": "Comunidades",
+      "create": "Criar",
+      "alerts": "Alertas",
+      "profile": "Perfil"
+    }
+  },
+  "Feed": {
+    "heading": "Posts",
+    "sortLabel": "Ordenar posts",
+    "sorts": {
+      "hot": "Em alta",
+      "new": "Novos",
+      "following": "Seguindo",
+      "for-you": "Para você",
+      "new-users": "Novos usuários"
+    },
+    "loading": "Carregando posts",
+    "empty": {
+      "title": "Nenhum post ainda",
+      "description": "Novos posts da Hive aparecem aqui em poucos minutos.",
+      "scopedDescription": "Nenhum post público aqui recentemente. Os novos aparecem poucos minutos depois de publicados.",
+      "author": {
+        "title": "Nenhum post ainda",
+        "description": "@{name} ainda não publicou nenhum post. Os snaps e comentários estão nas outras abas."
+      }
+    },
+    "error": {
+      "title": "Não foi possível carregar o feed",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "loadMoreError": "Não foi possível carregar mais posts. Tente de novo daqui a pouco.",
+    "following": {
+      "loggedOut": {
+        "title": "Posts de quem você segue",
+        "description": "Entre com sua conta Hive para ver os posts mais recentes de todo mundo que você segue na Hive.",
+        "action": "Entrar"
+      },
+      "noFollows": {
+        "title": "Você ainda não segue ninguém",
+        "description": "Siga autores de que você gosta e os novos posts deles vão aparecer aqui. Em alta é um bom lugar para encontrá-los.",
+        "action": "Ver Em alta"
+      },
+      "noPosts": {
+        "title": "Nenhum post recente de quem você segue",
+        "description": "Ninguém que você segue publicou nas últimas semanas. Em alta mostra o que todo mundo está lendo agora.",
+        "action": "Ver Em alta"
+      },
+      "error": {
+        "title": "Não foi possível carregar seu feed Seguindo",
+        "description": "Não conseguimos ler da Hive quem você segue agora. Tente de novo daqui a pouco."
+      }
+    },
+    "forYou": {
+      "loggedOut": {
+        "title": "Posts escolhidos para você",
+        "description": "Entre com sua conta Hive e este feed aprende com o que você curte, salva e lê aqui, nunca com votos ou pagamentos.",
+        "action": "Entrar"
+      },
+      "noPosts": {
+        "title": "Nada novo para você agora",
+        "description": "Você já viu os posts recentes que combinam com seus interesses. Em alta mostra o que todo mundo está lendo agora.",
+        "action": "Ver Em alta"
+      },
+      "error": {
+        "title": "Não foi possível carregar seu feed Para você",
+        "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+      },
+      "notice": {
+        "cold": "Por enquanto, isto é o Em alta. Curta e salve os posts de que você gosta, e este feed vai seguir seus interesses.",
+        "off": "A personalização está desligada, então este é o mesmo feed que todo mundo vê.",
+        "settings": "Mude isso nas Configurações"
+      }
+    },
+    "newUsers": {
+      "windowLabel": "Contas criadas nos últimos",
+      "windows": {
+        "1m": "Mês",
+        "3m": "3 meses",
+        "6m": "6 meses"
+      },
+      "empty": {
+        "title": "Nenhum post de contas novas ainda",
+        "description": "Posts de contas criadas neste período aparecem aqui. Tente um período maior."
+      },
+      "error": {
+        "title": "Não foi possível carregar o feed Novos usuários",
+        "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+      }
+    }
+  },
+  "Community": {
+    "separator": "·",
+    "subscribers": "{formatted} {count, plural, one {inscrito} other {inscritos}}",
+    "activeAuthors": "{formatted} {count, plural, one {autor ativo} other {autores ativos}}",
+    "error": {
+      "title": "Não foi possível carregar esta comunidade",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "about": {
+      "title": "Sobre a comunidade",
+      "panel": "Sobre a comunidade",
+      "created": "Criada em",
+      "language": "Idioma",
+      "name": "Nome",
+      "description": "Descrição"
+    },
+    "rules": {
+      "title": "Regras"
+    },
+    "team": {
+      "title": "Equipe",
+      "roles": {
+        "owner": "Dono",
+        "admin": "Admin",
+        "mod": "Moderador"
+      }
+    },
+    "directory": {
+      "title": "Comunidades",
+      "description": "Comunidades da Hive, das mais ativas para as menos ativas. Encontre uma pelo nome e participe.",
+      "searchLabel": "Encontrar uma comunidade",
+      "searchPlaceholder": "Busque uma comunidade pelo nome",
+      "yours": "{count, plural, one {Sua comunidade} other {Suas comunidades}}",
+      "all": "Todas as comunidades",
+      "results": "Comunidades com “{query}”",
+      "sortNote": "Mais ativas primeiro",
+      "page": "Página {page}",
+      "loading": "Carregando comunidades",
+      "empty": {
+        "title": "Nenhuma comunidade encontrada",
+        "description": "Tente um nome mais curto ou diferente.",
+        "action": "Mostrar todas as comunidades"
+      },
+      "emptyPage": {
+        "title": "Não há mais comunidades"
+      },
+      "error": {
+        "title": "Não foi possível carregar as comunidades",
+        "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+      }
+    }
+  },
+  "Topic": {
+    "title": "#{tag}",
+    "description": "Posts com a tag #{tag}, de todas as comunidades."
+  },
+  "Post": {
+    "separator": "·",
+    "author": "@{name}",
+    "topic": "#{tag}",
+    "in": "em",
+    "imageAlt": "Imagem do post “{title}”",
+    "community": "Comunidade: {title}",
+    "edited": "editado",
+    "editedAt": "Editado em {date}",
+    "tagsLabel": "Tags",
+    "payoutNote": "{days, plural, =0 {As recompensas são pagas hoje.} one {As recompensas são pagas em # dia.} other {As recompensas são pagas em # dias.}} Depois disso as setas somem e o valor final fica.",
+    "back": "Voltar",
+    "loading": "Carregando o post",
+    "error": {
+      "title": "Não foi possível carregar este post",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "pinned": "Fixado",
+    "newAuthor": "{days, plural, =0 {Novo hoje} one {Novo · # dia} other {Novo · # dias}}",
+    "newAuthorTitle": "{days, plural, =0 {Esta conta foi criada hoje} one {Esta conta foi criada há # dia} other {Esta conta foi criada há # dias}}",
+    "rebloggedBy": "Reblogado por",
+    "rebloggedOthers": "{count, plural, one {e mais # pessoa} other {e mais # pessoas}}"
+  },
+  "Sidebar": {
+    "label": "Sobre esta página",
+    "popularCommunities": "Comunidades populares",
+    "subscribers": "{count, plural, one {# inscrito} other {# inscritos}}",
+    "communitiesEmpty": "Nenhuma comunidade para mostrar ainda.",
+    "communitiesError": "Não foi possível carregar as comunidades.",
+    "likesTitle": "Curtidas e votos",
+    "likesText": "O coração é uma curtida: grátis, ilimitada, e molda o seu feed. As setas são o voto da Hive: usam o seu stake e mudam o pagamento. A gorjeta envia HIVE ou HBD ao autor a qualquer momento.",
+    "author": "Autor",
+    "follow": "Seguir",
+    "join": "Participar",
+    "activeAuthors": "{count, plural, one {autor ativo} other {autores ativos}}",
+    "subscribersShort": "{count, plural, one {inscrito} other {inscritos}}",
+    "communityError": "Não foi possível carregar esta comunidade.",
+    "following": "Seguindo",
+    "joined": "Participando"
+  },
+  "Time": {
+    "now": "agora mesmo",
+    "minute": "há {count} min",
+    "hour": "há {count} h",
+    "day": "há {count} d",
+    "week": "há {count} sem",
+    "month": "há {count} m",
+    "year": "há {count} a"
+  },
+  "Auth": {
+    "loginTo": "Entre para {action}.",
+    "comingSoon": "{action} chega em breve.",
+    "actions": {
+      "like": "curtir posts",
+      "vote": "votar",
+      "tip": "enviar gorjetas",
+      "save": "salvar posts",
+      "reply": "responder",
+      "follow": "seguir pessoas",
+      "join": "participar de comunidades",
+      "snap": "publicar snaps",
+      "post": "criar posts",
+      "uploadImage": "enviar imagens",
+      "editProfile": "editar seu perfil",
+      "reblog": "reblogar posts"
+    },
+    "actionNames": {
+      "like": "Curtir",
+      "vote": "Votar",
+      "tip": "Enviar gorjetas",
+      "save": "Salvar posts",
+      "reply": "Responder",
+      "follow": "Seguir pessoas",
+      "join": "Participar de comunidades",
+      "snap": "Publicar snaps",
+      "post": "Publicar",
+      "uploadImage": "Enviar imagens",
+      "editProfile": "Editar seu perfil",
+      "reblog": "Reblogar"
+    }
+  },
+  "Share": {
+    "copied": "Link copiado",
+    "failed": "Não foi possível copiar o link."
+  },
+  "NotBuilt": {
+    "back": "Voltar para o feed",
+    "post": {
+      "title": "Post",
+      "description": "Ler um post e os comentários dele aqui chega em breve."
+    },
+    "alerts": {
+      "title": "Alertas",
+      "description": "As notificações chegam em breve. Para isso, você precisa entrar primeiro."
+    },
+    "forYou": {
+      "title": "Para você",
+      "description": "Um feed feito a partir do que você curte chega em breve. Para isso, você precisa entrar primeiro."
+    },
+    "notFound": {
+      "title": "Página não encontrada",
+      "description": "Não há nada neste endereço. Ele pode ter mudado, ou o link pode estar errado."
+    },
+    "postNotFound": {
+      "title": "Post não encontrado",
+      "description": "Não há nenhum post neste endereço. Ele pode ter sido apagado, ou o link pode estar errado."
+    },
+    "communityNotFound": {
+      "title": "Comunidade não encontrada",
+      "description": "Não há nenhuma comunidade da Hive neste endereço. Nomes de comunidade são assim: hive-123456."
+    },
+    "topicNotFound": {
+      "title": "Tópico não encontrado",
+      "description": "Este endereço não é um tópico. Tópicos são tags únicas feitas de letras, números e hifens."
+    },
+    "userNotFound": {
+      "title": "Conta não encontrada",
+      "description": "Não há nenhuma conta Hive com este nome. Nomes de conta usam letras minúsculas, de 3 a 16 caracteres."
+    }
+  },
+  "UI": {
+    "loading": "Carregando",
+    "close": "Fechar",
+    "field": {
+      "requiredMark": "*"
+    },
+    "pagination": {
+      "label": "Páginas",
+      "previous": "Anterior",
+      "next": "Próxima"
+    },
+    "loadMore": {
+      "label": "Carregar mais",
+      "loading": "Carregando…",
+      "done": "Você está em dia."
+    },
+    "toast": {
+      "region": "Notificações",
+      "close": "Dispensar"
+    },
+    "error": {
+      "retry": "Tentar de novo"
+    },
+    "imageField": {
+      "upload": "Enviar",
+      "uploading": "Enviando…"
+    },
+    "withShortcut": "{label} ({keys})"
+  },
+  "Theme": {
+    "label": "Tema",
+    "night": "Noturno",
+    "light": "Claro",
+    "switchToLight": "Mudar para o tema claro",
+    "switchToNight": "Mudar para o tema noturno"
+  },
+  "Language": {
+    "label": "Idioma",
+    "title": "Idioma",
+    "hint": "Menus, botões, datas e números. Posts e comentários ficam como os autores escreveram.",
+    "names": {
+      "en": "English",
+      "pt-BR": "Português (Brasil)"
+    },
+    "saveFailed": "Não foi possível salvar seu idioma. Tente de novo."
+  },
+  "Like": {
+    "label": "Curtir",
+    "group": "Curtidas",
+    "open": "{count, plural, =0 {Nenhuma curtida ainda} one {# curtida} other {# curtidas}}. Ver quem curtiu",
+    "likers": {
+      "title": "{count, plural, =0 {Curtidas} one {# curtida} other {# curtidas}}",
+      "list": "Pessoas que curtiram",
+      "empty": "Nenhuma curtida ainda.",
+      "error": "Não foi possível carregar as curtidas.",
+      "hint": "Curtidas são grátis e públicas. Não são votos da Hive e não pagam nada."
+    }
+  },
+  "Reblog": {
+    "label": "Reblogar",
+    "group": "Reblogs",
+    "open": "{count, plural, =0 {Nenhum reblog ainda} one {# reblog} other {# reblogs}}. Ver quem reblogou",
+    "rebloggers": {
+      "title": "{count, plural, =0 {Reblogs} one {# reblog} other {# reblogs}}",
+      "list": "Pessoas que reblogaram",
+      "empty": "Nenhum reblog ainda.",
+      "error": "Não foi possível carregar os reblogs.",
+      "hint": "Um reblog compartilha o post com os seguidores de quem reblogou. Não paga nada."
+    },
+    "explainer": {
+      "title": "Reblogar este post?",
+      "body": "Reblogar compartilha este post com todo mundo que segue você.",
+      "followers": "Ele aparece no feed dos seus seguidores e no blog do seu perfil, em todos os apps da Hive.",
+      "public": "Reblogs são públicos e ficam na blockchain Hive.",
+      "undo": "Você pode desfazer depois; aí os apps param de mostrá-lo.",
+      "cancel": "Cancelar",
+      "confirm": "Reblogar"
+    }
+  },
+  "Reactions": {
+    "loading": "Carregando…",
+    "retry": "Tentar de novo",
+    "more": "Ver mais",
+    "you": "Você ·"
+  },
+  "Vote": {
+    "group": "Voto da Hive",
+    "upvote": "Dar upvote com seu stake da Hive",
+    "downvote": "Dar downvote com seu stake da Hive",
+    "payout": "Pagamento pendente",
+    "paidOut": "Pagamento final",
+    "payoutEstimated": "Pagamento pendente, incluindo o valor estimado do seu voto",
+    "paidOutHint": "Pago: votos depois de 7 dias não mudam mais a recompensa",
+    "upvoted": "Você deu upvote de {percent} %",
+    "downvoted": "Você deu downvote de {percent} %",
+    "weight": {
+      "title": "Peso do voto",
+      "direction": "Direção do voto",
+      "up": "Upvote",
+      "down": "Downvote",
+      "percent": "{percent} %",
+      "slider": "Peso do voto",
+      "presets": "Pesos rápidos",
+      "estimating": "Estimando…",
+      "noEstimate": "Valor indisponível",
+      "estimateUp": "≈ {amount} para o autor",
+      "estimateDown": "≈ −{amount} da recompensa",
+      "manaUp": "Poder de voto {percent} %",
+      "manaDown": "Poder de downvote {percent} %",
+      "remove": "Remover voto",
+      "submitUp": "Upvote de {percent} %",
+      "submitDown": "Downvote de {percent} %",
+      "remembered": "O peso com que você vota fica pré-selecionado na próxima vez. Defina os pesos iniciais nas Configurações.",
+      "currentUp": "Você deu upvote de {percent} %.",
+      "currentDown": "Você deu downvote de {percent} %."
+    },
+    "downvoteExplainer": {
+      "title": "Dar downvote com seu stake da Hive?",
+      "body": "Um downvote reduz a recompensa pendente deste conteúdo. Serve para plágio, spam, abuso ou recompensas que você acha altas demais.",
+      "pool": "Ele usa primeiro o seu poder de downvote, uma reserva separada (um quarto do seu poder de voto) que se recarrega em 5 dias.",
+      "notLike": "Não é o contrário de uma curtida: curtidas são grátis e só afetam o seu feed; votos são públicos, na blockchain.",
+      "undo": "Você pode remover ou mudar o voto até o pagamento, um número limitado de vezes.",
+      "cancel": "Cancelar",
+      "confirm": "Dar downvote",
+      "continue": "Continuar"
+    },
+    "voters": {
+      "open": "Pagamento pendente {amount}. Ver quem votou",
+      "openCount": "Pagamento pendente {amount}, {count, plural, one {# voto} other {# votos}}. Ver quem votou",
+      "openPaid": "Pagamento final {amount}. Ver quem votou",
+      "openPaidCount": "Pagamento final {amount}, {count, plural, one {# voto} other {# votos}}. Ver quem votou",
+      "title": "Votos · {amount} pendente",
+      "titleCount": "{count, plural, one {# voto} other {# votos}} · {amount} pendente",
+      "titlePaid": "Votos · {amount} pago",
+      "titlePaidCount": "{count, plural, one {# voto} other {# votos}} · {amount} pago",
+      "sort": "Ordenar votos",
+      "sortValue": "Maiores",
+      "sortNewest": "Mais recentes",
+      "list": "Votantes",
+      "weightUp": "{percent} %",
+      "weightDown": "−{percent} %",
+      "downvote": "Downvote",
+      "shareUp": "{amount}",
+      "shareDown": "−{amount}",
+      "shareTiny": "< {amount}",
+      "shareHint": "A parte de cada voto no pagamento, pelo peso em rshares. A blockchain define os valores exatos no pagamento.",
+      "empty": "Nenhum voto ainda.",
+      "error": "Não foi possível carregar os votos."
+    }
+  },
+  "Tip": {
+    "label": "Gorjeta",
+    "memo": "Gorjeta por {url}"
+  },
+  "ActionBar": {
+    "label": "Ações",
+    "replies": "{count, plural, =0 {Nenhum comentário ainda} one {# comentário} other {# comentários}}",
+    "reply": "Responder",
+    "save": "Salvar",
+    "share": "Compartilhar"
+  },
+  "DevUi": {
+    "searchDemo": {
+      "query": "foto",
+      "views": "Estados da página de busca",
+      "note": "Demonstração: os posts e snaps mais recentes fazem o papel dos resultados de posts e snaps até a coluna de busca existir neste banco de dados. Comunidades, pessoas e tópicos são buscas reais."
+    },
+    "title": "Componentes de UI",
+    "intro": "Cada componente compartilhado em cada um dos seus estados, no tema atual. Mude o tema para conferir os dois. Esta página é para revisão de design e não é indexada.",
+    "sections": {
+      "composed": "Exemplos compostos",
+      "following": "Feed Seguindo",
+      "forYou": "Para você, Salvos e privacidade",
+      "newUsers": "Novos usuários",
+      "buttons": "Botões",
+      "fields": "Campos de formulário",
+      "tabs": "Abas",
+      "actions": "Curtir, votar e gorjeta",
+      "display": "Selos, avatares e cards",
+      "feedback": "Carregamento, vazio e avisos",
+      "overlays": "Diálogo, menu e dica",
+      "paging": "Paginação e carregar mais",
+      "icons": "Ícones",
+      "tokens": "Tokens de cor",
+      "navigation": "Navegação",
+      "post": "Página do post",
+      "account": "Conta e carteira",
+      "communities": "Comunidades e tópicos",
+      "wallet": "Carteira",
+      "notifications": "Notificações",
+      "profile": "Perfil"
+    },
+    "descriptions": {
+      "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
+      "following": "A aba Seguindo do feed inicial: posts das contas que o usuário logado segue, dos mais novos para os mais antigos, no mesmo PostCard, e os três estados vazios. Uma página logada precisa de sessão, então o estado com posts é conferido aqui.",
+      "forYou": "A aba Para você do feed inicial (ordenada pelos interesses do usuário logado), a dica enquanto não há sinais, o aviso quando a personalização está desligada, os estados deslogado e vazio; a página Salvos; Configurações → Privacidade. Páginas logadas precisam de sessão, então são conferidas aqui.",
+      "newUsers": "A aba Novos usuários do feed inicial: posts de contas criadas no último mês (padrão), 3 ou 6 meses, dos mais novos para os mais antigos, cada card com a idade da conta do autor. A aba real precisa das idades de conta que a ingestão guarda, então os cards aparecem aqui.",
+      "buttons": "Primário para a única ação principal, secundário para o resto, fantasma para linhas discretas. Botões só com ícone têm um rótulo.",
+      "fields": "Os wrappers de campo de src/components/form: rótulo, controle, dica e erro ligados entre si.",
+      "tabs": "A barra de pílulas usada para ordenar e trocar feeds. As setas do teclado movem entre as pílulas.",
+      "actions": "Três ações separadas: o coração (grátis, molda o feed), a gorjeta (sempre disponível) e o voto da Hive, que fica na ponta.",
+      "display": "Pequenos rótulos, fotos de perfil com iniciais como alternativa, e a superfície do card.",
+      "feedback": "O que uma tela mostra enquanto carrega, quando não tem nada, e depois de uma ação.",
+      "overlays": "Conteúdo flutuante. Esc fecha, o foco volta para quem abriu.",
+      "paging": "Links de anterior e próxima para listas baseadas em URL; carregar mais para feeds.",
+      "icons": "O conjunto completo de ícones, de src/components/ui/icons.tsx.",
+      "tokens": "As cores semânticas do tema atual. Os valores ficam em src/app/globals.css.",
+      "navigation": "Links entre páginas: a troca Posts / Snaps, a navegação lateral e a barra de abas do celular. A página atual é marcada para tecnologias assistivas.",
+      "post": "As partes da página do post com dados de exemplo: o teste de tortura do renderizador de conteúdo (um texto que usa todas as regras, incluindo entrada hostil), os avisos de conteúdo oculto, uma conversa de comentários, os quadros da barra lateral e os esqueletos de carregamento.",
+      "account": "Login, o menu da conta e o aviso compartilhado da carteira. O menu da conta é real (mostra a sessão deste navegador). O painel de login aqui é o verdadeiro: as linhas de carteira mostram o que este navegador tem instalado.",
+      "communities": "O cabeçalho da página da comunidade, os quadros \"Sobre a comunidade\" (cards da barra lateral, e o painel recolhido dos celulares), linhas do diretório, as listas \"Suas comunidades\" que um usuário logado vê, o cabeçalho do tópico e um card de post fixado.",
+      "wallet": "Os cards da página da carteira, o histórico e todos os estados dos diálogos de dinheiro. Uma conta de exemplo pelos mapeadores reais; nada aqui é enviado.",
+      "notifications": "Todos os tipos e agrupamentos de notificação nos componentes reais de linha e lista, as abas de filtro, os estados vazio, indisponível e carregando, os selos de Alertas e as opções das configurações. Dados de exemplo: o comportamento logado não é simulado contra o banco de dados real.",
+      "profile": "O cabeçalho do perfil (com capa, e uma conta nova e discreta sem capa), o botão dele (Editar perfil no seu próprio perfil, Seguir nos outros), a barra de abas, linhas de seguidores e o cabeçalho carregando."
+    },
+    "labels": {
+      "variants": "Variantes",
+      "small": "Pequeno",
+      "withIcon": "Com ícone e só ícone",
+      "states": "Carregando, desativado, pressionado",
+      "primary": "Criar post",
+      "secondary": "Cancelar",
+      "ghost": "Salvar",
+      "createPost": "Criar post",
+      "search": "Buscar",
+      "share": "Compartilhar",
+      "close": "Fechar",
+      "saving": "Salvando",
+      "disabled": "Desativado",
+      "pressed": "Pressionado",
+      "like": "Curtir: o coração curte, o número abre quem curtiu (curtido, pendente, compacto, nenhum, carregando, erro)",
+      "reblog": "Reblog (o primeiro pede confirmação, o número abre quem reblogou; sem número: um post fora do nosso índice)",
+      "vote": "Voto: aberto, com upvote, pendente, pago",
+      "voteCompact": "Voto, compacto (comentários)",
+      "tip": "Gorjeta",
+      "actionBarCard": "Barra de ações: card de post e página do post",
+      "actionBarPaidOut": "Barra de ações: depois do pagamento, nenhum comentário ainda",
+      "actionBarSnap": "Barra de ações: snap",
+      "actionBarComment": "Barra de ações: comentário",
+      "badges": "Selos",
+      "outline": "Contorno",
+      "new": "Novo",
+      "avatars": "Avatares (sem imagem mostra as iniciais)",
+      "cardTitle": "Curtidas e votos",
+      "cardDescription": "O coração é uma curtida: grátis, ilimitada, e molda o seu feed. As setas são o voto da Hive: usam o seu stake e mudam o pagamento.",
+      "separatorBelow": "A gorjeta envia HIVE ou HBD ao autor a qualquer momento.",
+      "skeleton": "Esqueleto",
+      "spinner": "Indicador de carregamento",
+      "empty": "Estado vazio",
+      "toast": "Avisos",
+      "overlays": "Diálogo, menu suspenso, dica",
+      "pagination": "Paginação",
+      "page": "Página {page}",
+      "loadMore": "Carregar mais",
+      "navPills": "Troca de seção e botão de tema",
+      "navList": "Navegação lateral",
+      "tabBar": "Barra de abas do celular",
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "feeds": "Feeds",
+      "popular": "Em alta",
+      "forYou": "Para você",
+      "home": "Início",
+      "communities": "Comunidades",
+      "alerts": "Alertas",
+      "error": "Estado de erro",
+      "relativeTime": "Tempo relativo",
+      "contentImage": "Imagem do conteúdo (altura fixa, carregamento adiado, pelo proxy de imagens da Hive)",
+      "renderedContent": "Conteúdo renderizado (teste de tortura)",
+      "videoFiles": "Arquivos de vídeo: Skatehive, Liketu, um que falha, e links que continuam links (aperte play: carrega do servidor de origem)",
+      "hiddenPost": "Aviso de post oculto",
+      "hiddenComment": "Aviso de comentário oculto",
+      "commentThread": "Conversa de comentários: aninhamento, recolher, mais respostas, automáticos",
+      "sidebarBoxes": "Barra lateral: comunidade e autor",
+      "postSkeletons": "Carregando: post e comentários",
+      "accountMenu": "Menu da conta",
+      "loginPanel": "Painel de login",
+      "loginProgress": "Progresso do login: preparando, aguardando a carteira, verificando, QR do HiveAuth",
+      "walletApproval": "Aprove na sua carteira (aparece enquanto uma curtida ou outra transação espera)",
+      "qrCode": "QR code",
+      "googleButton": "Continuar com o Google / Confirmar com o Google",
+      "googleSteps": "Passos do Google: não vinculada; vinculada",
+      "appAuthority": "Autoridade do app: não concedida; concedida; precisa de um login recente com o Google",
+      "voteWeight": "Selo de voto com o controle de peso (uma seta o abre; valor estimado)",
+      "voteWeightOpen": "Controle de peso do voto (aperte uma seta; o selo do comentário já tem um upvote, então a seta oferece Remover)",
+      "voters": "Quem votou: o número ao lado da seta para cima e o valor são um botão só (exemplo: 137 votos, 3 downvotes, o voto de quem vê fixado; carregando, erro)",
+      "likersOpen": "Quem curtiu, aberto (clique num número; mais recentes primeiro, Ver mais; a curtida de quem vê no topo)",
+      "rebloggersOpen": "Quem reblogou (aberto)",
+      "votersOpen": "Quem votou, aberto (Ver mais pagina a lista; Maiores / Mais recentes)",
+      "voteSettings": "Pesos iniciais de voto (Configurações)",
+      "follow": "Seguir / Participar (desligado, ligado)",
+      "composerEmpty": "Editor, vazio",
+      "composerTyping": "Editor com texto (experimente Visualizar)",
+      "composerError": "Editor, erro",
+      "inlineReply": "Resposta embutida (sob um comentário)",
+      "inlineEdit": "Editando seu comentário",
+      "ownerMenu": "Menu do seu comentário (Apagar permitido, não permitido)",
+      "snapComposer": "Editor de snap: o contador de caracteres aparece o tempo todo",
+      "snapComposerTooLong": "Editor de snap acima de 280 caracteres: Snap fica desativado",
+      "postComposer": "Editor de post: post novo (comunidade pré-selecionada; experimente o seletor, as tags e Visualizar)",
+      "postComposerEdit": "Editor de post: editando um post (o lugar dele é fixo)",
+      "pickerManyJoined": "Publicar em: 36 comunidades (blog primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
+      "pickerJoinedLoading": "Publicar em: comunidades ainda carregando",
+      "pickerNoneJoined": "Publicar em: nenhuma comunidade (dica, depois as com mais inscritos)",
+      "pendingPost": "Recém-publicado: a visão pendente do autor até a Hive ter o post",
+      "communityHeader": "Cabeçalho da comunidade",
+      "communityAboutCards": "Sobre a comunidade (barra lateral)",
+      "communityAboutPanel": "Sobre a comunidade (celulares, recolhido)",
+      "communityRows": "Linhas do diretório",
+      "yourCommunities": "Suas comunidades (logado)",
+      "joinedNav": "Navegação lateral com comunidades (logado)",
+      "topicHeader": "Cabeçalho do tópico",
+      "pinnedPost": "Post fixado num feed de comunidade",
+      "followingFeed": "Seguindo, com posts",
+      "followingReblogs": "Seguindo: posts reblogados por quem você segue",
+      "followingLoggedOut": "Deslogado",
+      "followingNoFollows": "Não segue ninguém",
+      "followingNoPosts": "Nenhum post recente",
+      "walletOwner": "Cards como o dono vê, e os diálogos",
+      "walletHistory": "Histórico",
+      "walletEmpty": "Histórico: vazio e com falha",
+      "walletLoading": "Carregando",
+      "forYouFeed": "Para você, com posts",
+      "forYouCold": "Para você, ainda sem sinais (Em alta, com uma dica)",
+      "forYouOff": "Para você, personalização desligada",
+      "forYouLoggedOut": "Para você, deslogado",
+      "forYouNoPosts": "Para você, nada restante",
+      "savedPage": "Página Salvos",
+      "savedEmpty": "Página Salvos, nada salvo",
+      "contentSettings": "Configurações → Conteúdo, automáticos ocultos (padrão)",
+      "contentSettingsOff": "Configurações → Conteúdo, automáticos visíveis",
+      "privacySettings": "Configurações → Privacidade",
+      "privacySettingsOff": "Configurações → Privacidade, personalização desligada",
+      "notificationsList": "Lista com todos os tipos (primeiras linhas não lidas)",
+      "notificationsEmpty": "Vazio (aba Respostas)",
+      "notificationsUnavailable": "Dados da Hive indisponíveis: só curtidas, com o aviso",
+      "notificationsLoading": "Carregando",
+      "notificationsError": "Erro",
+      "notificationsBadges": "Selos de Alertas (barra de abas do celular, barra superior do desktop)",
+      "notificationsSettings": "Opções das configurações",
+      "composerUpload": "Envio de imagem (simulado: escolha, cole ou arraste uma imagem; ela envia por 4 s e depois aparece)",
+      "composerUploadFailed": "Envio de imagem que falha (o simulador responde: grande demais)",
+      "profileHeader": "Cabeçalho do perfil",
+      "profileHeaderQuiet": "Cabeçalho do perfil, conta nova",
+      "profileActions": "Editar perfil / Seguir / Seguindo",
+      "profileTabs": "Abas do perfil",
+      "profileBlog": "Aba Posts do perfil, visão Blog (posts e reblogs)",
+      "profileBlogEmpty": "Visão Blog do perfil, nada em 30 dias",
+      "userRows": "Linhas de usuário",
+      "profileSkeleton": "Cabeçalho do perfil carregando",
+      "profileEdit": "Editar perfil (Salvar e Enviar são simulados)",
+      "profileEditBroken": "Editar perfil, metadados que não são JSON: Salvar pergunta antes",
+      "profileEditSkeleton": "Editar perfil carregando",
+      "newUsersFeed": "Novos usuários, último mês",
+      "newUsersSixMonths": "Novos usuários, últimos 6 meses",
+      "newUsersEmpty": "Novos usuários, nada no período",
+      "composerToolbarFull": "Barra de formatação, conjunto completo (posts): uma parada de Tab, as setas movem entre as ferramentas, as dicas mostram o atalho",
+      "composerToolbarCompact": "Barra de formatação, conjunto compacto (comentários, respostas, snaps)",
+      "composerPost": "Núcleo do editor de post com ferramentas: contagem de palavras e tempo de leitura; Lado a lado aparece a partir de 1280 px"
+    },
+    "fields": {
+      "searchLabel": "Buscar",
+      "searchPlaceholder": "Busque posts, comunidades, pessoas",
+      "name": "Nome de exibição",
+      "namePlaceholder": "Como as pessoas veem você",
+      "title": "Título",
+      "titleHint": "Seja breve; é a primeira coisa que as pessoas leem.",
+      "account": "Conta Hive",
+      "accountValue": "Not An Account",
+      "accountError": "Nomes de conta usam letras minúsculas, números, pontos e hifens.",
+      "disabled": "Somente leitura",
+      "disabledValue": "Não pode ser alterado",
+      "comment": "Adicionar um comentário",
+      "commentPlaceholder": "O que você acha?",
+      "commentHint": "Aceita Markdown.",
+      "language": "Idioma",
+      "languagePlaceholder": "Escolha um idioma",
+      "languages": {
+        "en": "Inglês",
+        "es": "Espanhol",
+        "pt": "Português"
+      },
+      "community": "Comunidade",
+      "communityError": "Escolha uma comunidade para publicar.",
+      "feed": "Feed padrão",
+      "feedHint": "Aparece quando você abre o app.",
+      "feeds": {
+        "foryou": "Para você",
+        "following": "Seguindo",
+        "latest": "Recentes"
+      },
+      "nsfw": "Mostrar conteúdo sensível",
+      "nsfwHint": "Posts marcados como NSFW ficam desfocados até você escolher vê-los.",
+      "terms": "Concordo com as regras de publicação",
+      "termsError": "Você precisa concordar antes de publicar.",
+      "notifications": "Avisar sobre respostas",
+      "disabledSwitch": "Resumo por e-mail (em breve)",
+      "slider": "Controle deslizante"
+    },
+    "tabs": {
+      "sortLabel": "Ordenar posts",
+      "commentSortLabel": "Ordenar comentários",
+      "best": "Melhores",
+      "hot": "Em alta",
+      "new": "Novos",
+      "top": "Top",
+      "old": "Antigos",
+      "panel": "Posts ordenados por {tab} apareceriam aqui."
+    },
+    "empty": {
+      "title": "Nenhum post ainda",
+      "description": "Siga algumas comunidades e os posts mais novos delas vão aparecer aqui.",
+      "action": "Ver comunidades"
+    },
+    "overlays": {
+      "openDialog": "Abrir diálogo",
+      "dialogTitle": "Enviar uma gorjeta",
+      "dialogDescription": "Gorjetas vão direto para o autor em HIVE ou HBD.",
+      "dialogField": "Valor",
+      "dialogPlaceholder": "1.000",
+      "cancel": "Cancelar",
+      "confirm": "Continuar",
+      "moreActions": "Mais ações",
+      "menuLabel": "Post",
+      "menuCopyLink": "Copiar link",
+      "menuMute": "Silenciar autor",
+      "menuReport": "Denunciar",
+      "tooltipTrigger": "Sobre curtidas",
+      "tooltipText": "Curtidas são grátis e moldam o seu feed.",
+      "menuShowImages": "Mostrar imagens"
+    },
+    "toasts": {
+      "showInfo": "Aviso informativo",
+      "showSuccess": "Aviso de sucesso",
+      "showError": "Aviso de erro",
+      "info": "Link copiado para a área de transferência.",
+      "success": "Seu snap foi publicado.",
+      "error": "Sua carteira recusou o pedido.",
+      "reply": "A caixa de resposta abriria aqui.",
+      "tip": "O diálogo de gorjeta abriria aqui.",
+      "share": "O menu de compartilhar abriria aqui.",
+      "profileSaved": "Perfil salvo (demonstração: nada foi enviado)."
+    },
+    "sample": {
+      "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
+      "pickerCommunity": "{topic} circle {n}",
+      "dot": "·",
+      "author": "@{name}",
+      "community": "Photography Lovers",
+      "postAuthor": "erikah",
+      "postTitle": "Almost Winter",
+      "postExcerpt": "Oh, wait, I mean it's winter as December the 1st was the 1st winter day in the calendar, but for most people where I live winter means snow as well. Snow, a nice word and an even nicer phenomenon if you know how to appreciate it.",
+      "postImage": "Post image",
+      "postPayout": "$14.99",
+      "finalPayout": "$13.24",
+      "commentPayout": "$0.003",
+      "commentAuthor": "cryptocoinkb",
+      "snapAuthor": "battleground4455",
+      "snapApp": "Waves",
+      "via": "via {app}",
+      "snapText": "The world is getting crazier and noisier by the day. I just can't even think about it! Protect what peace you have and hang on to your sanity. Smile through it all. Hope you have a great weekend!",
+      "snapPayout": "$0.03",
+      "tag": "#photography",
+      "brokenImage": "Hive Gaming",
+      "communityAbout": "art / design / creativity",
+      "commentA": "Painting white really is its own problem. The squirrel doubling back was the real surprise, though.",
+      "commentB": "Yeah it probably does. :D",
+      "commentC": "Woahhh you got skills buddy",
+      "commentBot": "This post was curated by an automated account.",
+      "estimatedPayout": "$15.99",
+      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography",
+      "communityDescription": "A place for photography lovers to share their work and photography tips. Original photos only; tell us the story behind the picture.",
+      "communityRules": "1. Post your own photos only\n2. Tell us about the picture: where, when, which camera\n3. No AI-generated images",
+      "flair": "Curator",
+      "secondCommunity": "Hive Gaming",
+      "secondAbout": "Games, gamers and everything in between.",
+      "topicTag": "photography",
+      "notificationReply": "This is exactly the light I was hoping for last week. Which lens did you use for the lake shots?",
+      "notificationMention": "Morning walk with @erikah and the first frost of the year. Coffee after?",
+      "notificationMemo": "Thanks for the tutorial, it helped a lot!",
+      "profileName": "Erika H.",
+      "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
+      "profileLocation": "Lisbon",
+      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there."
+    },
+    "error": {
+      "title": "Não foi possível carregar o feed",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco.",
+      "action": "Tentar de novo"
+    },
+    "composerErrorText": "Seu comentário não foi publicado. O texto continua aqui.",
+    "wallet": {
+      "states": {
+        "transfer": "Formulário de transferência",
+        "tip": "Gorjeta (transferência pré-preenchida)",
+        "power-up": "Formulário de power up",
+        "power-down": "Formulário de power down",
+        "delegate": "Formulário de delegação",
+        "savings-withdraw": "Formulário de saque da poupança",
+        "review-exchange": "Revisão: corretora sem memo",
+        "review-delegate-remove": "Revisão: remover delegação",
+        "signing": "Aguardando a carteira",
+        "done": "Concluído com ID da transação",
+        "error-wrong-account": "Erro: conta errada",
+        "error-funds": "Erro: saldo insuficiente",
+        "google-only": "Só Google: carteira necessária",
+        "wallet-disconnected": "Carteira não conectada / outra conta"
+      }
+    }
+  },
+  "Content": {
+    "playVideo": "Reproduzir o vídeo do {provider}",
+    "videoPlayer": "Player de vídeo do {provider}",
+    "videoFailed": "Não foi possível reproduzir este vídeo aqui.",
+    "openVideo": "Abrir no {provider}",
+    "hidden": {
+      "post": {
+        "title": "Este post está oculto",
+        "show": "Mostrar o post mesmo assim"
+      },
+      "comment": {
+        "title": "Comentário oculto",
+        "show": "Mostrar"
+      },
+      "reasons": {
+        "communityMute": "Um moderador desta comunidade o silenciou.",
+        "communityType": "Foi publicado numa comunidade que só mostra posts dos membros.",
+        "mutedParent": "É resposta a um comentário silenciado.",
+        "lowReputation": "A reputação Hive do autor está abaixo do nível que os apps da Hive mostram por padrão.",
+        "mutedRole": "O autor está silenciado nesta comunidade.",
+        "hidden": "Está marcado como oculto na Hive.",
+        "muteList": "O autor está numa lista de silenciados que os apps da Hive compartilham ({lists}).",
+        "nsfw": "Está marcado como NSFW (impróprio para o trabalho)."
+      }
+    }
+  },
+  "Comments": {
+    "heading": "{count, plural, =0 {Comentários} one {# comentário} other {# comentários}}",
+    "sortLabel": "Ordenar comentários",
+    "sorts": {
+      "top": "Melhores",
+      "new": "Novos",
+      "old": "Antigos"
+    },
+    "addComment": "Adicionar um comentário",
+    "loading": "Carregando comentários",
+    "empty": {
+      "title": "Nenhum comentário ainda",
+      "description": "As respostas a este post aparecem aqui."
+    },
+    "error": {
+      "title": "Não foi possível carregar os comentários",
+      "description": "O post está ok; os comentários vêm do banco de dados da Hive, que não respondeu. Tente de novo daqui a pouco."
+    },
+    "loadMoreError": "Não foi possível carregar mais comentários. Tente de novo daqui a pouco.",
+    "collapse": "Recolher o comentário de @{name}",
+    "expand": "Expandir o comentário de @{name}",
+    "collapsedReplies": "{count, plural, =0 {recolhido} one {recolhido · # resposta} other {recolhido · # respostas}}",
+    "continueThread": "Continuar esta conversa",
+    "moreReplies": "{count, plural, one {mais # resposta} other {mais # respostas}}",
+    "automatedHidden": "{count, plural, one {# comentário automático oculto} other {# comentários automáticos ocultos}}",
+    "automatedShown": "{count, plural, one {# comentário automático} other {# comentários automáticos}}",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "singleThread": "Você está vendo a conversa de um comentário.",
+    "viewFullDiscussion": "Ver a discussão completa",
+    "parentComment": "Mostrar o comentário anterior",
+    "truncated": "Mostrando {loaded, number} de {total, number} comentários. O resto não é carregado aqui; abra um comentário para ver mais da conversa dele.",
+    "permalink": "Link para este comentário",
+    "owner": {
+      "menu": "Opções do seu comentário, @{name}",
+      "edit": "Editar",
+      "delete": "Apagar",
+      "cannotDelete": "Não é possível depois que tiver respostas ou votos, ou depois do pagamento",
+      "confirmTitle": "Apagar este comentário?",
+      "confirmBody": "Ele é removido da Hive. Isso não pode ser desfeito.",
+      "cancel": "Manter",
+      "confirm": "Apagar"
+    },
+    "change": {
+      "added": {
+        "sending": "Publicando…",
+        "sent": "Publicado, aparece em instantes"
+      },
+      "edited": {
+        "sending": "Salvando edição…",
+        "sent": "Edição salva"
+      },
+      "deleted": {
+        "sending": "Apagando…",
+        "sent": "Apagado"
+      }
+    }
+  },
+  "Login": {
+    "title": "Entrar",
+    "description": "Entre com sua conta Hive. Sua carteira assina uma mensagem única para provar que a conta é sua.",
+    "account": {
+      "label": "Conta Hive",
+      "placeholder": "usuário",
+      "hint": "Seu nome de usuário da Hive, sem o @."
+    },
+    "wallets": {
+      "heading": "Escolha sua carteira",
+      "checking": "Verificando…",
+      "notInstalled": "Não instalada neste navegador",
+      "unsupportedBrowser": "Não disponível neste navegador",
+      "use": {
+        "login": "Entrar com {wallet}",
+        "link": "Vincular com {wallet}",
+        "connect": "Conectar {wallet}"
+      },
+      "get": "Instalar",
+      "ready": {
+        "keychain": "Extensão do navegador, ou o navegador do app Keychain",
+        "hiveauth": "Aprove no celular: Keychain Mobile ou outra carteira HiveAuth",
+        "peakvault": "A extensão de navegador da PeakD",
+        "ledger": "Carteira física via USB"
+      },
+      "action": {
+        "login": "Entrar",
+        "link": "Vincular",
+        "connect": "Conectar"
+      }
+    },
+    "progress": {
+      "challenge": {
+        "login": "Preparando o login…",
+        "link": "Preparando o vínculo…"
+      },
+      "approve": "Aprove o pedido na {wallet}.",
+      "verifying": "Verificando a assinatura…",
+      "hiveAuthScan": "Escaneie com sua carteira HiveAuth",
+      "hiveAuthQrLabel": "QR code para aprovar este login numa carteira HiveAuth",
+      "hiveAuthPhone": "Está neste celular? Abra o app da carteira, aprove e depois volte aqui.",
+      "hiveAuthOpen": "Abrir o app da carteira"
+    },
+    "errors": {
+      "invalid-account": "Esse não é um nome de usuário válido da Hive.",
+      "account-not-found": "Não existe nenhuma conta Hive com esse nome.",
+      "unsupported-authority": "A chave de postagem desta conta é compartilhada entre várias chaves ou contas (multiassinatura), então não dá para entrar com a assinatura de uma única carteira.",
+      "rate-limited": "Tentativas demais. Espere alguns minutos e tente de novo.",
+      "unavailable": "O serviço de login não está respondendo. Tente de novo daqui a pouco.",
+      "forbidden-origin": "Este pedido não veio deste site.",
+      "no-challenge": "O pedido de login se perdeu. Tente de novo.",
+      "wrong-purpose": "Essa assinatura não é de login. Tente de novo.",
+      "wrong-subject": "Essa assinatura pertence a outra sessão. Tente de novo.",
+      "expired": "O pedido de login expirou. Tente de novo.",
+      "used": "Esse pedido de login já foi usado. Tente de novo.",
+      "bad-signature": "A assinatura não é da chave de postagem desta conta. Confira o nome de usuário e a chave na {wallet}.",
+      "insufficient-weight": "Esta chave sozinha não pode assinar pela conta (multiassinatura).",
+      "not-installed": "{wallet} não está disponível neste navegador.",
+      "cancelled": "Você cancelou o pedido na {wallet}.",
+      "timeout": "{wallet} não respondeu a tempo. Tente de novo.",
+      "wrong-account": "{wallet} respondeu por outra conta.",
+      "not-connected": "{wallet} não está conectada. Tente de novo.",
+      "unsupported": "{wallet} não consegue assinar mensagens de login.",
+      "failed": "Não foi possível entrar com {wallet}. Tente de novo.",
+      "google-already-linked": "Sua conta Google já tem uma conta Hive vinculada. Desvincule-a nas Configurações primeiro.",
+      "account-linked-elsewhere": "Esta conta Hive já está vinculada a outra conta Google. Desvincule-a lá primeiro, ou entre com sua carteira.",
+      "email-alias-in-use": "Outra conta Google com este endereço de e-mail (ou um apelido dele) já tem uma conta Hive vinculada.",
+      "reauth-required": "Para sua segurança, confirme com o Google de novo primeiro. É rapidinho.",
+      "not-google": "Entre com o Google primeiro.",
+      "not-logged-in": "Sua sessão terminou. Entre de novo."
+    },
+    "keysNote": "Suas chaves ficam na sua carteira. Este site nunca as vê.",
+    "already": "Você entrou como @{name}.",
+    "continue": "Continuar",
+    "google": {
+      "or": "ou",
+      "continue": "Continuar com o Google",
+      "confirm": "Confirmar com o Google",
+      "hint": "Use o site em qualquer celular ou navegador sem app de carteira. Você vincula sua conta Hive uma vez, com sua carteira.",
+      "errors": {
+        "unavailable": "O login com o Google não está disponível neste site agora.",
+        "forbidden-origin": "Esse login não foi iniciado neste site. Tente de novo a partir daqui.",
+        "rate-limited": "Tentativas de login demais. Espere alguns minutos e tente de novo.",
+        "cancelled": "O login com o Google foi cancelado.",
+        "state-mismatch": "Esse login com o Google expirou ou já foi usado. Tente de novo.",
+        "failed": "O login com o Google não funcionou. Tente de novo.",
+        "email-unverified": "O Google não verificou o endereço de e-mail desta conta, então ela não pode ser usada aqui."
+      }
+    },
+    "finish": {
+      "title": "Termine de entrar",
+      "description": "Você entrou com o Google. Vincule sua conta Hive para curtir, votar e publicar."
+    }
+  },
+  "Account": {
+    "menu": "Menu da conta de @{name}",
+    "signedInAs": "@{name}",
+    "profile": "Seu perfil",
+    "logOut": "Sair",
+    "logOutEverywhere": "Sair em todos os dispositivos",
+    "loggedOut": "Você saiu.",
+    "loggedOutEverywhere": "Você saiu em todos os dispositivos.",
+    "logoutFailed": "Não foi possível sair. Tente de novo.",
+    "settings": "Configurações",
+    "finishSignIn": "Termine de entrar",
+    "saved": "Salvos"
+  },
+  "Wallet": {
+    "names": {
+      "keychain": "Hive Keychain",
+      "hiveauth": "HiveAuth",
+      "peakvault": "Peak Vault",
+      "ledger": "Ledger"
+    },
+    "approve": "Aprove na {wallet}",
+    "hint": "Aguardando sua carteira…",
+    "hiveAuthHint": "Abra o app da carteira no celular para aprovar.",
+    "generic": "sua carteira"
+  },
+  "Authority": {
+    "title": "Autoridade de postagem do {app}",
+    "state": {
+      "granted": "Concedida",
+      "missing": "Não concedida",
+      "unknown": "Desconhecida"
+    },
+    "can": "Com ela, o {app} assina suas curtidas neste site por você (e, conforme forem adicionados aqui, votos, comentários e posts), para que sua carteira não seja chamada toda vez.",
+    "cannot": "Ela nunca pode mover fundos, mudar suas chaves ou agir com sua chave ativa ou de dono: gorjetas e transferências sempre abrem sua carteira.",
+    "revocable": "Você pode removê-la quando quiser, aqui ou em qualquer carteira da Hive.",
+    "activeKey": "Conceder ou remover é uma mudança na conta: sua carteira pede sua chave ativa uma vez.",
+    "connect": "Escolha a carteira que tem a chave ativa de @{account}.",
+    "progress": {
+      "preparing": "Lendo sua conta…",
+      "wallet": "Aprove a mudança na sua carteira (chave ativa).",
+      "confirming": "Aguardando o próximo bloco…"
+    },
+    "done": {
+      "grant": "Pronto. Agora o {app} assina suas ações de postagem; sua carteira não vai mais ser chamada para elas.",
+      "revoke": "Pronto. O {app} não tem mais autoridade de postagem sobre sua conta."
+    },
+    "errors": {
+      "not-linked": "Vincule sua conta Hive primeiro.",
+      "reauth-required": "Para sua segurança, confirme com o Google de novo primeiro.",
+      "account-not-found": "Não existe nenhuma conta Hive com esse nome.",
+      "too-many-entries": "Sua autoridade de postagem já lista o máximo de chaves e contas que a blockchain permite.",
+      "threshold-too-high": "O limite da sua autoridade de postagem é alto demais para uma conta só atingir.",
+      "would-lock-account": "Remover o {app} deixaria sua autoridade de postagem sem conseguir assinar, então nada foi enviado.",
+      "invalid-authority": "A autoridade de postagem da sua conta parece incomum, então nada foi enviado.",
+      "unavailable": "A rede Hive não está respondendo. Tente de novo daqui a pouco.",
+      "forbidden-origin": "Este pedido não veio deste site.",
+      "not-logged-in": "Sua sessão terminou. Entre de novo.",
+      "invalid-input": "Esse pedido não é válido.",
+      "not-confirmed": "A mudança foi enviada, mas ainda não está na blockchain. Recarregue esta página daqui a um minuto.",
+      "cancelled": "Você cancelou a mudança na {wallet}.",
+      "timeout": "Sua carteira não respondeu a tempo. Tente de novo.",
+      "not-installed": "Essa carteira não está disponível neste navegador.",
+      "wrong-account": "Sua carteira respondeu por outra conta.",
+      "not-connected": "Sua carteira não está conectada. Tente de novo.",
+      "unsupported": "Esta carteira não consegue fazer mudanças na conta. Tente outra.",
+      "rc-exhausted": "Sua conta está sem Resource Credits. Tente de novo mais tarde.",
+      "failed": "A mudança não foi concluída. Tente de novo."
+    },
+    "grant": "Conceder ao {app}",
+    "cancel": "Cancelar",
+    "finish": "Concluir",
+    "skip": "Agora não",
+    "reauth": "Conceder exige um login recente com o Google.",
+    "remove": "Remover autoridade",
+    "removeHint": "Remover é uma mudança na conta: sua carteira pede sua chave ativa. Nenhuma carteira neste navegador? Escolha HiveAuth e aprove com o Keychain Mobile no celular, ou remova o {app} da autoridade de postagem da sua conta em qualquer carteira da Hive."
+  },
+  "GoogleSteps": {
+    "step": "Passo {number}:",
+    "stepDone": "Passo {number}, concluído:",
+    "signedIn": {
+      "title": "Entrou com o Google",
+      "body": "Como {email}. Só você vê este endereço."
+    },
+    "link": {
+      "title": "Vincule sua conta Hive",
+      "body": "Prove uma vez que a conta é sua: sua carteira assina uma mensagem única com a chave de postagem. Keychain no computador, ou HiveAuth com o app Keychain Mobile no celular.",
+      "done": "Vinculada a @{account}."
+    },
+    "authority": {
+      "title": "Opcional: pare os pedidos da carteira",
+      "later": "Depois de vincular, você pode deixar este site assinar curtidas e votos por você."
+    }
+  },
+  "Settings": {
+    "title": "Configurações",
+    "signIn": {
+      "title": "Login",
+      "google": "Você entrou com o Google como {email}.",
+      "private": "Só você vê este endereço. Ele nunca aparece no seu perfil nem para mais ninguém.",
+      "linked": "Conta Hive vinculada: @{account}",
+      "wallet": "Você entrou com sua carteira como @{account}."
+    },
+    "signing": {
+      "title": "Como suas ações são assinadas",
+      "state": {
+        "server": "Este site assina suas curtidas e outras ações de postagem com o {app}. Sua carteira só é chamada para gorjetas, transferências e mudanças na conta.",
+        "wallet-login": "Sua carteira assina todas as ações.",
+        "no-authority": "Sua carteira assina todas as ações. Conceda autoridade de postagem ao {app} abaixo para parar os pedidos.",
+        "switched-off": "A assinatura por este site está pausada agora, então sua carteira assina todas as ações.",
+        "unknown": "Não foi possível consultar a rede Hive agora. Nosso servidor assina normalmente e confere a autoridade de @{app} de novo antes."
+      },
+      "walletOnly": "Você entrou com uma carteira, então ela assina tudo. A assinatura por este site é oferecida a contas vinculadas a um login com o Google."
+    },
+    "unlinked": {
+      "title": "@{account} ainda confia no {app}",
+      "body": "Desvincular não muda sua conta na blockchain: o {app} mantém a autoridade de postagem sobre @{account} até você removê-la. Este site não assina mais por @{account}. Remova aqui ou em qualquer carteira da Hive."
+    },
+    "unlink": {
+      "button": "Desvincular",
+      "reauth": "Desvincular exige um login recente com o Google.",
+      "confirmTitle": "Desvincular @{account}?",
+      "confirmBody": "O login com o Google não vai mais entrar como @{account}, e este site para de assinar por ela na hora, em todos os dispositivos. O {app} mantém a autoridade de postagem na blockchain até você removê-la; você pode fazer isso em seguida, ou depois em qualquer carteira da Hive. O login com carteira continua funcionando.",
+      "cancel": "Cancelar",
+      "confirm": "Desvincular",
+      "done": "@{account} foi desvinculada.",
+      "errors": {
+        "reauth-required": "Para sua segurança, confirme com o Google de novo primeiro.",
+        "failed": "Não foi possível desvincular. Tente de novo."
+      }
+    },
+    "devices": {
+      "title": "Dispositivos",
+      "body": "Saia neste dispositivo, ou em todos onde você entrou (com o Google ou uma carteira)."
+    },
+    "voting": {
+      "title": "Votação",
+      "description": "O peso com que o controle de voto começa quando você toca numa seta. Todo voto ainda abre o controle, então você pode mudar a cada vez; o peso com que você vota vira o novo peso inicial.",
+      "up": "Peso inicial do upvote",
+      "down": "Peso inicial do downvote",
+      "save": "Salvar",
+      "saved": "Pesos de voto salvos",
+      "saveFailed": "Não foi possível salvar seus pesos de voto. Tente de novo."
+    },
+    "content": {
+      "title": "Conteúdo",
+      "description": "Escolha o que você vê nas conversas de comentários e na linha do tempo de Snaps.",
+      "hideAutomated": "Ocultar comentários e snaps automáticos",
+      "hideAutomatedHint": "Contas automáticas são bots que publicam o mesmo tipo de resposta em muitos posts (como recompensas de jogos ou avisos automáticos). Nós as identificamos pelas respostas repetidas. Ligado: os comentários delas ficam recolhidos atrás de uma linha \"Mostrar\" e os snaps delas ficam fora da linha do tempo. Desligado: você as vê como todo o resto. Os rankings as ignoram de qualquer forma.",
+      "hidden": "Comentários e snaps automáticos estão ocultos.",
+      "shown": "Comentários e snaps automáticos estão visíveis.",
+      "saveFailed": "Não foi possível salvar sua escolha. Tente de novo."
+    },
+    "privacy": {
+      "title": "Privacidade",
+      "description": "Para montar seu feed Para você, este site guarda um registro privado da sua leitura aqui:",
+      "stored": {
+        "impressions": "quais posts foram mostrados para você num feed,",
+        "opens": "quais posts você abriu,",
+        "reading": "por quanto tempo você os leu (só enquanto a página está na sua frente, no máximo 10 minutos por post)."
+      },
+      "promise": "Isso fica no nosso servidor, não na blockchain, ligado à sua conta e nunca é mostrado a ninguém. Os registros brutos são apagados depois de 90 dias. Suas curtidas, posts salvos, quem você segue e suas comunidades também moldam o feed; votos e pagamentos nunca.",
+      "toggle": "Personalizar meu feed",
+      "toggleHint": "Desligado: nada mais é registrado e o Para você mostra os mesmos posts que o Em alta. Seu histórico atual fica guardado até você limpá-lo.",
+      "turnedOn": "A personalização está ligada.",
+      "turnedOff": "A personalização está desligada. Nada mais é registrado.",
+      "saveFailed": "Não foi possível salvar sua escolha. Tente de novo.",
+      "clear": "Limpar meu histórico de leitura",
+      "clearHint": "Apaga todo registro do que foi mostrado a você, do que você abriu e leu. Curtidas e posts salvos ficam.",
+      "confirmTitle": "Limpar seu histórico de leitura?",
+      "confirmBody": "Todo registro do que foi mostrado a você, do que você abriu e leu aqui é apagado agora e não pode ser recuperado. Seu feed Para você é refeito a partir das suas curtidas, posts salvos, de quem você segue e das suas comunidades.",
+      "cancel": "Cancelar",
+      "confirm": "Limpar histórico",
+      "cleared": "Seu histórico de leitura foi limpo.",
+      "clearFailed": "Não foi possível limpar seu histórico de leitura. Tente de novo."
+    },
+    "notifications": {
+      "title": "Notificações",
+      "description": "Escolha o que aparece em Todas e conta no selo de Alertas. Cada aba da página de notificações continua listando o próprio tipo.",
+      "kinds": {
+        "reply": "Respostas aos seus posts, snaps e comentários",
+        "mention": "Menções a você",
+        "like": "Curtidas no seu conteúdo",
+        "follow": "Novos seguidores",
+        "reblog": "Reblogs dos seus posts",
+        "vote": "Votos da Hive no seu conteúdo",
+        "wallet": "Transferências e delegações recebidas"
+      },
+      "voteHint": "Votos são recompensas, não interesse. Desligado por padrão.",
+      "saveFailed": "Não foi possível salvar suas configurações de notificação. Tente de novo."
+    }
+  },
+  "Posting": {
+    "reconnect": "Entrar",
+    "openSettings": "Configurações",
+    "what": {
+      "like": "a curtida",
+      "vote": "seu voto",
+      "comment": "seu comentário",
+      "edit": "sua edição",
+      "delete": "a exclusão",
+      "follow": "o seguir",
+      "community": "a mudança nas suas comunidades",
+      "snap": "seu snap",
+      "post": "seu post",
+      "claim": "o resgate de recompensas",
+      "save": "o salvamento",
+      "profile": "a atualização do seu perfil",
+      "reblog": "o reblog"
+    },
+    "errors": {
+      "cancelled": "Cancelado na sua carteira: {what} não foi enviado.",
+      "timeout": "Sua carteira não respondeu, então {what} não foi enviado.",
+      "not-installed": "Sua carteira não está disponível neste navegador, então {what} não foi enviado.",
+      "wrong-account": "Sua carteira está conectada a outra conta, então {what} não foi enviado. Entre de novo e tente outra vez.",
+      "not-connected": "Sua carteira não está conectada neste navegador, então {what} não foi enviado. Entre de novo e tente outra vez.",
+      "unsupported": "Sua carteira não consegue enviar isso, então {what} não foi enviado.",
+      "failed": "Algo deu errado e {what} não foi enviado. Tente de novo.",
+      "rate-limited": "Ações demais em pouco tempo, então {what} não foi enviado. Espere um minuto e tente de novo.",
+      "rc-exhausted": "Sua conta está sem Resource Credits, então {what} não foi enviado. Eles se recarregam em alguns dias; fazer power up de HIVE adiciona mais.",
+      "authority-missing": "Este site não pode mais assinar pela sua conta (a autoridade de postagem dele foi removida), então {what} não foi enviado. Conceda de novo nas Configurações, ou conecte sua carteira.",
+      "server-signing-off": "A assinatura por este site está pausada agora, então {what} não foi enviado. Conecte sua carteira para tentar de novo.",
+      "too-soon": "A Hive permite um comentário ou voto a cada poucos segundos, então {what} não foi enviado. Espere um pouco e tente de novo.",
+      "vote-unchanged": "Você já votou assim neste post.",
+      "vote-changes-exhausted": "A Hive deixa mudar o voto num post só algumas vezes, e este já chegou ao limite.",
+      "payout-lockout": "Este post é pago em menos de 12 horas, e a Hive não permite aumentar o pagamento agora.",
+      "cannot-delete": "A Hive mantém um comentário depois que ele tem respostas ou upvotes, ou depois do pagamento, então ele não pode ser apagado.",
+      "post-interval": "A Hive permite um post novo a cada 5 minutos, então {what} não foi enviado. Tente de novo daqui a alguns minutos.",
+      "permlink-taken": "Você já tem um post ou comentário neste endereço, então {what} não foi enviado. Envie de novo para usar um endereço novo.",
+      "insufficient-funds": "Seu saldo é pequeno demais para isso, então {what} não foi enviado.",
+      "missing-authority": "Sua carteira não tem a chave que isso exige para sua conta, então {what} não foi enviado."
+    }
+  },
+  "Composer": {
+    "mode": "Escrever ou visualizar",
+    "write": "Escrever",
+    "preview": "Visualizar",
+    "toolbar": "Formatação",
+    "tools": {
+      "heading": "Título",
+      "heading2": "Título",
+      "heading3": "Subtítulo",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "strike": "Tachado",
+      "link": "Link",
+      "image": "Imagem",
+      "uploadImage": "Enviar uma imagem",
+      "quote": "Citação",
+      "bulletList": "Lista com marcadores",
+      "numberedList": "Lista numerada",
+      "code": "Código em linha",
+      "codeBlock": "Bloco de código",
+      "table": "Tabela",
+      "rule": "Divisor",
+      "center": "Centralizar"
+    },
+    "previewEmpty": "Nada para visualizar ainda.",
+    "previewLoading": "Gerando a visualização…",
+    "previewError": "Não foi possível carregar a visualização. Seu texto está seguro.",
+    "tooLong": "Longo demais: a Hive permite {max, number} bytes.",
+    "counter": "{used, number} / {max, number} bytes",
+    "markdownHint": "Aceita Markdown. Ctrl+Enter para publicar.",
+    "cancel": "Cancelar",
+    "submitReply": "Responder",
+    "loginToReply": "Entre para responder",
+    "submitEdit": "Salvar edição",
+    "placeholderPost": "O que você acha?",
+    "placeholderReply": "Responder a @{name}",
+    "labelPost": "Seu comentário",
+    "labelReply": "Sua resposta a @{name}",
+    "labelEdit": "Editar seu comentário",
+    "failed": "Seu comentário não foi publicado. O texto continua aqui.",
+    "editLoadFailed": "Não foi possível carregar seu comentário para edição.",
+    "counterCharacters": "{used, number} / {max, number}",
+    "tooLongCharacters": "Longo demais: no máximo {max, number} caracteres (imagens não contam).",
+    "upload": {
+      "placeholder": "Enviando a imagem {number}…",
+      "inProgress": "{count, plural, one {Enviando uma imagem…} other {Enviando # imagens…}}",
+      "errors": {
+        "not-logged-in": "Entre para enviar imagens.",
+        "too-large": "Essa imagem é grande demais: o limite é {max} MB.",
+        "wrong-type": "Só dá para enviar imagens JPEG, PNG, GIF e WebP.",
+        "rate-limited": "Você enviou muitas imagens agora há pouco. Tente de novo daqui a alguns minutos.",
+        "upload-off": "O envio de imagens está desligado agora. Você ainda pode colar o link de uma imagem.",
+        "unavailable": "Não foi possível enviar a imagem. Tente de novo, ou cole o link de uma imagem.",
+        "failed": "Não foi possível enviar a imagem. Tente de novo, ou cole o link de uma imagem."
+      }
+    },
+    "sideBySide": "Lado a lado",
+    "tableColumn": "Coluna {number}",
+    "stats": "{words, plural, one {# palavra} other {# palavras}} · {minutes, number} min de leitura",
+    "linkDialog": {
+      "title": "Inserir um link",
+      "text": "Texto",
+      "textHint": "O que o link diz. Deixe vazio para mostrar o endereço.",
+      "url": "Endereço",
+      "urlPlaceholder": "https://",
+      "invalidUrl": "Digite um endereço da web, como https://example.com.",
+      "insert": "Inserir link",
+      "cancel": "Cancelar"
+    },
+    "imageDialog": {
+      "title": "Inserir uma imagem",
+      "upload": "Enviar do seu dispositivo",
+      "or": "ou usar o link de uma imagem na web",
+      "url": "Endereço da imagem",
+      "urlPlaceholder": "https://",
+      "invalidUrl": "Digite o endereço da imagem na web, como https://example.com/foto.jpg.",
+      "alt": "Descrição",
+      "altHint": "Descreve a imagem para quem não pode vê-la.",
+      "align": "Posição",
+      "alignNone": "No texto",
+      "alignCenter": "Centralizada",
+      "alignLeft": "À esquerda, com texto ao lado",
+      "alignRight": "À direita, com texto ao lado",
+      "insert": "Inserir imagem",
+      "cancel": "Cancelar"
+    }
+  },
+  "PostComposer": {
+    "titleCreate": "Criar um post",
+    "titleEdit": "Editar seu post",
+    "postTo": "Publicar em",
+    "myBlog": "Meu blog",
+    "myBlogDetail": "@{account}",
+    "members": "{count, plural, one {# membro} other {# membros}}",
+    "pickerPlaceholder": "Buscar comunidades",
+    "pickerOpen": "Mostrar comunidades",
+    "searching": "Buscando…",
+    "noMatches": "Nenhuma comunidade com “{query}”.",
+    "searchFailed": "Não foi possível buscar comunidades. Tente de novo.",
+    "yourCommunities": "Suas comunidades",
+    "popularCommunities": "Comunidades populares",
+    "loadingJoined": "Carregando suas comunidades…",
+    "noJoined": "Você ainda não participa de nenhuma comunidade. Digite para buscar entre todas.",
+    "communityLocked": "Um post fica onde foi publicado.",
+    "title": "Título",
+    "titlePlaceholder": "Um título interessante",
+    "body": "Texto",
+    "bodyPlaceholder": "Escreva seu post. Markdown funciona; cole o link de uma imagem para mostrá-la.",
+    "tags": "Tags",
+    "tagsHintBlog": "Até {max} tags. A primeira é o tópico do post.",
+    "tagsHintCommunity": "Até {max} tags.",
+    "tagsPlaceholder": "Adicione uma tag e aperte Enter",
+    "removeTag": "Remover {tag}",
+    "tagProblems": {
+      "community": "Isso é uma comunidade: escolha-a em “Publicar em”.",
+      "too-long": "Uma tag tem no máximo {max} caracteres.",
+      "format": "Tags usam letras minúsculas, números e hifens."
+    },
+    "errors": {
+      "titleEmpty": "Adicione um título.",
+      "titleTooLong": "O título é longo demais: a Hive permite {max, number} bytes.",
+      "tagsRequired": "Adicione pelo menos uma tag: ela é o tópico do post.",
+      "tagsTooMany": "Tags demais: no máximo {max}.",
+      "rateLimited": "Este site envia um post novo a cada 5 minutos por conta. Tente de novo daqui a alguns minutos.",
+      "summary": "Confira os campos destacados."
+    },
+    "submit": "Publicar",
+    "submitEdit": "Salvar alterações",
+    "cancel": "Cancelar",
+    "draftRestored": "Seu rascunho foi restaurado.",
+    "discardDraft": "Descartar rascunho",
+    "editUnavailable": {
+      "title": "Este post não pode ser editado aqui",
+      "description": "Ele não é um dos seus posts, ou não foi possível carregá-lo. Tente de novo daqui a pouco."
+    },
+    "edit": "Editar post"
+  },
+  "PendingPost": {
+    "sending": {
+      "create": "Publicando seu post…",
+      "edit": "Salvando sua edição…"
+    },
+    "waiting": "Enviado. Ele aparece aqui assim que a Hive o tiver, normalmente em poucos segundos.",
+    "slow": "A Hive está demorando mais que o normal. Seu post foi enviado; esta página se atualiza quando ele chegar.",
+    "checkNow": "Verificar de novo",
+    "label": "Pendente",
+    "tabTitle": "{title} (publicando…)"
+  },
+  "Snaps": {
+    "heading": "Snaps",
+    "description": "Posts curtos de todos os apps de microblog da Hive numa só linha do tempo: Snaps, Waves, Threads e Sportsbites.",
+    "orderLabel": "Ordem da linha do tempo",
+    "latest": "Recentes",
+    "via": "via {app}",
+    "loading": "Carregando snaps",
+    "empty": {
+      "title": "Nenhum snap ainda",
+      "description": "Novos snaps da Hive aparecem aqui em até um minuto.",
+      "author": {
+        "title": "Nenhum snap ainda",
+        "description": "@{name} ainda não escreveu nenhum snap."
+      },
+      "app": {
+        "title": "Nenhum snap do {app} ultimamente",
+        "description": "Nada deste app nos últimos 30 dias, o tempo que guardamos os snaps. Tente Todos os apps."
+      },
+      "community": {
+        "title": "Nenhum snap em {community} ultimamente",
+        "description": "Um snap conta para uma comunidade quando o app dele marca uma: PeakD Snaps, Snapie, HiveSnaps e Sportsbites marcam, Waves e Threads não. Guardamos os últimos 30 dias, então uma comunidade mais quieta pode não ter nenhum."
+      },
+      "communityApp": {
+        "title": "Nenhum snap do {app} em {community} ultimamente"
+      }
+    },
+    "error": {
+      "title": "Não foi possível carregar a linha do tempo",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "loadMoreError": "Não foi possível carregar mais snaps. Tente de novo daqui a pouco.",
+    "posting": "Publicando…",
+    "posted": "Publicado",
+    "composer": {
+      "label": "Escreva um snap",
+      "placeholder": "O que está acontecendo?",
+      "submit": "Snap",
+      "loginToSnap": "Entre para publicar um snap",
+      "destination": "Publica no {app}, então aparece lá também.",
+      "failed": "Seu snap não foi publicado. O texto continua aqui.",
+      "unavailable": "Não dá para publicar snaps agora: o banco de dados da Hive não respondeu. Tente de novo daqui a alguns minutos.",
+      "open": "Novo snap"
+    },
+    "detail": {
+      "title": "Snap de @{name}",
+      "back": "Voltar para Snaps",
+      "error": {
+        "title": "Não foi possível carregar este snap",
+        "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+      }
+    },
+    "about": {
+      "title": "Uma linha do tempo, todos os apps",
+      "text": "Posts do Snaps, Waves, Threads e Sportsbites aparecem juntos. O selo mostra onde cada um foi escrito."
+    },
+    "filters": {
+      "label": "Filtrar snaps",
+      "app": "App",
+      "allApps": "Todos os apps",
+      "community": "Comunidade",
+      "allCommunities": "Todas as comunidades",
+      "allCommunitiesDetail": "Todos os snaps, com ou sem marcação",
+      "snapCount": "{count, plural, one {# snap} other {# snaps}}",
+      "clear": "Limpar filtros",
+      "joined": "Participando"
+    }
+  },
+  "Search": {
+    "title": "Buscar",
+    "metaTitle": "“{query}” · Busca",
+    "loading": "Buscando",
+    "description": "Busque posts e snaps recentes, comunidades, pessoas e tópicos no {siteName}.",
+    "resultsFor": "Resultados para “{query}”",
+    "box": {
+      "label": "Buscar",
+      "placeholder": "Busque posts, snaps, comunidades, pessoas"
+    },
+    "tabs": {
+      "label": "O que buscar",
+      "all": "Tudo",
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "communities": "Comunidades",
+      "people": "Pessoas",
+      "topics": "Tópicos"
+    },
+    "sorts": {
+      "label": "Ordem",
+      "relevant": "Relevantes",
+      "newest": "Recentes"
+    },
+    "page": "Página {page}",
+    "seeAll": "Ver tudo",
+    "seeAllLabel": "Ver tudo em {section}",
+    "recentNote": "Posts e snaps dos últimos {days} dias. Use aspas para uma frase e -palavra para deixar uma palavra de fora.",
+    "start": {
+      "title": "Buscar no {siteName}",
+      "description": "Encontre posts e snaps recentes (dos últimos {days} dias), comunidades, pessoas e tópicos. @nome abre um perfil, #tag um tópico, e um link da Hive abre aqui."
+    },
+    "tooShort": {
+      "title": "Digite um pouco mais",
+      "description": "Uma busca precisa de pelo menos {min} caracteres."
+    },
+    "rateLimited": {
+      "title": "Buscas demais",
+      "description": "Espere um minuto e tente de novo."
+    },
+    "error": {
+      "title": "Não foi possível carregar a busca",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "sectionError": "Não foi possível carregar {section}",
+    "noResults": {
+      "all": {
+        "title": "Nada encontrado para “{query}”",
+        "description": "A busca de posts e snaps cobre os últimos {days} dias. Tente outras palavras, ou menos palavras."
+      },
+      "posts": {
+        "title": "Nenhum post recente para “{query}”",
+        "description": "A busca de posts cobre os últimos {days} dias. Tente outras palavras, ou menos palavras."
+      },
+      "snaps": {
+        "title": "Nenhum snap recente para “{query}”",
+        "description": "A busca de snaps cobre os últimos {days} dias. Tente outras palavras, ou menos palavras."
+      },
+      "communities": {
+        "title": "Nenhuma comunidade para “{query}”",
+        "description": "Comunidades são encontradas pelo nome ou pelo título."
+      },
+      "people": {
+        "title": "Nenhuma pessoa para “{query}”",
+        "description": "Digite o começo de um nome de conta, ou parte do nome no perfil de alguém que publicou recentemente."
+      },
+      "topics": {
+        "title": "Nenhum tópico para “{query}”",
+        "description": "Tópicos são as tags dos posts recentes."
+      }
+    },
+    "jump": {
+      "profile": "Ir para @{account}",
+      "topic": "Ir para #{tag}",
+      "community": "Ir para a comunidade {name}",
+      "url": "Abrir este link no {siteName}"
+    },
+    "topic": {
+      "posts": "{formatted} {count, plural, one {post recente} other {posts recentes}}"
+    },
+    "suggest": {
+      "searchFor": "Buscar “{query}”",
+      "searching": "Buscando…",
+      "failed": "As sugestões não estão disponíveis agora.",
+      "rateLimited": "Buscas demais. Espere um minuto.",
+      "groups": {
+        "go": "Ir para",
+        "communities": "Comunidades",
+        "people": "Pessoas",
+        "topics": "Tópicos",
+        "search": "Buscar"
+      }
+    },
+    "sheet": {
+      "title": "Buscar",
+      "open": "Buscar"
+    }
+  },
+  "WalletConnect": {
+    "phoneHint": "Num celular sem o Hive Keychain, use o HiveAuth: aprove cada ação num app de carteira como o Keychain Mobile."
+  },
+  "WalletPage": {
+    "title": "Carteira",
+    "value": {
+      "label": "Valor estimado",
+      "hint": "Estimado em dólares americanos pelo preço de referência da Hive ({price} por HIVE), contando HBD como um dólar."
+    },
+    "error": {
+      "title": "Não foi possível carregar a carteira",
+      "description": "Nenhum nó da API da Hive respondeu. Tente de novo daqui a pouco."
+    },
+    "hive": {
+      "title": "HIVE",
+      "description": "HIVE líquido: pode ser enviado, transformado em Hive Power ou guardado na poupança."
+    },
+    "hbd": {
+      "title": "HBD",
+      "description": "Hive Backed Dollars: um token feito para ficar perto de um dólar americano."
+    },
+    "hivePower": {
+      "title": "Hive Power",
+      "description": "HIVE em stake: dá votos e Resource Credits. Transformá-lo de volta em HIVE leva 13 semanas.",
+      "delegatedOut": "Delegado a outros",
+      "received": "Recebido de outros",
+      "effective": "Hive Power efetivo",
+      "votingPower": "Poder de voto",
+      "downvotePower": "Poder de downvote",
+      "rc": "Resource Credits",
+      "percent": "{percent}%",
+      "full": "cheio",
+      "fullIn": "cheio em {hours, plural, one {# hora} other {# horas}}",
+      "unknown": "desconhecido",
+      "powerDown": {
+        "title": "Power down em andamento",
+        "weekly": "Por semana",
+        "next": "Próximo pagamento",
+        "remaining": "Ainda faltam",
+        "weeks": "{weeks, plural, one {# pagamento} other {# pagamentos}}",
+        "change": "Mudar o power down"
+      }
+    },
+    "savings": {
+      "title": "Poupança",
+      "description": "HIVE e HBD que levam 3 dias para sacar. HBD na poupança rende {rate}% ao ano.",
+      "pending": "Saques a caminho",
+      "arrives": "Chega em {date}",
+      "arrivesTo": "Chega em {date} para @{account}",
+      "cancel": "Cancelar"
+    },
+    "rewards": {
+      "title": "Recompensas não resgatadas",
+      "description": "Recompensas de posts e curadoria, esperando para ser resgatadas para a carteira.",
+      "claim": "Resgatar recompensas",
+      "claimed": "Recompensas resgatadas. Seus saldos se atualizam em alguns segundos."
+    },
+    "delegations": {
+      "title": "Delegações",
+      "description": "Hive Power emprestado para ou de outras contas. Ele continua sendo de quem emprestou.",
+      "outgoing": "Delegado por esta conta",
+      "incoming": "Delegado a esta conta",
+      "noneOutgoing": "Nenhuma.",
+      "noneIncoming": "Nenhuma.",
+      "incomingUnavailable": "Não foi possível ler agora.",
+      "since": "desde {date}",
+      "change": "Mudar",
+      "remove": "Remover",
+      "returning": "Voltando",
+      "returnsOn": "volta em {date}"
+    },
+    "actions": {
+      "transfer": "Enviar",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Parar power down",
+      "delegate": "Delegar",
+      "delegate-remove": "Remover delegação",
+      "savings-deposit": "Mover para a poupança",
+      "savings-withdraw": "Sacar",
+      "savings-cancel": "Cancelar saque"
+    },
+    "history": {
+      "title": "Histórico",
+      "filterLabel": "Mostrar",
+      "filters": {
+        "all": "Tudo",
+        "transfers": "Transferências",
+        "power": "Power",
+        "delegations": "Delegações",
+        "savings": "Poupança",
+        "rewards": "Recompensas"
+      },
+      "kinds": {
+        "transfer-in": "Recebido de",
+        "transfer-out": "Enviado para",
+        "power-up": "Power up",
+        "power-up-sent": "Power up para",
+        "power-up-received": "Power up de",
+        "power-down-start": "Começou um power down",
+        "power-down-cancel": "Parou o power down",
+        "power-down-payment": "Pagamento do power down",
+        "power-down-routed": "Pagamento do power down encaminhado para",
+        "power-down-received": "Pagamento do power down de",
+        "delegate": "Delegou para",
+        "delegate-remove": "Removeu a delegação para",
+        "delegation-received": "Delegação de",
+        "delegation-ended": "Delegação encerrada por",
+        "delegation-returned": "Delegação devolvida",
+        "savings-deposit": "Moveu para a poupança",
+        "savings-deposit-received": "Depósito na poupança de",
+        "savings-withdraw-request": "Pediu um saque da poupança",
+        "savings-withdraw-cancel": "Cancelou um saque da poupança",
+        "savings-withdraw-done": "Saque da poupança concluído",
+        "interest": "Juros da poupança",
+        "claim": "Resgatou recompensas",
+        "author-reward": "Recompensa de autor",
+        "curation-reward": "Recompensa de curadoria",
+        "beneficiary-reward": "Recompensa de beneficiário de",
+        "producer-reward": "Recompensa de testemunha"
+      },
+      "encryptedMemo": "Memo criptografado",
+      "forPost": "Por este post",
+      "empty": {
+        "title": "Nenhum histórico ainda",
+        "description": "Transferências, recompensas e outras atividades da carteira aparecem aqui.",
+        "filtered": "Nada deste tipo ainda."
+      },
+      "error": {
+        "title": "Não foi possível carregar o histórico",
+        "description": "O banco de dados da Hive não respondeu a tempo. Recarregue a página para tentar de novo."
+      },
+      "loadMoreError": "Não foi possível carregar o histórico mais antigo. Tente de novo."
+    }
+  },
+  "WalletActions": {
+    "titles": {
+      "transfer": "Enviar",
+      "power-up": "Power up",
+      "power-down": "Power down",
+      "power-down-cancel": "Parar power down",
+      "delegate": "Delegar Hive Power",
+      "delegate-remove": "Remover delegação",
+      "savings-deposit": "Mover para a poupança",
+      "savings-withdraw": "Sacar da poupança",
+      "savings-cancel": "Cancelar saque da poupança"
+    },
+    "loading": "Lendo seus saldos…",
+    "unavailable": "Não foi possível ler seus saldos, então nada pode ser preparado. Tente de novo daqui a pouco.",
+    "reviewButton": "Revisar",
+    "reviewIntro": "Confira cada detalhe. Sua carteira vai pedir para você aprovar exatamente isto.",
+    "confirm": "Aprovar na carteira",
+    "retry": "Tentar de novo",
+    "back": "Voltar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "signing": "Aguardando sua carteira…",
+    "exchangeNoMemo": "@{account} é uma corretora. Corretoras normalmente precisam de um memo para saber de quem é o depósito; sem ele, o dinheiro pode se perder.",
+    "replacesPowerDown": "Há um power down de {weekly} por semana em andamento. Um valor novo o substitui e recomeça as 13 semanas.",
+    "schedule": "Calendário ({weeks} pagamentos)",
+    "weekOn": "Semana {week}, {date}",
+    "currentDelegation": "Delegado agora: {amount} para @{account}.",
+    "explain": {
+      "power-up": "O power up transforma HIVE líquido em Hive Power: mais influência no voto e mais Resource Credits. Para ter de volta, são 13 pagamentos semanais.",
+      "power-down": "O power down transforma Hive Power de volta em HIVE líquido em 13 pagamentos semanais. Seus votos ficam mais fracos conforme ele é pago.",
+      "delegate": "Empreste Hive Power a outra conta. Ele continua sendo seu; quando você remove ou reduz uma delegação, ele volta depois de 5 dias.",
+      "savings-deposit": "A poupança leva 3 dias para sacar, o que a protege se suas chaves forem roubadas. HBD na poupança rende {rate}% ao ano.",
+      "savings-withdraw": "Um saque chega na sua carteira depois de 3 dias. Você pode cancelá-lo até lá."
+    },
+    "fields": {
+      "asset": "Ativo",
+      "to": "Destinatário",
+      "toPlaceholder": "nome da conta",
+      "powerUpTo": "Power up para",
+      "delegatee": "Delegar para",
+      "amount": "Valor ({symbol})",
+      "newTotal": "Novo total (HP)",
+      "max": "Máx.",
+      "presets": "Valores rápidos",
+      "available": "Disponível: {amount}",
+      "availableSavings": "Na poupança: {amount}",
+      "availablePowerDown": "Disponível para power down: {amount}",
+      "availableDelegate": "Pode ser delegado a esta conta: {amount}",
+      "memo": "Memo (opcional)",
+      "memoPublic": "Memos são públicos na blockchain. Nunca coloque uma chave ou senha aqui.",
+      "recipientErrors": {
+        "empty": "Digite um nome de conta.",
+        "invalid": "Este não é um nome de conta Hive válido.",
+        "self": "Esta é a sua própria conta.",
+        "not-found": "Não existe nenhuma conta Hive com este nome.",
+        "check-failed": "Não foi possível verificar a conta agora. Tente de novo."
+      },
+      "amountErrors": {
+        "empty": "Digite um valor.",
+        "format": "Digite um número com ponto nos decimais, como 1.5.",
+        "precision": "Use no máximo 3 casas decimais.",
+        "zero": "O valor precisa ser maior que zero.",
+        "exceeds": "Mais do que o disponível ({available})."
+      },
+      "memoErrors": {
+        "too-long": "O memo é longo demais."
+      }
+    },
+    "review": {
+      "rows": {
+        "from": "De",
+        "to": "Para",
+        "account": "Conta",
+        "amount": "Valor",
+        "vests": "Em VESTS",
+        "memo": "Memo",
+        "weekly": "Por semana",
+        "delegatee": "Delegar para",
+        "request": "Número do saque"
+      },
+      "exchangeNoMemo": "Sem memo para uma corretora: o depósito pode se perder.",
+      "notes": {
+        "irreversible": "Uma transferência não pode ser desfeita. Confira o nome da conta.",
+        "memo-public": "O memo é público.",
+        "power-up-locked": "HIVE em Hive Power leva 13 semanas para voltar a ser HIVE líquido.",
+        "power-down-weeks": "Pago em {weeks} pagamentos semanais; o primeiro chega em 7 dias.",
+        "power-down-replaces": "Isto substitui o power down em andamento e recomeça da primeira semana.",
+        "power-down-cancel": "O power down para. Os pagamentos já feitos continuam pagos.",
+        "delegation-total": "Isto define a delegação com este total; não é somado ao atual.",
+        "delegation-return": "Hive Power retirado de uma delegação volta para você depois de {days} dias.",
+        "savings-delay": "O dinheiro chega depois de {days} dias. Dá para cancelar até lá.",
+        "savings-cancel": "O dinheiro continua na poupança.",
+        "active-key": "Isto precisa da sua chave ativa: sua carteira vai pedi-la."
+      }
+    },
+    "required": {
+      "googleTitle": "Isto precisa da sua carteira Hive",
+      "google": "Você entrou com o Google. Dinheiro só é movido pela sua própria carteira, como o Hive Keychain; o {siteName} nunca assina isso por você.",
+      "walletTitle": "Conecte sua carteira",
+      "wallet": "Sua carteira não está conectada neste navegador. Conecte-a para continuar.",
+      "choose": "Conecte uma carteira para @{account}:"
+    },
+    "errors": {
+      "not-installed": "Essa carteira não está disponível neste navegador. Instale o Hive Keychain, ou use o HiveAuth no celular.",
+      "cancelled": "Você cancelou na sua carteira. Nada foi enviado.",
+      "timeout": "Sua carteira não respondeu a tempo. Confira seu histórico antes de tentar de novo.",
+      "wrong-account": "Sua carteira está conectada a outra conta. Só @{account} pode fazer isso aqui: mude a carteira para @{account}.",
+      "not-connected": "Sua carteira não está conectada. Conecte-a e tente de novo.",
+      "unsupported": "Esta carteira não consegue assinar esta operação. Tente o Hive Keychain ou o HiveAuth.",
+      "rc-exhausted": "Sua conta está sem Resource Credits. Eles se recarregam em alguns dias; nada foi enviado.",
+      "insufficient-funds": "Seu saldo é pequeno demais para isso. Nada foi enviado.",
+      "missing-authority": "Sua carteira não tem a chave ativa de @{account}. Adicione-a à sua carteira e tente de novo.",
+      "authority-missing": "Sua carteira não tem a chave ativa de @{account}. Adicione-a à sua carteira e tente de novo.",
+      "server-signing-off": "Algo deu errado. Nada foi enviado.",
+      "rate-limited": "Tentativas demais em pouco tempo. Espere um minuto e tente de novo.",
+      "post-interval": "Algo deu errado. Nada foi enviado.",
+      "too-soon": "Algo deu errado. Nada foi enviado.",
+      "permlink-taken": "Algo deu errado. Nada foi enviado.",
+      "vote-unchanged": "Algo deu errado. Nada foi enviado.",
+      "vote-changes-exhausted": "Algo deu errado. Nada foi enviado.",
+      "payout-lockout": "Algo deu errado. Nada foi enviado.",
+      "cannot-delete": "Algo deu errado. Nada foi enviado.",
+      "failed": "A carteira ou a blockchain recusou isto, ou a rede falhou. Confira seu saldo e histórico antes de tentar de novo."
+    },
+    "done": {
+      "title": "Enviado",
+      "refresh": "Seus saldos se atualizam em alguns segundos.",
+      "txId": "ID da transação",
+      "noTxId": "Sua carteira não devolveu um ID de transação. Confira seu histórico daqui a um minuto.",
+      "copy": "Copiar ID",
+      "copied": "ID da transação copiado"
+    }
+  },
+  "Saved": {
+    "title": "Salvos",
+    "description": "Posts que você salvou. Só você vê esta lista.",
+    "empty": {
+      "title": "Nenhum post salvo ainda",
+      "description": "Toque em Salvar em qualquer post para guardá-lo aqui para depois."
+    },
+    "error": {
+      "title": "Não foi possível carregar seus posts salvos",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    }
+  },
+  "Notifications": {
+    "title": "Notificações",
+    "link": "Notificações",
+    "badge": "{count, plural, one {# notificação não lida} other {# notificações não lidas}}",
+    "unread": "Não lidas",
+    "markAllRead": "Marcar todas como lidas",
+    "settingsLink": "Configurações",
+    "filters": {
+      "label": "Mostrar",
+      "all": "Todas",
+      "replies": "Respostas",
+      "mentions": "Menções",
+      "likes": "Curtidas",
+      "follows": "Seguidores",
+      "votes": "Votos",
+      "wallet": "Carteira"
+    },
+    "targets": {
+      "post": "post",
+      "snap": "snap",
+      "comment": "comentário"
+    },
+    "sentence": {
+      "reply": "<strong>{first}</strong> respondeu ao seu {target}",
+      "mention": "<strong>{first}</strong> mencionou você num {target}",
+      "like": "{count, plural, =1 {<strong>{first}</strong> curtiu seu {target}} =2 {<strong>{first}</strong> e <strong>{second}</strong> curtiram seu {target}} other {<strong>{first}</strong>, <strong>{second}</strong> e mais {others, plural, one {# pessoa} other {# pessoas}} curtiram seu {target}}}",
+      "vote": "{count, plural, =1 {<strong>{first}</strong> votou no seu {target}} =2 {<strong>{first}</strong> e <strong>{second}</strong> votaram no seu {target}} other {<strong>{first}</strong>, <strong>{second}</strong> e mais {others, plural, one {# pessoa} other {# pessoas}} votaram no seu {target}}}",
+      "reblog": "{count, plural, =1 {<strong>{first}</strong> reblogou seu {target}} =2 {<strong>{first}</strong> e <strong>{second}</strong> reblogaram seu {target}} other {<strong>{first}</strong>, <strong>{second}</strong> e mais {others, plural, one {# pessoa} other {# pessoas}} reblogaram seu {target}}}",
+      "follow": "<strong>{first}</strong> começou a seguir você",
+      "transfer": "<strong>{first}</strong> enviou {amount} para você",
+      "delegation": "<strong>{first}</strong> delegou {amount} para você"
+    },
+    "voteValue": "Recompensa de {amount}",
+    "memo": "Memo: {memo}",
+    "memoEncrypted": "Memo criptografado",
+    "votesNote": "Votos da Hive são recompensas pagas em HIVE e HBD, separadas das curtidas. Só aparecem votos de {amount} ou mais, agrupados por post. Eles ficam fora de Todas e do selo, a não ser que você os ligue nas Configurações.",
+    "unavailable": "Algumas notificações não carregaram porque os dados da Hive estão indisponíveis agora. As curtidas deste site aparecem; tente de novo daqui a pouco.",
+    "error": {
+      "title": "Não foi possível carregar suas notificações",
+      "description": "Os dados da Hive e o nosso banco de dados não responderam. Tente de novo daqui a pouco."
+    },
+    "loadMoreFailed": "Não foi possível carregar mais notificações. Tente de novo.",
+    "empty": {
+      "all": {
+        "title": "Nenhuma notificação ainda",
+        "description": "Respostas, menções, curtidas e novos seguidores aparecem aqui."
+      },
+      "replies": {
+        "title": "Nenhuma resposta ainda",
+        "description": "Respostas aos seus posts, snaps e comentários aparecem aqui."
+      },
+      "mentions": {
+        "title": "Nenhuma menção ainda",
+        "description": "Quando alguém escreve @ e o seu nome, aparece aqui."
+      },
+      "likes": {
+        "title": "Nenhuma curtida ainda",
+        "description": "Curtidas nos seus posts, snaps e comentários aparecem aqui."
+      },
+      "follows": {
+        "title": "Nenhum seguidor novo ainda",
+        "description": "Contas que seguem você aparecem aqui."
+      },
+      "votes": {
+        "title": "Nenhum voto da Hive para mostrar",
+        "description": "Votos no seu conteúdo que valem mais do que alguns centavos aparecem aqui."
+      },
+      "wallet": {
+        "title": "Nada na sua carteira ainda",
+        "description": "Transferências e delegações recebidas aparecem aqui."
+      }
+    }
+  },
+  "Profile": {
+    "handle": "@{name}",
+    "separator": "·",
+    "reputationLabel": "Reputação {score}",
+    "reputationShort": "reputação {score}",
+    "followerCount": "{formatted} {count, plural, one {seguidor} other {seguidores}}",
+    "recentPosts": "{formatted} {count, plural, one {post recente} other {posts recentes}}",
+    "location": "Localização",
+    "website": "Site",
+    "joined": "Entrou em {date}",
+    "followers": "<strong>{formatted}</strong> {count, plural, one {seguidor} other {seguidores}}",
+    "following": "<strong>{formatted}</strong> seguindo",
+    "editProfile": "Editar perfil",
+    "tabsLabel": "Seções do perfil",
+    "tabs": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comentários",
+      "likes": "Curtidas",
+      "communities": "Comunidades",
+      "wallet": "Carteira"
+    },
+    "sections": {
+      "posts": "Posts",
+      "snaps": "Snaps",
+      "comments": "Comentários",
+      "likes": "Curtidas",
+      "communities": "Comunidades",
+      "wallet": "Carteira",
+      "followers": "Seguidores",
+      "following": "Seguindo"
+    },
+    "metaName": "{displayName} (@{name})",
+    "metaSection": "{section} · {who}",
+    "metaDescription": "Posts, snaps e comentários de @{name} na Hive.",
+    "error": {
+      "title": "Não foi possível carregar este perfil",
+      "description": "Os detalhes vêm do banco de dados da Hive, que não respondeu. Tente de novo daqui a pouco."
+    },
+    "loadMoreError": "Não foi possível carregar mais. Tente de novo daqui a pouco.",
+    "loadingList": "Carregando contas",
+    "commentOn": "Em <post>{title}</post>",
+    "aPost": "um post",
+    "by": "de",
+    "lists": {
+      "followers": {
+        "title": "Seguidores de @{name}",
+        "empty": {
+          "title": "Nenhum seguidor ainda",
+          "description": "Ninguém segue @{name} ainda."
+        }
+      },
+      "following": {
+        "title": "Seguidos por @{name}",
+        "empty": {
+          "title": "Não segue ninguém",
+          "description": "@{name} ainda não segue ninguém."
+        }
+      },
+      "error": {
+        "title": "Não foi possível carregar esta lista",
+        "description": "Ela vem do banco de dados da Hive, que não respondeu. Tente de novo daqui a pouco."
+      }
+    },
+    "comments": {
+      "empty": {
+        "title": "Nenhum comentário ainda",
+        "description": "@{name} não comentou em nenhum post recentemente."
+      },
+      "error": {
+        "title": "Não foi possível carregar os comentários",
+        "description": "Eles vêm do banco de dados da Hive, que não respondeu. As outras abas continuam funcionando."
+      }
+    },
+    "likes": {
+      "likedAt": "Curtiu <time></time>",
+      "empty": {
+        "title": "Nenhuma curtida ainda",
+        "description": "Posts e snaps que @{name} curte aparecem aqui. Curtidas são públicas na Hive."
+      },
+      "error": {
+        "title": "Não foi possível carregar as curtidas",
+        "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+      }
+    },
+    "communities": {
+      "title": "{count, plural, one {# comunidade} other {# comunidades}}",
+      "label": "Comunidades em que @{name} está inscrito",
+      "empty": {
+        "title": "Nenhuma comunidade ainda",
+        "description": "@{name} não participa de nenhuma comunidade."
+      },
+      "error": {
+        "title": "Não foi possível carregar as comunidades",
+        "description": "Elas vêm do banco de dados da Hive, que não respondeu. As outras abas continuam funcionando."
+      }
+    },
+    "postViews": {
+      "label": "Mostrar",
+      "posts": "Posts",
+      "blog": "Posts e reblogs"
+    },
+    "blog": {
+      "empty": {
+        "title": "Nada nos últimos 30 dias",
+        "description": "@{name} não publicou nem reblogou nada ultimamente. Posts mais antigos ficam em Posts."
+      }
+    }
+  },
+  "Degraded": {
+    "comments": "O banco de dados da Hive não está respondendo e esta conversa é grande demais para ler de um nó da Hive, então os comentários não aparecem. Tente de novo daqui a alguns minutos.",
+    "following": "O banco de dados da Hive não está respondendo, então este feed usa as primeiras milhares de contas que você segue. Tente de novo daqui a alguns minutos para ter a lista completa.",
+    "userList": "O banco de dados da Hive não está respondendo: esta lista é lida de um nó da Hive, em ordem alfabética em vez de por data, e pode estar incompleta.",
+    "subscriptions": "O banco de dados da Hive não está respondendo: estas comunidades são lidas de um nó da Hive, fora da ordem em que você entrou nelas."
+  },
+  "ProfileEdit": {
+    "title": "Editar perfil",
+    "metaTitle": "Editar perfil",
+    "onChain": "Seu perfil fica guardado na blockchain Hive e aparece em todos os apps da Hive. O que outros apps guardam lá fica como está.",
+    "invalidMetadata": "Os dados do seu perfil na Hive não são um JSON válido, então nenhum app consegue lê-los. Salvar vai substituí-los; vamos pedir sua confirmação.",
+    "fields": {
+      "name": "Nome de exibição",
+      "about": "Sobre",
+      "location": "Localização",
+      "website": "Site",
+      "profileImage": "Foto de perfil",
+      "coverImage": "Imagem de capa"
+    },
+    "hints": {
+      "about": "Até {max} caracteres.",
+      "image": "Cole o link de uma imagem, ou envie uma."
+    },
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "saved": "Salvo. Atualizando seu perfil…",
+    "errors": {
+      "tooLong": "Longo demais: no máximo {max} caracteres.",
+      "invalid": {
+        "name": "Use uma linha de texto simples.",
+        "about": "Remova os caracteres de controle.",
+        "location": "Use uma linha de texto simples.",
+        "website": "Digite um endereço da web, como example.com ou https://example.com.",
+        "profileImage": "Digite o link de uma imagem, começando com https://.",
+        "coverImage": "Digite o link de uma imagem, começando com https://."
+      },
+      "readFailed": "Não foi possível ler seu perfil atual da Hive, então nada foi enviado. Tente de novo daqui a pouco.",
+      "rateLimited": "Você salvou seu perfil muitas vezes agora há pouco. Tente de novo mais tarde.",
+      "tooLarge": "Os dados do seu perfil na Hive são grandes demais para atualizar aqui, então nada foi enviado."
+    },
+    "reset": {
+      "title": "Substituir os dados do seu perfil?",
+      "body": "Os dados do seu perfil na Hive não são um JSON válido. Salvar substitui tudo apenas pelos campos desta página. O que outro app guardava lá se perde.",
+      "cancel": "Cancelar",
+      "confirm": "Substituir e salvar"
+    },
+    "error": "Não foi possível carregar seu perfil da Hive agora. Tente de novo daqui a pouco.",
+    "notFound": "Esta conta não foi encontrada na Hive."
+  },
+  "ContentDelete": {
+    "menu": "Opções do seu {kind, select, post {post} other {snap}}",
+    "delete": "Apagar",
+    "title": "Apagar este {kind, select, post {post} other {snap}}?",
+    "rule": "A Hive só apaga um {kind, select, post {post} other {snap}} enquanto ele não tem respostas nem upvotes líquidos, e antes do pagamento. Depois disso ele fica na blockchain para sempre.",
+    "checking": "Verificando se a Hive ainda permite…",
+    "allowed": "Ele ainda não tem respostas nem upvotes, então pode ser apagado. Ele some da Hive e deste site. Isso não pode ser desfeito.",
+    "blocked": {
+      "replies": "Ele já tem respostas, então a Hive o mantém.",
+      "votes": "Ele já tem upvotes, então a Hive o mantém.",
+      "paid-out": "O pagamento dele já foi feito, então a Hive o mantém.",
+      "refused": "A Hive recusou: agora ele tem respostas ou upvotes, ou o pagamento já foi feito, então ele fica."
+    },
+    "editInstead": "Você pode editá-lo em vez disso: mude o texto, ou troque por uma nota curta.",
+    "uncheckable": "Não foi possível consultar a Hive agora. Você ainda pode tentar: se ele tiver respostas ou upvotes, a Hive recusa e nada muda.",
+    "cancel": "Manter",
+    "close": "Fechar",
+    "edit": "Editar em vez disso",
+    "confirm": "Apagar",
+    "done": "Apagado. Ele sumiu da Hive."
+  }
 }
