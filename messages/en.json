@@ -654,7 +654,8 @@
       "newUsersEmpty": "New users, nothing in the period",
       "composerToolbarFull": "Formatting bar, full set (posts): one Tab stop, arrow keys move between tools, tooltips name the shortcut",
       "composerToolbarCompact": "Formatting bar, compact set (comments, replies, snaps)",
-      "composerPost": "Post composer core with tools: word count and reading time; Side by side appears from 1280 px"
+      "composerPost": "Post composer core with tools: word count and reading time; Side by side appears from 1280 px",
+      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title"
     },
     "fields": {
       "searchLabel": "Search",

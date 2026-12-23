@@ -33,7 +33,9 @@ import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PostPageHeader } from "@/components/post/post-page-header";
 import { PostSortTabs } from "@/components/post/post-sort-tabs";
+import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { TopicHeader } from "@/components/topic/topic-header";
@@ -838,6 +840,13 @@ export default function DevUiPage() {
                 <NavListItem href={routes.forYou()} icon={Icons.ForYouIcon}>{t("labels.forYou")}</NavListItem>
               </NavListGroup>
             </NavList>
+          </div>
+        </Stack>
+        <Stack label={t("labels.backLink")}>
+          <div className="flex max-w-97.5 flex-col gap-3">
+            <PostPageHeader community={samplePost.community} />
+            <PostPageHeader community={null} />
+            <SnapPageHeader />
           </div>
         </Stack>
         <Stack label={t("labels.tabBar")}>

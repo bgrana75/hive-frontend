@@ -106,7 +106,8 @@ src/
 │   ├── form/       Field wrappers built on ui/ (label + control + hint + error). What forms actually use.
 │   ├── theme/      Theme names, the pre-paint head script, useTheme, the switcher.
 │   └── <entity>/   Entity components: user/, post/, snap/, comment/, community/, wallet/, like/, vote/ …;
-│                   content/ holds what post, snap and comment share (ActionBar).
+│                   content/ holds what post, snap and comment share (ActionBar); list/ the remembered
+│                   pages of every Load-more list and the tab's history helpers.
 ├── domain/         One folder per business object: its DTO type, data access layer, actions. See §4.
 ├── server/         Gateways to the outside world, server-only: db (Prisma), hafsql, hive-rpc, label providers;
 │                   and logger.ts, the one logger for processes outside a request.
@@ -435,6 +436,14 @@ Rules:
   is `LOCALES` + one messages file (`docs/I18N.md` §6, glossary §7).
 - Server Components by default. `"use client"` only where interactivity or wallet access needs it.
 - Loading, empty and error states are required for every data view, built from the shared components.
+- **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
+  `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
+  `useState`: back / forward brings back the pages, their order and the scroll position (React Activity while
+  Next.js keeps the page, else the tab's list memory per history entry, `src/lib/list-memory.ts`), a push or
+  replace navigation (`bfcacheId`) starts from the server's first page. Per-user lists pass `personal` (keyed by
+  account, cleared on logout); keys include the language; bounded by `LIST_MEMORY`. Content pages (post, snap,
+  a reply's permalink) start with the one `BackLink` (`src/components/shell`): history back when the page before
+  is ours (Navigation API), else the parent through `routes`.
 
 ---
 

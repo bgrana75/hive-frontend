@@ -654,7 +654,8 @@
       "newUsersEmpty": "Novos usuários, nada no período",
       "composerToolbarFull": "Barra de formatação, conjunto completo (posts): uma parada de Tab, as setas movem entre as ferramentas, as dicas mostram o atalho",
       "composerToolbarCompact": "Barra de formatação, conjunto compacto (comentários, respostas, snaps)",
-      "composerPost": "Núcleo do editor de post com ferramentas: contagem de palavras e tempo de leitura; Lado a lado aparece a partir de 1280 px"
+      "composerPost": "Núcleo do editor de post com ferramentas: contagem de palavras e tempo de leitura; Lado a lado aparece a partir de 1280 px",
+      "backLink": "Seta de voltar (páginas de post, snap e resposta): volta nesta aba quando a página anterior é nossa, senão vai para a página-mãe (comunidade ou início, Snaps, a raiz da resposta). No celular: só a seta ao lado da comunidade e do Participar; a partir de sm: “Voltar” acima do título"
     },
     "fields": {
       "searchLabel": "Buscar",
