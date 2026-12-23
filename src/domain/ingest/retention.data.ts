@@ -3,6 +3,7 @@ import "server-only";
 import { pruneContent } from "@/domain/content/content.data";
 import { pruneImageUploadAudit } from "@/domain/media/image-upload-audit.data";
 import { pruneReadingEvents } from "@/domain/reading/reading.data";
+import { pruneReblogs } from "@/domain/reblog/reblog.data";
 import { pruneSigningAudit } from "@/domain/signing/signing-audit.data";
 import { pruneExpiredPendingActions } from "@/domain/viewer/pending-action.data";
 
@@ -17,7 +18,8 @@ import { finishRun } from "./ingest.data";
  * - image upload audit rows older than IMAGE_UPLOAD_AUDIT_RETENTION_DAYS, 90 (image-upload-audit.data.ts);
  * - the viewer's pending actions past their expiry, 10 minutes (pending-action.data.ts);
  * - raw reading events older than READING_EVENT_RETENTION_DAYS, 90 (reading.data.ts); the
- *   aggregate, the account's interest profile, is kept.
+ *   aggregate, the account's interest profile, is kept;
+ * - reblogs older than REBLOG_RETENTION_DAYS, 180 (reblog.data.ts).
  * Each part runs on its own; when one fails, the others still count and the run is recorded, then
  * the stream throws naming the failed part, so the ingest logs it like any failed stream.
  */
@@ -29,6 +31,7 @@ export async function pruneRetention(now: Date = new Date()): Promise<StreamResu
     ["image upload audit", pruneImageUploadAudit(now)],
     ["pending actions", pruneExpiredPendingActions(now)],
     ["reading events", pruneReadingEvents(now)],
+    ["reblogs", pruneReblogs(now)],
   ] as const;
   // Each part on its own: one failing (a table not migrated yet, a lock) does not stop the others.
   const settled = await Promise.allSettled(parts.map(([, run]) => run));

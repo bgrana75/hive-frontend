@@ -12,7 +12,7 @@
 import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
 import { NEW_USERS_WINDOWS, type NewUsersWindow } from "../domain/feed/new-users";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
-import { PROFILE_SEGMENTS, type ProfileList, type ProfileTab } from "../domain/user/profile-tabs";
+import { PROFILE_SEGMENTS, type ProfileList, type ProfilePostView, type ProfileTab } from "../domain/user/profile-tabs";
 import { DEFAULT_LOCALE, LOCALES } from "../i18n/locales";
 
 const segment = (value: string) => encodeURIComponent(value);
@@ -51,6 +51,8 @@ export const routes = {
   user: (account: string) => `/@${segment(account)}`,
   /** A profile tab (`/@alice/snaps`); Posts is the bare profile URL. */
   userTab: (account: string, tab: ProfileTab) => (tab === "posts" ? routes.user(account) : `${routes.user(account)}/${tab}`),
+  /** The profile's Posts tab in one of its views: the account's posts (the bare profile URL) or its blog, posts and reblogs (`?view=blog`). */
+  userPosts: (account: string, view: ProfilePostView) => (view === "posts" ? routes.user(account) : `${routes.user(account)}?view=blog`),
   /** An account's wallet tab (balances are public; actions only on your own); `history` filters its history. */
   userWallet: (account: string, history?: string) =>
     `${routes.userTab(account, "wallet")}${history ? `?history=${encodeURIComponent(history)}` : ""}`,
@@ -214,6 +216,8 @@ const HIVE_TAB_EQUIVALENTS: Readonly<Record<string, ProfileTab | ProfileList>> =
 
 /** Our page for a profile tab of another Hive front-end: the same tab when we have it, else the profile. */
 function profilePath(account: string, tab: string | undefined): string {
+  // Hive's blog (posts and reblogs) is our Posts tab's Blog view.
+  if (tab === "blog") return routes.userPosts(account, "blog");
   const ours = tab === undefined ? undefined : HIVE_TAB_EQUIVALENTS[tab];
   if (ours === "followers" || ours === "following") return routes.userList(account, ours);
   return ours ? routes.userTab(account, ours) : routes.user(account);

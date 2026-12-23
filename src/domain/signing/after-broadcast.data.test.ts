@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   forgetExistence: vi.fn(),
   invalidatePost: vi.fn(),
   invalidateSnap: vi.fn(),
+  invalidateRebloggers: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
@@ -29,6 +30,7 @@ vi.mock("@/domain/content/content.data", () => ({ markOwnContentDeleted: m.markD
 vi.mock("@/domain/existence/existence.data", () => ({ forgetExistence: m.forgetExistence }));
 vi.mock("@/domain/post/post.data", () => ({ invalidatePost: m.invalidatePost }));
 vi.mock("@/domain/snap/snap.data", () => ({ invalidateSnap: m.invalidateSnap }));
+vi.mock("@/domain/reblog/rebloggers.data", () => ({ invalidateRebloggers: m.invalidateRebloggers }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
@@ -114,5 +116,14 @@ describe("afterBroadcast", () => {
     await afterBroadcast("alice", "follow", { following: "bob", follow: false }, TX);
     expect(m.invalidateFollowing).toHaveBeenCalledTimes(2);
     expect(m.invalidateFollowing).toHaveBeenCalledWith("alice");
+  });
+
+  it("reblog and undo: a pending state for the viewer's own control, the rebloggers list expired; no interest signal here (the index adds it)", async () => {
+    await afterBroadcast("alice", "reblog", { author: "bob", permlink: "post", reblog: true }, TX);
+    expect(m.pending).toHaveBeenCalledWith("alice", "reblog", "bob/post", 1, TX);
+    await afterBroadcast("alice", "reblog", { author: "bob", permlink: "post", reblog: false }, null);
+    expect(m.pending).toHaveBeenCalledWith("alice", "reblog", "bob/post", 0, null);
+    expect(m.invalidateRebloggers).toHaveBeenCalledWith("bob", "post");
+    expect(m.signal).not.toHaveBeenCalled();
   });
 });

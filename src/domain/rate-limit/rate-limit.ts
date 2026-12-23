@@ -48,6 +48,14 @@ export const RATE_LIMITS = {
   /** Follows, unfollows, joins and leaves together. */
   socialMinute: { limit: 20, windowMs: 60_000 },
   socialDay: { limit: 300, windowMs: 86_400_000 },
+  /**
+   * Reblogs and their undos the server signs per account: each puts a post in every follower's
+   * feed, so the daily cap is well below follows'.
+   */
+  reblogMinute: { limit: 10, windowMs: 60_000 },
+  reblogDay: { limit: 100, windowMs: 86_400_000 },
+  /** Pages of a post's rebloggers list (public; per account, or per IP when logged out). */
+  rebloggers: { limit: 120, windowMs: 60_000 },
   /** Records of what a user's own wallet broadcast (pending state, signals), per account. */
   postingRecord: { limit: 120, windowMs: 60_000 },
   /** Reward claims the server signs per account (a claim is needed at most every few minutes). */

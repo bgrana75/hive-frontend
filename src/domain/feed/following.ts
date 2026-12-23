@@ -4,7 +4,9 @@ import type { Degradable } from "@/domain/source/source";
 
 /**
  * The Following feed (home tab `?sort=following`): posts by the accounts the logged-in user follows
- * on Hive, newest first. Pure; the DAL is `following.data.ts`. It is deliberately unranked: no Hot
+ * on Hive and posts they reblogged (with a "Reblogged by" line), newest first. A post appears once,
+ * when it first reached the feed: its creation when its author is followed (no reblog line then),
+ * else its first reblog by someone followed (`entriesPage` in post.data.ts). Pure; the DAL is `following.data.ts`. It is deliberately unranked: no Hot
  * score, no caps, no bot / series / chat-room penalties (the user chose these accounts); only the
  * public-post rule (moderation, NSFW, deleted), the user's own mutes and the mute lists they follow
  * apply (RECOMMENDER.md §12).
@@ -59,6 +61,15 @@ export function followedAuthors(graph: FollowGraph, pending: readonly PendingAct
 }
 
 /**
+ * Authors whose posts never come in through a reblog: the viewer's mutes, the accounts muted by the
+ * mute lists they follow (as for authors they follow), and the viewer (their own post reblogged by
+ * someone they follow is not news to them). Sorted and unique.
+ */
+export function rebloggedExcluded(graph: FollowGraph, viewer: string): string[] {
+  return [...new Set([...graph.muted, ...(graph.listMuted ?? []), viewer])].sort();
+}
+
+/**
  * What the Following tab shows. `followingCount` (authors after mutes) tells "you follow nobody"
  * from "nobody you follow posted lately" when the page is empty.
  */
@@ -69,7 +80,7 @@ export type FollowingFeedResult =
 /**
  * Why the Following tab has nothing to show, or null when it has posts:
  * - `logged-out`: invite to log in; `no-follows`: the user follows nobody (after mutes);
- * - `no-posts`: nobody they follow posted within the mirror's window (docs/INGEST.md retention).
+ * - `no-posts`: nobody they follow posted or reblogged within the mirror's window (docs/INGEST.md retention).
  */
 export type FollowingEmptyReason = "logged-out" | "no-follows" | "no-posts";
 

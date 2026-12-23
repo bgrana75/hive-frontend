@@ -5,7 +5,7 @@ import type { PostSummary } from "@/domain/post/post";
 import type { SnapSummary } from "@/domain/snap/snap";
 import { decodeAccountKeyCursor, encodeAccountKeyCursor, ISO_TIME_KEY, toUserRef, type UserRef } from "@/domain/user/user";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
-import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
+import { postingCustomJson, type CustomJsonOperation, type RawCustomJsonOperation } from "@/lib/hive-operations";
 
 /**
  * The on-chain like (docs/LIKES_SPEC.md): parsing and state rules. Pure; the ingest
@@ -17,14 +17,6 @@ export const LIKE_CUSTOM_ID = "like";
 /** Longest `app` value kept (LIKES_SPEC §3 rule 4). */
 export const MAX_LIKE_APP_LENGTH = 64;
 
-/** A custom_json operation as read from the chain. */
-export interface RawLikeOperation {
-  /** Operation id, chain order (block, then position). Exceeds JS safe integers: text. */
-  id: string;
-  timestamp: Date;
-  requiredPostingAuths: unknown;
-  json: string;
-}
 
 /** An operation that passed LIKES_SPEC §3 rules 1, 2, 4 and 5. Rule 3 needs the chain: see planLikeChanges. */
 export interface LikeOperation {
@@ -59,7 +51,7 @@ const isName = (value: unknown): value is string => typeof value === "string" &&
  * 4. `app`, when present, is a string of at most 64 characters, else it is treated as absent;
  * 5. unknown extra fields are ignored.
  */
-export function parseLikeOperation(raw: RawLikeOperation): LikeOperation | null {
+export function parseLikeOperation(raw: RawCustomJsonOperation): LikeOperation | null {
   let payload: unknown;
   try {
     payload = JSON.parse(raw.json);

@@ -15,7 +15,7 @@ const m = vi.hoisted(() => ({
   blocks: new Map<number, ChainBlock>(),
   posts: new Set<string>(),
   newest: null as Date | null,
-  writes: [] as { posts: string[]; deleted: string[]; likes: number }[],
+  writes: [] as { posts: string[]; deleted: string[]; likes: number; reblogs?: { account: string; undo: boolean }[] }[],
 }));
 
 vi.mock("./ingest.data", () => ({
@@ -55,6 +55,14 @@ vi.mock("@/domain/like/like.data", () => ({
     const last = m.writes[m.writes.length - 1];
     if (last) last.likes = likes.length;
     return likes.length;
+  },
+}));
+
+vi.mock("@/domain/reblog/reblog.data", () => ({
+  writeReblogPage: async (_tx: unknown, reblogs: { account: string; undo: boolean }[]) => {
+    const last = m.writes[m.writes.length - 1];
+    if (last && reblogs.length > 0) last.reblogs = reblogs.map(({ account, undo }) => ({ account, undo }));
+    return reblogs.length;
   },
 }));
 
@@ -184,5 +192,42 @@ describe("deletes and likes", () => {
     });
     await ingestChainBlocks(head);
     expect(m.writes).toEqual([{ posts: [], deleted: ["alice/old"], likes: 1 }]);
+  });
+});
+
+describe("reblogs", () => {
+  it("reblogs and undos under either id go to the reblog index in the same commit; other follow ops and own-post reblogs are dropped", async () => {
+    m.cursors.set("chain", String(LIB - 10));
+    const reblog = (position: number, id: string, account: string, body: Record<string, string>) => ({
+      type: "custom_json" as const,
+      position,
+      id,
+      requiredPostingAuths: [account],
+      json: JSON.stringify(["reblog", { account, ...body }]),
+    });
+    m.blocks.set(LIB - 5, {
+      num: LIB - 5,
+      timestamp: new Date(),
+      operations: [
+        { type: "delete", position: 0, author: "alice", permlink: "old" },
+        reblog(1, "follow", "bob", { author: "alice", permlink: "x" }),
+        reblog(2, "reblog", "carol", { author: "alice", permlink: "x", delete: "delete" }),
+        reblog(3, "follow", "alice", { author: "alice", permlink: "x" }),
+        { type: "custom_json", position: 4, id: "follow", requiredPostingAuths: ["dave"], json: JSON.stringify(["follow", { follower: "dave", following: "alice", what: ["blog"] }]) },
+      ],
+    });
+    const result = await ingestChainBlocks(head);
+    expect(m.writes).toEqual([
+      {
+        posts: [],
+        deleted: ["alice/old"],
+        likes: 0,
+        reblogs: [
+          { account: "bob", undo: false },
+          { account: "carol", undo: true },
+        ],
+      },
+    ]);
+    expect(result.details).toMatchObject({ reblogs: 2 });
   });
 });

@@ -217,7 +217,6 @@ describe("isSignableOperation (the signer's own allow-list)", () => {
       follow(["blog", "ignore"]),
       follow(["blog"], { following: "alice" }), // following yourself
       customJson("follow", ["follow", { follower: "mallory", following: "bob", what: ["blog"] }]), // another follower
-      customJson("follow", ["reblog", { account: "alice", author: "bob", permlink: "p" }]),
       customJson("community", ["setRole", { community: "hive-1", account: "bob", role: "admin" }]),
       customJson("community", ["subscribe", { community: "photography" }]),
       customJson("community", ["subscribe", { community: "hive-1", extra: 1 }]),
@@ -423,6 +422,61 @@ describe("claiming rewards in the allow-list", () => {
       await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
     }
     expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("reblogs in the allow-list (custom_json id follow)", () => {
+  const reblog = (body: Record<string, unknown>, account = "alice") => customJson("follow", ["reblog", body], account);
+  const BODY = { account: "alice", author: "bob", permlink: "a-post" };
+
+  it("accepts exactly a reblog or its undo by the posting account", () => {
+    expect(isSignableOperation(reblog(BODY))).toBe(true);
+    expect(isSignableOperation(reblog({ ...BODY, delete: "delete" }))).toBe(true);
+    expect(isSignableOperation(reblog({ account: "alice", author: "bob.two", permlink: "old_style.link" }))).toBe(true);
+  });
+
+  it.each([
+    ["another account named in the body", reblog({ ...BODY, account: "mallory" })],
+    ["the body names the poster but another account signs", reblog(BODY, "mallory")],
+    ["one's own post", reblog({ ...BODY, author: "alice" })],
+    ["an extra key", reblog({ ...BODY, app: "x" })],
+    ["an extra key beside delete", reblog({ ...BODY, delete: "delete", app: "x" })],
+    ["delete with another value", reblog({ ...BODY, delete: true })],
+    ["delete as an empty string", reblog({ ...BODY, delete: "" })],
+    ["a missing permlink", reblog({ account: "alice", author: "bob" })],
+    ["a missing author", reblog({ account: "alice", permlink: "a-post" })],
+    ["a missing account", reblog({ author: "bob", permlink: "a-post" })],
+    ["an invalid author", reblog({ ...BODY, author: "Bob" })],
+    ["a non-string author", reblog({ ...BODY, author: 7 })],
+    ["an invalid permlink", reblog({ ...BODY, permlink: "Bad Link" })],
+    ["an empty permlink", reblog({ ...BODY, permlink: "" })],
+    ["a permlink over 256 characters", reblog({ ...BODY, permlink: "p".repeat(257) })],
+    ["a body that is not an object", customJson("follow", ["reblog", ["alice", "bob", "a-post"]])],
+    ["a third element", customJson("follow", ["reblog", BODY, {}])],
+    ["the body alone, not in an array", customJson("follow", BODY)],
+    ["another verb", customJson("follow", ["Reblog", BODY])],
+    ["the reblog id front-ends also use (not allow-listed)", customJson("reblog", ["reblog", BODY])],
+    ["active authority", ["custom_json", { required_auths: ["alice"], required_posting_auths: [], id: "follow", json: JSON.stringify(["reblog", BODY]) }] as HiveOperation],
+    ["two posting accounts", ["custom_json", { required_auths: [], required_posting_auths: ["alice", "bob"], id: "follow", json: JSON.stringify(["reblog", BODY]) }] as HiveOperation],
+    ["active and posting authority", ["custom_json", { required_auths: ["alice"], required_posting_auths: ["alice"], id: "follow", json: JSON.stringify(["reblog", BODY]) }] as HiveOperation],
+  ])("refuses %s", (_, operation) => {
+    expect(isSignableOperation(operation)).toBe(false);
+  });
+
+  it("signs a reblog only for the session's own account; the signature verifies against the app key", async () => {
+    const { key, sent, signer, deps } = setup();
+    const { txId } = await signer.signAndBroadcast([reblog(BODY)], "alice");
+    expect(sent[0].operations).toEqual([reblog(BODY)]);
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+    await expect(signer.signAndBroadcast([reblog(BODY)], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the follow shapes as they were", () => {
+    expect(isSignableOperation(follow(["blog"]))).toBe(true);
+    expect(isSignableOperation(follow([]))).toBe(true);
+    expect(isSignableOperation(follow(["ignore"]))).toBe(false);
+    expect(isSignableOperation(customJson("follow", ["follow", { ...BODY }]))).toBe(false);
   });
 });
 

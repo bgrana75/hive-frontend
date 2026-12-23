@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** The retention stream: old content, signing and image upload audit rows and reading events past 90 days, and expired pending actions, in one pass; one part failing does not stop the others. */
+/** The retention stream: old content, signing and image upload audit rows and reading events past 90 days, reblogs past 180 days, and expired pending actions, in one pass; one part failing does not stop the others. */
 
 const m = vi.hoisted(() => ({ deleted: [] as { table: string; where: unknown }[], finished: vi.fn(), readingMissing: false }));
 const table = (name: string, count: number) => ({
@@ -17,6 +17,7 @@ vi.mock("@/server/db", () => ({
     signingAudit: table("signingAudit", 2),
     imageUploadAudit: table("imageUploadAudit", 4),
     pendingAction: table("pendingAction", 5),
+    reblog: table("reblog", 7),
     readingEvent: m.readingMissing ? { deleteMany: async () => { throw new Error("relation \"reading_event\" does not exist"); } } : table("readingEvent", 6),
   }),
 }));
@@ -41,15 +42,16 @@ describe("pruneRetention", () => {
     expect(m.deleted).toContainEqual({ table: "imageUploadAudit", where: { createdAt: { lt: new Date("2026-09-23T00:00:00Z") } } });
     expect(m.deleted).toContainEqual({ table: "pendingAction", where: { expiresAt: { lt: now } } });
     expect(m.deleted).toContainEqual({ table: "readingEvent", where: { createdAt: { lt: new Date("2026-09-23T00:00:00Z") } } });
-    expect(m.deleted.map(({ table: name }) => name).sort()).toEqual(["content", "imageUploadAudit", "pendingAction", "readingEvent", "signingAudit"]);
-    expect(result).toMatchObject({ stream: "retention", written: 20 });
-    expect(m.finished).toHaveBeenCalledWith("retention", expect.objectContaining({ completed: true, count: 20 }));
+    expect(m.deleted).toContainEqual({ table: "reblog", where: { rebloggedAt: { lt: new Date("2026-06-25T00:00:00Z") } } });
+    expect(m.deleted.map(({ table: name }) => name).sort()).toEqual(["content", "imageUploadAudit", "pendingAction", "readingEvent", "reblog", "signingAudit"]);
+    expect(result).toMatchObject({ stream: "retention", written: 27 });
+    expect(m.finished).toHaveBeenCalledWith("retention", expect.objectContaining({ completed: true, count: 27 }));
   });
 
   it("still prunes and records the other parts when one fails (e.g. a table not migrated yet), then reports that part as the stream's error", async () => {
     m.readingMissing = true;
     await expect(pruneRetention(new Date("2026-12-22T00:00:00Z"))).rejects.toThrow(/reading events: relation "reading_event" does not exist/);
-    expect(m.deleted.map(({ table: name }) => name).sort()).toEqual(["content", "imageUploadAudit", "pendingAction", "signingAudit"]);
-    expect(m.finished).toHaveBeenCalledWith("retention", expect.objectContaining({ completed: true, count: 14 }));
+    expect(m.deleted.map(({ table: name }) => name).sort()).toEqual(["content", "imageUploadAudit", "pendingAction", "reblog", "signingAudit"]);
+    expect(m.finished).toHaveBeenCalledWith("retention", expect.objectContaining({ completed: true, count: 21 }));
   });
 });

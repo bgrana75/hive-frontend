@@ -34,6 +34,8 @@ import {
 import { HOT_INPUT_COLUMNS, toHotCandidate, type HotCandidate, type HotInputRow } from "@/domain/feed/hot-inputs.data";
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
+import { rebloggedByOf } from "@/domain/reblog/reblog";
+import { REBLOG_COUNT_COLUMN, reblogEntries } from "@/domain/reblog/reblog.data";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
@@ -139,12 +141,18 @@ interface PostRow {
   like_count: number | bigint;
   pending_payout_hbd: bigint;
   payout_hbd: bigint;
+  /** Reblogs in our index; absent (or null) for a post read from the chain. */
+  reblog_count?: number | null;
+  /** Feeds of entries only (`entriesPage`): whether the post is there on its own, and who reblogged it, oldest first. */
+  authored?: boolean;
+  rebloggers?: string[] | null;
 }
 
 const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
   CASE WHEN c.excerpt IS NULL THEN c.body END AS body,
   c.images[1] AS image, c.community, m.title AS community_title, c.tags[1] AS topic, c.created_at,
-  c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd`;
+  c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd,
+  ${REBLOG_COUNT_COLUMN} AS reblog_count`;
 
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
 
@@ -174,7 +182,15 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
       asOf,
     ),
     mobileMedia: mobileMediaOf(thumbnailUrl, excerpt),
+    ...(row.reblog_count === null || row.reblog_count === undefined ? {} : { reblogCount: Number(row.reblog_count) }),
+    ...withRebloggedBy(row),
   };
+}
+
+/** The card's "Reblogged by" line, for rows of a feed of entries. */
+function withRebloggedBy(row: PostRow): { rebloggedBy?: PostSummary["rebloggedBy"] } {
+  const rebloggedBy = row.authored === undefined ? undefined : rebloggedByOf(row.rebloggers ?? null, row.authored);
+  return rebloggedBy ? { rebloggedBy } : {};
 }
 
 /** A post page's row: a feed row plus what only the page needs. */
@@ -357,6 +373,7 @@ function toChainPostRow(
     like_count: likes.get(contentKey(record.author, record.permlink)) ?? 0,
     pending_payout_hbd: record.pendingPayoutHbd,
     payout_hbd: record.payoutHbd,
+    reblog_count: null,
     source_body: record.body,
     tags: record.tags,
     edited_at: record.editedAt,
@@ -426,6 +443,27 @@ async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, o
     nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
     asOf: asOf.toISOString(),
   };
+}
+
+/**
+ * One page of `account`'s blog as Hive front-ends show it (the profile's Blog view): its posts and
+ * the posts it reblogged, each once, newest first by when it reached the blog (`entriesPage`), from
+ * the mirror and our reblog index (30 days; older pages are the Posts view's, which reaches HafSQL).
+ * Reblogged posts carry the "Reblogged by" line. Public and cached like the author's recent pages;
+ * what others see (IS_PUBLIC_POST), for the owner too.
+ */
+export async function getAuthorBlog(account: string, cursor: string | null): Promise<PostFeedPage> {
+  await connection();
+  if (!isAccountName(account)) return { posts: [], nextCursor: null, asOf: new Date().toISOString() };
+  const after = decodeCursor("new", cursor);
+  return cachedAuthorBlog(account, after?.sort === "new" ? after : null);
+}
+
+async function cachedAuthorBlog(account: string, cursor: Extract<FeedCursor, { sort: "new" }> | null): Promise<PostFeedPage> {
+  "use cache";
+  cacheLife(AUTHOR_RECENT_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG);
+  return entriesPage(cursor, Prisma.sql`${authoredEntries([account])} UNION ALL ${reblogEntries([account], [account])}`);
 }
 
 /**
@@ -509,6 +547,54 @@ export async function newPage(
       rows.length > POST_PAGE_SIZE && last
         ? encodeCursor({ sort: "new", createdAt: last.created_at.toISOString(), id: last.id })
         : null,
+    asOf: asOf.toISOString(),
+  };
+}
+
+/**
+ * Feed entries `(id, at, by)` for the root posts of `authors` in the mirror: each post at its
+ * creation time, with no reblogger. With `reblogEntries` (src/domain/reblog/reblog.data.ts), what
+ * `entriesPage` reads.
+ */
+export function authoredEntries(authors: readonly string[]): Prisma.Sql {
+  return Prisma.sql`SELECT c.id, c.created_at AS at, NULL::text AS by
+    FROM content c WHERE c.kind = 'POST' AND c.author = ANY(${[...authors]}::text[])`;
+}
+
+/**
+ * A feed made of entries (the Following feed, a profile's Blog view): `entries` gives rows
+ * `(id, at, by)`, a mirrored post's id, when it reached the feed, and the account that reblogged it
+ * (NULL when the post is there on its own: its author is followed, or owns the profile). A post with
+ * several entries appears ONCE, at its earliest one (as hivemind's own feed does, so a post never
+ * moves down the list and a page never repeats one), with its rebloggers oldest first and whether
+ * it is there on its own (then no "Reblogged by" line: `rebloggedByOf`). Newest first, keyset on
+ * (that time, id) with New's cursor; the public-post rule applies. Per user, never cached here.
+ * Entries after the cursor are dropped before grouping: a post's earliest entry is then the same,
+ * and anything wholly after the cursor was on an earlier page.
+ */
+export async function entriesPage(cursor: Extract<FeedCursor, { sort: "new" }> | null, entries: Prisma.Sql): Promise<PostFeedPage> {
+  const asOf = new Date();
+  const before = cursor ? new Date(cursor.createdAt) : null;
+  const rows = await getDb().$queryRaw<(PostRow & { feed_at: Date })[]>`
+    WITH entries AS (
+      SELECT e.id, e.at, e.by FROM (${entries}) AS e ${before ? Prisma.sql`WHERE e.at <= ${before}` : Prisma.empty}
+    ), feed AS (
+      SELECT id, min(at) AS at, bool_or(by IS NULL) AS authored,
+        array_agg(by ORDER BY at, by) FILTER (WHERE by IS NOT NULL) AS rebloggers
+      FROM entries GROUP BY id
+    )
+    SELECT ${POST_COLUMNS}, f.at AS feed_at, f.authored, f.rebloggers
+    FROM feed f JOIN content c ON c.id = f.id
+    LEFT JOIN community m ON m.name = c.community ${LIKE_COUNT_JOIN}
+    WHERE ${IS_PUBLIC_POST} ${cursor ? Prisma.sql`AND (f.at, f.id) < (${before}, ${cursor.id})` : Prisma.empty}
+    ORDER BY f.at DESC, f.id DESC
+    LIMIT ${POST_PAGE_SIZE + 1}`;
+  const page = rows.slice(0, POST_PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    posts: page.map((row) => toPostSummary(row, asOf)),
+    nextCursor:
+      rows.length > POST_PAGE_SIZE && last ? encodeCursor({ sort: "new", createdAt: last.feed_at.toISOString(), id: last.id }) : null,
     asOf: asOf.toISOString(),
   };
 }
@@ -630,8 +716,8 @@ export async function getPostSummariesByIds(ids: readonly number[], asOf: Date):
 
 /** A post page's DTO cut back to its card (no body), for lists of posts read by key. A new card field must be added here too (the type says so). */
 function summaryOf(detail: PostDetail): PostSummary {
-  const { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia } = detail;
-  return { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia };
+  const { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, reblogCount } = detail;
+  return { id, author, permlink, url, title, excerpt, thumbnailUrl, community, topic, createdAt, replyCount, likeCount, payout, mobileMedia, ...(reblogCount === undefined ? {} : { reblogCount }) };
 }
 
 /**

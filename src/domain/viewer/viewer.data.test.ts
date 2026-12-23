@@ -17,7 +17,7 @@ const m = vi.hoisted(() => ({
   chainSubscriptions: vi.fn(async (): Promise<{ community: string; role: string | null }[]> => []),
   chainGraph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; degraded?: true }> => ({ following: [], muted: [] })),
   rpc: vi.fn(),
-  preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice" })),
+  preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice", locale: null })),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -187,6 +187,35 @@ describe("getViewerState", () => {
     expect(result).toMatchObject({
       state: { votes: { "bob/p1": null, "bob/p2": { weight: -10_000, rshares: 0 } }, follows: { bob: true, carol: true }, communities: { "hive-1": true } },
     });
+  });
+
+  it("reblogs: one keyed hivemind read for the session's account, pending reblogs on top, unknown when HafSQL is down", async () => {
+    m.query.mockImplementation(async (sql: string) => (sql.includes("hive_reblogs") ? [{ author: "bob", permlink: "p1" }] : []));
+    m.pending = [{ kind: "reblog", target: "carol/p3", value: 1 }];
+    const reblogs = [
+      { author: "bob", permlink: "p1" },
+      { author: "bob", permlink: "p2" },
+      { author: "carol", permlink: "p3" },
+    ];
+    const result = await getViewerState({ votes: [], follows: [], communities: [], reblogs });
+    expect(result).toEqual({ status: "ok", state: { votes: {}, follows: {}, communities: {}, reblogs: { "bob/p1": true, "bob/p2": false, "carol/p3": true } } });
+    expect(m.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = m.query.mock.calls[0];
+    expect(sql).toContain("hivemind_app.hive_reblogs r ON r.post_id = hp.id");
+    expect(sql).toContain("r.blogger_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)");
+    expect(params[0]).toBe("alice");
+
+    // Not asked: no read and no part.
+    m.query.mockClear();
+    const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
+    expect(unasked.status === "ok" && "reblogs" in unasked.state).toBe(false);
+    expect(m.query).not.toHaveBeenCalled();
+
+    // No bounded Hive API read says "have I reblogged": unknown (the button shows "not reblogged"; pressing it is harmless).
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    const down = await getViewerState({ votes: [], follows: [], communities: [], reblogs });
+    expect(down.status === "ok" && down.state.reblogs).toBeNull();
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 
   it("refuses without a session or over the limit, before any query", async () => {

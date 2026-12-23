@@ -5,6 +5,7 @@ import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content"
 // Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
+import type { RebloggedBy } from "@/domain/reblog/reblog";
 import type { UserRef } from "@/domain/user/user";
 // Relative for the same reason as CAPS above.
 // Relative: next.config.ts loads this module (through routes.ts) without the @/ alias.
@@ -105,6 +106,13 @@ export interface PostSummary {
   mobileMedia: "image" | "excerpt" | "none";
   /** Whole days since the author created their Hive account; set only by the New users feed (the card's "New" badge). */
   newAuthorDays?: number;
+  /**
+   * Reblogs of the post in our index (src/domain/reblog), for the Reblog control's count; absent for a
+   * post read from the chain (outside the mirror), whose count we do not hold.
+   */
+  reblogCount?: number;
+  /** Set only in feeds of entries (Following, a profile's Blog view): the account whose reblog brought the post here. */
+  rebloggedBy?: RebloggedBy;
 }
 
 /**

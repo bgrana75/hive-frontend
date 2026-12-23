@@ -54,6 +54,18 @@ describe("reading time", () => {
   });
 });
 
+describe("signal weights", () => {
+  it("a reblog outweighs a like and a save, and equals a follow (for one post instead of an author)", () => {
+    expect(PROFILE.weights).toMatchObject({ like: 3, save: 4, reblog: 5, follow: 5 });
+    expect(evidencePoints(like({ kind: "reblog" } as Partial<ProfileEvidence>))).toBe(5);
+  });
+
+  it("a reblog's points go to the post's author, community and tags", () => {
+    const profile = buildInterestProfile("me", [like({ kind: "reblog" } as Partial<ProfileEvidence>)], now);
+    expect(profile).toEqual({ authors: { alice: 5 }, communities: { "hive-1": 5 }, tags: { photo: 2.5, travel: 2.5 }, signals: 1 });
+  });
+});
+
 describe("decay", () => {
   it("halves every 30 days", () => {
     expect(decay(now, now)).toBe(1);

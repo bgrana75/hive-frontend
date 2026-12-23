@@ -1,6 +1,6 @@
 /**
  * `pnpm ingest`: one ingest pass, then exit (docs/INGEST.md). Mirrors communities, new posts and
- * snaps, replies and likes from HafSQL into our database, refreshes recent content, derives the
+ * snaps, replies, likes and reblogs from HafSQL into our database, refreshes recent content, derives the
  * feed's quality facts, rebuilds the For-you interest profiles that changed, and prunes what is
  * kept only for a while (old content, signing audit rows, expired pending actions, old reading
  * events). Every stream resumes from its cursor, so an interrupted pass loses
@@ -40,6 +40,7 @@ import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource
 import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
 import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
+import { ingestReblogs } from "@/domain/reblog/reblog.data";
 import { ingestAccountAges, ingestAccountAgesFromChain } from "@/domain/user/account-age.data";
 import { createLogger } from "@/server/logger";
 
@@ -71,6 +72,8 @@ const STREAMS: readonly Stream[] = [
   { name: "replies", run: ingestReplies, light: false, onChain: { skip: "HafSQL only; catches up from its cursor" } },
   { name: "automated", run: detectAutomatedAccounts, light: false, onChain: "same" },
   { name: "likes", run: ingestLikes, light: true, onChain: () => expirePendingLikesOnly() },
+  // A reblog reaches followers' Following feeds within one light pass. On the chain the block source writes them.
+  { name: "reblogs", run: ingestReblogs, light: true, onChain: { skip: "read from the blocks with content; catches up from its cursor" } },
   { name: "refresh", run: refreshContent, light: false, onChain: () => refreshContentFromChain() },
   { name: "derived", run: backfillDerived, light: false, onChain: "same" },
   // Chain rows get snap_community from the mapper; only the HafSQL backlog needs this.

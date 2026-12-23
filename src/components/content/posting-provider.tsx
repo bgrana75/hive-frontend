@@ -30,7 +30,7 @@ import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps }
 
 /**
  * The page's posting state besides likes (which have their own store): the vote badges, the
- * Follow / Join / Save buttons and the viewer's content choices, over ONE batched viewer-state client, wired to the one posting switch
+ * Follow / Join / Save / Reblog buttons and the viewer's content choices, over ONE batched viewer-state client, wired to the one posting switch
  * (`submitPostingAction`) and the shared error messages. Follows the session. Mounted once in the
  * root layout; `deps` replaces the wiring in tests.
  */
@@ -85,9 +85,9 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
         ...deps.vote,
       }),
       flags: createFlagStore({
-        fetchFlags: async ({ follows, communities, saves }) => {
-          const state = await viewer.request({ follows, communities, saves: saves.map(parseContentKey) });
-          return { follows: state.follows, communities: state.communities, saves: state.saves ?? null };
+        fetchFlags: async ({ follows, communities, saves, reblogs }) => {
+          const state = await viewer.request({ follows, communities, saves: saves.map(parseContentKey), reblogs: reblogs.map(parseContentKey) });
+          return { follows: state.follows, communities: state.communities, saves: state.saves ?? null, reblogs: state.reblogs ?? null };
         },
         send: async (sender, kind, target, on) => {
           if (kind === "save") {
@@ -96,6 +96,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
             return result.success ? { ok: true } : { ok: false, error: result.error === "rate-limited" ? "rate-limited" : "failed" };
           }
           if (kind === "follow") return submitPostingAction(sender, "follow", { following: target, follow: on });
+          if (kind === "reblog") return submitPostingAction(sender, "reblog", { ...parseContentKey(target), reblog: on });
           const result = await submitPostingAction(sender, "community", { community: target, subscribe: on });
           // The server recorded the join or leave as pending, so a fresh read already includes it.
           if (result.ok) joined.refresh();
@@ -170,7 +171,10 @@ export function useJoinedCommunities(): JoinedCommunities {
   return useSyncExternalStore(joined.subscribe, joined.get, () => undefined);
 }
 
-/** A Follow, Join or Save button wired to the store (Save: `kind` "save", target `contentKey(author, permlink)`). */
+/**
+ * A Follow, Join, Save or Reblog button wired to the store (Save and Reblog: target
+ * `contentKey(author, permlink)`). `known`: what the viewer's state said (null while unknown).
+ */
 export function useFlag(kind: FlagKind, target: string) {
   const { flags } = usePostingStores();
   const key = flagKey(kind, target);
@@ -182,6 +186,7 @@ export function useFlag(kind: FlagKind, target: string) {
   );
   return {
     on: item ? shownToggle(item) : false,
+    known: item?.known ?? null,
     pending: item?.phase === "sending",
     toggle: (sender: FlagSender) => flags.toggle(kind, target, sender),
   };

@@ -167,13 +167,13 @@ rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: f
 each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
 `deleteCommentOperation` in `comment-operation.ts`, `snapOperation` in `snap.ts`, root posts `postOperation` / `postInputSchema` in
 `src/domain/post/post-operation.ts` (over `commentOperation`; the community, when there is one, is the first
-metadata tag, by `commentMetadata`), `followOperation` / `communityOperation` in `follow.ts`;
+metadata tag, by `commentMetadata`), `followOperation` / `communityOperation` in `follow.ts`, `reblogOperation` in `src/domain/reblog/reblog.ts`;
 `postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
 `SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
 signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
 which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
 (after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
-The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
+The viewer's own state on a page (votes, follows, joins, saves, reblogs, likes) comes in one batched request
 (`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The same batch
 carries the unread notification count for the Alerts badges (`notifications: true` →
 `useUnreadNotifications()`) and the viewer's content choices (`preferences: true` → `useContentPreferences()`:
@@ -293,7 +293,8 @@ Rules:
   `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list, mutes and the accounts
   muted by the mute lists they follow (`listMuted`, hivemind's `follow_muted`) from HafSQL,
   cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
-  plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
+  plus their pending follows; the feed is entries (`entriesPage` in `post.data.ts`): those authors' posts and
+  the posts they reblogged (our `reblog` index), each post once at its earliest entry, with "Reblogged by",
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
   origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
 - **For you** (`docs/RECOMMENDER.md` §12): the rules and every weight in `src/domain/feed/for-you.ts` (`FOR_YOU`,
@@ -307,7 +308,12 @@ Rules:
   rate limit, preference), `reading.actions.ts` (Settings → Privacy). The browser side is `src/components/reading`
   (one batching queue; `ImpressionMarker` in PostCard, `ReadingTracker` on the post page). Bookmarks are
   `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
-  batch; the Saved page `getSavedPage`). A `*.data.ts` that a job imports must not import `session.data.ts`
+  batch; the Saved page `getSavedPage`). Reblogs are `src/domain/reblog/`: `reblog.ts` (pure: the operation
+  under custom_json id `follow`, the index's parser and planner, "Reblogged by", the shown count, the
+  rebloggers cursor), `reblog.data.ts` (the `reblog` table: the `reblogs` ingest stream, the block source's
+  writer, retention, and the SQL feeds join: `REBLOG_COUNT_COLUMN`, `reblogEntries`), `rebloggers(.data|.actions).ts`
+  (who reblogged); the UI is `src/components/reblog` (`useReblogControl` over the flag store's `reblog` kind;
+  posts only, never on one's own). `docs/INGEST.md` §7c. A `*.data.ts` that a job imports must not import `session.data.ts`
   (it pulls in `next/navigation`, which fails outside Next.js).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
@@ -335,7 +341,8 @@ Rules:
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
   `getUserProfile` (hivemind, cached 10 min; metadata rules `profileMetadata`, `profileWebsite`, `reputationScore`
-  in `user.ts`). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
+  in `user.ts`). The Posts tab has a Blog view (`?view=blog`, `routes.userPosts`: posts and reblogs, `getAuthorBlog` over
+  `entriesPage`, the mirror's 30 days). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
   of the snap DAL: recent pages from the mirror, older ones from HafSQL by key, joined by the one pagination
   `authorPage` (`content.ts`) over `authorChainPage` (`content.data.ts`). Comments: `getAuthorComments`
   (`comment/author-comments.data.ts`). Likes: `getLikedContent` (`like/liked.data.ts`, our `like` table read-only,
@@ -435,7 +442,7 @@ Rules:
   HafSQL extras in behind their own Suspense boundaries (community rules and team, the snap composer's target,
   comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).
   Timings and the method to measure a cold load per read: `docs/HAFSQL_NOTES.md` §17.
-- **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell: `reading_event`, 90
+- **Our PostgreSQL** holds: the post mirror, likes index, reblogs index (`reblog`, 180 days), events (impressions, views, dwell: `reading_event`, 90
   days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
   (`reading_preference`), content choices (`content_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
@@ -453,6 +460,8 @@ Rules:
   concern one account, and the cache is what `bridge.account_notifications` itself reads. Likes in them
   always come from our own index.
 - **Likes** are on-chain custom JSON, indexed into our DB by the ingest job. The spec lives in `docs/LIKES_SPEC.md`.
+- **Reblogs** are indexed the same way (`reblog` table, stream `reblogs`, both custom_json ids `follow` and
+  `reblog`); the viewer's own "have I reblogged" is read from hivemind at request time with the viewer batch.
 - **Add-ons are removable.** Anything external and optional (CombFlow labels, a future classifier) sits behind a
   provider interface in `src/server/labels`, writes to its own table, and is switched by config. The app must run
   with every add-on turned off; a missing label contributes nothing and is never an error.

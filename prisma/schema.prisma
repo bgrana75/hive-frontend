@@ -222,6 +222,30 @@ model Like {
   @@map("like")
 }
 
+/// Reblogs (custom_json `["reblog", {account, author, permlink}]` under the ids `follow` and `reblog`, as
+/// hivemind indexes them), one row per account and post, filled by the ingest's `reblogs` stream from HafSQL
+/// and by the block source on chain passes (docs/INGEST.md §2, §9). An undo (`delete: "delete"`) removes the
+/// row. Public chain data. Kept REBLOG_RETENTION_DAYS (180, the interest profile's lookback) by reblog time.
+/// Read by the Following feed and the profile's Blog view (reblogs by accounts), the interest profile
+/// (`reblog` signal) and the count / who-reblogged list under the Reblog control (by post).
+model Reblog {
+  account     String
+  author      String
+  permlink    String
+  /// The custom_json operation id that made it (exceeds JS safe integers).
+  opId        BigInt   @map("op_id")
+  rebloggedAt DateTime @map("reblogged_at") @db.Timestamptz(3)
+
+  @@id([account, author, permlink])
+  /// A post's reblog count and who reblogged it.
+  @@index([author, permlink])
+  /// An account's reblogs, newest first (feeds, the Blog view, the interest profile).
+  @@index([account, rebloggedAt(sort: Desc)])
+  /// Retention.
+  @@index([rebloggedAt])
+  @@map("reblog")
+}
+
 /// Current like count per target, kept in the same transaction as `like`. All likes are counted
 /// here; read-time rules (deleted targets, self-likes) are applied by the reader (LIKES_SPEC §6–7).
 model LikeCount {
@@ -423,11 +447,11 @@ model ImageUploadAudit {
 /// keeps a just-posted comment in the browser until the tree shows it.
 model PendingAction {
   account   String
-  /// "vote", "follow" or "community".
+  /// "vote", "follow", "community" or "reblog".
   kind      String
-  /// What it acts on: "author/permlink" for a vote, the account for a follow, the community name.
+  /// What it acts on: "author/permlink" for a vote or a reblog, the account for a follow, the community name.
   target    String
-  /// Vote weight in basis points (0 = removed); 1 or 0 for follow / join.
+  /// Vote weight in basis points (0 = removed); 1 or 0 for follow / join / reblog.
   value     Int
   /// The broadcast transaction id when known; informational.
   txId      String?  @map("tx_id")

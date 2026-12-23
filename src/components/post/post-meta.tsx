@@ -3,13 +3,13 @@ import { useTranslations } from "next-intl";
 import { CommunityLink } from "@/components/community/community-link";
 import { TopicLink } from "@/components/topic/topic-link";
 import { Badge } from "@/components/ui/badge";
-import { NewUsersIcon, PinnedIcon } from "@/components/ui/icons";
+import { NewUsersIcon, PinnedIcon, ReblogIcon } from "@/components/ui/icons";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
 import type { PostSummary } from "@/domain/post/post";
 
 export type PostMetaProps = {
-  post: Pick<PostSummary, "community" | "topic" | "author" | "createdAt" | "newAuthorDays">;
+  post: Pick<PostSummary, "community" | "topic" | "author" | "createdAt" | "newAuthorDays" | "rebloggedBy">;
   /** ISO "now" the data was computed at: the server's reference for the time label. */
   reference: string;
   /** ISO time of the last edit, when the post shows "edited". */
@@ -26,7 +26,9 @@ export type PostMetaProps = {
  * The line above a post's title, author first (owner, 2026-12-23): the author's avatar and name in
  * the strong style, then "in <community>" (or "in #topic") quietly, the age and "edited". One line
  * that never wraps: a long community name is truncated, the author never is. Cards and the post page.
- * In the New users feed a "New · n days" badge ends the line (`post.newAuthorDays`).
+ * In the New users feed a "New · n days" badge ends the line (`post.newAuthorDays`). In feeds of
+ * entries (Following, a profile's Blog view) a reblogged post gets a quiet "Reblogged by @name"
+ * line above it (`post.rebloggedBy`, "and n others" when several people the viewer follows did).
  */
 export function PostMeta({ post, reference, editedAt = null, hideCommunity = false, hideAuthor = false, pinned = false }: PostMetaProps) {
   const t = useTranslations("Post");
@@ -36,44 +38,61 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
     <TopicLink topic={post.topic} />
   ) : null;
   return (
-    <div className="flex min-w-0 items-center gap-x-2 text-[13px] whitespace-nowrap text-muted-foreground">
-      {hideAuthor ? null : <UserLink user={post.author} variant="byline" />}
-      {place ? (
-        <>
-          {hideAuthor ? null : <span aria-hidden>{t("separator")}</span>}
-          <span className="min-w-0 truncate">
-            {t("in")} {place}
-          </span>
-        </>
-      ) : null}
-      {hideAuthor && !place ? null : (
-        <span aria-hidden className="shrink-0">
-          {t("separator")}
-        </span>
-      )}
-      <span className="shrink-0">
-        <RelativeTime date={post.createdAt} reference={reference} />
-      </span>
-      {editedAt ? (
-        <>
+    <>
+      {post.rebloggedBy ? <RebloggedByLine rebloggedBy={post.rebloggedBy} /> : null}
+      <div className="flex min-w-0 items-center gap-x-2 text-[13px] whitespace-nowrap text-muted-foreground">
+        {hideAuthor ? null : <UserLink user={post.author} variant="byline" />}
+        {place ? (
+          <>
+            {hideAuthor ? null : <span aria-hidden>{t("separator")}</span>}
+            <span className="min-w-0 truncate">
+              {t("in")} {place}
+            </span>
+          </>
+        ) : null}
+        {hideAuthor && !place ? null : (
           <span aria-hidden className="shrink-0">
             {t("separator")}
           </span>
-          <span className="shrink-0">{t("edited")}</span>
-        </>
-      ) : null}
-      {post.newAuthorDays !== undefined ? (
-        <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
-          <NewUsersIcon aria-hidden />
-          {t("newAuthor", { days: post.newAuthorDays })}
-        </Badge>
-      ) : null}
-      {pinned ? (
-        <Badge>
-          <PinnedIcon aria-hidden />
-          {t("pinned")}
-        </Badge>
-      ) : null}
+        )}
+        <span className="shrink-0">
+          <RelativeTime date={post.createdAt} reference={reference} />
+        </span>
+        {editedAt ? (
+          <>
+            <span aria-hidden className="shrink-0">
+              {t("separator")}
+            </span>
+            <span className="shrink-0">{t("edited")}</span>
+          </>
+        ) : null}
+        {post.newAuthorDays !== undefined ? (
+          <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
+            <NewUsersIcon aria-hidden />
+            {t("newAuthor", { days: post.newAuthorDays })}
+          </Badge>
+        ) : null}
+        {pinned ? (
+          <Badge>
+            <PinnedIcon aria-hidden />
+            {t("pinned")}
+          </Badge>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** "↻ Reblogged by @name and n others": who brought the post into this feed. */
+function RebloggedByLine({ rebloggedBy }: { rebloggedBy: NonNullable<PostSummary["rebloggedBy"]> }) {
+  const t = useTranslations("Post");
+  return (
+    <div className="-mb-1 flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground" data-slot="reblogged-by">
+      <ReblogIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">
+        {t("rebloggedBy")} <UserLink user={rebloggedBy.by} />
+        {rebloggedBy.others > 0 ? <> {t("rebloggedOthers", { count: rebloggedBy.others })}</> : null}
+      </span>
     </div>
   );
 }
