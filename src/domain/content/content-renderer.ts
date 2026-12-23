@@ -9,9 +9,8 @@ import sanitizeHtml from "sanitize-html";
 import { HIVE_FRONTEND_HOSTS, localPathOfHiveUrl, routes } from "@/config/routes";
 import { IMAGE_PROXY_ORIGIN, proxiedImageUrl, sizedImageUrl } from "@/domain/media/media";
 
-import { isImageUrl } from "./content";
+import { isImageUrl, scanMentionsAndTags } from "./content";
 import { EMBED_PROVIDER_NAMES, embedOf, type Embed } from "./embed";
-import { isAccountName } from "./hive-identifiers";
 
 /**
  * THE content renderer (CLAUDE.md §4, §7): the one place a Hive body (markdown mixed with raw
@@ -317,39 +316,16 @@ function aloneOnLine(nodes: readonly ChildNode[], index: number): boolean {
   return isBreak(nodes[before]) && isBreak(nodes[after]);
 }
 
-/**
- * @mentions and #tags in text → links to our profile and topic pages. A mention must be a valid
- * account name; trailing dots and hyphens are punctuation ("thanks @alice."). A tag starts with a
- * letter (so "#1" stays text) and is at most 24 characters, Hive's limit.
- */
-const MENTION_OR_TAG = /(^|[\s([{"'“‘,;:!?¡¿*_~])(?:@([a-z0-9][a-z0-9.-]{1,24})|#(\p{L}[\p{L}\p{N}-]{0,40}))/giu;
-
+/** @mentions and #tags in text → links to our profile and topic pages (`scanMentionsAndTags`, the one rule). */
 export function linkifyText(text: string): ChildNode[] {
   const out: ChildNode[] = [];
   let last = 0;
-  for (const match of text.matchAll(MENTION_OR_TAG)) {
-    const [whole, lead, rawName, rawTag] = match;
-    const start = match.index + lead.length;
-    let link: Element | null = null;
-    let consumed = whole.length - lead.length;
-    if (rawName !== undefined) {
-      const name = rawName.replace(/[.-]+$/, "");
-      const next = text[start + 1 + name.length];
-      const glued = next !== undefined && /[\p{L}\p{N}_@]/u.test(next);
-      if (isAccountName(name.toLowerCase()) && !glued) {
-        link = new Element("a", { href: routes.user(name.toLowerCase()) }, [new Text(`@${name}`)]);
-        consumed = 1 + name.length;
-      }
-    } else if (rawTag !== undefined && rawTag.length <= 24) {
-      const next = text[start + 1 + rawTag.length];
-      if (!next || !/[\p{L}\p{N}_]/u.test(next)) {
-        link = new Element("a", { href: routes.topic(rawTag.toLowerCase()) }, [new Text(`#${rawTag}`)]);
-      }
-    }
-    if (link === null) continue;
+  for (const { kind, value, start, length } of scanMentionsAndTags(text)) {
+    const written = text.slice(start, start + length);
+    const href = kind === "mention" ? routes.user(value) : routes.topic(value.toLowerCase());
     if (start > last) out.push(new Text(text.slice(last, start)));
-    out.push(link);
-    last = start + consumed;
+    out.push(new Element("a", { href }, [new Text(written)]));
+    last = start + length;
   }
   if (last < text.length) out.push(new Text(text.slice(last)));
   return out.length === 0 ? [new Text(text)] : out;

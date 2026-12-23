@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { LoginDialogProvider } from "@/components/auth/login-dialog";
 import { SessionProvider } from "@/components/auth/session-provider";
+import { PostingProvider, type PostingDeps } from "@/components/content/posting-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import type { LikeStoreDeps } from "@/components/like/like-store";
 import type { Session, Viewer } from "@/domain/session/session";
@@ -11,9 +12,11 @@ import { toUserRef } from "@/domain/user/user";
 import { renderWithIntl } from "./render";
 
 /**
- * Renders a component inside the app's client providers (session, login dialog, like store), as
- * the root layout does. Test files must mock `next/navigation`, `@/domain/session/session.actions`
- * and `@/domain/like/like.actions` (they reach the server), and usually `@/chain`.
+ * Renders a component inside the app's client providers (session, login dialog, like store,
+ * posting stores), as the root layout does. Test files must mock `next/navigation`,
+ * `@/domain/session/session.actions`, `@/domain/signing/posting.actions` and
+ * `@/domain/vote/vote.actions` (they reach the server), and usually `@/chain`. Viewer state
+ * answers "unknown" and the vote context is empty unless `postingDeps` say otherwise.
  */
 export async function renderWithApp(
   ui: ReactElement,
@@ -22,14 +25,25 @@ export async function renderWithApp(
     google = null,
     googleOffered = false,
     likeDeps,
-  }: { session?: Session | null; google?: Viewer["google"]; googleOffered?: boolean; likeDeps?: Partial<LikeStoreDeps> } = {},
+    postingDeps,
+  }: {
+    session?: Session | null;
+    google?: Viewer["google"];
+    googleOffered?: boolean;
+    likeDeps?: Partial<LikeStoreDeps>;
+    postingDeps?: PostingDeps;
+  } = {},
 ) {
   const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered });
   function Providers({ children }: { children: ReactNode }) {
     return (
       <SessionProvider viewerPromise={sessionPromise}>
         <LoginDialogProvider>
-          <LikeStoreProvider deps={likeDeps}>{children}</LikeStoreProvider>
+          <LikeStoreProvider deps={likeDeps}>
+            <PostingProvider deps={{ ...TEST_POSTING_DEPS, ...postingDeps, vote: { ...TEST_POSTING_DEPS.vote, ...postingDeps?.vote } }}>
+              {children}
+            </PostingProvider>
+          </LikeStoreProvider>
         </LoginDialogProvider>
       </SessionProvider>
     );
@@ -43,6 +57,11 @@ export async function renderWithApp(
   });
   return result as ReturnType<typeof renderWithIntl>;
 }
+
+const TEST_POSTING_DEPS: PostingDeps = {
+  fetchState: async () => null,
+  vote: { loadContext: async () => null, savePreferences: async () => undefined },
+};
 
 /** A logged-in wallet session for tests. */
 export function testSession(account = "alice"): Session {

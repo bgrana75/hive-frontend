@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { testSession } from "@/test/app-providers";
+
+/**
+ * The viewer-state DAL: one HafSQL query per part asked for (never one per item), the session's
+ * account only, each part degrading on its own, pending actions on top.
+ */
+
+const m = vi.hoisted(() => ({
+  session: null as unknown,
+  limited: false,
+  query: vi.fn(),
+  pending: [] as { kind: string; target: string; value: number }[],
+}));
+
+vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
+vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.session }));
+vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: async () => ({ allowed: !m.limited }) }));
+vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.query } }));
+vi.mock("@/server/db", () => ({ getDb: () => ({ pendingAction: { findMany: async () => m.pending } }) }));
+
+const { getViewerState } = await import("./viewer.data");
+
+const request = {
+  votes: [
+    { author: "bob", permlink: "p2" },
+    { author: "bob", permlink: "p1" },
+  ],
+  follows: ["bob", "carol", "bob"],
+  communities: ["hive-1"],
+};
+
+beforeEach(() => {
+  m.session = testSession("alice");
+  m.limited = false;
+  m.pending = [];
+  m.query.mockReset();
+  m.query.mockImplementation(async (sql: string) => {
+    if (sql.includes("hive_votes_view")) return [{ author: "bob", permlink: "p1", percent: 5000, rshares: "123" }];
+    if (sql.includes("follows")) return [{ following_name: "bob" }];
+    return [];
+  });
+});
+
+describe("getViewerState", () => {
+  it("reads each part in one query for the session's account and answers every item asked for", async () => {
+    expect(await getViewerState(request)).toEqual({
+      status: "ok",
+      state: {
+        votes: { "bob/p1": { weight: 5000, rshares: 123 }, "bob/p2": null },
+        follows: { bob: true, carol: false },
+        communities: { "hive-1": false },
+      },
+    });
+    expect(m.query).toHaveBeenCalledTimes(3);
+    for (const [, params] of m.query.mock.calls) expect(params[0]).toBe("alice");
+    // Targets sorted and de-duplicated: the cache key does not depend on page order.
+    expect(m.query.mock.calls.find(([sql]) => sql.includes("follows"))?.[1]).toEqual(["alice", ["bob", "carol"]]);
+  });
+
+  it("asks HafSQL nothing for parts not requested", async () => {
+    await getViewerState({ votes: [], follows: ["bob"], communities: [] });
+    expect(m.query).toHaveBeenCalledTimes(1);
+  });
+
+  it("degrades one part to unknown (null) when HafSQL times out, keeping the others", async () => {
+    m.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("hive_votes_view")) throw new Error("timeout");
+      return [];
+    });
+    const result = await getViewerState(request);
+    expect(result).toMatchObject({ status: "ok", state: { votes: null, follows: { bob: false, carol: false }, communities: { "hive-1": false } } });
+  });
+
+  it("puts the viewer's pending actions on top of what HafSQL says", async () => {
+    m.pending = [
+      { kind: "vote", target: "bob/p2", value: -10_000 },
+      { kind: "vote", target: "bob/p1", value: 0 },
+      { kind: "follow", target: "carol", value: 1 },
+      { kind: "community", target: "hive-1", value: 1 },
+    ];
+    const result = await getViewerState(request);
+    expect(result).toMatchObject({
+      state: { votes: { "bob/p1": null, "bob/p2": { weight: -10_000, rshares: 0 } }, follows: { bob: true, carol: true }, communities: { "hive-1": true } },
+    });
+  });
+
+  it("refuses without a session or over the limit, before any query", async () => {
+    m.session = null;
+    expect(await getViewerState(request)).toEqual({ status: "not-logged-in" });
+    m.session = testSession("alice");
+    m.limited = true;
+    expect(await getViewerState(request)).toEqual({ status: "rate-limited" });
+    expect(m.query).not.toHaveBeenCalled();
+  });
+});

@@ -46,7 +46,7 @@
 
 | # | Task | Days |
 |---|---|---|
-| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. | 2 |
+| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge with the weight control (approved, owner 2026-12-23), estimates and default weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: the builder is ready (3.2). | 2 |
 | 3.2 | Post composer with image upload, tags, community picker. | 2.5 |
 
 ## Phase 4 — Likes (3–5 days)
@@ -54,7 +54,7 @@
 | # | Task | Days |
 |---|---|---|
 | 4.1 | Like and unlike on-chain per the spec, instant UI, ingest of like operations into our index, counts on posts and comments. (The ingest side is done with 2.4: `like` and `like_count` tables, spec §3 rules with test vectors.) **Built 2026-12-20** (`feature/wallet-login`): optimistic heart, batched wallet broadcast (up to 5 per transaction), pending likes recorded by a Server Action and reconciled or expired by ingest, the viewer's state loaded in one request per page. | 3 |
-| 4.2 | Optional: posting-authority route so likes need no wallet prompt. **Built with 1.3** for Google-linked users who grant authority; live once the owner sets up the key and turns on `SERVER_SIGNING_ENABLED`. Next: one signing builder per posting action as each is built (vote, comment, follow, community). | 1.5 |
+| 4.2 | Optional: posting-authority route so likes need no wallet prompt. **Built with 1.3** for Google-linked users who grant authority; live once the owner sets up the key and turns on `SERVER_SIGNING_ENABLED`. Vote, comment, delete, follow and community added 2026-12-22 (registry + gateway allow-list). | 1.5 |
 
 ## Phase 5 — Snaps (about 1.5 weeks)
 

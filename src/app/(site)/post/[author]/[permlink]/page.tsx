@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { RootCommentComposer } from "@/components/comment/comment-composer";
+import { CommentHeading } from "@/components/comment/comment-heading";
+import { CommentThreadProvider } from "@/components/comment/comment-thread-context";
 import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
 import { CommentThreadView } from "@/components/comment/comment-thread-view";
 import { CommentSortTabs } from "@/components/comment/comment-sort-tabs";
-import { LoginRequiredButton } from "@/components/auth/login-required-button";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
@@ -60,6 +62,7 @@ async function PostView({ params, searchParams }: Props) {
       <PostPhoneHeader community={post.community} />
       <PostDetail post={post} />
       <CommentSection
+        post={{ author: post.author.name, permlink: post.permlink }}
         anchor={focus ?? { author: post.author.name, permlink: post.permlink }}
         total={post.replyCount}
         focusKey={focus ? contentKey(focus.author, focus.permlink) : null}
@@ -71,12 +74,14 @@ async function PostView({ params, searchParams }: Props) {
 }
 
 async function CommentSection({
+  post,
   anchor,
   total,
   focusKey,
   postUrl,
   searchParams,
 }: {
+  post: { author: string; permlink: string };
   anchor: { author: string; permlink: string };
   total: number;
   focusKey: string | null;
@@ -87,18 +92,18 @@ async function CommentSection({
   const sort = parseCommentSort((await searchParams).sort);
   return (
     <Card as="section" padding="lg" flushOnPhone id={COMMENTS_ID} aria-labelledby="comments-heading" className="scroll-mt-20">
-      <LoginRequiredButton action="reply">{t("addComment")}</LoginRequiredButton>
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <h2 id="comments-heading" className="text-base font-semibold">
-          {t("heading", { count: total })}
-        </h2>
-        <CommentSortTabs sort={sort} />
-      </div>
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense key={sort} fallback={<CommentThreadSkeleton />}>
-          <FirstComments anchor={anchor} sort={sort} focusKey={focusKey} postUrl={postUrl} />
-        </Suspense>
-      </ErrorBoundary>
+      <CommentThreadProvider root={post}>
+        <RootCommentComposer post={post} />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <CommentHeading total={total} />
+          <CommentSortTabs sort={sort} />
+        </div>
+        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+          <Suspense key={sort} fallback={<CommentThreadSkeleton />}>
+            <FirstComments anchor={anchor} sort={sort} focusKey={focusKey} postUrl={postUrl} />
+          </Suspense>
+        </ErrorBoundary>
+      </CommentThreadProvider>
     </Card>
   );
 }

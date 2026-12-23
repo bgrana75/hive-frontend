@@ -2,12 +2,16 @@
 
 /**
  * Interactive pieces of /dev/ui. They hold demo state only, so the shared components can be seen
- * pressed, pending and loading. Nothing here talks to the chain or the server.
+ * pressed, pending and loading. Nothing here talks to the chain; the composer's Preview uses the
+ * real (server-side) renderer.
  */
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
+import { MarkdownComposer } from "@/components/content/markdown-composer";
+import { RelationToggleButton } from "@/components/content/relation-button";
 import { TextField } from "@/components/form/text-field";
 import { LikeButton } from "@/components/like/like-button";
 import { Button } from "@/components/ui/button";
@@ -34,7 +38,11 @@ import { InfoIcon, MoreIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { VoteDirection } from "@/components/vote/vote-badge";
+import { Slider } from "@/components/ui/slider";
+import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
+import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
+import { formatPayout } from "@/domain/content/content";
+import { estimateVoteMilliHbd, manaPercent, percentToWeight, type VotePower } from "@/domain/vote/vote";
 
 const FAKE_BROADCAST_MS = 700;
 
@@ -161,4 +169,105 @@ export function LoadMoreDemo() {
     }, FAKE_BROADCAST_MS);
   };
   return <LoadMore onLoadMore={loadMore} loading={loading} done={loads >= 2} />;
+}
+
+/** A sample voter for the estimate: a full vote is worth about $2.00. */
+const DEMO_POWER: VotePower = { upMana: 8.7e13, upMax: 1e14, downMana: 2.5e13, downMax: 2.5e13, rcPercent: 92, reserveRate: 10, hbdPerRshare: 1.15e-12, asOf: "" };
+
+/** The vote badge with its weight control, wired to demo state (one-click votes, panel, estimate). */
+export function VoteWeightDemo({ amount, size = "md" }: { amount: string; size?: "md" | "sm" }) {
+  const [open, setOpen] = useState(false);
+  const [direction, setDirection] = useState<VoteDirection>("up");
+  const [percents, setPercents] = useState({ up: 50, down: 100 });
+  const [vote, setVote] = useState<{ direction: VoteDirection; percent: number } | null>(null);
+  const percent = percents[direction];
+  const estimate = estimateVoteMilliHbd(DEMO_POWER, percentToWeight(percent, direction));
+  return (
+    <VoteBadge
+      amount={amount}
+      size={size}
+      vote={vote?.direction ?? null}
+      votePercent={vote?.percent ?? null}
+      onUpvote={() => setVote((current) => (current?.direction === "up" ? null : { direction: "up", percent: percents.up }))}
+      onDownvote={() => setVote((current) => (current?.direction === "down" ? null : { direction: "down", percent: percents.down }))}
+      weightOpen={open}
+      onWeightOpenChange={setOpen}
+      weightPanel={
+        <VoteWeightPanel
+          direction={direction}
+          onDirectionChange={setDirection}
+          percent={percent}
+          onPercentChange={(value) => setPercents((current) => ({ ...current, [direction]: value }))}
+          estimate={formatPayout(BigInt(Math.abs(estimate)), "en")}
+          manaPercent={direction === "up" ? manaPercent(DEMO_POWER.upMana, DEMO_POWER.upMax) : manaPercent(DEMO_POWER.downMana, DEMO_POWER.downMax)}
+          currentPercent={vote?.direction === direction ? vote.percent : null}
+          onVote={() => {
+            setVote({ direction, percent });
+            setOpen(false);
+          }}
+          onRemove={() => {
+            setVote(null);
+            setOpen(false);
+          }}
+        />
+      }
+    />
+  );
+}
+
+/** The markdown composer with demo state: a comment, an inline reply or an edit; empty, with text, or with an error. */
+export function ComposerDemo({ initial = "", error = null, mode = "comment", name = "" }: { initial?: string; error?: string | null; mode?: "comment" | "reply" | "edit"; name?: string }) {
+  const t = useTranslations("Composer");
+  const toasts = useTranslations("DevUi.toasts");
+  const [value, setValue] = useState(initial);
+  return (
+    <MarkdownComposer
+      value={value}
+      onChange={setValue}
+      onSubmit={() => toast(toasts("reply"))}
+      onCancel={() => setValue("")}
+      submitLabel={mode === "edit" ? t("submitEdit") : t("submitReply")}
+      placeholder={mode === "comment" ? t("placeholderPost") : t("placeholderReply", { name })}
+      label={mode === "edit" ? t("labelEdit") : mode === "reply" ? t("labelReply", { name }) : t("labelPost")}
+      error={error}
+    />
+  );
+}
+
+/** The author's comment menu (Edit, Delete; Delete disabled with the reason when the chain would refuse). */
+export function OwnerMenuDemo({ name, canDelete }: { name: string; canDelete: boolean }) {
+  const toasts = useTranslations("DevUi.toasts");
+  return <CommentOwnerMenu name={name} canDelete={canDelete} onEdit={() => toast(toasts("reply"))} onDelete={() => toast(toasts("reply"))} />;
+}
+
+/** Follow / Join in every state; a press flips it after a fake broadcast. */
+export function RelationDemo({ on: initiallyOn, offLabel, onLabel, variant }: { on: boolean; offLabel: string; onLabel: string; variant?: "primary" | "secondary" }) {
+  const [on, setOn] = useState(initiallyOn);
+  const [pending, setPending] = useState(false);
+  return (
+    <RelationToggleButton
+      on={on}
+      pending={pending}
+      offLabel={offLabel}
+      onLabel={onLabel}
+      variant={variant}
+      size="sm"
+      onClick={() => {
+        setOn((value) => !value);
+        setPending(true);
+        window.setTimeout(() => setPending(false), FAKE_BROADCAST_MS);
+      }}
+    />
+  );
+}
+
+/** The slider primitive. */
+export function SliderDemo({ label }: { label: string }) {
+  const [value, setValue] = useState(40);
+  return (
+    <div className="flex w-72 items-center gap-3">
+      <Slider value={value} onValueChange={setValue} label={label} />
+      <span className="w-10 text-sm tabular-nums">{value}</span>
+    </div>
+  );
 }

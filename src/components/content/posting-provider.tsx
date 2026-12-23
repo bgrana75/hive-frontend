@@ -1,0 +1,132 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+
+import { useSession } from "@/components/auth/session-provider";
+import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
+import { SITE } from "@/config/site";
+import { contentKey, formatPayout } from "@/domain/content/content";
+import { submitPostingAction } from "@/domain/signing/posting.chain";
+import { loadVoteContext, saveVotePreferences } from "@/domain/vote/vote.actions";
+import { displayedVote, newVoteItem } from "@/domain/vote/vote-state";
+import { shownToggle } from "@/lib/optimistic-toggle";
+
+import { createFlagStore, flagKey, type FlagKind, type FlagSender, type FlagStore, type FlagStoreDeps } from "./flag-store";
+import { usePostingError } from "./use-posting-error";
+import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps } from "./viewer-state-client";
+
+/**
+ * The page's posting state besides likes (which have their own store): the vote badges and the
+ * Follow / Join buttons, over ONE batched viewer-state client, wired to the one posting switch
+ * (`submitPostingAction`) and the shared error messages. Follows the session. Mounted once in the
+ * root layout; `deps` replaces the wiring in tests.
+ */
+
+interface PostingStores {
+  votes: VoteStore;
+  flags: FlagStore;
+}
+
+const PostingContext = createContext<PostingStores | null>(null);
+
+export type PostingDeps = {
+  fetchState?: ViewerStateClientDeps["fetchState"];
+  vote?: Partial<VoteStoreDeps>;
+  flag?: Partial<FlagStoreDeps>;
+  schedule?: (run: () => void, ms: number) => unknown;
+};
+
+export function PostingProvider({ children, deps = {} }: { children: ReactNode; deps?: PostingDeps }) {
+  const session = useSession();
+  const showError = usePostingError();
+  const [stores] = useState<PostingStores>(() => {
+    const viewer = createViewerStateClient({ fetchState: deps.fetchState ?? fetchViewerState, schedule: deps.schedule });
+    return {
+      votes: createVoteStore({
+        fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
+        loadContext: async () => {
+          const result = await loadVoteContext();
+          return result.success ? result.data : null;
+        },
+        send: (sender, input) => submitPostingAction(sender, "vote", input),
+        savePreferences: (preferences) => saveVotePreferences(preferences),
+        onError: (error) => showError(error, "vote"),
+        schedule: deps.schedule,
+        ...deps.vote,
+      }),
+      flags: createFlagStore({
+        fetchFlags: async ({ follows, communities }) => {
+          const state = await viewer.request({ follows, communities });
+          return { follows: state.follows, communities: state.communities };
+        },
+        send: (sender, kind, target, on) =>
+          kind === "follow"
+            ? submitPostingAction(sender, "follow", { following: target, follow: on })
+            : submitPostingAction(sender, "community", { community: target, subscribe: on }),
+        onError: (error, kind) => showError(error, kind),
+        schedule: deps.schedule,
+        ...deps.flag,
+      }),
+    };
+  });
+  useEffect(() => {
+    if (session === undefined) return;
+    const sender = session ? { account: session.account, signing: session.signing } : null;
+    stores.votes.setSender(sender);
+    stores.flags.setSender(sender);
+  }, [session, stores]);
+  return <PostingContext value={stores}>{children}</PostingContext>;
+}
+
+function usePostingStores(): PostingStores {
+  const stores = useContext(PostingContext);
+  if (!stores) throw new Error("posting hooks need a PostingProvider");
+  return stores;
+}
+
+/** The viewer's vote context (voting power, one-click weights) once loaded, and a way to load it. */
+export function useVoteContext(): { context: VoteContext | null; ensure: () => Promise<VoteContext>; setPreferences: VoteStore["setPreferences"] } {
+  const { votes } = usePostingStores();
+  const context = useSyncExternalStore(votes.subscribeContext, votes.context, () => null);
+  return { context, ensure: votes.ensureContext, setPreferences: votes.setPreferences };
+}
+
+/**
+ * A vote badge wired to the store: the viewer's vote (optimistic, then their real state), the
+ * payout with the estimate of their own vote, and `vote(weight)`.
+ */
+export function useVote(target: { author: string; permlink: string }, basePayout: number) {
+  const { votes } = usePostingStores();
+  const { author, permlink } = target;
+  const key = contentKey(author, permlink);
+  useEffect(() => votes.register({ author, permlink }, basePayout), [votes, author, permlink, basePayout]);
+  const item = useSyncExternalStore(
+    (listener) => votes.subscribe(key, listener),
+    () => votes.get(key),
+    () => undefined,
+  );
+  const shown = displayedVote(item ?? newVoteItem(target, basePayout));
+  return {
+    ...shown,
+    amount: formatPayout(BigInt(Math.round(shown.payout)), SITE.defaultLocale),
+    pending: item?.phase === "sending",
+    vote: (weight: number, sender: VoteSender) => votes.vote(key, weight, sender),
+  };
+}
+
+/** A Follow or Join button wired to the store. */
+export function useFlag(kind: FlagKind, target: string) {
+  const { flags } = usePostingStores();
+  const key = flagKey(kind, target);
+  useEffect(() => flags.register(kind, target), [flags, kind, target]);
+  const item = useSyncExternalStore(
+    (listener) => flags.subscribe(key, listener),
+    () => flags.get(key),
+    () => undefined,
+  );
+  return {
+    on: item ? shownToggle(item) : false,
+    pending: item?.phase === "sending",
+    toggle: (sender: FlagSender) => flags.toggle(kind, target, sender),
+  };
+}

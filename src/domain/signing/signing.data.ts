@@ -8,7 +8,8 @@ import { getDb } from "@/server/db";
 import { createLogger } from "@/server/logger";
 import { signer, SignerError, type SignerErrorKind } from "@/server/signer";
 
-import { SIGNING_BUILDERS, type SigningAction, type SigningError, type SigningOutcome, type SigningResult } from "./signing";
+import { signingBuilder, type SigningAction, type SigningError, type SigningResult } from "./signing";
+import { finishAudit, writeAudit as audit } from "./signing-audit.data";
 
 /**
  * The signing DAL (docs/AUTH.md §4, §9): the only caller of the signer gateway. Every attempt goes
@@ -18,7 +19,7 @@ import { SIGNING_BUILDERS, type SigningAction, type SigningError, type SigningOu
  * 2. the session is a Google session whose account is linked to it NOW (the link is read again);
  * 3. the signer is ready: kill switch off, the app account's key configured and valid;
  * 4. the app account is in the account's posting authority (briefly cached; refreshed on refusal);
- * 5. per-account and global rate limits;
+ * 5. the action's own per-account limits, then the per-account and global ones (rate-limit.ts);
  * 6. the operations are built here, for the session's account, and the gateway signs and sends them.
  *
  * The acting account is always `session.account`, which the caller took from the session.
@@ -42,30 +43,14 @@ const SIGNER_ERRORS: Record<SignerErrorKind, SigningError> = {
   unavailable: "unavailable",
 };
 
-async function audit(
-  account: string,
-  action: string,
-  detail: Prisma.InputJsonValue,
-  outcome: SigningOutcome,
-  reason: string | null = null,
-  txId: string | null = null,
-): Promise<bigint> {
-  const row = await getDb().signingAudit.create({ data: { account, action, detail, outcome, reason, txId }, select: { id: true } });
-  return row.id;
-}
-
-async function finishAudit(id: bigint, outcome: SigningOutcome, reason: string | null, txId: string | null) {
-  await getDb().signingAudit.update({ where: { id }, data: { outcome, reason, txId } });
-}
-
 /**
  * Builds, signs and broadcasts `action` for the session's account with the app account's key.
  * Never throws for expected refusals; throws only when the database is unreachable (then nothing
  * was signed, because the audit row is written first).
  */
-export async function signForUser<Action extends SigningAction>(session: Session, action: Action, rawInput: unknown): Promise<SigningResult> {
+export async function signForUser(session: Session, action: SigningAction, rawInput: unknown): Promise<SigningResult> {
   const account = session.account;
-  const builder = SIGNING_BUILDERS[action];
+  const builder = signingBuilder(action);
   const parsed = builder.input.safeParse(rawInput);
   if (!parsed.success) {
     await audit(account, action, {}, "refused", "invalid-input");
@@ -90,10 +75,12 @@ export async function signForUser<Action extends SigningAction>(session: Session
   }
   if (status !== "granted") return refuse("authority-missing");
 
-  for (const [bucket, subject] of [
-    ["serverSignAccount", `account:${account}`],
-    ["serverSignGlobal", "all"],
-  ] as const) {
+  const limits = [
+    ...builder.limits.map((bucket) => [bucket, `account:${account}`] as const),
+    ["serverSignAccount", `account:${account}`] as const,
+    ["serverSignGlobal", "all"] as const,
+  ];
+  for (const [bucket, subject] of limits) {
     if (!(await hitRateLimit(bucket, subject)).allowed) return refuse("rate-limited");
   }
 
@@ -106,9 +93,10 @@ export async function signForUser<Action extends SigningAction>(session: Session
   } catch (error) {
     const kind: SignerErrorKind = error instanceof SignerError ? error.kind : "unavailable";
     const txId = error instanceof SignerError ? error.txId : null;
+    const rule = error instanceof SignerError ? error.rule : null;
     if (!(error instanceof SignerError)) log.error(`signAndBroadcast failed: ${error instanceof Error ? error.name : "unknown"}`);
-    await finishAudit(auditId, txId ? "failed" : "refused", kind, txId);
+    await finishAudit(auditId, txId ? "failed" : "refused", rule ?? kind, txId);
     if (kind === "authority-missing") invalidateAppAuthority(account);
-    return { ok: false, error: SIGNER_ERRORS[kind] };
+    return { ok: false, error: rule ?? SIGNER_ERRORS[kind] };
   }
 }

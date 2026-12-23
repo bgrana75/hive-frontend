@@ -43,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserCard } from "@/components/user/user-card";
 import { VoteBadge } from "@/components/vote/vote-badge";
+import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
 import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
 import { toCommunityRef } from "@/domain/community/community";
@@ -55,7 +56,20 @@ import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
 import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
-import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastDemo, TooltipDemo } from "./demos";
+import {
+  ActionBarDemo,
+  ComposerDemo,
+  DialogDemo,
+  DropdownDemo,
+  LikeDemo,
+  LoadMoreDemo,
+  OwnerMenuDemo,
+  RelationDemo,
+  SliderDemo,
+  ToastDemo,
+  TooltipDemo,
+  VoteWeightDemo,
+} from "./demos";
 
 /** Shown on the deployed server for design checks, never indexed. */
 export const metadata: Metadata = {
@@ -105,7 +119,7 @@ export default function DevUiPage() {
     createdAt: SAMPLE_CREATED,
     replyCount: 22,
     likeCount: 86,
-    payout: { amount: s("postPayout"), paidOut: false },
+    payout: { amount: s("postPayout"), paidOut: false, milliHbd: 14_990 },
     mobileMedia: "image",
   };
 
@@ -119,7 +133,7 @@ export default function DevUiPage() {
 
       <Section title={t("sections.composed")} description={t("descriptions.composed")}>
         <PostCard post={samplePost} reference={SAMPLE_NOW} />
-        <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true } }} reference={SAMPLE_NOW} />
+        <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
         <Card as="article" className="flex-row gap-3">
           <Avatar name={s("snapAuthor")} size="lg" decorative />
@@ -222,6 +236,7 @@ export default function DevUiPage() {
           <TextField label={t("fields.account")} defaultValue={t("fields.accountValue")} error={t("fields.accountError")} />
           <TextField label={t("fields.disabled")} defaultValue={t("fields.disabledValue")} disabled />
           <TextareaField label={t("fields.comment")} placeholder={t("fields.commentPlaceholder")} hint={t("fields.commentHint")} />
+          <SliderDemo label={t("fields.slider")} />
           <SelectField
             label={t("fields.language")}
             placeholder={t("fields.languagePlaceholder")}
@@ -302,10 +317,56 @@ export default function DevUiPage() {
           <VoteBadge amount={s("commentPayout")} size="sm" vote="down" />
           <VoteBadge amount={s("commentPayout")} size="sm" paidOut />
         </Row>
+        <Row label={t("labels.voteWeight")}>
+          <VoteWeightDemo amount={s("postPayout")} />
+          <VoteBadge amount={s("estimatedPayout")} vote="up" votePercent={50} estimated weightPanel={null} />
+          <VoteWeightDemo amount={s("commentPayout")} size="sm" />
+        </Row>
+        <Stack label={t("labels.voteWeightOpen")}>
+          <div className="flex min-h-[28rem] items-start justify-end" data-demo="vote-weight-open">
+            <VoteWeightDemo amount={s("postPayout")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.voteSettings")}>
+          <div className="max-w-md">
+            <VoteWeightSettings initial={{ upPercent: 50, downPercent: 100 }} />
+          </div>
+        </Stack>
         <Row label={t("labels.tip")}>
           <TipButton />
           <TipButton size="sm" />
         </Row>
+        <Row label={t("labels.follow")}>
+          <RelationDemo on={false} offLabel={sidebar("follow")} onLabel={sidebar("following")} />
+          <RelationDemo on offLabel={sidebar("follow")} onLabel={sidebar("following")} />
+          <RelationDemo on={false} offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
+          <RelationDemo on offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
+        </Row>
+        <Stack label={t("labels.composerEmpty")}>
+          <ComposerDemo />
+        </Stack>
+        <Stack label={t("labels.composerTyping")}>
+          <ComposerDemo initial={s("composerText")} />
+        </Stack>
+        <Stack label={t("labels.composerError")}>
+          <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
+        <Stack label={t("labels.inlineReply")}>
+          <div className="ml-4 border-l border-border pl-5 max-sm:pl-3" data-demo="inline-reply">
+            <ComposerDemo mode="reply" name={s("postAuthor")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.inlineEdit")}>
+          <div className="flex flex-col gap-2" data-demo="inline-edit">
+            <Row label={t("labels.ownerMenu")}>
+              <OwnerMenuDemo name={s("postAuthor")} canDelete />
+              <OwnerMenuDemo name={s("postAuthor")} canDelete={false} />
+            </Row>
+            <div className="ml-4 border-l border-border pl-5 max-sm:pl-3">
+              <ComposerDemo mode="edit" name={s("postAuthor")} initial={s("composerText")} />
+            </div>
+          </div>
+        </Stack>
         <Stack label={t("labels.actionBarCard")}>
           <ActionBarDemo variant="card" likes={112} replies={24} amount={s("postPayout")} />
         </Stack>
@@ -527,9 +588,10 @@ function sampleThread(s: (key: "commentA" | "commentB" | "commentC" | "commentBo
     depth: 1,
     replyCount: 0,
     likeCount: 9,
-    payout: { amount: "$0.003", paidOut: false },
+    payout: { amount: "$0.003", paidOut: false, milliHbd: 3 },
     visibility: { hidden: false, reasons: [] },
     automated: false,
+    canDelete: false,
     ...extra,
   });
   const root = `${op}/almost-winter`;

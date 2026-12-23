@@ -25,6 +25,30 @@ export const RATE_LIMITS = {
   serverSignAccount: { limit: 30, windowMs: 60_000 },
   /** Transactions the server signs for everyone together: a ceiling on what a leaked session or a bug can do. */
   serverSignGlobal: { limit: 600, windowMs: 60_000 },
+  /**
+   * Per action, per account, on top of serverSignAccount (docs/AUTH.md §9). Sized for a busy human
+   * and to cap what a stolen session could make the server sign before the session or the grant is
+   * revoked: a 100 % vote spends 2 % of the voting mana (which regains 20 % a day), so 200 votes a
+   * day is far beyond real use but bounds the damage; comments cost the most Resource Credits and
+   * carry the user's name, so they are capped hardest. The chain itself allows one comment and
+   * one vote every 3 seconds.
+   */
+  voteMinute: { limit: 10, windowMs: 60_000 },
+  voteDay: { limit: 200, windowMs: 86_400_000 },
+  commentMinute: { limit: 6, windowMs: 60_000 },
+  commentDay: { limit: 100, windowMs: 86_400_000 },
+  deleteCommentMinute: { limit: 10, windowMs: 60_000 },
+  /** Follows, unfollows, joins and leaves together. */
+  socialMinute: { limit: 20, windowMs: 60_000 },
+  socialDay: { limit: 300, windowMs: 86_400_000 },
+  /** Records of what a user's own wallet broadcast (pending state, signals), per account. */
+  postingRecord: { limit: 120, windowMs: 60_000 },
+  /** Viewer vote / follow / community state reads per account (one per page). */
+  viewerState: { limit: 240, windowMs: 60_000 },
+  /** The viewer's voting power, per account (read when they first vote on a page). */
+  votePower: { limit: 60, windowMs: 60_000 },
+  /** Composer previews rendered by the server, per account. */
+  contentPreview: { limit: 60, windowMs: 60_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */
@@ -32,6 +56,9 @@ export const RATE_LIMITS = {
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;
+
+/** The longest window of any policy: the sweep keeps counters at least this long. */
+export const LONGEST_WINDOW_MS = Math.max(...Object.values(RATE_LIMITS).map(({ windowMs }) => windowMs));
 
 /** Start of the window containing `now`. */
 export function windowStart(now: Date, windowMs: number): Date {

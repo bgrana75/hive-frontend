@@ -44,6 +44,7 @@ vi.mock("@/domain/rate-limit/rate-limit.data", () => ({
 
 const { signForUser, isServerSigningReady } = await import("./signing.data");
 const { SignerError } = await import("@/server/signer");
+const { buildPostingOperations, SIGNING_ACTIONS, SIGNING_BUILDERS } = await import("./signing");
 
 const intents = [{ author: "bob", permlink: "post", action: "like" as const }];
 const TX = "a".repeat(40);
@@ -130,5 +131,51 @@ describe("signForUser", () => {
       { account: "alice", action: "like", outcome: "refused", reason: "unavailable", txId: null },
       { account: "alice", action: "like", outcome: "refused", reason: "unavailable", txId: null },
     ]);
+  });
+});
+
+describe("every posting action, both routes", () => {
+  const root = { author: "bob", permlink: "post" };
+  const inputs = {
+    like: { intents },
+    vote: { author: "bob", permlink: "post", weight: -2_500 },
+    comment: { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hello @carol", root },
+    deleteComment: { permlink: "re-bob-abc123", root },
+    follow: { following: "bob", follow: true },
+    community: { community: "hive-193552", subscribe: false },
+  } as const;
+
+  it("covers every registry entry", () => {
+    expect(Object.keys(inputs).sort()).toEqual([...SIGNING_ACTIONS].sort());
+  });
+
+  it.each(Object.entries(inputs))("%s: the server signs byte-for-byte what the wallet route builds", async (action, input) => {
+    const wallet = buildPostingOperations("alice", action as keyof typeof inputs, input);
+    expect(wallet).not.toBeNull();
+    expect(await signForUser(testServerSession("alice"), action as keyof typeof inputs, input)).toEqual({ ok: true, txId: TX });
+    const [signed] = state.signAndBroadcast.mock.calls.at(-1) as [unknown];
+    expect(JSON.stringify(signed)).toBe(JSON.stringify(wallet));
+  });
+
+  it("builds from the validated input only: extra fields (an attacker's operations) are ignored", async () => {
+    const forged = { ...inputs.vote, voter: "mallory", operations: [["transfer", { from: "alice", to: "mallory" }]] };
+    await signForUser(testServerSession("alice"), "vote", forged);
+    const [signed] = state.signAndBroadcast.mock.calls.at(-1) as [unknown];
+    expect(signed).toEqual([["vote", { voter: "alice", author: "bob", permlink: "post", weight: -2_500 }]]);
+  });
+
+  it("checks each action's own limits before signing", async () => {
+    for (const [action, input] of Object.entries(inputs)) {
+      const limits = SIGNING_BUILDERS[action as keyof typeof inputs].limits;
+      if (limits.length === 0) continue;
+      state.limited.add(limits[0]);
+      expect(await signForUser(testServerSession("alice"), action as keyof typeof inputs, input)).toEqual({ ok: false, error: "rate-limited" });
+      state.limited.clear();
+    }
+  });
+
+  it("passes the chain's rule through when the chain refuses (vote changes used up, too soon …)", async () => {
+    state.signAndBroadcast.mockRejectedValueOnce(Object.assign(new SignerError("rejected"), { rule: "vote-changes-exhausted" }));
+    expect(await signForUser(testServerSession("alice"), "vote", inputs.vote)).toEqual({ ok: false, error: "vote-changes-exhausted" });
   });
 });

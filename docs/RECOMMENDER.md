@@ -34,6 +34,12 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 
 Not used: Hive votes, payout, reputation, stake.
 
+**Recorded so far (2026-12-22)** in `interest_signal` (account, kind, target, count, last time), from both signing
+routes after a broadcast (`src/domain/signing/after-broadcast.data.ts`): `comment` (target: the post commented
+on, counted per comment), `follow` (target: the author; removed on unfollow), `community` (target: the community;
+removed on leaving). Votes record nothing. Mute will slot in next to follow (same operation, `what: ["ignore"]`)
+as a filter. Nothing reads these rows yet; "For you" (Phase 6) will.
+
 ## 3. Reading time
 
 - The client reports time on a post only while the tab is visible and the post is on screen, capped at 10 minutes.

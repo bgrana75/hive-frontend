@@ -10,6 +10,7 @@ import {
   ArrowDown,
   Bell,
   ArrowUp,
+  Bold,
   Bookmark,
   Check,
   ChevronDown,
@@ -34,6 +35,11 @@ import {
   LogOut,
   MonitorSmartphone,
   Info,
+  Italic,
+  Link,
+  Pencil,
+  Quote,
+  Trash2,
   LoaderCircle,
   MessageCircle,
   MessagesSquare,
@@ -99,6 +105,12 @@ export {
   Settings as SettingsIcon,
   Link2 as LinkAccountIcon,
   ShieldCheck as AuthorityIcon,
+  Bold as BoldIcon,
+  Italic as ItalicIcon,
+  Link as LinkIcon,
+  Quote as QuoteIcon,
+  Pencil as EditIcon,
+  Trash2 as DeleteIcon,
 };
 
 /**

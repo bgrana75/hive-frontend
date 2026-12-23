@@ -8,18 +8,20 @@ import type { LikeStoreDeps } from "@/components/like/like-store";
 import { renderWithApp, testSession } from "@/test/app-providers";
 
 /**
- * The heart end to end in the browser, with the wallet, the server action and the viewer-state
- * endpoint replaced: optimistic change, one batched broadcast, recording, roll back, viewer state.
+ * The heart end to end in the browser, with the broadcast (wallet or server, which also records
+ * the pending like: like-signing.test.tsx) and the viewer-state endpoint replaced: optimistic
+ * change, one batched broadcast, roll back, viewer state.
  */
 
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/domain/session/session.actions", () => ({}));
-vi.mock("@/domain/like/like.actions", () => ({ recordLikes: vi.fn() }));
+vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
+vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
-const payout = { amount: "$1.00", paidOut: false };
+const payout = { amount: "$1.00", paidOut: false, milliHbd: 1000 };
 const post = (permlink: string, likeCount: number) => ({
   author: { name: "bob", avatarUrl: "", profileUrl: "/@bob" },
   permlink,
@@ -34,7 +36,6 @@ type Fn<K extends keyof LikeStoreDeps> = NonNullable<LikeStoreDeps[K]>;
 const makeDeps = () => ({
   fetchStates: vi.fn<Fn<"fetchStates">>(async () => ({})),
   broadcast: vi.fn<Fn<"broadcast">>(async () => ({ ok: true, value: { txId: "a".repeat(40) } })),
-  record: vi.fn<Fn<"record">>(async () => ({ success: true })),
   onError: vi.fn<Fn<"onError">>(),
   // Batches are sent at once in tests instead of after the 1.2 s window.
   schedule: vi.fn<Fn<"schedule">>((run) => setTimeout(run, 0)),
@@ -50,14 +51,13 @@ beforeEach(() => {
 const likeButton = (name: RegExp | string) => screen.getByRole("button", { name });
 
 describe("liking", () => {
-  it("fills the heart and adds one at once, then broadcasts one like and records it as pending", async () => {
+  it("fills the heart and adds one at once, then broadcasts one like", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostActions post={post("p1", 5)} />, { session: testSession(), likeDeps: deps });
     await user.click(likeButton("Like 5"));
     expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
-    await waitFor(() => expect(deps.record).toHaveBeenCalled());
+    await waitFor(() => expect(deps.broadcast).toHaveBeenCalled());
     expect(deps.broadcast).toHaveBeenCalledWith({ account: "alice", signing: "wallet" }, [{ author: "bob", permlink: "p1", action: "like" }]);
-    expect(deps.record).toHaveBeenCalledWith([{ author: "bob", permlink: "p1", action: "like" }], "a".repeat(40));
     expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -68,7 +68,6 @@ describe("liking", () => {
     await user.click(likeButton("Like 5"));
     await waitFor(() => expect(deps.onError).toHaveBeenCalledWith("cancelled"));
     expect(likeButton("Like 5").getAttribute("aria-pressed")).toBe("false");
-    expect(deps.record).not.toHaveBeenCalled();
   });
 
   it("sends taps on several items in one transaction, and a tap undone before sending not at all", async () => {

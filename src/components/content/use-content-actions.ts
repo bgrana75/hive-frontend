@@ -2,16 +2,20 @@
 
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { useLike } from "@/components/like/like-provider";
+import { useVoteBadge } from "@/components/vote/use-vote-badge";
+import type { PayoutDisplay } from "@/domain/content/content";
 
 /**
  * The actions every Hive comment (post, snap, reply) offers, wired once: the heart (a real like,
- * optimistic, through the wallet), and the actions not built yet (vote, tip, save, reply), which
- * open login when logged out and show the shared "coming soon" message when logged in. PostActions
+ * optimistic), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate), and
+ * the actions not built yet (tip, save), which open login when logged out and show the shared
+ * "coming soon" message when logged in. PostActions
  * and the comment thread both use it; a new action is wired here.
  */
-export function useContentActions(target: { author: string; permlink: string }, likeCount: number) {
+export function useContentActions(target: { author: string; permlink: string }, likeCount: number, payout: PayoutDisplay) {
   const requireLogin = useRequireLogin();
   const like = useLike(target, likeCount);
+  const vote = useVoteBadge(target, payout);
   return {
     like: {
       liked: like.liked,
@@ -19,9 +23,10 @@ export function useContentActions(target: { author: string; permlink: string }, 
       pending: like.pending,
       onToggle: requireLogin("like", (session) => like.toggle(session)),
     },
-    onVote: requireLogin("vote"),
+    vote,
     onTip: requireLogin("tip"),
     onSave: requireLogin("save"),
     onReply: requireLogin("reply"),
+    requireLogin,
   };
 }

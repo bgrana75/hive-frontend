@@ -1,4 +1,4 @@
-import { isResourceCreditError } from "@/lib/hive-errors";
+import { chainRuleOf, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
 
 /**
  * The chain gateway's error codes: one small, stable list the UI maps to messages, whatever the
@@ -25,6 +25,16 @@ export const CHAIN_ERRORS = [
   "server-signing-off",
   /** Too many actions in a short time (server signing limits). */
   "rate-limited",
+  /** Chain rules (src/lib/hive-errors.ts `ChainRule`): acted too recently (3 s between comments or votes). */
+  "too-soon",
+  /** The same vote again. */
+  "vote-unchanged",
+  /** A vote on one post can be changed only a few times. */
+  "vote-changes-exhausted",
+  /** No upvote increase in the last 12 hours before payout. */
+  "payout-lockout",
+  /** The comment has replies or net positive votes, or was paid out. */
+  "cannot-delete",
   /** Anything else: the wallet or the chain refused, or the network failed. */
   "failed",
 ] as const;
@@ -41,6 +51,8 @@ export type ChainResult<T> = { ok: true; value: T } | { ok: false; error: ChainE
 export function chainErrorFrom(failure: { errorCode?: number; error?: string }): ChainErrorCode {
   const { errorCode, error = "" } = failure;
   if (isResourceCreditError(error)) return "rc-exhausted";
+  const rule = chainRuleOf(error);
+  if (rule) return rule;
   if (errorCode === 4001 || /cancel|reject|declin|denied/i.test(error)) return "cancelled";
   if (errorCode === 4002 || /expired|timed? ?out/i.test(error)) return "timeout";
   if (errorCode === 5001 || errorCode === 5900 || /not installed/i.test(error)) return "not-installed";
@@ -51,8 +63,12 @@ export function chainErrorFrom(failure: { errorCode?: number; error?: string }):
 }
 
 /** A server signing refusal (a Server Action's error code) as a gateway error the UI already maps. */
+const CHAIN_RULES: ReadonlySet<string> = new Set<ChainRule>(["too-soon", "vote-unchanged", "vote-changes-exhausted", "payout-lockout", "cannot-delete"]);
+const isChainRule = (code: string): code is ChainRule => CHAIN_RULES.has(code);
+
 export function chainErrorFromServer(code: string): ChainErrorCode {
   if (code === "rc-exhausted" || code === "authority-missing" || code === "rate-limited") return code;
+  if (isChainRule(code)) return code;
   if (code === "server-signing-off" || code === "not-linked" || code === "not-logged-in") return "server-signing-off";
   return "failed";
 }

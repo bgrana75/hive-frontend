@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,7 @@ import { useLogout } from "./use-logout";
  * its owner only), the linked Hive account with Unlink, how actions are signed in plain words, the
  * app account's authority with Grant / Revoke, and logging out here or on all devices.
  */
-export function AccountSettings({ settings }: { settings: LinkSettings }) {
+export function AccountSettings({ settings, voting = null }: { settings: LinkSettings; voting?: ReactNode }) {
   const t = useTranslations("Settings");
   const viewer = useViewer();
   const session = viewer?.session ?? null;
@@ -88,6 +88,8 @@ export function AccountSettings({ settings }: { settings: LinkSettings }) {
           <AppAuthorityPanel account={unlinked.account} state={unlinked.authority} canGrant={false} reauthRequired={false} />
         </Card>
       ) : null}
+
+      {voting}
 
       <DevicesCard />
     </div>

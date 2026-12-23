@@ -65,6 +65,7 @@ const threadRow: ThreadRow = {
   payout: "0.000",
   depth: 1,
   children: 4,
+  net_rshares: "0",
   is_muted: false,
   muted_reasons: 0,
   is_hidden: false,
@@ -98,10 +99,18 @@ describe("toComment", () => {
       depth: 1,
       replyCount: 4,
       likeCount: 3,
-      payout: { amount: "$0.01", paidOut: false },
+      payout: { amount: "$0.01", paidOut: false, milliHbd: 12 },
       visibility: { hidden: false, reasons: [] },
       automated: false,
+      canDelete: false,
     });
+  });
+
+  it("offers Delete only when the chain allows it: no replies, no net positive votes, not paid out", () => {
+    expect(toComment({ ...threadRow, children: 0 }, context).canDelete).toBe(true);
+    expect(toComment({ ...threadRow, children: 0, net_rshares: "-5000" }, context).canDelete).toBe(true);
+    expect(toComment({ ...threadRow, children: 0, net_rshares: "1" }, context).canDelete).toBe(false);
+    expect(toComment({ ...threadRow, children: 0 }, { ...context, asOf: new Date("2027-01-01T00:00:00Z") }).canDelete).toBe(false);
   });
 
   it("marks automated authors and moderated comments", () => {

@@ -1,0 +1,169 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useRef, useState, useTransition } from "react";
+
+import { Button } from "@/components/ui/button";
+import { BoldIcon, ImageIcon, ItalicIcon, LinkIcon, QuoteIcon } from "@/components/ui/icons";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
+import { previewBody } from "@/domain/content/content.actions";
+import { applyMarkdownFormat, type MarkdownFormat } from "@/lib/markdown-format";
+
+import { RenderedBody } from "./rendered-body";
+
+export type MarkdownComposerProps = {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onCancel?: () => void;
+  submitLabel: string;
+  placeholder: string;
+  /** Accessible name of the text field. */
+  label: string;
+  /** True while posting: the field and buttons are locked. */
+  pending?: boolean;
+  /** A message under the field (a refused post); cleared by the parent. */
+  error?: string | null;
+  autoFocus?: boolean;
+  maxBytes?: number;
+};
+
+const TOOLS: { format: MarkdownFormat; icon: typeof BoldIcon }[] = [
+  { format: "bold", icon: BoldIcon },
+  { format: "italic", icon: ItalicIcon },
+  { format: "link", icon: LinkIcon },
+  { format: "quote", icon: QuoteIcon },
+  { format: "image", icon: ImageIcon },
+];
+
+/** The counter shows from this share of the limit on. */
+const COUNTER_FROM = 0.8;
+
+/**
+ * The shared markdown composer core (comments now, posts and snaps later): a toolbar (bold,
+ * italic, link, quote, image by URL), Write / Preview (the preview is rendered by THE content
+ * renderer on the server, exactly as the thread will show it), the size limit, and submit state.
+ * Controlled: the parent owns the text (`useDraft`), the login gate and what submit does.
+ */
+export function MarkdownComposer({
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+  submitLabel,
+  placeholder,
+  label,
+  pending = false,
+  error = null,
+  autoFocus = false,
+  maxBytes = MAX_COMMENT_BODY_BYTES,
+}: MarkdownComposerProps) {
+  const t = useTranslations("Composer");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [tab, setTab] = useState<"write" | "preview">("write");
+  const [preview, setPreview] = useState<{ body: string; html: string | null } | null>(null);
+  const [loadingPreview, startPreview] = useTransition();
+  const bytes = utf8Length(value);
+  const tooLong = bytes > maxBytes;
+  const empty = value.trim() === "";
+
+  const format = (kind: MarkdownFormat) => {
+    const element = field.current;
+    const start = element?.selectionStart ?? value.length;
+    const end = element?.selectionEnd ?? value.length;
+    const edit = applyMarkdownFormat(value, start, end, kind, { text: t("placeholderText"), url: "https://" });
+    onChange(edit.text);
+    requestAnimationFrame(() => {
+      element?.focus();
+      element?.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+    });
+  };
+
+  const showPreview = () => {
+    setTab("preview");
+    if (preview?.body === value || empty) return;
+    startPreview(async () => {
+      const result = await previewBody(value);
+      setPreview({ body: value, html: result.success && result.data ? result.data.html : null });
+    });
+  };
+
+  const submit = () => {
+    if (empty || tooLong || pending) return;
+    onSubmit();
+  };
+
+  return (
+    <div className="flex flex-col gap-2" data-slot="markdown-composer">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Tabs value={tab} onValueChange={(next) => (next === "preview" ? showPreview() : setTab("write"))}>
+          <TabsList aria-label={t("mode")}>
+            <TabsTrigger value="write" size="sm">
+              {t("write")}
+            </TabsTrigger>
+            <TabsTrigger value="preview" size="sm">
+              {t("preview")}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {tab === "write" ? (
+          <div role="toolbar" aria-label={t("toolbar")} className="flex items-center gap-0.5">
+            {TOOLS.map(({ format: kind, icon: Icon }) => (
+              <Button key={kind} variant="ghost" size="icon-sm" label={t(`tools.${kind}`)} disabled={pending} onClick={() => format(kind)}>
+                <Icon />
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {tab === "write" ? (
+        <Textarea
+          ref={field}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+          placeholder={placeholder}
+          aria-label={label}
+          aria-invalid={tooLong || Boolean(error) || undefined}
+          readOnly={pending}
+          autoFocus={autoFocus}
+          rows={3}
+        />
+      ) : (
+        <div className="min-h-20 rounded-lg border border-border px-3.5 py-3" aria-live="polite" aria-busy={loadingPreview || undefined}>
+          {empty ? (
+            <p className="text-sm text-muted-foreground">{t("previewEmpty")}</p>
+          ) : loadingPreview || preview?.body !== value ? (
+            <p className="text-sm text-muted-foreground">{t("previewLoading")}</p>
+          ) : preview.html !== null ? (
+            <RenderedBody html={preview.html} variant="comment" />
+          ) : (
+            <p className="text-sm text-destructive">{t("previewError")}</p>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={`text-xs ${tooLong || error ? "text-destructive" : "text-muted-foreground"}`} role={error || tooLong ? "alert" : undefined}>
+          {error ?? (tooLong ? t("tooLong", { max: maxBytes }) : bytes >= maxBytes * COUNTER_FROM ? t("counter", { used: bytes, max: maxBytes }) : t("markdownHint"))}
+        </p>
+        <div className="ml-auto flex gap-2">
+          {onCancel ? (
+            <Button variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
+              {t("cancel")}
+            </Button>
+          ) : null}
+          <Button variant="primary" size="sm" onClick={submit} loading={pending} disabled={empty || tooLong}>
+            {submitLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

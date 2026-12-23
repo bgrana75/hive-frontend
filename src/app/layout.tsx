@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 
 import { LoginDialogProvider } from "@/components/auth/login-dialog";
 import { SessionProvider } from "@/components/auth/session-provider";
+import { PostingProvider } from "@/components/content/posting-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import { DEFAULT_THEME } from "@/components/theme/theme";
 import { ThemeScript } from "@/components/theme/theme-script";
@@ -62,7 +63,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 every page keeps its static shell; it resolves in the stream (SessionProvider). */}
             <SessionProvider viewerPromise={getViewerForClient()}>
               <LoginDialogProvider>
-                <LikeStoreProvider>{children}</LikeStoreProvider>
+                <LikeStoreProvider>
+                  <PostingProvider>{children}</PostingProvider>
+                </LikeStoreProvider>
               </LoginDialogProvider>
               <WalletApproval />
             </SessionProvider>

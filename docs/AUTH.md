@@ -348,33 +348,71 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
   that holds it in a closure and serialises as its public key only. Lint boundaries: `boundaries/signer-key`
   (only the signer imports the key module) and `boundaries/signer` (only `src/domain/signing` calls the signer).
 - **Kill switch** `SERVER_SIGNING_ENABLED`, default **off**, checked before signing and again before broadcast.
-- **Allow-list, twice:** the signing DAL has one typed builder per action (`SIGNING_BUILDERS`: only `like` today,
-  covering like and unlike), and the gateway refuses anything that is not `custom_json` id `like` with exactly
-  one posting account, no active auths, JSON ≤ 8 KB, ≤ 5 operations. Adding vote, comment, follow and the rest is
-  one builder plus one allow-list entry each.
+- **Allow-list, twice** (owner's rule: every posting-level action of a user who granted authority is signed
+  here, never in their wallet):
+  1. The registry `SIGNING_BUILDERS` (`src/domain/signing/signing.ts`): one entry per action, each with its zod
+     input, its ONE builder (shared with the wallet route, so both send byte-identical operations), its
+     per-account limits and its record limit. The server builds the operations itself from the validated
+     input for the session's account; it never signs operations the browser supplies.
+  2. The gateway's own exact-shape check (`src/server/signer/signer.ts`), whatever the caller:
+
+     | Operation | Accepted shape | Refused |
+     |---|---|---|
+     | `custom_json` id `like` | `["like"\|"unlike", {account, author, permlink, app?}]`, `account` = the posting account | any other id, active auths, more than one posting account, JSON > 8 KB |
+     | `custom_json` id `follow` | `["follow", {follower, following, what: ["blog"] \| []}]`, follower = poster, following ≠ poster | reblog, mute (`ignore`), blacklists, any other key |
+     | `custom_json` id `community` | `["subscribe"\|"unsubscribe", {community: "hive-NNN"}]` | roles, pins, mutes, flair, any other key |
+     | `vote` | exactly `voter, author, permlink, weight`, integer weight −10000…10000 | |
+     | `comment` | replies and their edits only (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | root posts (not offered yet), `comment_options` (beneficiaries, payout limits: reward-moving) |
+     | `delete_comment` | exactly `author, permlink` | |
+
+     At most 5 operations per transaction, all for the same account.
 - **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
   `condenser_api.broadcast_transaction`. A duplicate-transaction answer counts as success.
 - **Checks before signing,** in order: valid input → a Google session whose account is linked **now** → signer
-  ready → app account in the posting authority (cached 30 s) → per-account (30 / min) and global (600 / min)
-  limits. Then the builder builds the operations for the session's account.
+  ready → app account in the posting authority (cached 30 s) → the action's own limits → per-account (30 / min)
+  and global (600 / min) limits. Then the builder builds the operations for the session's account.
+- **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits)
+  6 / min and 100 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day. Likes have only
+  the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
+  120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
+  voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
+  user's name; edits overwrite their own replies), 300 follows / joins, and deletions of their own comments
+  that have no replies and no votes. It cannot transfer, power down, change keys or authorities, write root
+  posts or set beneficiaries. Revoking the authority on /settings, or the kill switch, stops it at once.
 - **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
   `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
-  unaudited. No IPs, tokens or signatures.
-- **Errors** reach the user as one clear message each: `rc-exhausted`, `authority-missing` (with a link to
-  Settings), `server-signing-off`, `rate-limited`, `failed`, `unavailable`.
+  unaudited. No IPs, tokens or signatures. Kept `SIGNING_AUDIT_RETENTION_DAYS` (90) days, then deleted by the
+  full ingest pass's `retention` stream.
+- **Errors** reach the user as one clear message each (`Posting.errors` in the messages, `usePostingError`):
+  `rc-exhausted`, `authority-missing` (with a link to Settings), `server-signing-off`, `rate-limited`, `failed`,
+  `unavailable`, and the chain's rules, recognised in its error text by `chainRuleOf` (`src/lib/hive-errors.ts`):
+  `too-soon` (3 s between votes or comments), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
+  (last 12 hours), `cannot-delete` (replies or votes).
 
 ### The one switch
 
 A session carries `signing` (`wallet` | `server`) and `signingState` (`server`, `wallet-login`, `no-authority`,
 `switched-off`, `unknown`), decided per request by `decideSigning`: **server only when the session is
 Google-linked AND the app account is in the posting authority AND the kill switch is off AND the key is
-configured.** Everything else signs in the wallet, and Settings says why in plain words.
+configured.** Everything else signs in the wallet, and Settings says why in plain words. When the chain could not
+be asked (`unknown`), a Google-linked session still goes to the server, which checks the authority again before
+signing (2026-12-22: a user who granted authority must never get a wallet prompt).
 
 Components never choose: `submitPosting(session, { operations, viaServer })` in `src/chain` does. For a server
 session it calls the action's Server Action, which rebuilds the operations itself from the same validated input
 (the browser's operations are never sent). If the server refuses with `authority-missing` or
 `server-signing-off` and the wallet is connected to the account, the wallet signs instead; otherwise the error
-is shown. Likes signed by the server are recorded as pending on the server in the same action.
+is shown.
+
+Every action goes through ONE browser function, `submitPostingAction(session, action, input)`
+(`src/domain/signing/posting.chain.ts`), and two generic Server Actions (`posting.actions.ts`): `signPosting`
+(the server route) and `recordPosting` (after the wallet broadcast). Both run the same effects
+(`after-broadcast.data.ts`): pending state for the viewer (`pending_action`, `like` pending rows), cache
+invalidation of comment trees, and interest signals (never for votes).
+
+**Adding an action** is: an input schema and builder in the entity's pure module; one registry entry with its
+limits; its exact shape in the gateway allow-list; an effects entry if the user should see it before the chain;
+the UI calls `submitPostingAction`. Errors, audit, limits and both routes come with it.
 
 ### Privacy
 

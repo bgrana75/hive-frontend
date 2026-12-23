@@ -1,0 +1,44 @@
+import "server-only";
+
+import { invalidateCommentThreads } from "@/domain/comment/comment.data";
+import { contentKey } from "@/domain/content/content";
+import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-profile/interest-profile.data";
+import { recordPendingLikes } from "@/domain/like/like-viewer.data";
+import { recordPendingAction } from "@/domain/viewer/pending-action.data";
+import { voteTargetKey } from "@/domain/viewer/viewer";
+
+import type { SigningAction, SigningInput } from "./signing";
+
+/**
+ * What our server does after a posting action left for the chain, the same for both routes (the
+ * server signer's own broadcast, or the user's wallet reporting one): the user's pending state, so
+ * their own view is right before the chain and HafSQL catch up; cache invalidation; and the
+ * recommender's interest signals (never for votes, CLAUDE.md §6). `account` is the session's.
+ * Server Actions only (cache invalidation).
+ */
+type Effect<Action extends SigningAction> = (account: string, input: SigningInput<Action>, txId: string | null) => Promise<void>;
+
+const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
+  like: (account, { intents }, txId) => recordPendingLikes(account, intents, txId),
+  vote: (account, { author, permlink, weight }, txId) => recordPendingAction(account, "vote", voteTargetKey(author, permlink), weight, txId),
+  comment: async (account, { mode, parentAuthor, parentPermlink, root }) => {
+    invalidateCommentThreads([root, { author: parentAuthor, permlink: parentPermlink }]);
+    if (mode === "create") await recordInterestSignal(account, "comment", contentKey(root.author, root.permlink));
+  },
+  deleteComment: async (account, { permlink, root }) => {
+    invalidateCommentThreads([root, { author: account, permlink }]);
+  },
+  follow: async (account, { following, follow }, txId) => {
+    await recordPendingAction(account, "follow", following, follow ? 1 : 0, txId);
+    await (follow ? recordInterestSignal(account, "follow", following) : removeInterestSignal(account, "follow", following));
+  },
+  community: async (account, { community, subscribe }, txId) => {
+    await recordPendingAction(account, "community", community, subscribe ? 1 : 0, txId);
+    await (subscribe ? recordInterestSignal(account, "community", community) : removeInterestSignal(account, "community", community));
+  },
+};
+
+/** Runs `action`'s effects for a validated input. */
+export function afterBroadcast<Action extends SigningAction>(account: string, action: Action, input: SigningInput<Action>, txId: string | null): Promise<void> {
+  return (EFFECTS[action] as Effect<Action>)(account, input, txId);
+}

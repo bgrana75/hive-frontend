@@ -17,9 +17,9 @@ import {
  * - each heart registers its item with the count the (cached, public) page rendered;
  * - when someone is logged in, the viewer's state for all registered items is fetched in one
  *   batched request (never one per card) and replaces the rendered counts;
- * - taps change the heart at once and are sent in batches (`broadcast`: the wallet, or our server
- *   for sessions it signs for), then recorded as pending on our server (`record`, unless the server
- *   sent them and recorded them itself); a failure rolls the hearts back.
+ * - taps change the heart at once and are sent in batches (`broadcast`: the one posting switch,
+ *   which signs in the wallet or on our server and records them as pending on our server either
+ *   way, src/domain/signing/posting.chain.ts); a failure rolls the hearts back.
  * The transitions themselves are the pure functions in src/domain/like/like-queue.ts.
  */
 
@@ -34,7 +34,6 @@ export type LikeSender = Pick<Session, "account" | "signing">;
 export interface LikeStoreDeps {
   fetchStates: (targets: LikeTarget[]) => Promise<Record<string, LikeViewerState> | null>;
   broadcast: (sender: LikeSender, intents: LikeIntent[]) => Promise<ChainResult<SentTransaction>>;
-  record: (intents: LikeIntent[], txId: string | null) => Promise<unknown>;
   onError: (error: ChainErrorCode) => void;
   /** Timer functions, replaceable in tests. */
   schedule?: (run: () => void, ms: number) => unknown;
@@ -51,7 +50,7 @@ export interface LikeStore {
   flush(): Promise<void>;
 }
 
-export function createLikeStore({ fetchStates, broadcast, record, onError, schedule = setTimeout }: LikeStoreDeps): LikeStore {
+export function createLikeStore({ fetchStates, broadcast, onError, schedule = setTimeout }: LikeStoreDeps): LikeStore {
   const items = new Map<string, LikeItemState>();
   const listeners = new Map<string, Set<() => void>>();
   /** Keys whose viewer state is loaded for the current account. */
@@ -117,7 +116,6 @@ export function createLikeStore({ fetchStates, broadcast, record, onError, sched
     const keys = batch.map(({ author, permlink }) => contentKey(author, permlink));
     const result = await broadcast(from, batch);
     if (result.ok) {
-      if (!result.value.recorded) await record(batch, result.value.txId).catch(() => undefined);
       for (const key of keys) {
         const item = items.get(key);
         if (item) update(key, confirmLike(item));

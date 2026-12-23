@@ -2,7 +2,7 @@ import "server-only";
 
 import { loadSigningKey, type HiveOperation, type SigningKey, type UnsignedTransaction } from "@/server/hive-crypto";
 import type { HeadBlock } from "@/server/hive-rpc";
-import { isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError } from "@/lib/hive-errors";
+import { chainRuleOf, isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
 
 /**
  * The server signer (docs/AUTH.md §4): the only code that holds the app account's posting key.
@@ -16,18 +16,28 @@ import { isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditE
 
 /** Transactions expire this long after the head block: short, so a stuck one cannot land much later. */
 export const TRANSACTION_EXPIRATION_MS = 60_000;
-/** Most operations in one transaction (a like batch is at most 5). */
+/** Most operations in one transaction (a like batch is at most 5; every other action is one). */
 export const MAX_OPERATIONS_PER_TRANSACTION = 5;
 /** Longest custom_json payload accepted (the chain's limit is 8 KiB). */
 const MAX_CUSTOM_JSON_LENGTH = 8_192;
+/** Longest comment body and json_metadata accepted, in UTF-8 bytes (a transaction is at most 64 KiB). */
+const MAX_COMMENT_BODY_BYTES = 50_000;
+const MAX_JSON_METADATA_BYTES = 8_192;
+const MAX_TITLE_BYTES = 255;
+/** Hive's identifier limits (account 16, permlink 256), checked by shape only: the chain checks the rest. */
+const MAX_ACCOUNT_LENGTH = 16;
+const MAX_PERMLINK_LENGTH = 256;
+const FULL_WEIGHT = 10_000;
 
 /**
- * The custom_json ids the server may sign (the safety net behind the domain's builder registry).
- * Grows with each posting-level feature, together with the operation names below; never a
- * catch-all: games and layer-2 apps accept posting-key custom_json for things of value.
+ * The allow-list (the safety net behind the domain's builder registry, src/domain/signing): the
+ * operation names and, for custom_json, the ids the server may sign, each with its exact shape.
+ * Grows with each posting-level feature; never a catch-all: games and layer-2 apps accept
+ * posting-key custom_json for things of value. `comment_options` is not on it (nothing may move
+ * rewards elsewhere, e.g. beneficiaries), nor are root posts yet (the post composer adds them).
  */
-export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like"]);
-const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json"]);
+export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like", "follow", "community"]);
+const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment"]);
 
 export type SignerStatus =
   | "ready"
@@ -55,12 +65,15 @@ export class SignerError extends Error {
   readonly kind: SignerErrorKind;
   /** The transaction id when one was signed (broadcast failures), for the audit. */
   readonly txId: string | null;
+  /** For "rejected": the chain rule the operation broke, when the node's message names one. */
+  readonly rule: ChainRule | null;
 
-  constructor(kind: SignerErrorKind, txId: string | null = null) {
+  constructor(kind: SignerErrorKind, txId: string | null = null, rule: ChainRule | null = null) {
     super(`signer: ${kind}`);
     this.name = "SignerError";
     this.kind = kind;
     this.txId = txId;
+    this.rule = rule;
   }
 }
 
@@ -85,25 +98,100 @@ export interface Signer {
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Exactly these keys, no more, no fewer. */
+const hasKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
+  Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+
+const isName = (value: unknown): value is string =>
+  typeof value === "string" && value.length >= 3 && value.length <= MAX_ACCOUNT_LENGTH && /^[a-z][a-z0-9.-]*$/.test(value);
+const isLink = (value: unknown): value is string =>
+  typeof value === "string" && value.length >= 1 && value.length <= MAX_PERMLINK_LENGTH && /^[a-z0-9][a-z0-9._-]*$/.test(value);
+const bytes = (text: string) => Buffer.byteLength(text, "utf8");
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** The exact payloads of the allow-listed custom_json ids, for the one posting account `account`. */
+const CUSTOM_JSON_SHAPES: Readonly<Record<string, (payload: unknown, account: string) => boolean>> = {
+  /** `["like" | "unlike", { account, author, permlink, app? }]` (LIKES_SPEC §2). */
+  like: (payload, account) => {
+    if (!Array.isArray(payload) || payload.length !== 2 || (payload[0] !== "like" && payload[0] !== "unlike")) return false;
+    const body = payload[1];
+    if (!isPlainObject(body) || !(hasKeys(body, ["account", "author", "permlink"]) || hasKeys(body, ["account", "author", "permlink", "app"]))) return false;
+    return body.account === account && isName(body.author) && isLink(body.permlink) && (body.app === undefined || typeof body.app === "string");
+  },
+  /** `["follow", { follower, following, what: ["blog"] | [] }]`: follow and unfollow only (no reblog, mute or blacklist). */
+  follow: (payload, account) => {
+    if (!Array.isArray(payload) || payload.length !== 2 || payload[0] !== "follow") return false;
+    const body = payload[1];
+    if (!isPlainObject(body) || !hasKeys(body, ["follower", "following", "what"])) return false;
+    const { what } = body;
+    const whatAllowed = Array.isArray(what) && (what.length === 0 || (what.length === 1 && what[0] === "blog"));
+    return body.follower === account && isName(body.following) && body.following !== account && whatAllowed;
+  },
+  /** `["subscribe" | "unsubscribe", { community }]`: no roles, pins, mutes or flair. */
+  community: (payload) => {
+    if (!Array.isArray(payload) || payload.length !== 2 || (payload[0] !== "subscribe" && payload[0] !== "unsubscribe")) return false;
+    const body = payload[1];
+    return isPlainObject(body) && hasKeys(body, ["community"]) && typeof body.community === "string" && /^hive-\d{1,10}$/.test(body.community);
+  },
+};
+
+/** The account an allow-listed operation acts for, or null when its shape is not allowed. */
+export function signableAccount(operation: HiveOperation): string | null {
+  const [name, body] = operation;
+  if (!SIGNABLE_OPERATIONS.has(name) || !isPlainObject(body)) return null;
+  switch (name) {
+    case "custom_json": {
+      const { required_auths: active, required_posting_auths: posting, id, json } = body;
+      if (!hasKeys(body, ["required_auths", "required_posting_auths", "id", "json"])) return null;
+      if (!Array.isArray(active) || active.length !== 0 || !Array.isArray(posting) || posting.length !== 1) return null;
+      const [account] = posting;
+      if (!isName(account) || typeof id !== "string" || !SIGNABLE_CUSTOM_JSON_IDS.has(id)) return null;
+      if (typeof json !== "string" || json.length > MAX_CUSTOM_JSON_LENGTH) return null;
+      return CUSTOM_JSON_SHAPES[id](parseJson(json), account) ? account : null;
+    }
+    case "vote": {
+      const { voter, author, permlink, weight } = body;
+      if (!hasKeys(body, ["voter", "author", "permlink", "weight"])) return null;
+      const weightOk = typeof weight === "number" && Number.isInteger(weight) && Math.abs(weight) <= FULL_WEIGHT;
+      return isName(voter) && isName(author) && isLink(permlink) && weightOk ? voter : null;
+    }
+    case "comment": {
+      const keys = ["parent_author", "parent_permlink", "author", "permlink", "title", "body", "json_metadata"];
+      if (!hasKeys(body, keys)) return null;
+      const { parent_author: parentAuthor, parent_permlink: parentPermlink, author, permlink, title, body: text, json_metadata: metadata } = body;
+      // Replies and their edits only: root posts are not offered yet.
+      if (!isName(parentAuthor) || !isLink(parentPermlink) || !isName(author) || !isLink(permlink)) return null;
+      if (typeof title !== "string" || bytes(title) > MAX_TITLE_BYTES) return null;
+      if (typeof text !== "string" || text.trim() === "" || bytes(text) > MAX_COMMENT_BODY_BYTES) return null;
+      if (typeof metadata !== "string" || bytes(metadata) > MAX_JSON_METADATA_BYTES || !isPlainObject(parseJson(metadata))) return null;
+      return author;
+    }
+    case "delete_comment": {
+      const { author, permlink } = body;
+      return hasKeys(body, ["author", "permlink"]) && isName(author) && isLink(permlink) ? author : null;
+    }
+    default:
+      return null;
+  }
+}
+
 /** Whether one operation has an allow-listed shape: a posting-level operation for exactly one account. */
 export function isSignableOperation(operation: HiveOperation): boolean {
-  const [name, body] = operation;
-  if (!SIGNABLE_OPERATIONS.has(name) || !isPlainObject(body)) return false;
-  if (name === "custom_json") {
-    const { required_auths: active, required_posting_auths: posting, id, json } = body;
-    return (
-      Array.isArray(active) &&
-      active.length === 0 &&
-      Array.isArray(posting) &&
-      posting.length === 1 &&
-      typeof posting[0] === "string" &&
-      typeof id === "string" &&
-      SIGNABLE_CUSTOM_JSON_IDS.has(id) &&
-      typeof json === "string" &&
-      json.length <= MAX_CUSTOM_JSON_LENGTH
-    );
-  }
-  return false;
+  return signableAccount(operation) !== null;
+}
+
+/** Whether a batch is signable: 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed operations, all acting for the same account. */
+export function isSignableBatch(operations: readonly HiveOperation[]): boolean {
+  if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION) return false;
+  const accounts = new Set(operations.map(signableAccount));
+  return accounts.size === 1 && !accounts.has(null);
 }
 
 const chainTime = (date: Date) => date.toISOString().slice(0, 19);
@@ -132,9 +220,7 @@ export function createSigner(deps: SignerDeps): Signer {
     async signAndBroadcast(operations) {
       const current = status();
       if (current !== "ready") throw new SignerError(current);
-      if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION || !operations.every(isSignableOperation)) {
-        throw new SignerError("not-allowed");
-      }
+      if (!isSignableBatch(operations)) throw new SignerError("not-allowed");
       const signingKey = loadKey() as SigningKey;
 
       let head: HeadBlock;
@@ -162,7 +248,7 @@ export function createSigner(deps: SignerDeps): Signer {
         if (!refused) throw new SignerError("unavailable", txId);
         if (isResourceCreditError(message)) throw new SignerError("rc-exhausted", txId);
         if (isMissingAuthorityError(message)) throw new SignerError("authority-missing", txId);
-        throw new SignerError("rejected", txId);
+        throw new SignerError("rejected", txId, chainRuleOf(message));
       }
       return { txId };
     },

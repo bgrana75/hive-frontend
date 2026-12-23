@@ -32,7 +32,8 @@ vi.mock("@/domain/app-authority/app-authority.actions", () => ({
 }));
 vi.mock("@/domain/account-link/account-link.actions", () => ({ unlink: m.unlink, startLink: vi.fn(), completeLink: vi.fn() }));
 vi.mock("@/domain/session/session.actions", () => ({ refreshViewer: m.refreshViewer, logout: vi.fn(), logoutEverywhere: vi.fn() }));
-vi.mock("@/domain/like/like.actions", () => ({ recordLikes: vi.fn() }));
+vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
+vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 

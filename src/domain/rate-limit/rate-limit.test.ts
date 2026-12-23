@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RATE_LIMITS, retryAfterSeconds, windowStart } from "./rate-limit";
+import { LONGEST_WINDOW_MS, RATE_LIMITS, retryAfterSeconds, windowStart } from "./rate-limit";
 
 describe("rate limit windows", () => {
   it("aligns windows to multiples of their length", () => {
@@ -14,10 +14,22 @@ describe("rate limit windows", () => {
     expect(retryAfterSeconds(new Date("2026-12-20T10:07:59.999Z"), 60_000)).toBe(1);
   });
 
-  it("every policy has a positive limit and a window under an hour (the sweep keeps an hour)", () => {
+  it("every policy has a positive limit and a window of at most a day, which the sweep keeps", () => {
     for (const policy of Object.values(RATE_LIMITS)) {
       expect(policy.limit).toBeGreaterThan(0);
-      expect(policy.windowMs).toBeLessThanOrEqual(3_600_000);
+      expect(policy.windowMs).toBeLessThanOrEqual(LONGEST_WINDOW_MS);
+    }
+    expect(LONGEST_WINDOW_MS).toBe(86_400_000);
+  });
+
+  it("caps what a stolen session can do per day on the server route", () => {
+    // Per account per day: votes, comments, follows and joins together; each also per minute.
+    expect(RATE_LIMITS.voteDay.limit).toBeLessThanOrEqual(200);
+    expect(RATE_LIMITS.commentDay.limit).toBeLessThanOrEqual(100);
+    expect(RATE_LIMITS.socialDay.limit).toBeLessThanOrEqual(300);
+    for (const minute of ["voteMinute", "commentMinute", "socialMinute", "deleteCommentMinute"] as const) {
+      expect(RATE_LIMITS[minute].windowMs).toBe(60_000);
+      expect(RATE_LIMITS[minute].limit).toBeLessThanOrEqual(RATE_LIMITS.serverSignAccount.limit);
     }
   });
 });

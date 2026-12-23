@@ -12,7 +12,8 @@ const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error:
 vi.mock("@/components/ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/domain/session/session.actions", () => ({}));
-vi.mock("@/domain/like/like.actions", () => ({ recordLikes: vi.fn() }));
+vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
+vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
 
@@ -34,7 +35,7 @@ const post: PostSummary = {
   createdAt: "2026-12-18T12:00:00.000Z",
   replyCount: 22,
   likeCount: 86,
-  payout: { amount: "$14.99", paidOut: false },
+  payout: { amount: "$14.99", paidOut: false, milliHbd: 14990 },
   mobileMedia: "image",
 };
 
@@ -91,15 +92,13 @@ describe("PostCard", () => {
   it("logged in: actions that are not built yet show the one coming-soon message", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostCard post={post} reference={reference} />, { session: testSession() });
-    await user.click(screen.getByRole("button", { name: "Upvote with your Hive stake" }));
-    expect(toast).toHaveBeenLastCalledWith("Voting is coming soon.", { id: "coming-soon" });
     await user.click(screen.getByRole("button", { name: "Tip" }));
     expect(toast).toHaveBeenLastCalledWith("Tipping is coming soon.", { id: "coming-soon" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows the final payout without vote arrows after payout", async () => {
-    await renderWithApp(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true } }} reference={reference} />);
+    await renderWithApp(<PostCard post={{ ...post, payout: { amount: "$13.24", paidOut: true, milliHbd: 13240 } }} reference={reference} />);
     expect(screen.queryByRole("button", { name: "Upvote with your Hive stake" })).toBeNull();
     expect(screen.getByText("$13.24")).toBeTruthy();
   });

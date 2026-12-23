@@ -34,6 +34,24 @@ All `hafsql` social relations are views over hivemind tables, with account names
 
 There is no timestamp on follows, only `block_num`.
 
+**The follow operation** (checked against real operations in `hafsql.operation_custom_json_view`, custom_id
+`follow`, 2026-12-22): follow is `["follow",{"follower":"web3-tester-lab","following":"dilshadi4","what":["blog"]}]`,
+unfollow the same with `"what":[]`, signed with `required_posting_auths: [follower]`. The same id carries
+`["reblog",{account,author,permlink}]`. Mute is `what: ["ignore"]` (not offered yet).
+
+**The viewer's state** (`src/domain/viewer/viewer.data.ts`, measured 2026-12-22 for one account and 40 recent
+posts, each about one round trip of ~165 ms, so read at request time, cached 30 s per viewer):
+
+| Need | Query | Timing |
+|---|---|---|
+| The viewer's votes on a page | `hivemind_app.hive_votes_view v JOIN unnest($2::text[], $3::text[]) k(author, permlink) ON … WHERE v.voter = $1` (unique index `(voter_id, author_id, permlink_id)`) | 169–191 ms |
+| Whom of these authors they follow | `hafsql.follows WHERE follower_name = $1 AND following_name = ANY($2)` | 184 ms |
+| Which of these communities they joined | `hafsql.community_subs WHERE account_name = $1 AND community_name = ANY($2)` | 169–175 ms |
+
+`hive_votes_view` columns: `voter, author, permlink, percent, rshares, weight, num_changes, is_effective`.
+`hivemind_app.hive_posts.vote_rshares` equals the sum of the votes' rshares (net rshares; checked), so a comment
+can be deleted when `children = 0 AND vote_rshares <= 0` and it is not paid out.
+
 ## 3. Communities
 
 | Need | Query on | Notes | Timing |
@@ -45,6 +63,10 @@ There is no timestamp on follows, only `block_num`.
 | Posts in a community, newest | `hafsql.comments WHERE parent_author = '' AND category = $1 AND NOT deleted ORDER BY id DESC` | Index `(category, id)`. Simplest form, gives body and tags directly. | 207 ms |
 | Same, with moderation flags | `hivemind_app.hive_posts WHERE community_id = … AND NOT is_pinned AND depth = 0 AND counter_deleted = 0 ORDER BY id DESC` | Needs joins to `hive_accounts` and `hive_permlink_data` for author and permlink. | 170 ms |
 | Pinned posts | `hivemind_app.hive_posts WHERE community_id = … AND is_pinned AND counter_deleted = 0` | Partial index exists. | 168 ms |
+
+**Joining and leaving** (custom_id `community`, real operations 2026-12-22): `["subscribe",{"community":"hive-193552"}]`
+and `["unsubscribe",{"community":"hive-130906"}]`, posting auth of the member. The same id carries moderation
+ops (`setRole`, `mutePost`, `unmutePost` …), which we never sign.
 
 ## 4. Post state and ranking (hivemind)
 
