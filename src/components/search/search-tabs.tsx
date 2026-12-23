@@ -24,7 +24,7 @@ export function SearchTabs({ query, type }: { query: string; type: SearchType | 
         if (next && next !== type) router.push(routes.search(query, { type: next }), { scroll: false });
       }}
     >
-      <TabsList aria-label={t("label")}>
+      <TabsList aria-label={t("label")} overflow="scroll">
         {SEARCH_TYPES.map((value) => (
           <TabsTrigger key={value} value={value}>
             {t(value)}

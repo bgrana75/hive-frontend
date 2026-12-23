@@ -12,7 +12,7 @@ import { SearchCombobox } from "./search-combobox";
 
 const suggestions = {
   communities: [{ name: "hive-194913", title: "Photography Lovers", url: "/c/hive-194913", avatarUrl: "a", subscribers: 26267 }],
-  people: [{ user: { name: "photoman", avatarUrl: "a", profileUrl: "/@photoman" }, displayName: "Photo Man", followers: 10, recentPosts: 2 }],
+  people: [{ name: "photoman", avatarUrl: "a", profileUrl: "/@photoman", displayName: "Photo Man", reputation: 50, about: null, followers: 10, recentPosts: 2 }],
   topics: [{ tag: "photography", url: "/t/photography", posts: 120 }],
 };
 

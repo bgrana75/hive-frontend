@@ -1,23 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accountPrefixOf, cleanDisplayName, DISPLAY_NAME_MAX_LENGTH, personMatcher } from "./user-directory";
-
-describe("cleanDisplayName", () => {
-  it("trims, collapses spaces and drops invisible characters", () => {
-    expect(cleanDisplayName("  Érika   H. ​", "erikah")).toBe("Érika H.");
-    expect(cleanDisplayName("evil‮eman", "x")).toBe("evileman");
-  });
-
-  it("is null when missing, not a string, empty or the account name again", () => {
-    expect(cleanDisplayName(null, "erikah")).toBeNull();
-    expect(cleanDisplayName("   ", "erikah")).toBeNull();
-    expect(cleanDisplayName("Erikah", "erikah")).toBeNull();
-  });
-
-  it("is bounded", () => {
-    expect(cleanDisplayName("x".repeat(100), "erikah")).toHaveLength(DISPLAY_NAME_MAX_LENGTH);
-  });
-});
+import { accountPrefixOf, personMatcher } from "./user-directory";
 
 describe("accountPrefixOf", () => {
   it("lower-cases and drops a leading @; refuses what no account name can start with", () => {
@@ -37,5 +20,7 @@ describe("personMatcher", () => {
     expect(personMatcher("ERIKA HER")(erika)).toBe("display");
     expect(personMatcher("rikah")(erika)).toBeNull();
     expect(personMatcher("z")({ name: "bob", displayName: "Zed" })).toBeNull();
+    // An account without a display name of its own (the name again) matches by its name only.
+    expect(personMatcher("ikah")({ name: "erikah", displayName: "erikah" })).toBeNull();
   });
 });

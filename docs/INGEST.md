@@ -210,7 +210,7 @@ their replies are not discussion, but they are people; move one to `human` if th
   hivemind had not indexed it during the light pass; its author's standing is checked at once.
 - **The `required_auths` field** of a like is not checked; LIKES_SPEC §3 does not mention it.
 
-## 7. Search column (migration `20261224080000_content_search`, written 2026-12-23, NOT yet applied)
+## 7. Search column (migrations `20261224080000_content_search` … `20261224080500_content_search_index`, 2026-12-24)
 
 The ingest code is unchanged. Search uses one stored column on `content`, maintained by the database:
 
@@ -218,23 +218,37 @@ The ingest code is unchanged. Search uses one stored column on `content`, mainta
   (posts are in many languages, so there is no stemming) over `search_fold()`, which lower-cases and folds
   accents with a 57-character `translate` map (so `café` matches `cafe`). The weights are: title A, tags B, and
   the body D. For the body, only the first 10,000 characters are used, with HTML tags, URLs and entities blanked.
-  Both functions are IMMUTABLE SQL. No extension is needed.
-- A trigger, `content_search_vector`: `BEFORE INSERT OR UPDATE OF title, tags, body`. It recomputes only when one
-  of those columns actually changes (or the vector is null). So the refresh's count, payout and moderation
-  updates cost nothing, and the light pass pays about 0.2 ms per new row.
-- A GIN index, `content_search_vector_idx`. The migration backfills the existing rows, then builds the index.
-- **Estimates** (measured read-only on the live database on 2026-12-22: 11,490 posts and 6,545 snaps, 10 days
-  so far):
-  - Computing every vector: 3.3 s.
-  - The backfill with its row writes and the index build: probably 10–20 s in all.
+  Both functions are IMMUTABLE SQL over built-ins. No extension is needed.
+- Two triggers that fill it:
+  - `content_search_vector_insert`: `BEFORE INSERT`, on every new row (about 0.2 ms each).
+  - `content_search_vector_update`: `BEFORE UPDATE OF title, tags, body`, with a `WHEN` clause so it runs only
+    when one of them really changes, or the vector is still null. The `WHEN` clause matters: the ingest's
+    content upsert (`CONTENT_WRITE`) names title, tags and body in its SET whenever any column of the row
+    differs (a payout change), and `UPDATE OF` fires on any column named in SET. The stats, moderation and
+    derived writes do not name them at all.
+- A GIN index, `content_search_vector_idx`.
+- **Applying it on the live database** (each migration file is one transaction):
+  1. `080000`: the functions, the column (metadata only) and the triggers. It holds ACCESS EXCLUSIVE on
+     `content` for milliseconds. `lock_timeout` is 15 s, so it fails instead of queueing behind a long
+     transaction, which would block reads.
+  2. `080100` … `080400`: backfill 5,000 rows each, by id. These lock only their own rows, for about 1–3 s each.
+     Inserts never wait. An ingest update of one of those rows waits at most that long. Only `search_vector` is
+     named in SET, so the update trigger does not fire and nothing is computed twice.
+  3. `080500`: backfills any rows left (normally none), then runs a plain `CREATE INDEX` (CONCURRENTLY cannot
+     run inside a migration transaction). It holds a SHARE lock while it builds: reads go on, but writes to
+     `content` wait, for an estimated 2–5 s at ~18,000 rows.
+  - Every step is idempotent. If one fails (a lock timeout), run
+    `prisma migrate resolve --rolled-back <name>` and deploy again.
+  - Expected total: about 10–20 s. The longest write stall on any single row or on the table is a few seconds.
+  - The log shows six "Applying migration" lines.
+- **Measurements:**
+  - On 2026-12-24 the table held 11,538 posts and 6,586 snaps. Computing every vector inline took 2.9 s.
   - Size: about 40 MB of vectors before TOAST compression, and a GIN index of roughly 10–20 MB.
   - At the full 30-day retention, everything is about 3x that. Growth is ~1,750 rows a day.
-  - The backfill rewrites every row of `content` once. Run it outside a busy ingest minute; the light pass
-    waits on row locks for those few seconds at most.
-- The query (`src/domain/search/search.data.ts`) works in two steps:
+- **The query** (`src/domain/search/search.data.ts`) works in two steps:
   - An inner query takes the ids matching `websearch_to_tsquery('simple', search_fold($text))` through the index,
     under the feeds' public rules, newest first, `LIMIT 1000`.
-  - The outer query computes `ts_rank_cd` and the Hot inputs for those ids only.
+  - The outer query computes `ts_rank_cd` and the Hot inputs (`hot-inputs.data.ts`) for those ids only.
   - The text is always a bound parameter.
-  - EXPLAIN on the real column is still to do after the migration is applied. The verification so far computed
-    the same expression inline over bounded windows: 1.3–3 s per query without the index.
+  - EXPLAIN on the real column is still to do once it exists. Before that, the Posts and Snaps tabs show their
+    error state, and nothing else depends on the column.

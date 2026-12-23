@@ -1,5 +1,16 @@
--- Full-text search over the mirror (posts and snaps): docs/INGEST.md §1 "Search column",
--- src/domain/search. Additive only; needs NO extension (no unaccent, no pg_trgm) and no superuser.
+-- Full-text search over the mirror (posts and snaps): docs/INGEST.md §7, src/domain/search.
+-- Additive only; needs NO extension (no unaccent, no pg_trgm) and no superuser.
+--
+-- Applied on a live database while the web app and the 30-second ingest run, so it is split in
+-- steps, each its own migration (each file is one transaction):
+--   20261224080000 (this file) functions, the column and the triggers: metadata only, milliseconds;
+--     takes ACCESS EXCLUSIVE on content for that instant (lock_timeout bounds the wait);
+--   20261224080100..080400 backfill 5,000 rows each (row locks on those rows only, ~1-3 s each;
+--     inserts never wait, an ingest update of one of those rows waits at most that long);
+--   20261224080500 backfill whatever is left (normally nothing), then the GIN index (SHARE lock:
+--     reads go on, writes to content wait for the build, ~2-5 s at ~20,000 rows).
+-- Every step is idempotent (IF NOT EXISTS, OR REPLACE, WHERE search_vector IS NULL): after a failure,
+-- mark it rolled back (`prisma migrate resolve --rolled-back <name>`) and deploy again.
 --
 -- Design:
 -- - Language-agnostic: the built-in `simple` configuration (no stemming, no stop words), because
@@ -30,29 +41,41 @@ CREATE OR REPLACE FUNCTION content_search_document(title text, tags text[], body
            regexp_replace(coalesce(body, ''), '<[^>]*>|https?://[^\s)\]"''<>]+|&[a-z]+;', ' ', 'gi'),
            10000))), 'D');
 
+-- Fail fast rather than queue behind a long transaction (a queued ACCESS EXCLUSIVE request would
+-- hold up every read of content behind it).
+SET lock_timeout = '15s';
+
 ALTER TABLE "content" ADD COLUMN IF NOT EXISTS "search_vector" tsvector;
 
+-- Fills NEW.search_vector. The conditions are on the triggers, so updates that do not change the
+-- text never call it.
 CREATE OR REPLACE FUNCTION content_search_vector_update() RETURNS trigger
   LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP = 'INSERT'
-     OR NEW.title IS DISTINCT FROM OLD.title
-     OR NEW.tags IS DISTINCT FROM OLD.tags
-     OR NEW.body IS DISTINCT FROM OLD.body
-     OR NEW.search_vector IS NULL THEN
-    NEW.search_vector := content_search_document(NEW.title, NEW.tags, NEW.body);
-  END IF;
+  NEW.search_vector := content_search_document(NEW.title, NEW.tags, NEW.body);
   RETURN NEW;
 END
 $$;
 
 DROP TRIGGER IF EXISTS content_search_vector ON "content";
-CREATE TRIGGER content_search_vector
-  BEFORE INSERT OR UPDATE OF title, tags, body ON "content"
+
+DROP TRIGGER IF EXISTS content_search_vector_insert ON "content";
+CREATE TRIGGER content_search_vector_insert
+  BEFORE INSERT ON "content"
   FOR EACH ROW EXECUTE FUNCTION content_search_vector_update();
 
--- Backfill the rows already mirrored (measured 2026-12-22: ~3.3 s of vector computation for
--- 11.5k posts + 6.5k snaps, plus the row writes; see docs/INGEST.md).
-UPDATE "content" SET search_vector = content_search_document(title, tags, body) WHERE search_vector IS NULL;
+-- `UPDATE OF` fires whenever a column is named in SET, and the ingest's content upsert names title,
+-- tags and body together with payouts (when any column differs), so the WHEN clause is what keeps
+-- payout, count and moderation updates free. A row the backfill has not reached yet (vector null)
+-- gets its vector on its next text update.
+DROP TRIGGER IF EXISTS content_search_vector_update ON "content";
+CREATE TRIGGER content_search_vector_update
+  BEFORE UPDATE OF title, tags, body ON "content"
+  FOR EACH ROW
+  WHEN (OLD.title IS DISTINCT FROM NEW.title
+     OR OLD.tags IS DISTINCT FROM NEW.tags
+     OR OLD.body IS DISTINCT FROM NEW.body
+     OR NEW.search_vector IS NULL)
+  EXECUTE FUNCTION content_search_vector_update();
 
-CREATE INDEX IF NOT EXISTS "content_search_vector_idx" ON "content" USING gin ("search_vector");
+RESET lock_timeout;

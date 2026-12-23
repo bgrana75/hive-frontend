@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/empty";
 import { ErrorState } from "@/components/ui/error-state";
 import { ChevronRightIcon, CommunitiesIcon, ExternalLinkIcon, ProfileIcon, SearchIcon, TopicIcon } from "@/components/ui/icons";
 import { Pagination } from "@/components/ui/pagination";
-import { PersonRows } from "@/components/user/person-row";
+import { UserRows } from "@/components/user/user-row";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import { RETENTION_DAYS } from "@/domain/ingest/ingest";
@@ -116,7 +116,7 @@ export function PeopleResults({ page, query }: { page: PeopleSearchPage; query: 
   if (page.items.length === 0) return <NoSearchResults type="people" query={query} />;
   return (
     <ListResults title={t("people")} type="people" query={query} page={page.page} hasNext={page.hasNext}>
-      <PersonRows people={page.items} />
+      <UserRows users={page.items} />
     </ListResults>
   );
 }
@@ -204,7 +204,7 @@ export function CommunitiesSection({ page, query }: { page: CommunitySearchPage;
 export function PeopleSection({ page, query }: { page: PeopleSearchPage; query: string }) {
   return (
     <SearchAllSection type="people" query={query} empty={page.items.length === 0}>
-      <PersonRows people={page.items} />
+      <UserRows users={page.items} />
     </SearchAllSection>
   );
 }

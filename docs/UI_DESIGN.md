@@ -236,13 +236,14 @@ Screens: `docs/mockups/built/search-*.jpg` (Night at 1280 and 390, Light for the
   - The tabs are All, Posts, Snaps, Communities, People and Topics. Relevant / Newest appears on Posts and Snaps.
   - Pages use Previous / Next. Shareable URLs; noindex.
   - The All tab shows titled sections with "See all".
-  - People rows are in the community-row layout: avatar, display name with @name, followers and recent posts,
-    then Follow. Topic rows: the # sign, #tag, and "n recent posts".
+  - People rows are the followers lists' one user row: avatar, display name, then @name · reputation ·
+    followers · recent posts, the about line, and Follow. Topic rows: the # sign, #tag, and "n recent posts".
+  - `/search?q=@name` shows a "Go to @name" row first rather than redirecting (decided 2026-12-24, reversible).
   - A footnote says posts and snaps come from the last 30 days and gives the query syntax.
 - **States:** start, too short, nothing matches (per tab), could not load (per section on All), and too many
   searches.
-- **Open:** on phones the six tabs wrap onto two lines; a horizontally scrolling tab bar would be a change to
-  the shared Tabs.
+- On phones the six tabs are one row that scrolls sideways (`TabsList overflow="scroll"`), with the selected tab
+  kept in view (decided 2026-12-24).
 
 ## Notifications (built 2026-12-22)
 

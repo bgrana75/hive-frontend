@@ -1,9 +1,10 @@
 "use server";
 
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
+import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction, getSession } from "@/domain/session/session.data";
-import { clientIp, isSameOrigin } from "@/server/request";
+import { isSameOrigin } from "@/server/request";
 import { createLogger } from "@/server/logger";
 
 import {
@@ -82,9 +83,8 @@ export async function loadVoters(input: VotersQuery): Promise<ActionResult<Voter
   if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
   const { author, permlink, sort, cursor } = parsed.data;
   try {
+    if (!(await hitRequesterRateLimit("voters")).allowed) return { success: false, error: "rate-limited" };
     const session = await getSession();
-    const subject = session ? `account:${session.account}` : `ip:${await clientIp()}`;
-    if (!(await hitRateLimit("voters", subject)).allowed) return { success: false, error: "rate-limited" };
     const first = cursor === null;
     const [page, summary, mine] = await Promise.all([
       getVotersPage(author, permlink, sort, cursor),

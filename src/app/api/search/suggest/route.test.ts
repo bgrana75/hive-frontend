@@ -36,4 +36,10 @@ describe("GET /api/search/suggest", () => {
     expect(response.status).toBe(429);
     expect(m.getSearchSuggestions).not.toHaveBeenCalled();
   });
+
+  it("503 when the limit cannot be checked, never a thrown error", async () => {
+    m.allowSearch.mockRejectedValueOnce(new Error("db down"));
+    const response = await get("hive");
+    expect(response.status).toBe(503);
+  });
 });

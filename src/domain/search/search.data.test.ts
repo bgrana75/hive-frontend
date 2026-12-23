@@ -127,7 +127,7 @@ describe("lists", () => {
   });
 
   it("people are paged over findPeople's list", async () => {
-    m.findPeople.mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({ user: { name: `u${index}` } })));
+    m.findPeople.mockResolvedValue(Array.from({ length: 25 }, (_, index) => ({ name: `u${index}` })));
     const page = await searchPeople("u", 2, 20);
     expect(page.items).toHaveLength(5);
     expect(page.hasNext).toBe(false);
@@ -137,11 +137,11 @@ describe("lists", () => {
 describe("getSearchSuggestions", () => {
   it("a failing source leaves its own group empty, never the others", async () => {
     m.getCommunityDirectory.mockRejectedValue(new Error("db down"));
-    m.findPeople.mockResolvedValue([{ user: { name: "erikah" } }]);
+    m.findPeople.mockResolvedValue([{ name: "erikah" }]);
     m.findTopics.mockResolvedValue([{ tag: "photography", url: "/t/photography", posts: 3 }]);
     expect(await getSearchSuggestions("eri")).toEqual({
       communities: [],
-      people: [{ user: { name: "erikah" } }],
+      people: [{ name: "erikah" }],
       topics: [{ tag: "photography", url: "/t/photography", posts: 3 }],
     });
   });

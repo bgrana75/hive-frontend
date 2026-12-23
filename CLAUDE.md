@@ -341,12 +341,14 @@ Rules:
     so a `PostScope` narrows a search) and are mapped by `postSummariesByIds` / `snapSummariesByIds`.
     Communities come from `getCommunityDirectory`, people from `findPeople`, topics from `findTopics`.
     `allowSearch` applies the rate limits.
-  - People: `src/domain/user/user-directory(.data).ts`. Topics: `src/domain/post/topic-directory(.data).ts`.
+  - People: `src/domain/user/user-directory(.data).ts`. Every account is a `User` from the user entity's
+    `toUser`; `PersonResult` adds followers and recent posts. Results render with the one `UserRow`, as the
+    followers lists do. Topics: `src/domain/post/topic-directory(.data).ts`.
   - Suggestions are `GET /api/search/suggest`, a Route Handler so the browser can cancel them.
   - The Hot inputs' SQL and mapper are shared by the feed and search in `src/domain/feed/hot-inputs.data.ts`.
 - **Rate limit for whoever is asking** (the account, else the IP): `hitRequesterRateLimit(bucket)` in
-  `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview and the
-  community picker. Search queries are never logged.
+  `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview, the
+  community picker and the voters list. Search queries are never logged.
 
 ---
 

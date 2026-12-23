@@ -7,20 +7,24 @@ import { ACCOUNT_NAME_MIN_LENGTH, isAccountName } from "@/domain/content/hive-id
 import { getDb } from "@/server/db";
 import { hafsql } from "@/server/hafsql";
 
-import { toUserRef } from "./user";
-import { accountPrefixOf, cleanDisplayName, personMatcher, type PersonResult } from "./user-directory";
+import type { User } from "./user";
+import { toUser } from "./user.data";
+import { accountPrefixOf, personMatcher, type PersonResult } from "./user-directory";
 
 /**
- * Finding people (docs/HAFSQL_NOTES.md "Account search"). Two sources, merged:
+ * Finding people (docs/HAFSQL_NOTES.md §8). Every account becomes a `User` through the user
+ * entity's one mapper (`toUser`), from `hive_accounts_view` rows. Two sources, merged:
  * - Authors known to our mirror (everyone who posted or snapped in the last RETENTION_DAYS, ~2,700
- *   on 2026-12-22): their post counts from our DB, and their display names and follower counts from
- *   hivemind in ONE query by the unique name index (`name = ANY`, 0.5–0.8 s for 2,676 names, 23 kB),
- *   cached 6 hours. Display-name search runs over this list in memory: hivemind has no index on
- *   profile names, so a display-name search over every Hive account is not possible on the shared node.
+ *   on 2026-12-24): their post counts from our DB, and their profiles from hivemind in ONE query by
+ *   the unique name index (`name = ANY`: 0.5 s warm, 1.2 s cold, ~700 kB), cached 6 hours.
+ *   Display-name search runs over this list in memory: hivemind has no index on profile names, so a
+ *   display-name search over every Hive account is not possible on the shared node. To keep that
+ *   list small, the metadata is cut down in SQL to the two fields `toUser` reads (profile name and
+ *   about, bounded); `toUser` applies the same rules to it as to a full row.
  * - Any Hive account by name prefix: hivemind's `hive_accounts` by its unique name index (C
  *   collation, so a `>= prefix AND < prefix || '~'` range is an index range), at most
- *   PREFIX_SCAN_LIMIT names, ordered by followers. Measured 0.5–1 ms for a 6-letter prefix, ~100 ms
- *   cold for a 3-letter one (2,000 names). Cached an hour per prefix. An exact `@name` is always
+ *   PREFIX_SCAN_LIMIT names, then their view rows by name, ordered by followers. 4.5 ms on the
+ *   node for a 3-letter prefix (2026-12-24). Cached an hour per prefix. An exact `@name` is always
  *   first in the range, so it is always found when it exists.
  */
 
@@ -36,28 +40,28 @@ export const PEOPLE_RESULT_LIMIT = 40;
 const PREFIX_READ = { timeoutMs: 3_000, maxAttempts: 1 } as const;
 const PROFILES_READ = { timeoutMs: 10_000, maxAttempts: 1 } as const;
 
-/** Display name (bounded, only when posting_json_metadata is a JSON object) and followers, as hivemind has them. */
-const PROFILE_COLUMNS = `name, followers,
-  CASE WHEN posting_json_metadata IS JSON OBJECT
-       THEN left(posting_json_metadata::jsonb #>> '{profile,name}', 64) END AS display_name`;
+/** A metadata column cut down to what `toUser` reads: `{"profile": {"name", "about"}}`, bounded; null when not a JSON object. */
+const slimMetadata = (column: string) => `CASE WHEN ${column} IS JSON OBJECT
+  THEN jsonb_build_object('profile', jsonb_build_object(
+    'name', left(${column}::jsonb #>> '{profile,name}', 64),
+    'about', left(${column}::jsonb #>> '{profile,about}', 300)))::text END`;
 
-interface ProfileRow {
+/** What `toUser` needs, plus followers, from `hive_accounts_view v`. */
+const PERSON_COLUMNS = `v.name, v.followers, v.reputation,
+  ${slimMetadata("v.posting_json_metadata")} AS posting_json_metadata,
+  ${slimMetadata("v.json_metadata")} AS json_metadata`;
+
+interface PersonRow {
   name: string;
   followers: number | null;
-  display_name: string | null;
+  reputation: string;
+  posting_json_metadata: string | null;
+  json_metadata: string | null;
 }
 
-interface Profile {
-  name: string;
-  displayName: string | null;
-  followers: number | null;
-}
+type Person = User & { followers: number | null };
 
-const toProfile = (row: ProfileRow): Profile => ({
-  name: row.name,
-  displayName: cleanDisplayName(row.display_name, row.name),
-  followers: row.followers,
-});
+const toPerson = (row: PersonRow): Person => ({ ...toUser(row), followers: row.followers });
 
 /** Posts and snaps per author in our mirror. */
 async function authorCounts(): Promise<Record<string, number>> {
@@ -69,36 +73,37 @@ async function authorCounts(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((row) => [row.author, Number(row.posts)]));
 }
 
-/** Display names and followers of every author in our mirror, from hivemind. Throws when HafSQL fails (nothing cached then). */
-async function knownAuthorProfiles(): Promise<Profile[]> {
+/** Every author in our mirror as a User with followers, from hivemind. Throws when HafSQL fails (nothing cached then). */
+async function knownAuthors(): Promise<Person[]> {
   "use cache";
   cacheLife(KNOWN_AUTHORS_CACHE_LIFE);
   cacheTag("people");
   const names = Object.keys(await authorCounts());
   if (names.length === 0) return [];
-  const rows = await hafsql.query<ProfileRow>(
-    `SELECT ${PROFILE_COLUMNS} FROM hivemind_app.hive_accounts WHERE name = ANY($1::text[])`,
+  const rows = await hafsql.query<PersonRow>(
+    `SELECT ${PERSON_COLUMNS} FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1::text[])`,
     [names],
     PROFILES_READ,
   );
-  return rows.map(toProfile);
+  return rows.map(toPerson);
 }
 
 /** Any Hive account whose name starts with `prefix`, the exact name first, then by followers. */
-async function accountsByPrefix(prefix: string): Promise<Profile[]> {
+async function accountsByPrefix(prefix: string): Promise<Person[]> {
   "use cache";
   cacheLife(PREFIX_CACHE_LIFE);
   cacheTag("people");
-  const rows = await hafsql.query<ProfileRow>(
-    `SELECT ${PROFILE_COLUMNS}
-     FROM (SELECT name, followers, posting_json_metadata FROM hivemind_app.hive_accounts
+  const rows = await hafsql.query<PersonRow>(
+    `SELECT ${PERSON_COLUMNS}
+     FROM (SELECT name FROM hivemind_app.hive_accounts
            WHERE name >= $1 AND name < $1 || '~' ORDER BY name LIMIT $2) s
-     ORDER BY (name = $1) DESC, followers DESC NULLS LAST, name
+     JOIN hivemind_app.hive_accounts_view v ON v.name = s.name
+     ORDER BY (v.name = $1) DESC, v.followers DESC NULLS LAST, v.name
      LIMIT $3`,
     [prefix, PREFIX_SCAN_LIMIT, PREFIX_RESULT_LIMIT],
     PREFIX_READ,
   );
-  return rows.map(toProfile);
+  return rows.map(toPerson);
 }
 
 /**
@@ -114,19 +119,20 @@ export async function findPeople(text: string, limit: number = PEOPLE_RESULT_LIM
   const lookup = prefix !== null && prefix.length >= ACCOUNT_NAME_MIN_LENGTH;
   const [counts, profiles, byPrefix] = await Promise.all([
     authorCounts(),
-    knownAuthorProfiles().catch(() => null),
-    lookup ? accountsByPrefix(prefix).catch(() => null) : Promise.resolve([] as Profile[]),
+    knownAuthors().catch(() => null),
+    lookup ? accountsByPrefix(prefix).catch(() => null) : Promise.resolve([] as Person[]),
   ]);
 
-  const known: Profile[] = profiles ?? Object.keys(counts).map((name) => ({ name, displayName: null, followers: null }));
+  // Without hivemind, mirror authors still match by name, as Users with nothing but the name.
+  const known: Person[] = profiles ?? Object.keys(counts).map((name) => ({ ...toUser({ name, reputation: "0", posting_json_metadata: null, json_metadata: null }), followers: null }));
   const recent = (name: string) => counts[name] ?? 0;
-  const byActivity = (a: Profile, b: Profile) => recent(b.name) - recent(a.name) || a.name.localeCompare(b.name);
+  const byActivity = (a: Person, b: Person) => recent(b.name) - recent(a.name) || a.name.localeCompare(b.name);
   const matches = personMatcher(text);
   const kinds = new Map(known.map((person) => [person.name, matches(person)]));
   const nameMatches = known.filter((person) => kinds.get(person.name) === "name").sort(byActivity);
   const displayMatches = known.filter((person) => kinds.get(person.name) === "display").sort(byActivity);
 
-  const ordered: Profile[] = [];
+  const ordered: Person[] = [];
   const exact = prefix !== null && isAccountName(prefix) ? [...(byPrefix ?? []), ...known].find((person) => person.name === prefix) : undefined;
   if (exact) ordered.push(exact);
   ordered.push(...nameMatches, ...displayMatches, ...(byPrefix ?? []));
@@ -136,7 +142,7 @@ export async function findPeople(text: string, limit: number = PEOPLE_RESULT_LIM
   for (const person of ordered) {
     if (seen.has(person.name)) continue;
     seen.add(person.name);
-    people.push({ user: toUserRef(person.name), displayName: person.displayName, followers: person.followers, recentPosts: recent(person.name) });
+    people.push({ ...person, recentPosts: recent(person.name) });
     if (people.length === limit) break;
   }
   if (people.length === 0 && (byPrefix === null || (profiles === null && !lookup))) throw new Error("people-unavailable");

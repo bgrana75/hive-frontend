@@ -106,10 +106,22 @@ async function ResultsSkeleton({ type }: { type: SearchType }) {
   return <PostFeedSkeleton />;
 }
 
-/** Counts the search against the requester's limit, then shows the tab. */
+/**
+ * Counts the search against the requester's limit, then shows the tab. Nothing here throws past
+ * the page: a limit that cannot be checked, or a tab whose source fails (the posts and snaps tabs
+ * before the search column exists), shows the error state in place of the results.
+ */
 async function Results({ text, type, sort, page }: { text: string; type: SearchType; sort: SearchSort; page: number }) {
   const t = await getTranslations("Search");
-  if (!(await allowSearch("search"))) return <SearchRateLimited />;
+  const allowed = await allowSearch("search").catch(() => null);
+  if (allowed === null) {
+    return (
+      <div className="px-3 sm:px-0">
+        <ErrorState title={t("error.title")} description={t("error.description")} />
+      </div>
+    );
+  }
+  if (!allowed) return <SearchRateLimited />;
   return (
     <>
       {type === "posts" || type === "snaps" ? (

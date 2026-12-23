@@ -109,7 +109,7 @@ export function SearchCombobox({ onNavigate, autoFocus, id }: SearchComboboxProp
       if (items.length > 0) list.push({ value, items });
     };
     add("communities", found.communities.map((item) => ({ kind: "community", key: `c:${item.name}`, href: item.url, community: item })));
-    add("people", found.people.map((item) => ({ kind: "person", key: `u:${item.user.name}`, href: item.user.profileUrl, person: item })));
+    add("people", found.people.map((item) => ({ kind: "person", key: `u:${item.name}`, href: item.profileUrl, person: item })));
     add("topics", found.topics.map((item) => ({ kind: "topic", key: `t:${item.tag}`, href: item.url, topic: item })));
     return list;
   }, [query.status, query.status === "ok" ? query.text : null, suggestions]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +137,7 @@ export function SearchCombobox({ onNavigate, autoFocus, id }: SearchComboboxProp
     if (item.kind === "community") {
       return community("subscribers", { count: item.community.subscribers, formatted: format.number(item.community.subscribers) });
     }
-    return item.kind === "person" ? item.person.displayName : null;
+    return item.kind === "person" && item.person.displayName !== item.person.name ? item.person.displayName : null;
   };
 
   const label = (item: Suggestion): string => {
@@ -155,7 +155,7 @@ export function SearchCombobox({ onNavigate, autoFocus, id }: SearchComboboxProp
       case "community":
         return item.community.title;
       case "person":
-        return p("author", { name: item.person.user.name });
+        return p("author", { name: item.person.name });
       case "topic":
         return p("topic", { tag: item.topic.tag });
     }
@@ -211,7 +211,7 @@ function SuggestionRow({ item, label, detail }: { item: Suggestion; label: strin
     item.kind === "community" ? (
       <CommunityAvatar community={item.community} size="sm" decorative />
     ) : item.kind === "person" ? (
-      <UserAvatar user={item.person.user} size="sm" decorative />
+      <UserAvatar user={item.person} size="sm" decorative />
     ) : item.kind === "topic" ? (
       <TopicSign size="sm" />
     ) : (

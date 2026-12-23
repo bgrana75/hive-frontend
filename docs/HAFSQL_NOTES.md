@@ -225,16 +225,18 @@ to root posts.
 Plan of record stays a full-text index on our own post mirror. Revisit this if ranked BM25 can be made to work.
 **Built 2026-12-23:** posts and snaps are searched in our mirror only (`content.search_vector`, `docs/INGEST.md`
 §7). The public node is never full-text searched. It answers only these account reads for People search
-(`src/domain/user/user-directory.data.ts`):
+(`src/domain/user/user-directory.data.ts`). Every row becomes a `User` through the user entity's `toUser`:
 
-- **Name prefix:** `hivemind_app.hive_accounts` has a unique btree on `name` (C collation). The query is
-  `WHERE name >= $1 AND name < $1 || '~'` inside a subquery with `LIMIT 500`; the outer query orders by followers.
-  Timings: 0.5–0.8 ms for "starke"; 102 ms cold for "sta" with a 2,000-row cap. Cached 1 h per prefix. A typed
-  `@name` that exists always comes first, because the range includes the exact name.
-- **Display names of mirror authors:** `name = ANY($1)` over the ~2,700 distinct authors in the mirror, extracting
-  `posting_json_metadata #>> '{profile,name}'` (guarded by `IS JSON OBJECT`). 535–779 ms, 23 KB, about 1,950 have
-  one. Cached 6 h; display-name matching runs in memory. Hivemind has no index on profile names, so authors
-  outside the mirror are found by account name only.
+- **Name prefix:** `hivemind_app.hive_accounts` has a unique btree on `name` (C collation). The query takes
+  `WHERE name >= $1 AND name < $1 || '~'` inside a subquery with `LIMIT 500`, then joins `hive_accounts_view` by
+  name (followers, reputation, metadata) and orders by followers. 4.5 ms of execution on the node for "sta"
+  (500 names); 170–200 ms round trip from the app. Cached 1 h per prefix. A typed `@name` that exists always
+  comes first, because the range includes the exact name.
+- **Mirror authors:** `hive_accounts_view WHERE name = ANY($1)` over the ~2,700 distinct authors in the mirror.
+  The metadata is cut down in SQL to `{"profile": {"name", "about"}}`, both bounded and guarded by
+  `IS JSON OBJECT`, which is all `toUser` reads. 0.5 s warm, 1.2 s cold, ~700 kB. Cached 6 h; display-name
+  matching runs in memory. Hivemind has no index on profile names, so authors outside the mirror are found by
+  account name only.
 - The pooler rejects `statement_timeout` as a startup parameter; use the pool's per-query `timeoutMs`.
 
 ## 9. Custom JSON ingest (for likes)

@@ -26,6 +26,8 @@ beforeEach(() => {
   m.page.mockResolvedValue({ voters: [], next: "1~carol" });
   m.summary.mockResolvedValue({ total: 128, netRshares: 5e12 });
   m.mine.mockResolvedValue(mine);
+  // getSession is React-cached per request: the rate limit and the action read the same value.
+  m.getSession.mockResolvedValue(null);
 });
 
 describe("loadVoters", () => {
@@ -38,7 +40,7 @@ describe("loadVoters", () => {
   });
 
   it("logged in: the viewer's own vote (from the session, never the input), limited per account", async () => {
-    m.getSession.mockResolvedValueOnce({ account: "alice" });
+    m.getSession.mockResolvedValue({ account: "alice" });
     const result = await loadVoters(query);
     expect(m.mine).toHaveBeenCalledWith("bob", "post", "alice");
     expect(result).toMatchObject({ success: true, data: { mine } });
@@ -46,7 +48,7 @@ describe("loadVoters", () => {
   });
 
   it("later pages: only the page", async () => {
-    m.getSession.mockResolvedValueOnce({ account: "alice" });
+    m.getSession.mockResolvedValue({ account: "alice" });
     const result = await loadVoters({ ...query, sort: "newest", cursor: "2026-12-23T10:00:00.000Z~carol" });
     expect(m.page).toHaveBeenCalledWith("bob", "post", "newest", "2026-12-23T10:00:00.000Z~carol");
     expect(m.summary).not.toHaveBeenCalled();

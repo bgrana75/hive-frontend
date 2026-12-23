@@ -1328,10 +1328,6 @@
       "community": "Go to the community {name}",
       "url": "Open this link on {siteName}"
     },
-    "person": {
-      "followers": "{formatted} {count, plural, one {follower} other {followers}}",
-      "recentPosts": "{formatted} recent {count, plural, one {post} other {posts}}"
-    },
     "topic": {
       "posts": "{formatted} recent {count, plural, one {post} other {posts}}"
     },
@@ -1711,6 +1707,8 @@
     "separator": "·",
     "reputationLabel": "Reputation {score}",
     "reputationShort": "reputation {score}",
+    "followerCount": "{formatted} {count, plural, one {follower} other {followers}}",
+    "recentPosts": "{formatted} recent {count, plural, one {post} other {posts}}",
     "location": "Location",
     "website": "Website",
     "joined": "Joined {date}",
