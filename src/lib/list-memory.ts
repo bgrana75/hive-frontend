@@ -28,9 +28,19 @@ export type ListViewer = string | null;
 /** The viewer key of a list that is the same for everyone (its viewer state comes in separately). */
 export const PUBLIC_LIST = "*";
 
+/**
+ * Where the reader was: the window's scroll position, and the item at the top of the screen (its
+ * position among the page's items and its distance from the top of the window), which survives
+ * pictures above it loading at another height.
+ */
+export interface ListScroll {
+  y: number;
+  anchor: { index: number; offset: number } | null;
+}
+
 export interface RememberedList<T> {
   value: T;
-  scrollY: number;
+  scroll: ListScroll;
   savedAt: number;
 }
 
@@ -58,15 +68,16 @@ export function listId(entry: string, viewer: ListViewer | typeof PUBLIC_LIST, l
 
 const seenId = (entry: string, viewer: ListViewer) => `${SEEN}${entry}|${viewer ?? "-"}`;
 
-type Stored = { v: unknown; s: number; t: number };
+type Stored = { v: unknown; s: number; a?: [number, number] | null; t: number };
 
 function parse(text: string | null): Stored | null {
   if (!text) return null;
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null || !("t" in value) || !("s" in value) || !("v" in value)) return null;
-    const { v, s, t } = value as Stored;
-    return typeof s === "number" && typeof t === "number" ? { v, s, t } : null;
+    const { v, s, a, t } = value as Stored;
+    const anchor = Array.isArray(a) && a.length === 2 && a.every((n) => typeof n === "number") ? a : null;
+    return typeof s === "number" && typeof t === "number" ? { v, s, a: anchor, t } : null;
   } catch {
     return null;
   }
@@ -89,7 +100,7 @@ export interface ListMemory {
   /** The list remembered under this id, or null (none, expired, unreadable). The same object until it changes. */
   read<T>(id: string): RememberedList<T> | null;
   /** Remembers a list. Too many pages or too large: forgets it instead. Never throws. */
-  write<T>(id: string, value: T, pages: number, scrollY: number): void;
+  write<T>(id: string, value: T, pages: number, scroll: ListScroll): void;
   /** Has this card already been reported as seen in this history entry? Marks it if not. */
   firstSighting(entry: string, viewer: ListViewer, key: string): boolean;
   /** Forgets every list and sighting (logout). */
@@ -160,12 +171,13 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       }
       const stored = parse(text);
       if (!stored || now() - stored.t > LIST_MEMORY.ttlMs) return null;
-      const list: RememberedList<unknown> = { value: stored.v, scrollY: stored.s, savedAt: stored.t };
+      const anchor = stored.a ? { index: stored.a[0], offset: stored.a[1] } : null;
+      const list: RememberedList<unknown> = { value: stored.v, scroll: { y: stored.s, anchor }, savedAt: stored.t };
       parsed.set(id, { text, list });
       return list as RememberedList<T>;
     },
 
-    write<T>(id: string, value: T, pages: number, scrollY: number) {
+    write<T>(id: string, value: T, pages: number, scroll: ListScroll) {
       if (!storage) return;
       if (pages > LIST_MEMORY.maxPages) {
         remove(id);
@@ -173,7 +185,8 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       }
       let text: string;
       try {
-        text = JSON.stringify({ v: value, s: Math.max(0, Math.round(scrollY)), t: now() } satisfies Stored);
+        const a: [number, number] | null = scroll.anchor ? [scroll.anchor.index, Math.round(scroll.anchor.offset)] : null;
+        text = JSON.stringify({ v: value, s: Math.max(0, Math.round(scroll.y)), a, t: now() } satisfies Stored);
       } catch {
         remove(id);
         return;

@@ -8,6 +8,7 @@ import { useSession } from "@/components/auth/session-provider";
 import { listId, PUBLIC_LIST, type RememberedList } from "@/lib/list-memory";
 
 import { historyEntryKey, listMemory } from "./history-entry";
+import { readListScroll, restoreListScroll } from "./scroll-anchor";
 
 export type RememberedStateOptions<T> = {
   /** A per-user list (Following, For you, Saved, notifications): remembered for its account only. */
@@ -112,7 +113,7 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   useLayoutEffect(() => {
     if (!restored || scrolledFor.current === restored) return;
     scrolledFor.current = restored;
-    window.scrollTo({ top: restored.scrollY, behavior: "instant" });
+    return restoreListScroll(restored.scroll);
   }, [restored]);
 
   // Remember the list whenever the page is left: hidden by the router (Activity runs effect
@@ -123,20 +124,32 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   useLayoutEffect(() => {
     const at = historyEntryKey(true);
     if (at === null) return;
-    let scrollY = window.scrollY;
+    // The position on every scroll; the item at the top once per frame at most. Never read at the
+    // clean-up, when the page may already be hidden: an item read at another position than the
+    // last one is dropped, and the position alone is kept.
+    let scroll = readListScroll();
+    let y = scroll.y;
+    let frame: number | null = null;
     const onScroll = () => {
-      scrollY = window.scrollY;
+      y = window.scrollY;
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        scroll = readListScroll();
+      });
     };
     const save = () => {
       const { value: shown, pages: count, viewer: who } = latest.current;
       if (who === undefined) return;
-      listMemory().write(listId(at, who, listKey), shown, count(shown), scrollY);
+      const where = scroll.y === y ? scroll : { y, anchor: null };
+      listMemory().write(listId(at, who, listKey), shown, count(shown), where);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pagehide", save);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pagehide", save);
+      if (frame !== null) cancelAnimationFrame(frame);
       save();
     };
   }, [listKey, bfcacheId]);
