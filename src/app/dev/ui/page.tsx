@@ -27,6 +27,7 @@ import { TextareaField } from "@/components/form/textarea-field";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
+import { NewUsersWindowTabs } from "@/components/post/new-users-feed";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
@@ -151,6 +152,7 @@ export default function DevUiPage() {
   const content = useTranslations("Content");
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
+  const feed = useTranslations("Feed");
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
@@ -242,6 +244,22 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.followingNoPosts")}>
           <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.newUsers")} description={t("descriptions.newUsers")}>
+        <Stack label={t("labels.newUsersFeed")}>
+          <PostSortTabs sort="new-users" />
+          <NewUsersWindowTabs window="1m" />
+          <PostCard post={{ ...samplePost, id: 11, newAuthorDays: 0 }} reference={SAMPLE_NOW} />
+          <PostCard post={{ ...samplePost, id: 12, newAuthorDays: 12, thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.newUsersSixMonths")}>
+          <NewUsersWindowTabs window="6m" />
+          <PostCard post={{ ...samplePost, id: 13, newAuthorDays: 150 }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.newUsersEmpty")}>
+          <EmptyState title={feed("newUsers.empty.title")} description={feed("newUsers.empty.description")} />
         </Stack>
       </Section>
 

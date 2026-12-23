@@ -32,7 +32,7 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 | Mode | Command | Runs | Recommended interval |
 |---|---|---|---|
 | Full | `pnpm ingest` | every stream | every 5 minutes |
-| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `likes`, `series`, `profiles` | every 30 seconds |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `series`, `profiles` | every 30 seconds |
 
 The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
 derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
@@ -74,6 +74,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `communities` | | `hivemind_app.hive_communities`, all rows, paged by id | last id of a sync in progress, null between syncs | `community.data.ts` `syncCommunities` |
 | `content` | ✓ | `hafsql.comments_table`: root posts and snaps, paged by id | last comments_table id stored | `content.data.ts` `ingestContent` |
 | `moderation` | ✓ | hivemind, for mirrored rows with `moderation IS NULL` (new ones) | none | `content.data.ts` `moderateNewContent` |
+| `account-ages` | ✓ | `hivemind_app.hive_accounts` by name (`created_at`); chain passes: `condenser_api.get_accounts` (`created`) | none (authors of mirrored content without an `account_age` row) | `user/account-age.data.ts` `ingestAccountAges` / `ingestAccountAgesFromChain` |
 | `replies` | | `hafsql.comments_table`: replies (not posts, not snaps), paged by id; bodies become a fingerprint and a word count | last comments_table id stored | `comment.data.ts` `ingestReplies` |
 | `automated` | | our `reply` table | none (rewritten every pass) | `comment.data.ts` `detectAutomatedAccounts` |
 | `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
@@ -255,6 +256,25 @@ The ingest code is unchanged. Search uses one stored column on `content`, mainta
   - The text is always a bound parameter.
   - EXPLAIN on the real column is still to do once it exists. Before that, the Posts and Snaps tabs show their
     error state, and nothing else depends on the column.
+
+## 7b. Account ages (migration `20261225100000_account_age`, 2026-12-23)
+
+Table `account_age (account PK, created_at, fetched_at)`: when each author of mirrored content created their
+Hive account, for the New users feed (RECOMMENDER.md §12). Public chain data that never changes, so a row is
+written once and never refreshed or pruned (a few thousand short rows; authors who leave the mirror keep theirs).
+
+- **One stream, two readers, one mapper, one writer.** `account-ages` (light) takes the authors of mirrored
+  posts and snaps with no row, those with the newest content first, at most `ACCOUNT_AGE_INGEST.maxPerPass`
+  (2,000) per pass (`src/domain/user/account-age.ts`). HafSQL passes read `hive_accounts` by its unique name
+  index in batches of 1,000 (`name = ANY`); chain passes call `condenser_api.get_accounts` 100 names at a time.
+  Both go through `toAccountAgeRows` and one `bulkUpsert`. A name the source does not know yet (hivemind trails
+  the chain by a few blocks) gets no row and is asked again next pass; `details.notFound` counts them.
+- **No separate backfill**: on an empty table the same query is the backfill. Measured on the live mirror
+  (2,724 authors): 3 HafSQL queries of 1,000 names, 182 / 191 / 506 ms, every name found, so two light passes
+  fill it. Afterwards a pass asks only for the few new authors (zero queries when there are none).
+- hivemind's `created_at` was 3 s earlier than the chain's `created` on the 5 accounts checked: negligible.
+- Index `account_age_created_at_idx` (`created_at DESC`): the feed reads "accounts created since X" (the young
+  accounts are a few hundred of the few thousand).
 
 ## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)
 

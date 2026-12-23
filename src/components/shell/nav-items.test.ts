@@ -20,6 +20,11 @@ describe("the left navigation's feed entries", () => {
     expect(FEED_ITEMS.find((item) => item.label === "nav.forYou")?.href).toBe("/?sort=for-you");
   });
 
+  it("highlight New users on its tab, whatever the window, and link to its default window", () => {
+    expect(active("/", "new-users")).toEqual(["nav.newUsers"]);
+    expect(FEED_ITEMS.find((item) => item.label === "nav.newUsers")?.href).toBe("/?sort=new-users");
+  });
+
   it("highlight nothing elsewhere, whatever the sort", () => {
     expect(active("/c/hive-1", "following")).toEqual([]);
     expect(active("/communities")).toEqual([]);

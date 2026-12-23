@@ -192,6 +192,22 @@ Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populate
 - Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
 - Reblogs are not shown yet.
 
+## New users feed (built 2026-12-23, branch `feature/new-users-feed`)
+
+Screens: `docs/mockups/built/new-users-demo-night-1280.jpg` and `-390.jpg` (the `/dev/ui` demo: the live tab needs
+the `account_age` table, which exists only after the migration and the first ingest pass).
+
+**Built, not yet approved** (raise with the owner):
+- A fifth home tab "New users" after For you; on phones the five pills wrap to a second line (as the existing
+  tabs bar does), the shared `TabsList` unchanged.
+- Under it, a second row of the same pills: Month (default), 3 months, 6 months, labelled "Accounts created in
+  the last"; the choice is in the URL (`?joined=`).
+- Left navigation: "New users" with a sprout icon, after Following.
+- Each card ends its meta line with a quiet badge "New · 12 days" ("New today" on day 0; the exact age as a
+  tooltip). Only in this feed.
+- Empty state "No posts from new accounts yet … Try a longer period."; error state like the other tabs; the
+  shared feed skeleton while loading.
+
 ## For you, Saved and privacy (built 2026-12-24, branch `feature/for-you-feed`)
 
 Screens: `docs/mockups/built/for-you-*.jpg`, `saved-page-*.jpg`, `settings-privacy-*.jpg` (Night; 1280 and 390;

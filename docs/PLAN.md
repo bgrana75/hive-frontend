@@ -73,6 +73,7 @@
 | 6.2 | Interest profiles: cold start from follows, subscriptions, reblogs and comments; updates from likes, dwell, bookmarks. Topic picker at first login. **Built 2026-12-24 (branch):** profile from likes, saves, comments, reading, follows and joins; ingest stream `profiles`. Not built: reblogs, topic picker. | 3 |
 | 6.3 | For You feed for posts: scoring, feed rules, "not interested", templated-post detection. **Built 2026-12-24 (branch):** the home tab For you (RECOMMENDER §12), Settings → Privacy, `feed:report --for-you`. Not built: "not interested". | 3 |
 | 6.4 | For You for snaps, with its own ranking. | 2 |
+| 6.5 | **New users feed. Built 2026-12-23 on `feature/new-users-feed`, not yet approved:** a fifth home tab, posts by accounts created in the last 1 / 3 / 6 months, newest first, per-author cap, empty-shell guard, "New · n days" badge (RECOMMENDER §12). Account ages in `account_age` (migration `20261225100000_account_age`), filled by the light `account-ages` stream (INGEST §7b). | 1 |
 
 ## Phase 7 — Add-ons and the rest (about 2 weeks)
 
