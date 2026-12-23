@@ -19,6 +19,7 @@ import { detectAutomatedAccounts, ingestReplies } from "@/domain/comment/comment
 import { syncCommunities } from "@/domain/community/community.data";
 import {
   backfillDerived,
+  backfillSnapCommunities,
   computeSeries,
   ingestContent,
   moderateNewContent,
@@ -49,6 +50,7 @@ const STREAMS: readonly Stream[] = [
   { name: "likes", run: ingestLikes, light: true },
   { name: "refresh", run: refreshContent, light: false },
   { name: "derived", run: backfillDerived, light: false },
+  { name: "snap-communities", run: backfillSnapCommunities, light: false },
   { name: "series", run: computeSeries, light: true },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true },

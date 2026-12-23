@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { contentKey } from "@/domain/content/content";
-import type { SnapTimelinePage } from "@/domain/snap/snap";
+import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
+import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
 import { loadMoreAuthorSnaps, loadMoreSnaps } from "@/domain/snap/snap.actions";
 
 import { SnapCard } from "./snap-card";
@@ -18,11 +19,26 @@ import { useSnapCompose } from "./snap-compose-provider";
  * the snaps, then "Load more" until the end. Later pages come from a Server Action reading the
  * same cached DAL; a snap already shown is not repeated. With `author`, one account's snaps (their
  * profile's Snaps tab): the same cards, later pages from that author's list, no pending snaps.
+ * With `filter`, the timeline narrowed to one app and/or community (later pages under the same
+ * filter; the viewer's new snaps only where they belong); `communityTitle` names the community
+ * in the empty state.
  */
-export function SnapTimeline({ initialPage, author }: { initialPage: SnapTimelinePage; author?: string }) {
+export function SnapTimeline({
+  initialPage,
+  author,
+  filter = NO_SNAP_FILTER,
+  communityTitle = null,
+}: {
+  initialPage: SnapTimelinePage;
+  author?: string;
+  filter?: SnapFilter;
+  communityTitle?: string | null;
+}) {
   const t = useTranslations("Snaps");
   const composeContext = useSnapCompose();
-  const compose = author ? null : composeContext;
+  // A new snap goes to SNAP_COMPOSE_CONTAINER and names no community: show it only where it belongs.
+  const showsOwnSnaps = !author && filter.community === null && (filter.container === null || filter.container === SNAP_COMPOSE_CONTAINER);
+  const compose = showsOwnSnaps ? composeContext : null;
   const [pages, setPages] = useState<SnapTimelinePage[]>([initialPage]);
   const [loading, startLoading] = useTransition();
   const nextCursor = pages[pages.length - 1].nextCursor;
@@ -39,17 +55,33 @@ export function SnapTimeline({ initialPage, author }: { initialPage: SnapTimelin
   const pending = (compose?.pending ?? []).filter(({ snap }) => !seen.has(contentKey(snap.author.name, snap.permlink)));
 
   if (items.length === 0 && pending.length === 0) {
-    return author ? (
-      <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: author })} />
-    ) : (
-      <EmptyState title={t("empty.title")} description={t("empty.description")} />
-    );
+    if (author) return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: author })} />;
+    if (filter.community !== null) {
+      const community = communityTitle ?? filter.community;
+      return filter.container !== null ? (
+        <EmptyState
+          title={t("empty.communityApp.title", { community, app: SNAP_APPS[filter.container]?.name ?? filter.container })}
+          description={t("empty.community.description")}
+        />
+      ) : (
+        <EmptyState title={t("empty.community.title", { community })} description={t("empty.community.description")} />
+      );
+    }
+    if (filter.container !== null) {
+      return (
+        <EmptyState
+          title={t("empty.app.title", { app: SNAP_APPS[filter.container]?.name ?? filter.container })}
+          description={t("empty.app.description")}
+        />
+      );
+    }
+    return <EmptyState title={t("empty.title")} description={t("empty.description")} />;
   }
 
   const loadMore = () => {
     if (nextCursor === null) return;
     startLoading(async () => {
-      const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor);
+      const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor, snapFilterParams(filter));
       const page = result.data;
       if (result.success && page) setPages((current) => [...current, page]);
       else toast.error(t("loadMoreError"));

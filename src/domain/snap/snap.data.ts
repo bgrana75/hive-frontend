@@ -23,6 +23,7 @@ import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/
 import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
+import { toCommunityRef } from "@/domain/community/community";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
@@ -34,11 +35,14 @@ import {
   displayedSnapBody,
   encodeSnapCursor,
   isSnapContainer,
+  NO_SNAP_FILTER,
   SNAP_PAGE_SIZE,
   snapSourceOf,
+  type SnapCommunity,
   type SnapComposeTarget,
   type SnapCursor,
   type SnapDetail,
+  type SnapFilter,
   type SnapPage,
   type SnapSummary,
   type SnapTimelinePage,
@@ -164,13 +168,26 @@ export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: (body: stri
 // ---------------------------------------------------------------------------------------------
 // The timeline
 
-/** One page of the public snaps timeline, newest first, after `cursor` (null for the first page). */
-export async function getSnapTimeline(cursor: string | null): Promise<SnapTimelinePage> {
+/**
+ * One page of the public snaps timeline, newest first, after `cursor` (null for the first page),
+ * narrowed by `filter` (one container and/or one community; `NO_SNAP_FILTER` for everything).
+ */
+export async function getSnapTimeline(cursor: string | null, filter: SnapFilter = NO_SNAP_FILTER): Promise<SnapTimelinePage> {
   await connection();
-  return cachedTimeline(decodeSnapCursor(cursor));
+  return cachedTimeline(decodeSnapCursor(cursor), filter.container, filter.community);
 }
 
-async function cachedTimeline(cursor: SnapCursor | null): Promise<SnapTimelinePage> {
+/**
+ * The ONE place a timeline filter becomes SQL, over `content c`. The container is `parent_author`
+ * (the (kind, created_at) index, then a filter: every container is a large share of snaps); the
+ * community is `snap_community` (its own (snap_community, created_at) index).
+ */
+function snapFilterSql(container: string | null, community: string | null): Prisma.Sql {
+  return Prisma.sql`${container ? Prisma.sql`AND c.parent_author = ${container}` : Prisma.empty}
+    ${community ? Prisma.sql`AND c.snap_community = ${community}` : Prisma.empty}`;
+}
+
+async function cachedTimeline(cursor: SnapCursor | null, container: string | null, community: string | null): Promise<SnapTimelinePage> {
   "use cache";
   cacheLife(TIMELINE_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG);
@@ -180,7 +197,7 @@ async function cachedTimeline(cursor: SnapCursor | null): Promise<SnapTimelinePa
     getDb().$queryRaw<SnapRow[]>`
       SELECT ${SNAP_COLUMNS}
       FROM content c ${LIKE_COUNT_JOIN}
-      WHERE ${IS_PUBLIC_SNAP} ${after}
+      WHERE ${IS_PUBLIC_SNAP} ${snapFilterSql(container, community)} ${after}
       ORDER BY c.created_at DESC, c.id DESC
       LIMIT ${SNAP_PAGE_SIZE + 1}`,
     getContentRenderer("comment"),
@@ -193,6 +210,34 @@ async function cachedTimeline(cursor: SnapCursor | null): Promise<SnapTimelinePa
       rows.length > SNAP_PAGE_SIZE && last ? encodeSnapCursor({ createdAt: last.created_at.toISOString(), id: last.id }) : null,
     asOf: asOf.toISOString(),
   };
+}
+
+/** Communities the filter suggests at most (before the viewer types a name). */
+const SNAP_COMMUNITIES_LIMIT = 12;
+const SNAP_COMMUNITIES_CACHE_LIFE = { stale: 300, revalidate: 600, expire: 3_600 } as const;
+
+/**
+ * Communities that public snaps in the mirror name, most snaps first: the community filter's
+ * suggestions, so the list leads with communities that have something to show. One aggregate
+ * over the (snap_community, created_at) index, cached 10 minutes.
+ */
+export async function getSnapCommunities(): Promise<SnapCommunity[]> {
+  await connection();
+  return cachedSnapCommunities();
+}
+
+async function cachedSnapCommunities(): Promise<SnapCommunity[]> {
+  "use cache";
+  cacheLife(SNAP_COMMUNITIES_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG);
+  const rows = await getDb().$queryRaw<{ name: string; title: string | null; snaps: number }[]>`
+    SELECT c.snap_community AS name, m.title, count(*)::int AS snaps
+    FROM content c LEFT JOIN community m ON m.name = c.snap_community
+    WHERE c.snap_community <> '' AND ${IS_PUBLIC_SNAP} AND (m.is_nsfw IS NULL OR NOT m.is_nsfw)
+    GROUP BY c.snap_community, m.title
+    ORDER BY snaps DESC, c.snap_community
+    LIMIT ${SNAP_COMMUNITIES_LIMIT}`;
+  return rows.map(({ name, title, snaps }) => ({ community: toCommunityRef(name, title), snaps }));
 }
 
 // ---------------------------------------------------------------------------------------------

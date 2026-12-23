@@ -33,6 +33,7 @@ export type IngestStream =
   | "moderation"
   | "refresh"
   | "derived"
+  | "snap-communities"
   | "series"
   | "profiles"
   | "retention";

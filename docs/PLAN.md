@@ -62,6 +62,7 @@
 |---|---|---|
 | 5.1 | Entity `snap`: one timeline across all microblog containers, snap page, threads. **Built 2026-12-23** (`feature/snaps-timeline`): `/snaps` Latest timeline (keyset cursor, Load more), snap page on the shared permalink with the post page's comment thread, reply permalinks open their snap. Snaps were already mirrored by the `content` stream, so no new stream or migration. | 3 |
 | 5.2 | Snap composer, replies, reblogs, quote-snaps. **Composer and replies built 2026-12-23** (`feature/snaps-timeline`): `snap` posting action (reply to the newest post of `SNAP_COMPOSE_CONTAINER` = `peak.snaps`, owner decision 2026-12-23), 280 characters, images by URL/markdown, optimistic insert. Image upload, reblogs and quote-snaps not built. | 2.5 |
+| 5.2b | Snaps timeline filters. **Built 2026-12-23** (`feature/snaps-filters`): app filter from `SNAP_CONTAINER_CONFIG`, community filter on the snap's `hive-NNN` tag (`content.snap_community`, migration `20261225090000`, `snap-communities` backfill stream), both in the URL. Not built: a Snaps view on community pages, a community choice in the composer (low coverage, see INGEST.md §8). | 1 |
 | 5.3 | Hashtags, mentions, trending tags, Following tab. **Following tab built 2026-12-22** (`feature/following-feed`): on-chain follows minus mutes, newest first, unranked; reblogs not yet. | 2 |
 
 ## Phase 6 — Recommender v1 (1–2 weeks)

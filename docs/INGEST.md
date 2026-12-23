@@ -80,6 +80,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `likes` | ✓ | `hafsql.operation_custom_json_view`, `custom_id = 'like'`, paged by op id | last operation id (text: beyond JS safe integers) | `like.data.ts` `ingestLikes` |
 | `refresh` | | `hafsql.comments_table` + hivemind for every mirrored item younger than `REFRESH_WINDOW_HOURS`; our `reply` table | none (a full pass) | `content.data.ts` `refreshContent` |
 | `derived` | | our `content` table (stored bodies and titles) | none (rows with a NULL derived column) | `content.data.ts` `backfillDerived` |
+| `snap-communities` | | `hafsql.comments_table` by key (snaps whose `snap_community` is NULL) | none (rows with a NULL column) | `content.data.ts` `backfillSnapCommunities` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
@@ -252,3 +253,31 @@ The ingest code is unchanged. Search uses one stored column on `content`, mainta
   - The text is always a bound parameter.
   - EXPLAIN on the real column is still to do once it exists. Before that, the Posts and Snaps tabs show their
     error state, and nothing else depends on the column.
+
+## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)
+
+`content.snap_community`: the community a snap names in its `json_metadata.tags` (`taggedCommunityOf`: the first
+`hive-NNN` tag), `""` when it names none, NULL for posts and for snaps not derived yet. The Snaps timeline's
+community filter reads it through the index `(snap_community, created_at DESC)`. It is the marker MyCommunity's
+own snap filter uses (`tags.includes(<community>)`) and the one its composer writes (`[<community>, "snaps", …]`).
+
+- New snaps get it from the mapper (`toContentRecord`), in the light pass.
+- Snaps stored before the column: the `snap-communities` stream (full pass only) re-reads their tags from HafSQL
+  by key, 500 a batch (about 14 keyed queries for the ~6,800 snaps mirrored on 2026-12-23), then is a no-op.
+- The migration adds the column (metadata only) and the index (a SHARE lock for about a second). Apply it before
+  deploying the code: the content upsert names the column.
+
+Measured on HafSQL, 7 days to 2026-12-23 (4,384 snaps in our four containers), a community tag other than the
+container's own community:
+
+| Container | Snaps | With a community tag | Communities (most snaps) |
+|---|---|---|---|
+| `peak.snaps` | 1,719 | 592 (34 %) | 9: Threespeak 207 (3Speak app), HiveSuite 141 (HiveSuite), Snapie 120 (Snapie, HiveSnaps), MyCommunity App 60 (sportsblock app), HivePosh 52 (scrobblelife), Draw A Day 5 and SkateHive 5 (PeakD / SkateHive users) |
+| `ecency.waves` | 1,750 | 0 | none: Ecency writes `["ecency", "waves", …]` |
+| `leothreads` | 354 | 0 (1 snap tags LeoFinance, the container's own) | none |
+| `sportsbites` | 561 | 0 other; about 85 % tag `hive-115814`, Sportsblock, the container's own | — |
+
+So the marker mostly names the app a snap was written in (its app community), rarely a topical community chosen
+by the author. `liketu.moments` (not a container of ours, 40 snaps a week) puts its own community in
+`json_metadata.community`.
+

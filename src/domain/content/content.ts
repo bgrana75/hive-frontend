@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { parseAsset } from "@/domain/asset/asset";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 
@@ -13,14 +14,9 @@ import { isAccountName, isCommunityName, isPermlink } from "./hive-identifiers";
 
 /**
  * Accounts whose posts are microblog containers: a top-level reply to one of them is a snap.
- * An observation, not a chain rule (docs/HAFSQL_NOTES.md §6); this is the only list of them.
+ * The list is SNAP_CONTAINER_CONFIG (src/config/snaps.ts); this is its accounts.
  */
-export const SNAP_CONTAINERS: readonly string[] = [
-  "peak.snaps",
-  "ecency.waves",
-  "leothreads",
-  "sportsbites",
-];
+export const SNAP_CONTAINERS: readonly string[] = SNAP_CONTAINER_CONFIG.map(({ account }) => account);
 
 /**
  * Accounts whose mute lists Hive front-ends treat as shared blacklists: `hive.blog` (the condenser
@@ -179,6 +175,22 @@ export function normaliseTags(
     if (tags.length === MAX_TAGS) break;
   }
   return tags;
+}
+
+/**
+ * The community a snap names in its `json_metadata.tags`: the first tag that is a community name
+ * (`hive-NNN`), lower case, else null. The marker PeakD Snaps, Snapie, HiveSnaps, MyCommunity and
+ * Sportsbites write (MyCommunity filters snaps by `tags.includes(<community>)`); stored as
+ * `content.snap_community` for snaps. `normaliseTags` drops community names from the topic tags.
+ */
+export function taggedCommunityOf(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  for (const value of raw) {
+    if (typeof value !== "string") continue;
+    const name = value.trim().toLowerCase();
+    if (isCommunityName(name)) return name;
+  }
+  return null;
 }
 
 /**

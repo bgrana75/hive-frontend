@@ -51,6 +51,9 @@ model Content {
   community         String?
   /// Normalised topic tags, in author order, without the community name (normaliseTags).
   tags              String[]
+  /// Snaps: the community their json_metadata tags name (taggedCommunityOf), "" when they name
+  /// none, null for posts and for snaps not derived yet (the `snap-communities` stream fills them).
+  snapCommunity     String?     @map("snap_community")
   /// json_metadata.app as written ("peakd/2026.12.6"); untrusted, for display and detection.
   app               String?
   /// The app name before the slash, lower case ("peakd"). Input to app-generated detection.
@@ -111,6 +114,7 @@ model Content {
   @@index([kind, createdAt(sort: Desc)])
   @@index([community, createdAt(sort: Desc)])
   @@index([author, createdAt(sort: Desc)])
+  @@index([snapCommunity, createdAt(sort: Desc)])
   @@index([tags], type: Gin)
   @@index([searchVector], map: "content_search_vector_idx", type: Gin)
   @@map("content")

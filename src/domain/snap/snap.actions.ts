@@ -7,7 +7,7 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 import { getSession } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
-import { SNAP_CURSOR_MAX_LENGTH, type SnapTimelinePage } from "./snap";
+import { parseSnapFilter, SNAP_CURSOR_MAX_LENGTH, type SnapTimelinePage } from "./snap";
 import { getAuthorSnaps, getSnapTimeline } from "./snap.data";
 
 const log = createLogger("snap.actions");
@@ -16,14 +16,18 @@ const cursorSchema = z.string().min(1).max(SNAP_CURSOR_MAX_LENGTH);
 const authorInputSchema = z.object({ cursor: z.string().min(1).max(AUTHOR_CURSOR_MAX_LENGTH), author: z.string().refine(isAccountName) });
 
 /**
- * The next page of the public snaps timeline, for "Load more". Read-only and public (no session):
- * it returns the same cached pages the DAL serves the first render.
+ * The next page of the public snaps timeline, for "Load more", under the page's filter (its URL
+ * values, `snapFilterParams`; unknown values are dropped). Read-only and public (no session): it
+ * returns the same cached pages the DAL serves the first render.
  */
-export async function loadMoreSnaps(cursor: string): Promise<{ success: boolean; error?: string; data?: SnapTimelinePage }> {
+export async function loadMoreSnaps(
+  cursor: string,
+  filter: { app?: string; community?: string } = {},
+): Promise<{ success: boolean; error?: string; data?: SnapTimelinePage }> {
   const input = cursorSchema.safeParse(cursor);
   if (!input.success) return { success: false, error: "invalid-input" };
   try {
-    return { success: true, data: await getSnapTimeline(input.data) };
+    return { success: true, data: await getSnapTimeline(input.data, parseSnapFilter(filter ?? {})) };
   } catch (error) {
     log.error(`loadMoreSnaps failed: ${error instanceof Error ? error.message : String(error)}`);
     return { success: false, error: "unavailable" };

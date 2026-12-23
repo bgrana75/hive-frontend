@@ -32,7 +32,14 @@ export const routes = {
     const sort = isPostSort(tab) ? tab : undefined;
     return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
   },
-  snaps: () => "/snaps",
+  /** The Snaps timeline, narrowed to one app (container slug) and/or one community (`snapTimelineUrl` builds these). */
+  snaps: ({ app, community }: { app?: string; community?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (app) params.set("app", app);
+    if (community) params.set("community", community);
+    const search = params.toString();
+    return search ? `/snaps?${search}` : "/snaps";
+  },
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
   snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,

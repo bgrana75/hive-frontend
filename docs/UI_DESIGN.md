@@ -229,6 +229,13 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
 - Snap page: `/@author/permlink` shows a snap (not a post) when the content is a snap, with the replies below in
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.
+- Timeline filters (2026-12-23): beside the "Latest" pill, an app select (All apps, Snaps, Waves, Threads,
+  Sportsbites) and the community picker (All communities, then the viewer's joined communities, then the
+  communities with snaps lately with their counts; typing searches every community). Both are in the URL
+  (`/snaps?app=waves&community=hive-NNN`), so they are shareable and Back undoes them. On phones they share one row
+  under the pill. A filtered timeline that is empty says why ("No snaps in Draw A Day lately": only apps that tag
+  a community count, we keep 30 days). The viewer's own new snap shows at the top only where it belongs (All, or
+  the Snaps app without a community).
 
 ## Search (built 2026-12-23)
 
