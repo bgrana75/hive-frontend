@@ -73,8 +73,11 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
   const estimate = power ? formatHbd(estimateVoteMilliHbd(power, weight)) : null;
   const mana = power ? (direction === "up" ? manaPercent(power.upMana, power.upMax) : manaPercent(power.downMana, power.downMax)) : null;
 
+  // The count in the list's title and the button's name: the list's own count once loaded, else the live one.
+  const count = voters.summary?.total ?? vote.count;
   return {
     amount: vote.amount,
+    count: vote.count,
     paidOut: payout.paidOut,
     vote: vote.direction,
     votePercent: vote.direction ? weightToPercent(vote.weight) : null,
@@ -85,12 +88,14 @@ export function useVoteBadge(target: { author: string; permlink: string }, payou
     onIntent: context ? undefined : () => void ensure().catch(() => undefined),
     votersOpen,
     onVotersOpenChange: setVotersOpen,
-    votersTitle: voters.summary
-      ? tv(payout.paidOut ? "titlePaidCount" : "titleCount", { count: voters.summary.total, amount: vote.amount })
-      : tv(payout.paidOut ? "titlePaid" : "title", { amount: vote.amount }),
-    votersLabel: voters.summary
-      ? tv(payout.paidOut ? "openPaidCount" : "openCount", { count: voters.summary.total, amount: vote.amount })
-      : tv(payout.paidOut ? "openPaid" : "open", { amount: vote.amount }),
+    votersTitle:
+      count !== null
+        ? tv(payout.paidOut ? "titlePaidCount" : "titleCount", { count, amount: vote.amount })
+        : tv(payout.paidOut ? "titlePaid" : "title", { amount: vote.amount }),
+    votersLabel:
+      vote.count !== null
+        ? tv(payout.paidOut ? "openPaidCount" : "openCount", { count: vote.count, amount: vote.amount })
+        : tv(payout.paidOut ? "openPaid" : "open", { amount: vote.amount }),
     votersPanel: (
       <VotersPanel
         voters={voters.voters}

@@ -53,10 +53,24 @@ export const RATE_LIMITS = {
   /** Reward claims the server signs per account (a claim is needed at most every few minutes). */
   claimRewardsHour: { limit: 10, windowMs: 3_600_000 },
   claimRewardsDay: { limit: 50, windowMs: 86_400_000 },
+  /**
+   * Profile updates the server signs per account: someone editing tries a few saves in a row, so
+   * 10 an hour is ample; 30 a day bounds what a stolen session could rewrite.
+   */
+  profileUpdateHour: { limit: 10, windowMs: 3_600_000 },
+  profileUpdateDay: { limit: 30, windowMs: 86_400_000 },
+  /** "Is my profile update in Hive's database yet?" checks, per account (one every few seconds for a minute). */
+  profileUpdateCheck: { limit: 60, windowMs: 60_000 },
+  /** Reads of the user's own current profile from the chain right before saving it, per account. */
+  profileEditRead: { limit: 30, windowMs: 60_000 },
   /** Viewer vote / follow / community state reads per account (one per page). */
   viewerState: { limit: 240, windowMs: 60_000 },
   /** Pages of an item's voters list (public; per account, or per IP when logged out). */
   voters: { limit: 120, windowMs: 60_000 },
+  /** Vote count requests (public; one or two per feed page, up to 100 items each), per account or IP. */
+  voteCounts: { limit: 240, windowMs: 60_000 },
+  /** Pages of an item's likers list (public; per account, or per IP when logged out). */
+  likers: { limit: 120, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */
   votePower: { limit: 60, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */

@@ -63,8 +63,9 @@ granted authority**. That is the price of this convenience, and it is where the 
 - **Allow-list of operations.** The signer builds operations itself from validated inputs; it never signs
   operations supplied by the browser. Allowed: `vote`, `comment` (post, reply, edit), `delete_comment`, and
   `custom_json` with ids `like`, `follow` (follow, mute, reblog) and `community` (subscribe, flair-free actions),
-  and `claim_reward_balance` (the account's own rewards into its own balances; 2026-12-22, see §9).
-  Everything else is refused; no operation that moves money elsewhere (transfer, power up or down,
+  and `claim_reward_balance` (the account's own rewards into its own balances; 2026-12-22, see §9), and
+  `account_update2` as a profile update only (the account's own `posting_json_metadata`, no keys or
+  authorities; 2026-12-23, see §9). Everything else is refused; no operation that moves money elsewhere (transfer, power up or down,
   delegation, savings) is ever on it: those need the active key and are signed only in the user's wallet. In particular no arbitrary `custom_json` ids: many games and layer-2 apps accept
   posting-key custom JSON for things of value.
 - **Rate limits** per user and globally, and an **audit log** of every operation signed (who, what, when, tx id).
@@ -369,8 +370,14 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
      | `delete_comment` | exactly `author, permlink` | |
      | `claim_reward_balance` (2026-12-22) | exactly `account, reward_hive, reward_hbd, reward_vests`; `account` = the session's linked account (the signer is told it and refuses any other); amounts as exact asset texts `^\d{1,15}\.\d{3} HIVE$`, `^\d{1,15}\.\d{3} HBD$`, `^\d{1,15}\.\d{6} VESTS$`; at least one non-zero | an all-zero claim, another precision or symbol, negative amounts, any extra key; every money-moving operation (`transfer`, `transfer_to_vesting`, `withdraw_vesting`, `delegate_vesting_shares`, savings operations) |
+     | `account_update2` (profile update, 2026-12-23) | exactly `account, json_metadata, posting_json_metadata, extensions`; `account` a valid name and = the session's linked account (the signer is told it and refuses any other); `json_metadata` exactly `""` (the chain leaves it unchanged); `extensions` exactly `[]`; `posting_json_metadata` a string ≤ 16,384 B (`MAX_POSTING_JSON_METADATA_BYTES`) that parses to a JSON object whose `profile` is a JSON object | `owner`, `active`, `posting` or `memo_key` present (so no key or authority change, including the Settings grant, which the wallet signs with the active key), a non-empty or missing `json_metadata`, any extension, any missing or extra key, metadata that is not a JSON object with a `profile` object, metadata over the cap |
 
      At most 5 operations per transaction, all for the same account.
+
+     The 16 KiB metadata cap: an update must keep every key it does not edit (other apps keep token lists,
+     settings and protocol keys there), so the cap must sit above real data. In a sample of 914 accounts
+     (HafSQL, 2026-12-23) the median was 355 B, the 99th percentile 1.8 KB and the largest 6.8 KB; 16 KiB is
+     more than twice that and keeps the transaction far under the chain's 64 KiB.
 - **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
   `condenser_api.broadcast_transaction`. A duplicate-transaction answer counts as success.
 - **Checks before signing,** in order: valid input → a Google session whose account is linked **now** → signer
@@ -379,14 +386,16 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
 - **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits,
   including edits of root posts) 6 / min and 100 / day; new root posts 1 / 5 min (the chain's own interval) and
   10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day; reward claims 10 / hour
-  and 50 / day. Likes have only
+  and 50 / day; profile updates 10 / hour and 30 / day. Likes have only
   the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
   120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
   voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
   user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, and deletions of their own comments
   that have no replies and no votes. It cannot transfer, power down, change keys or authorities, or set
   beneficiaries or payout options. Claiming rewards only moves the account's own unclaimed rewards into its
-  own balances. Revoking the authority on /settings, or the kill switch, stops it at once.
+  own balances. Profile updates (30) can rewrite the account's display name, about, location, website and
+  pictures (and, as the size cap allows, other keys of its `posting_json_metadata`), never its keys,
+  authorities or the older `json_metadata`. Revoking the authority on /settings, or the kill switch, stops it at once.
 - **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
   `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
   unaudited. No IPs, tokens or signatures. Kept `SIGNING_AUDIT_RETENTION_DAYS` (90) days, then deleted by the
@@ -489,6 +498,33 @@ cannot be undone, read from the exact operation that will be signed (`reviewOf` 
 moves nothing out of the account: it is the registry action `claimRewards` (input: the three exact asset
 texts of the wallet DTO's `rewards.claim`), signed by the server for a Google session that granted the app
 account authority, else by the wallet; its after-broadcast effect expires the account's wallet cache.
+
+### Profile updates (2026-12-23)
+
+Editing one's own profile (`/settings/profile`, "Edit profile" on one's own profile) is the registry action
+`updateProfile`: `account_update2` changing only `posting_json_metadata`, which hived accepts with the
+posting authority, so the server signs it for a Google session that granted the app account authority (no
+wallet prompt) and the wallet signs it with the posting key otherwise. The rules are in
+`src/domain/user/profile-edit.ts`:
+
+- **Merge, never overwrite.** Right before sending, the browser asks `readEditableProfile` (a Server Action,
+  session account only, rate-limited 30 / min) for the account's current `posting_json_metadata`, fresh from a
+  Hive API node, uncached. The action's input is the edited fields plus that text (`base`). The ONE builder
+  parses `base`, keeps every key, inside `profile` and beside it, sets the edited fields (an emptied field is
+  removed), sets `profile.version` 2, and refuses a result over 16 KiB. Both routes build from the same input,
+  so the bytes are identical.
+- **Metadata that is not a JSON object is never replaced silently.** The builder refuses it unless the input
+  says `reset: true`, which the form sends only after the user confirmed a dialog saying what is lost.
+- **`base` comes from the browser.** A forged `base` can only change the user's own metadata, which the
+  user could write with their own wallet anyway; the signer still checks the exact shape and the cap.
+- **Field rules:** display name ≤ 40 characters, location ≤ 60 (one line each), about ≤ 300, website ≤ 200 and
+  an http(s) link (a bare host gets https, as the header reads it), images http(s) links ≤ 1,000 characters with
+  a real host; no control characters. The limits are the ones the profile header reads with (`user.ts`).
+  Images are uploaded through the app's one image upload.
+- **After sending,** the effect expires the account's cached profile (`userTag`, and the people search), and
+  the form asks `checkProfileUpdated(digest)` every 2.5 s, up to 8 times, until hivemind has metadata whose
+  SHA-256 equals the written text (byte-identical to the chain's, checked 2026-12-23); then the cache is
+  expired again and the profile opens.
 
 ### Privacy
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostActions } from "@/components/post/post-actions";
 import type { LikeStoreDeps } from "@/components/like/like-store";
 import { chainMock } from "@/test/chain-mock";
-import { renderWithApp, testServerSession, testSession } from "@/test/app-providers";
+import { likeHeart, renderWithApp, testServerSession, testSession } from "@/test/app-providers";
 
 /**
  * The same tap in both signing modes, through the real wiring (like provider → sendLikes → submitPostingAction →
@@ -51,12 +51,10 @@ beforeEach(() => {
   actions.signPosting.mockResolvedValue({ success: true, data: { txId: TX } });
 });
 
-const heart = (name: string) => screen.getByRole("button", { name });
-
 async function tap(session: ReturnType<typeof testSession>) {
   const user = userEvent.setup();
   await renderWithApp(<PostActions post={post} />, { session, likeDeps: likeDeps() });
-  await user.click(heart("Like 5"));
+  await user.click(likeHeart(5));
 }
 
 describe("one like, both signing modes", () => {
@@ -67,7 +65,7 @@ describe("one like, both signing modes", () => {
       ["custom_json", expect.objectContaining({ id: "like", required_posting_auths: ["alice"], required_auths: [] })],
     ]);
     expect(actions.signPosting).not.toHaveBeenCalled();
-    expect(heart("Like 6").getAttribute("aria-pressed")).toBe("true");
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("server session: our server signs (no wallet prompt) and records the pending like itself", async () => {
@@ -75,14 +73,14 @@ describe("one like, both signing modes", () => {
     await waitFor(() => expect(actions.signPosting).toHaveBeenCalledWith("like", { intents }));
     expect(chainMock.broadcast).not.toHaveBeenCalled();
     expect(actions.recordPosting).not.toHaveBeenCalled();
-    expect(heart("Like 6").getAttribute("aria-pressed")).toBe("true");
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("server refusal without a connected wallet: the heart rolls back and the error points to Settings", async () => {
     actions.signPosting.mockResolvedValue({ success: false, error: "authority-missing" });
     await tap(testServerSession("alice"));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(heart("Like 5").getAttribute("aria-pressed")).toBe("false");
+    expect(likeHeart(5).getAttribute("aria-pressed")).toBe("false");
     const [message, options] = toast.error.mock.calls[0];
     expect(message).toContain("can no longer sign for your account");
     options.action.onClick();
@@ -96,7 +94,7 @@ describe("one like, both signing modes", () => {
     await tap(testServerSession("alice"));
     await waitFor(() => expect(actions.recordPosting).toHaveBeenCalledWith("like", { intents }, TX));
     expect(chainMock.broadcast).toHaveBeenCalledTimes(1);
-    expect(heart("Like 6").getAttribute("aria-pressed")).toBe("true");
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("other server refusals are shown, not retried in the wallet", async () => {
@@ -106,6 +104,6 @@ describe("one like, both signing modes", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(toast.error.mock.calls[0][0]).toContain("Resource Credits");
     expect(chainMock.broadcast).not.toHaveBeenCalled();
-    expect(heart("Like 5").getAttribute("aria-pressed")).toBe("false");
+    expect(likeHeart(5).getAttribute("aria-pressed")).toBe("false");
   });
 });

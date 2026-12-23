@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 import { contentTargetSchema } from "@/domain/content/content";
-import { isAccountName } from "@/domain/content/hive-identifiers";
-import type { UserRef } from "@/domain/user/user";
+import { decodeAccountKeyCursor, encodeAccountKeyCursor, ISO_TIME_KEY, type UserRef } from "@/domain/user/user";
 import type { VoteOperation } from "@/lib/hive-operations";
 
 /**
@@ -259,21 +258,18 @@ export function voteShareMilliHbd(rshares: number, netRshares: number, payoutMil
   return Math.round((rshares / netRshares) * payoutMilliHbd);
 }
 
-const CURSOR_KEY = { value: /^\d{1,20}$/, newest: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/ } as const;
+const CURSOR_KEY = { value: /^\d{1,20}$/, newest: ISO_TIME_KEY } as const;
 
 /** The keyset cursor after `voter` in `sort` order: "<|rshares| or time>~<account>". */
 export function votersCursor(sort: VoterSort, voter: Voter): string {
   const key = sort === "value" ? String(Math.abs(Math.round(voter.rshares))) : new Date(voter.votedAt).toISOString();
-  return `${key}~${voter.voter.name}`;
+  return encodeAccountKeyCursor(key, voter.voter.name);
 }
 
 /** A cursor back to its parts; null when it is not one this sort made. */
 export function parseVotersCursor(sort: VoterSort, cursor: string): { key: string; voter: string } | null {
-  const at = cursor.lastIndexOf("~");
-  if (at <= 0) return null;
-  const key = cursor.slice(0, at);
-  const voter = cursor.slice(at + 1);
-  return CURSOR_KEY[sort].test(key) && isAccountName(voter) ? { key, voter } : null;
+  const parts = decodeAccountKeyCursor(cursor, CURSOR_KEY[sort]);
+  return parts && { key: parts.key, voter: parts.account };
 }
 
 export const votersQuerySchema = contentTargetSchema.extend({
@@ -286,4 +282,24 @@ export type VotersQuery = z.infer<typeof votersQuerySchema>;
 export function pinVoter(voters: readonly Voter[], mine: Voter | null): Voter[] {
   if (!mine) return [...voters];
   return [mine, ...voters.filter(({ voter }) => voter.name !== mine.voter.name)];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vote counts next to the arrows: read live for the items on screen (never stored), the same rule
+// as the voters list's count (a removed vote, weight 0, is not a vote).
+
+/** Items per counts request: one cache entry, one tag per item (Next.js takes 128 per call). */
+export const MAX_VOTE_COUNT_TARGETS = 100;
+
+export const voteCountsRequestSchema = z.object({ targets: z.array(contentTargetSchema).min(1).max(MAX_VOTE_COUNT_TARGETS) });
+
+/** Current votes per item, keyed `contentKey(author, permlink)`; an item HafSQL does not know is absent. */
+export type VoteCounts = Record<string, number>;
+
+/**
+ * The count shown next to the arrows: the live count plus the viewer's own change on this page (a
+ * new vote +1, a removed one −1), never below 0. Unknown (null) while the count has not arrived.
+ */
+export function shownVoteCount(liveCount: number | null | undefined, viewerDelta: number): number | null {
+  return liveCount === null || liveCount === undefined ? null : Math.max(0, liveCount + viewerDelta);
 }

@@ -21,12 +21,11 @@ export const buttonVariants = cva(
         /** Quiet actions (the action row, toolbars): no surface until hover. */
         ghost:
           "border-transparent bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-pressed:text-foreground",
-        /** The like heart (LikeButton only): tinted pill, filled when pressed. */
-        like: "border-like-border bg-like-surface text-like hover:border-like aria-pressed:border-like aria-pressed:bg-like aria-pressed:text-like-foreground aria-pressed:[&_svg]:fill-current",
-        /** The compact like in comment rows (LikeButton only): no surface, filled heart when pressed. */
-        "like-quiet": "border-transparent bg-transparent text-like hover:bg-accent aria-pressed:[&_svg]:fill-current",
-        /** The payout amount in the vote badge (VoteBadge only): text in the payout colour, a surface on hover or while its list is open. */
-        payout: "border-transparent bg-transparent font-semibold text-payout tabular-nums hover:bg-accent aria-expanded:bg-accent",
+        /**
+         * A half of the "action + count" control (ReactionControl: the heart, the like count, the
+         * vote count and payout): the group's colour, a tint of it on hover and while its list is open.
+         */
+        reaction: "border-transparent bg-transparent text-current tabular-nums hover:bg-current/10 aria-expanded:bg-current/10",
       },
       size: {
         md: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-3.5 [&_svg]:size-[18px]`,
@@ -35,7 +34,7 @@ export const buttonVariants = cva(
         "icon-sm": `${CONTROL_SIZE.sm.square} [&_svg]:size-4`,
         /** The round floating action button on phones (the "New snap" button of the approved mobile layout): 56px. */
         "icon-lg": "size-14 [&_svg]:size-6",
-        /** Text with little padding, inside a group that already has its own edge (the vote badge's amount). */
+        /** Text with little padding, inside a group that already has its own edge (a reaction's count). */
         tight: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-2`,
         "tight-sm": `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.text} px-1.5`,
       },

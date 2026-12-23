@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { assetSchema } from "@/domain/asset/asset";
 import { BRIDGE_OPTIONS } from "@/domain/content/bridge.data";
+import { contentKey } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
@@ -27,6 +28,7 @@ import {
   type Voter,
   type VoterSort,
   type VotersPage,
+  type VoteCounts,
   type VotersSummary,
   type VotingAccount,
 } from "./vote";
@@ -163,10 +165,17 @@ const POST_ID = `SELECT hp.id FROM hivemind_app.hive_posts hp
   JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
   WHERE a.name = $1 AND pd.permlink = $2 AND hp.counter_deleted = 0`;
 
-/** Current votes (a removed vote stays in hive_votes with weight 0). */
+/**
+ * A current vote: a removed vote stays in hive_votes (and in get_active_votes) with weight 0. The one
+ * rule for lists, counts and the Hive API fallback: SQL and its in-memory twin, kept side by side.
+ */
+const CURRENT_VOTE = "hv.vote_percent <> 0";
+const isCurrentVote = (percent: number) => percent !== 0;
+
+/** Current votes. */
 const VOTES_OF_POST = `FROM hivemind_app.hive_votes hv
   JOIN hivemind_app.hive_accounts va ON va.id = hv.voter_id
-  WHERE hv.post_id = (${POST_ID}) AND hv.vote_percent <> 0`;
+  WHERE hv.post_id = (${POST_ID}) AND ${CURRENT_VOTE}`;
 
 const VOTER_COLUMNS = `SELECT va.name AS voter, hv.vote_percent AS percent, hv.rshares::text AS rshares, hv.last_update`;
 
@@ -201,7 +210,7 @@ const activeVotesSchema = z.array(
  */
 async function chainVoterRows(author: string, permlink: string): Promise<VoterRow[]> {
   const votes = await hiveRpc.call("condenser_api.get_active_votes", [author, permlink], activeVotesSchema, BRIDGE_OPTIONS);
-  return votes.filter(({ percent }) => percent !== 0).map(({ voter, percent, rshares, time }) => ({ voter, percent, rshares, last_update: time }));
+  return votes.filter(({ percent }) => isCurrentVote(percent)).map(({ voter, percent, rshares, time }) => ({ voter, percent, rshares, last_update: time }));
 }
 
 /** The sort key ORDER uses, for rows sorted in memory (the fallback): bigger first, then name descending. */
@@ -290,4 +299,31 @@ export async function getVoterOf(author: string, permlink: string, account: stri
 /** Expires the item's voters list (after our own vote on it). Server Actions only. */
 export function invalidateVoters(author: string, permlink: string): void {
   revalidateTag(votersTag(author, permlink), "max");
+}
+
+/**
+ * Current votes per item for the items on screen (the count next to the arrows), in ONE query: the
+ * items by their unique keys, then a count over hive_votes' (post_id, voter_id) index each. Read
+ * live, never stored. Cached 60 s per item list (a feed page is the same list for everyone), tagged
+ * per item so our own vote expires it. Measured 2026-12-23 (docs/HAFSQL_NOTES.md §12b): 40 of the
+ * most-voted recent posts (57,767 votes) 350 ms cold / 207 ms warm; 200 recent items 174–183 ms.
+ * `targets` must be sorted by the caller (the cache key) and at most MAX_VOTE_COUNT_TARGETS.
+ * No Hive API fallback on purpose: it would be one get_active_votes per item (up to the whole
+ * list, each returning every vote); when HafSQL is down the route answers 503 and badges show no number.
+ */
+export async function getVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts> {
+  "use cache";
+  cacheLife(VOTERS_CACHE_LIFE);
+  cacheTag(...targets.map(({ author, permlink }) => votersTag(author, permlink)));
+  const rows = await hafsql.query<{ author: string; permlink: string; votes: number }>(
+    `SELECT k.author, k.permlink,
+       (SELECT count(*) FROM hivemind_app.hive_votes hv WHERE hv.post_id = hp.id AND ${CURRENT_VOTE})::int AS votes
+     FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
+     JOIN hivemind_app.hive_accounts a ON a.name = k.author
+     JOIN hivemind_app.hive_permlink_data pd ON pd.permlink = k.permlink
+     JOIN hivemind_app.hive_posts hp ON hp.author_id = a.id AND hp.permlink_id = pd.id AND hp.counter_deleted = 0`,
+    [targets.map(({ author }) => author), targets.map(({ permlink }) => permlink)],
+    VOTERS_READ,
+  );
+  return Object.fromEntries(rows.map((row) => [contentKey(row.author, row.permlink), row.votes]));
 }

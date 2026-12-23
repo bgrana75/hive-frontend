@@ -3,6 +3,7 @@ import { z } from "zod";
 import { contentKey, contentTargetSchema } from "@/domain/content/content";
 import type { PostSummary } from "@/domain/post/post";
 import type { SnapSummary } from "@/domain/snap/snap";
+import { decodeAccountKeyCursor, encodeAccountKeyCursor, ISO_TIME_KEY, toUserRef, type UserRef } from "@/domain/user/user";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
 
@@ -298,4 +299,46 @@ export function decodeLikedCursor(value: string | null | undefined): LikedCursor
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Who liked an item (the list behind the heart's count; likes are public, read from our index)
+
+/** Likers per page. */
+export const LIKERS_PAGE_SIZE = 20;
+
+export interface Liker {
+  liker: UserRef;
+  /** When the like was made (ISO). */
+  likedAt: string;
+}
+
+export interface LikersPage {
+  likers: Liker[];
+  /** The cursor of the next page; null at the end. */
+  next: string | null;
+}
+
+/** The keyset cursor after `liker`, newest first: "<time>~<account>". */
+export const likersCursor = ({ liker, likedAt }: Liker): string => encodeAccountKeyCursor(new Date(likedAt).toISOString(), liker.name);
+
+/** A cursor back to its parts; null for anything else. */
+export function parseLikersCursor(cursor: string): { likedAt: string; account: string } | null {
+  const parts = decodeAccountKeyCursor(cursor, ISO_TIME_KEY);
+  return parts && { likedAt: parts.key, account: parts.account };
+}
+
+export const likersQuerySchema = contentTargetSchema.extend({ cursor: z.string().max(80).nullable().default(null) });
+export type LikersQuery = z.input<typeof likersQuerySchema>;
+
+/**
+ * The likers list as the viewer should see it: their own like first when the heart says they like
+ * it (the index catches up within a minute), and gone when they just took it back.
+ */
+export function withViewerLike(likers: readonly Liker[], viewer: string | null, liked: boolean, now: string): Liker[] {
+  if (!viewer) return [...likers];
+  const others = likers.filter(({ liker }) => liker.name !== viewer);
+  if (!liked) return others;
+  const own = likers.find(({ liker }) => liker.name === viewer) ?? { liker: toUserRef(viewer), likedAt: now };
+  return [own, ...others];
 }

@@ -22,11 +22,11 @@ export function ProfileOwnerAction({ account }: { account: string }) {
   return session?.account === account ? <EditProfileButton /> : <FollowButton account={account} size="md" variant="primary" />;
 }
 
-/** "Edit profile" on your own profile: opens Settings (editing the profile metadata itself is not built). */
+/** "Edit profile" on your own profile: opens the profile editor. */
 export function EditProfileButton() {
   const t = useTranslations("Profile");
   return (
-    <Button variant="secondary" nativeButton={false} render={<Link href={routes.settings()} />}>
+    <Button variant="secondary" nativeButton={false} render={<Link href={routes.editProfile()} />}>
       <EditIcon aria-hidden />
       {t("editProfile")}
     </Button>

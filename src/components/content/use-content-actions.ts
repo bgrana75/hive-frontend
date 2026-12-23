@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { useRequireLogin } from "@/components/auth/use-require-login";
-import { useLike } from "@/components/like/like-provider";
+import { useLikeControl } from "@/components/like/use-like-control";
 import { useVoteBadge } from "@/components/vote/use-vote-badge";
 import { useWalletActions } from "@/components/wallet/wallet-actions-provider";
 import { routes } from "@/config/routes";
@@ -12,25 +12,20 @@ import type { PayoutDisplay } from "@/domain/content/content";
 import { TIP_PRESETS } from "@/domain/wallet/wallet-operation";
 
 /**
- * The actions every Hive comment (post, snap, reply) offers, wired once: the heart (a real like,
- * optimistic), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate) and the
+ * The actions every Hive comment (post, snap, reply) offers, wired once: the heart (`useLikeControl`:
+ * a real like, optimistic, and who liked), the Hive vote badge (`useVoteBadge`: live state, weight control, estimate) and the
  * tip (the wallet's transfer dialog, prefilled: the author, small presets, a memo pointing to the
  * content; signed in the user's own wallet). Save is a post's own (PostActions, over `useFlag`).
  * PostActions and the comment thread both use it; a new action is wired here.
  */
 export function useContentActions(target: { author: string; permlink: string }, likeCount: number, payout: PayoutDisplay) {
   const requireLogin = useRequireLogin();
-  const like = useLike(target, likeCount);
+  const like = useLikeControl(target, likeCount);
   const vote = useVoteBadge(target, payout);
   const wallet = useWalletActions();
   const tip = useTranslations("Tip");
   return {
-    like: {
-      liked: like.liked,
-      count: like.count,
-      pending: like.pending,
-      onToggle: requireLogin("like", (session) => like.toggle(session)),
-    },
+    like,
     vote,
     onTip: requireLogin("tip", () =>
       wallet.open({

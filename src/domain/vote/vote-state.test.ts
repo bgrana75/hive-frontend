@@ -11,7 +11,7 @@ const fullVote = rsharesToMilliHbd(voteRshares(power, 10_000), power.hbdPerRshar
 describe("the vote badge's state machine", () => {
   it("starts with no vote and the page's payout; the viewer's vote arrives later", () => {
     const item = newVoteItem(target, 5_000);
-    expect(displayedVote(item)).toEqual({ weight: 0, direction: null, payout: 5_000, estimated: false });
+    expect(displayedVote(item)).toEqual({ weight: 0, direction: null, payout: 5_000, estimated: false, countDelta: 0 });
     const known = applyViewerVote(item, { weight: 5_000, rshares: 1e10 });
     expect(displayedVote(known).direction).toBe("up");
     expect(applyViewerVote(item, null).known).toBeNull();
@@ -29,7 +29,7 @@ describe("the vote badge's state machine", () => {
 
   it("shows the vote and the estimate at once, then keeps them when confirmed", () => {
     const sending = startVote(newVoteItem(target, 1_000), 10_000, power);
-    expect(displayedVote(sending)).toEqual({ weight: 10_000, direction: "up", payout: 1_000 + fullVote, estimated: true });
+    expect(displayedVote(sending)).toEqual({ weight: 10_000, direction: "up", payout: 1_000 + fullVote, estimated: true, countDelta: 1 });
     expect(startVote(sending, -10_000, power)).toBe(sending); // one vote at a time
     const done = confirmVote(sending, power);
     expect(done.phase).toBe("idle");
@@ -63,4 +63,26 @@ describe("the vote badge's state machine", () => {
     const sending = startVote(newVoteItem(target, 0), 10_000, power);
     expect(applyViewerVote(sending, null)).toBe(sending);
   });
+
+  describe("the viewer's change to the vote count", () => {
+    const target = { author: "bob", permlink: "p" };
+    it("a new vote adds one at once, kept when confirmed, gone when rolled back", () => {
+      const loaded = applyViewerVote(newVoteItem(target, 0), null);
+      const sending = startVote(loaded, 5_000, null);
+      expect(displayedVote(sending).countDelta).toBe(1);
+      expect(displayedVote(confirmVote(sending, null)).countDelta).toBe(1);
+      expect(displayedVote(rollBackVote(sending)).countDelta).toBe(0);
+    });
+
+    it("an earlier vote is already in the live count: changing its weight adds nothing, removing it takes one off", () => {
+      const loaded = applyViewerVote(newVoteItem(target, 0), { weight: 10_000, rshares: 5 });
+      expect(displayedVote(loaded).countDelta).toBe(0);
+      expect(displayedVote(confirmVote(startVote(loaded, -5_000, null), null)).countDelta).toBe(0);
+      const removed = confirmVote(startVote(loaded, 0, null), null);
+      expect(displayedVote(removed).countDelta).toBe(-1);
+      // A later viewer-state read does not move the baseline.
+      expect(displayedVote(applyViewerVote(removed, null)).countDelta).toBe(-1);
+    });
+  });
 });
+

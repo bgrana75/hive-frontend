@@ -533,6 +533,7 @@ a slow-but-working HafSQL is not abandoned, but a hung one does not cost more th
 | Viewer votes (`viewer.votes`) | votes view | `account_history_api` (vote + effective vote ops, 1,000) | Exact when the window covers the payout window; else unknown (null), never a wrong "not voted" |
 | Viewer follows / joins | as above | follow graph / subscriptions | Unknown when the graph is degraded |
 | Voters summary, page, own vote (`vote.*`) | votes view | `condenser_api.get_active_votes`, keyset paging in memory (`voterRowsPage`) | Yes |
+| Vote counts on cards (`getVoteCounts`) | one batched count query | none on purpose: one `get_active_votes` per item, each returning every vote | Not wired: the route answers 503 and badges show no number |
 | Wallet history (`wallet.history`) | `haf_operations` by account sequence | `account_history_api.get_account_history` with the op-type bitmask | Yes, assuming the node's history index equals HafSQL's `account_op_seq_no` (not verified) |
 
 **Not wired (and why):** notifications (`bridge.account_notifications` lacks reply targets, excerpts and

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { LikeButton, type LikeButtonProps } from "@/components/like/like-button";
+import { LikeControl, type LikeControlProps } from "@/components/like/like-control";
 import { Button } from "@/components/ui/button";
 import { ReplyIcon, SaveIcon, ShareIcon } from "@/components/ui/icons";
 import { VoteBadge, type VoteBadgeProps } from "@/components/vote/vote-badge";
@@ -20,7 +20,7 @@ export type ActionBarVariant = "card" | "snap" | "comment";
 
 export type ActionBarProps = {
   variant?: ActionBarVariant;
-  like: Omit<LikeButtonProps, "size">;
+  like: Omit<LikeControlProps, "size">;
   /** Number of replies, and where they are (link) or how to start one (callback). */
   replies: { count: number; href?: string; onReply?: () => void };
   vote: Omit<VoteBadgeProps, "size">;
@@ -47,7 +47,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, save, 
       data-variant={variant}
       className={`flex flex-wrap items-center ${variant === "card" ? "gap-1 sm:gap-2" : "gap-1"} ${compact ? "-ml-2.5" : variant === "snap" ? "-ml-3" : ""}`}
     >
-      <LikeButton {...like} size={size} />
+      <LikeControl {...like} size={size} />
       {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
       <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />
       {variant === "card" && save ? (

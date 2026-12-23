@@ -216,7 +216,8 @@
       "join": "join communities",
       "snap": "post snaps",
       "post": "create posts",
-      "uploadImage": "upload images"
+      "uploadImage": "upload images",
+      "editProfile": "edit your profile"
     },
     "actionNames": {
       "like": "Liking",
@@ -228,7 +229,8 @@
       "join": "Joining communities",
       "snap": "Posting snaps",
       "post": "Posting",
-      "uploadImage": "Uploading images"
+      "uploadImage": "Uploading images",
+      "editProfile": "Editing your profile"
     }
   },
   "Share": {
@@ -292,6 +294,10 @@
     },
     "error": {
       "retry": "Try again"
+    },
+    "imageField": {
+      "upload": "Upload",
+      "uploading": "Uploading…"
     }
   },
   "Theme": {
@@ -302,7 +308,22 @@
     "switchToNight": "Switch to the night theme"
   },
   "Like": {
-    "label": "Like"
+    "label": "Like",
+    "group": "Likes",
+    "open": "{count, plural, =0 {No likes yet} one {# like} other {# likes}}. Show who liked",
+    "likers": {
+      "title": "{count, plural, =0 {Likes} one {# like} other {# likes}}",
+      "list": "People who liked this",
+      "empty": "No likes yet.",
+      "error": "The likes could not be loaded.",
+      "hint": "Likes are free and public. They are not Hive votes and pay nothing."
+    }
+  },
+  "Reactions": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "more": "Show more",
+    "you": "You ·"
   },
   "Vote": {
     "group": "Hive vote",
@@ -358,7 +379,6 @@
       "sortValue": "Biggest",
       "sortNewest": "Newest",
       "list": "Voters",
-      "you": "You ·",
       "weightUp": "{percent} %",
       "weightDown": "−{percent} %",
       "downvote": "Downvote",
@@ -366,11 +386,8 @@
       "shareDown": "−{amount}",
       "shareTiny": "< {amount}",
       "shareHint": "Each vote's share of the payout, from its weight in rshares. The chain settles the exact amounts at payout.",
-      "more": "Show more",
-      "loading": "Loading votes…",
       "empty": "No votes yet.",
-      "error": "The votes could not be loaded.",
-      "retry": "Try again"
+      "error": "The votes could not be loaded."
     }
   },
   "Tip": {
@@ -451,7 +468,7 @@
       "saving": "Saving",
       "disabled": "Disabled",
       "pressed": "Pressed",
-      "like": "Like: off, on, pending, compact",
+      "like": "Like: the heart likes, the number opens who liked (liked, pending, compact, none, loading, error)",
       "vote": "Vote: open, upvoted, pending, paid out",
       "voteCompact": "Vote, compact (comments)",
       "tip": "Tip",
@@ -504,7 +521,8 @@
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
       "voteWeight": "Vote badge with the weight control (an arrow opens it; estimated amount)",
       "voteWeightOpen": "Vote weight control (press an arrow; the comment badge already has an upvote, so its arrow offers Remove)",
-      "voters": "Who voted (click the amount; sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "voters": "Who voted: the number next to the up arrow and the amount are one button (sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "likersOpen": "Who liked, opened (click a number; newest first, Show more; the viewer's own like on top)",
       "votersOpen": "Who voted, opened (Show more pages through the list; Biggest / Newest)",
       "voteSettings": "Starting vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
@@ -558,7 +576,10 @@
       "profileActions": "Edit profile / Follow / Following",
       "profileTabs": "Profile tabs",
       "userRows": "User rows",
-      "profileSkeleton": "Profile header loading"
+      "profileSkeleton": "Profile header loading",
+      "profileEdit": "Edit profile (Save and Upload are stand-ins)",
+      "profileEditBroken": "Edit profile, metadata not JSON: Save asks first",
+      "profileEditSkeleton": "Edit profile loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -640,7 +661,8 @@
       "error": "Your wallet rejected the request.",
       "reply": "The reply box would open here.",
       "tip": "The tip dialog would open here.",
-      "share": "The share sheet would open here."
+      "share": "The share sheet would open here.",
+      "profileSaved": "Profile saved (demo: nothing was sent)."
     },
     "sample": {
       "dot": "·",
@@ -1078,7 +1100,8 @@
       "snap": "your snap",
       "post": "your post",
       "claim": "the reward claim",
-      "save": "the save"
+      "save": "the save",
+      "profile": "your profile update"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -1805,5 +1828,48 @@
     "following": "The Hive database is not responding, so this feed uses the first few thousand accounts you follow. Try again in a few minutes for the full list.",
     "userList": "The Hive database is not responding: this list is read from a Hive node, sorted by name instead of by date, and may be incomplete.",
     "subscriptions": "The Hive database is not responding: these communities are read from a Hive node, not in the order they were joined."
+  },
+  "ProfileEdit": {
+    "title": "Edit profile",
+    "metaTitle": "Edit profile",
+    "onChain": "Your profile is stored on the Hive blockchain and shown by every Hive app. Anything other apps keep there is left as it is.",
+    "invalidMetadata": "Your profile data on Hive is not valid JSON, so no app can read it. Saving will replace it; you will be asked to confirm.",
+    "fields": {
+      "name": "Display name",
+      "about": "About",
+      "location": "Location",
+      "website": "Website",
+      "profileImage": "Profile picture",
+      "coverImage": "Cover image"
+    },
+    "hints": {
+      "about": "Up to {max} characters.",
+      "image": "Paste a link to an image, or upload one."
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved. Updating your profile…",
+    "errors": {
+      "tooLong": "Too long: at most {max} characters.",
+      "invalid": {
+        "name": "Use one line of plain text.",
+        "about": "Remove the control characters.",
+        "location": "Use one line of plain text.",
+        "website": "Enter a web address, like example.com or https://example.com.",
+        "profileImage": "Enter a link to an image, starting with https://.",
+        "coverImage": "Enter a link to an image, starting with https://."
+      },
+      "readFailed": "Your current profile could not be read from Hive, so nothing was sent. Try again in a moment.",
+      "rateLimited": "You have saved your profile many times just now. Try again later.",
+      "tooLarge": "Your profile data on Hive is too large to update here, so nothing was sent."
+    },
+    "reset": {
+      "title": "Replace your profile data?",
+      "body": "Your profile data on Hive is not valid JSON. Saving replaces all of it with just the fields on this page. Anything another app kept there is lost.",
+      "cancel": "Cancel",
+      "confirm": "Replace and save"
+    },
+    "error": "Your profile could not be loaded from Hive right now. Try again in a moment.",
+    "notFound": "This account was not found on Hive."
   }
 }

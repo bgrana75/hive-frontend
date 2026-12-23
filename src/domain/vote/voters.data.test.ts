@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undef
 vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(query));
 vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call } }));
 
-const { getVoterOf, getVotersPage, getVotersSummary, voterRowsPage } = await import("./vote.data");
+const { getVoteCounts, getVoterOf, getVotersPage, getVotersSummary, voterRowsPage } = await import("./vote.data");
 const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { VOTERS_PAGE_SIZE } = await import("./vote");
 
@@ -113,5 +113,29 @@ describe("the voters list with HafSQL down (condenser_api.get_active_votes)", ()
     query.mockRejectedValue(outage);
     call.mockRejectedValue(new Error("no node answered"));
     await expect(getVotersSummary("bob", "post")).rejects.toBe(outage);
+  });
+});
+
+describe("getVoteCounts", () => {
+  it("one query for all items by their unique keys, each counted over the post_id index with the list's rule", async () => {
+    query.mockResolvedValueOnce([
+      { author: "alice", permlink: "a", votes: 12 },
+      { author: "bob", permlink: "b", votes: 0 },
+    ]);
+    const counts = await getVoteCounts([
+      { author: "alice", permlink: "a" },
+      { author: "bob", permlink: "b" },
+      { author: "carol", permlink: "not-indexed-yet" },
+    ]);
+    const [sql, params] = query.mock.calls[0];
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(sql).toContain("FROM unnest($1::text[], $2::text[]) AS k(author, permlink)");
+    expect(sql).toContain("WHERE hv.post_id = hp.id AND hv.vote_percent <> 0");
+    expect(sql).toContain("hp.counter_deleted = 0");
+    expect(params).toEqual([
+      ["alice", "bob", "carol"],
+      ["a", "b", "not-indexed-yet"],
+    ]);
+    expect(counts).toEqual({ "alice/a": 12, "bob/b": 0 });
   });
 });

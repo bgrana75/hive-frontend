@@ -29,10 +29,18 @@ const voter = (name: string, weight: number, rshares: number, votedAt = "2026-12
 const post = { author: toUserRef("bob"), permlink: "p", url: "/@bob/p", title: "P", likeCount: 0, replyCount: 0, payout: { amount: "$2.00", paidOut: false, milliHbd: 2000 } };
 const result = (data: Partial<VotersResult>) => ({ success: true, data: { voters: [], next: null, summary: null, mine: null, asOf: "2026-12-23T10:00:00.000Z", ...data } });
 
-async function open(session: Session | null = testSession("mengao")) {
+async function open(session: Session | null = testSession("mengao"), liveCount: number | null = null) {
   const user = userEvent.setup();
-  await renderWithApp(<PostActions post={post} />, { session, postingDeps: { fetchState: async () => ({ votes: {}, follows: {}, communities: {} }), schedule: (run) => setTimeout(run, 0) } });
-  const trigger = screen.getByRole("button", { name: "Pending payout $2.00. Show who voted" });
+  await renderWithApp(<PostActions post={post} />, {
+    session,
+    postingDeps: {
+      fetchState: async () => ({ votes: {}, follows: {}, communities: {} }),
+      fetchVoteCounts: async () => (liveCount === null ? null : { "bob/p": liveCount }),
+      schedule: (run) => setTimeout(run, 0),
+    },
+  });
+  const label = liveCount === null ? "Pending payout $2.00. Show who voted" : `Pending payout $2.00, ${liveCount} votes. Show who voted`;
+  const trigger = await screen.findByRole("button", { name: label });
   return { user, trigger };
 }
 
@@ -41,7 +49,8 @@ describe("the voters list", () => {
     m.loadVoters.mockReset().mockResolvedValueOnce(
       result({ voters: [voter("whale", 10000, 3e12), voter("grumpy", -5000, -1e12), voter("minnow", 2500, 5e8), voter("dust", 100, 1e5)], summary: { total: 4, netRshares: 2e12 } }),
     );
-    const { user, trigger } = await open();
+    const { user, trigger } = await open(undefined, 4);
+    expect(trigger.textContent).toBe("4$2.00"); // the live count next to the arrow, before anything is opened
     expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
     expect(trigger.querySelector("svg")).toBeNull(); // text, not a third arrow
     expect(m.loadVoters).not.toHaveBeenCalled();
@@ -50,7 +59,7 @@ describe("the voters list", () => {
     const dialog = await screen.findByRole("dialog", { name: "4 votes · $2.00 pending" });
     expect(m.loadVoters).toHaveBeenCalledWith({ author: "bob", permlink: "p", sort: "value", cursor: null });
     const rows = within(dialog).getAllByRole("listitem");
-    expect(rows.map((row) => row.getAttribute("data-voter"))).toEqual(["whale", "grumpy", "minnow", "dust"]);
+    expect(rows.map((row) => row.getAttribute("data-account"))).toEqual(["whale", "grumpy", "minnow", "dust"]);
     expect(within(rows[0]).getByText("$3.00")).toBeTruthy();
     expect(within(rows[0]).getByText("100 %")).toBeTruthy();
     expect(within(rows[1]).getByText("Downvote")).toBeTruthy();
@@ -59,7 +68,6 @@ describe("the voters list", () => {
     expect(within(rows[2]).getByText("$0.001")).toBeTruthy();
     expect(within(rows[3]).getByText("< $0.001")).toBeTruthy(); // never "$0.00"
     expect(within(rows[0]).getByRole("link", { name: /whale/ }).getAttribute("href")).toBe("/@whale");
-    await waitFor(() => expect(trigger.getAttribute("aria-label")).toBe("Pending payout $2.00, 4 votes. Show who voted"));
   });
 
   it("pins the viewer's own vote first, marked, even when it is not on the first page", async () => {
@@ -68,7 +76,7 @@ describe("the voters list", () => {
     await user.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "900 votes · $2.00 pending" });
     const rows = within(dialog).getAllByRole("listitem");
-    expect(rows[0].getAttribute("data-voter")).toBe("mengao");
+    expect(rows[0].getAttribute("data-account")).toBe("mengao");
     expect(within(rows[0]).getByText("You ·")).toBeTruthy();
   });
 

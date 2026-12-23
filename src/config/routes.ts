@@ -84,6 +84,8 @@ export const routes = {
   saved: () => "/saved",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */
   settings: () => "/settings",
+  /** Editing the logged-in user's own profile (display name, about, pictures …). */
+  editProfile: () => "/settings/profile",
   /** Starts Google sign-in (a Route Handler that redirects to Google); `next` as for `login`. */
   googleSignIn: (next?: string) =>
     next && safeNextPath(next) !== "/" ? `/api/auth/google/start?next=${encodeURIComponent(next)}` : "/api/auth/google/start",
@@ -96,7 +98,7 @@ export const routes = {
 } as const;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.saved(), routes.wallet()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.saved(), routes.wallet()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.

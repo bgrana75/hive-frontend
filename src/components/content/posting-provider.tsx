@@ -11,11 +11,13 @@ import {
   type JoinedCommunitiesStoreDeps,
 } from "@/components/community/joined-communities-store";
 import { createUnreadStore, type UnreadStore } from "@/components/notification/unread-store";
+import { createVoteCountStore, fetchVoteCounts, type VoteCountStore, type VoteCountStoreDeps } from "@/components/vote/vote-count-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { SITE } from "@/config/site";
 import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
 import { contentKey, formatPayout, parseContentKey } from "@/domain/content/content";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
+import { shownVoteCount } from "@/domain/vote/vote";
 import { loadVoteContext, saveVotePreferences } from "@/domain/vote/vote.actions";
 import { displayedVote, newVoteItem } from "@/domain/vote/vote-state";
 import { shownToggle } from "@/lib/optimistic-toggle";
@@ -33,6 +35,7 @@ import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps }
 
 interface PostingStores {
   votes: VoteStore;
+  voteCounts: VoteCountStore;
   flags: FlagStore;
   joined: JoinedCommunitiesStore;
   unread: UnreadStore;
@@ -46,6 +49,8 @@ export type PostingDeps = {
   flag?: Partial<FlagStoreDeps>;
   joined?: Partial<JoinedCommunitiesStoreDeps>;
   fetchUnread?: () => Promise<number | null>;
+  /** The public vote counts (`/api/votes/counts`). */
+  fetchVoteCounts?: VoteCountStoreDeps["fetchCounts"];
   schedule?: (run: () => void, ms: number) => unknown;
 };
 
@@ -57,6 +62,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     const joined = createJoinedCommunitiesStore({ fetchJoined: fetchJoinedCommunities, ...deps.joined });
     return {
       joined,
+      voteCounts: createVoteCountStore({ fetchCounts: deps.fetchVoteCounts ?? fetchVoteCounts, schedule: deps.schedule }),
       unread: createUnreadStore({ fetchUnread: deps.fetchUnread ?? (async () => (await viewer.request({ notifications: true })).notifications ?? null) }),
       votes: createVoteStore({
         fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
@@ -119,21 +125,29 @@ export function useVoteContext(): { context: VoteContext | null; ensure: () => P
 
 /**
  * A vote badge wired to the store: the viewer's vote (optimistic, then their real state), the
- * payout with the estimate of their own vote, and `vote(weight)`.
+ * payout with the estimate of their own vote, the vote count (live, plus the viewer's own change;
+ * null while unknown) and `vote(weight)`.
  */
 export function useVote(target: { author: string; permlink: string }, basePayout: number) {
-  const { votes } = usePostingStores();
+  const { votes, voteCounts } = usePostingStores();
   const { author, permlink } = target;
   const key = contentKey(author, permlink);
   useEffect(() => votes.register({ author, permlink }, basePayout), [votes, author, permlink, basePayout]);
+  useEffect(() => voteCounts.register({ author, permlink }), [voteCounts, author, permlink]);
   const item = useSyncExternalStore(
     (listener) => votes.subscribe(key, listener),
     () => votes.get(key),
     () => undefined,
   );
+  const liveCount = useSyncExternalStore(
+    (listener) => voteCounts.subscribe(key, listener),
+    () => voteCounts.get(key),
+    () => undefined,
+  );
   const shown = displayedVote(item ?? newVoteItem(target, basePayout));
   return {
     ...shown,
+    count: shownVoteCount(liveCount, shown.countDelta),
     amount: formatPayout(BigInt(Math.round(shown.payout)), SITE.defaultLocale),
     pending: item?.phase === "sending",
     vote: (weight: number, sender: VoteSender) => votes.vote(key, weight, sender),

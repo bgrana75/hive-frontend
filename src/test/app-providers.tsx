@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
 import { LoginDialogProvider } from "@/components/auth/login-dialog";
@@ -18,7 +18,7 @@ import { renderWithIntl } from "./render";
  * `@/domain/session/session.actions`, `@/domain/signing/posting.actions` and
  * `@/domain/vote/vote.actions` (they reach the server), plus `@/domain/wallet/wallet.actions` when a Tip or
  * wallet dialog opens,, and usually `@/chain`. Viewer state
- * answers "unknown", the vote context and the joined communities are empty unless `postingDeps`
+ * and vote counts answer "unknown", the vote context and the joined communities are empty unless `postingDeps`
  * say otherwise.
  */
 export async function renderWithApp(
@@ -70,6 +70,7 @@ export async function renderWithApp(
 
 const TEST_POSTING_DEPS: PostingDeps = {
   fetchState: async () => null,
+  fetchVoteCounts: async () => null,
   vote: { loadContext: async () => null, savePreferences: async () => undefined },
   joined: { fetchJoined: async () => null },
 };
@@ -82,4 +83,15 @@ export function testSession(account = "alice"): Session {
 /** A Google-linked session whose actions the server signs (the app account has posting authority). */
 export function testServerSession(account = "alice"): Session {
   return { account, user: toUserRef(account), method: "google", signing: "server", signingState: "server", provider: null };
+}
+
+/**
+ * The heart of the like control whose count shows `count` (the count is its own button, named
+ * "5 likes. Show who liked"). `hidden`: also while a dialog hides the page.
+ */
+export function likeHeart(count: number, { hidden = false } = {}): HTMLElement {
+  const name = count === 0 ? "No likes yet. Show who liked" : `${count.toLocaleString("en")} ${count === 1 ? "like" : "likes"}. Show who liked`;
+  const group = screen.getByRole("button", { name, hidden }).closest<HTMLElement>('[role="group"]');
+  if (!group) throw new Error(`no like control with ${count} likes`);
+  return within(group).getByRole("button", { name: "Like", hidden });
 }

@@ -80,7 +80,7 @@ describe("the vote store", () => {
     const voting = store.vote("bob/p1", -10_000, alice);
     await flush();
     await voting;
-    expect(displayedVote(store.get("bob/p1")!)).toEqual({ weight: 0, direction: null, payout: 1_000, estimated: false });
+    expect(displayedVote(store.get("bob/p1")!)).toEqual({ weight: 0, direction: null, payout: 1_000, estimated: false, countDelta: 0 });
     expect(deps.onError).toHaveBeenCalledWith("vote-changes-exhausted");
   });
 

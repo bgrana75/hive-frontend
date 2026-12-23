@@ -24,7 +24,6 @@ import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
-import { LikeButton } from "@/components/like/like-button";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
@@ -53,6 +52,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
 import { ProfileTabs } from "@/components/user/profile-tabs";
@@ -67,6 +67,7 @@ import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
+import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef, type UserProfile } from "@/domain/user/user";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
@@ -91,6 +92,7 @@ import {
   ActionBarDemo,
   ComposerDemo,
   ComposerUploadDemo,
+  ProfileEditDemo,
   SnapComposerDemo,
   DialogDemo,
   DropdownDemo,
@@ -192,6 +194,19 @@ export default function DevUiPage() {
     joinedAt: "2017-06-02T10:00:00.000Z",
     followers: 12_480,
     following: 312,
+  };
+  const sampleEditableProfile: EditableProfile = {
+    account: s("postAuthor"),
+    fields: {
+      name: s("profileName"),
+      about: s("profileAbout"),
+      location: s("profileLocation"),
+      website: "https://example.com/",
+      profileImage: "",
+      coverImage: SAMPLE_IMAGE,
+    },
+    base: "{}",
+    baseValid: true,
   };
   const joinedSample = [
     { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
@@ -435,6 +450,15 @@ export default function DevUiPage() {
         <Stack label={t("labels.profileSkeleton")}>
           <ProfileHeaderSkeleton />
         </Stack>
+        <Stack label={t("labels.profileEdit")}>
+          <ProfileEditDemo profile={sampleEditableProfile} imageUrl={SAMPLE_IMAGE} />
+        </Stack>
+        <Stack label={t("labels.profileEditBroken")}>
+          <ProfileEditDemo profile={sampleEditableProfile} imageUrl={SAMPLE_IMAGE} brokenMetadata />
+        </Stack>
+        <Stack label={t("labels.profileEditSkeleton")}>
+          <ProfileEditSkeleton />
+        </Stack>
       </Section>
 
       <Section title={t("sections.buttons")} description={t("descriptions.buttons")}>
@@ -546,9 +570,12 @@ export default function DevUiPage() {
         <Row label={t("labels.like")}>
           <LikeDemo liked={false} count={86} />
           <LikeDemo liked count={113} />
-          <LikeButton liked count={1234} pending />
+          <LikeDemo liked count={1234} pending />
           <LikeDemo liked={false} count={9} size="sm" />
           <LikeDemo liked count={6} size="sm" />
+          <LikeDemo liked={false} count={0} />
+          <LikeDemo liked={false} count={12} status="loading" />
+          <LikeDemo liked={false} count={12} status="error" />
         </Row>
         <Row label={t("labels.vote")}>
           <VoteBadge amount={s("postPayout")} />
@@ -579,6 +606,12 @@ export default function DevUiPage() {
           <VotersDemo amount={s("postPayout")} milliHbd={14990} status="loading" />
           <VotersDemo amount={s("postPayout")} milliHbd={14990} status="error" />
         </Row>
+        <Stack label={t("labels.likersOpen")}>
+          <div className="flex min-h-[30rem] items-start gap-3" data-demo="likers-open">
+            <LikeDemo liked count={113} />
+            <LikeDemo liked={false} count={9} size="sm" />
+          </div>
+        </Stack>
         <Stack label={t("labels.votersOpen")}>
           <div className="flex min-h-[34rem] items-start justify-end" data-demo="voters-open">
             <VotersDemo amount={s("postPayout")} milliHbd={14990} />
@@ -641,22 +674,28 @@ export default function DevUiPage() {
           </div>
         </Stack>
         <Stack label={t("labels.actionBarCard")}>
-          <ActionBarDemo variant="card" likes={112} replies={24} amount={s("postPayout")} />
+          <div data-demo="action-bar-card">
+            <ActionBarDemo variant="card" likes={112} replies={24} votes={128} amount={s("postPayout")} />
+          </div>
         </Stack>
         <Stack label={t("labels.actionBarPaidOut")}>
           <ActionBar
             variant="card"
             like={{ liked: true, count: 57 }}
             replies={{ count: 0 }}
-            vote={{ amount: s("finalPayout"), paidOut: true }}
+            vote={{ amount: s("finalPayout"), count: 96, paidOut: true }}
             save={{ saved: true }}
           />
         </Stack>
         <Stack label={t("labels.actionBarSnap")}>
-          <ActionBarDemo variant="snap" likes={31} replies={3} amount={s("snapPayout")} />
+          <div data-demo="action-bar-snap">
+            <ActionBarDemo variant="snap" likes={31} replies={3} votes={14} amount={s("snapPayout")} />
+          </div>
         </Stack>
         <Stack label={t("labels.actionBarComment")}>
-          <ActionBarDemo variant="comment" likes={9} replies={0} amount={s("commentPayout")} />
+          <div data-demo="action-bar-comment">
+            <ActionBarDemo variant="comment" likes={9} replies={0} votes={0} amount={s("commentPayout")} />
+          </div>
         </Stack>
       </Section>
 
