@@ -4,12 +4,13 @@ import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
 
 import { initials } from "@/lib/initials";
 
-/** Avatar sizes from the mock-ups: community chip 22px, comment 32px, snap 44px, account 40px. */
+/** Avatar sizes from the mock-ups: community chip 22px, comment 32px, snap 44px, account 40px; a community or topic page header 64px. */
 const SIZE = {
   xs: "size-[22px] text-[10px]",
   sm: "size-8 text-xs",
   md: "size-10 text-sm",
   lg: "size-11 text-base",
+  xl: "size-16 text-xl",
 } as const;
 
 export type AvatarProps = {

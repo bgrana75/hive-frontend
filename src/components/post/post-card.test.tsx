@@ -52,6 +52,21 @@ describe("PostCard", () => {
     expect(screen.getByRole("button", { name: /22 comments/ }).getAttribute("href")).toBe("/@erikah/almost-winter");
   });
 
+  it("leads the meta line with the author, the community after it (owner, 2026-12-23)", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} />);
+    const author = screen.getByRole("link", { name: "@erikah" });
+    const community = screen.getByRole("link", { name: "Photography Lovers" });
+    expect(author.compareDocumentPosition(community) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(author.className).toContain("font-semibold");
+    expect(community.className).not.toContain("font-semibold");
+  });
+
+  it("leaves the community out on the community's own feed", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} hideCommunity />);
+    expect(screen.queryByRole("link", { name: "Photography Lovers" })).toBeNull();
+    expect(screen.getByRole("link", { name: "@erikah" })).toBeTruthy();
+  });
+
   it("shows the excerpt, the image with alt text, the like count and the payout", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByText(post.excerpt)).toBeTruthy();

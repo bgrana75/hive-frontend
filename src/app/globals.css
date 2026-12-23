@@ -148,7 +148,8 @@
  * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
  * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Long-form type
  * for posts; `data-variant="comment"` is the denser comment size; `data-variant="snap"` is a snap's
- * conversational 16px with comment spacing.
+ * conversational 16px with comment spacing; `data-variant="compact"` the small sidebar size (a
+ * community's description).
  */
 @layer components {
   .hive-content {
@@ -160,10 +161,13 @@
     &[data-variant="snap"] {
       @apply text-base leading-normal;
     }
+    &[data-variant="compact"] {
+      @apply text-[13px] leading-[1.55];
+    }
     & > * + * {
       @apply mt-4;
     }
-    &:where([data-variant="comment"], [data-variant="snap"]) > * + * {
+    &:is([data-variant="comment"], [data-variant="snap"], [data-variant="compact"]) > * + * {
       @apply mt-2.5;
     }
     &::after {
@@ -186,7 +190,7 @@
     & :where(h5, h6) {
       @apply text-base;
     }
-    &:where([data-variant="comment"], [data-variant="snap"]) :where(h3, h4, h5, h6) {
+    &:is([data-variant="comment"], [data-variant="snap"], [data-variant="compact"]) :where(h3, h4, h5, h6) {
       @apply mt-4 text-base;
     }
     & :where(a) {
@@ -234,7 +238,7 @@
       @apply inline-block h-auto max-w-full rounded-lg align-middle;
     }
     /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
-    &[data-variant="comment"] :where(img) {
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(img) {
       @apply max-h-96 w-auto object-contain;
     }
     /* A snap's picture: large, as on X, but never taller than a phone screen's worth. */

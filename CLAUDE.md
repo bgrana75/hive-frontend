@@ -140,7 +140,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
-| Signer | `signer.status()`, `signer.signAndBroadcast(operations)` from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
+| Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
@@ -160,14 +160,19 @@ rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: f
 (`not-installed`, `cancelled`, `timeout`, `wrong-account`, `not-connected`, `unsupported`, `rc-exhausted`,
 `authority-missing`, `server-signing-off`, `rate-limited`, `failed`); it never throws. Operations are built in
 each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
-`deleteCommentOperation` in `comment-operation.ts`, `snapOperation` in `snap.ts`, `followOperation` / `communityOperation` in `follow.ts`;
+`deleteCommentOperation` in `comment-operation.ts`, `snapOperation` in `snap.ts`, root posts `postOperation` / `postInputSchema` in
+`src/domain/post/post-operation.ts` (over `commentOperation`; the community, when there is one, is the first
+metadata tag, by `commentMetadata`), `followOperation` / `communityOperation` in `follow.ts`;
 `postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
 `SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
 signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
 which picks the route and records the result through the generic Server Actions `signPosting` / `recordPosting`
 (after-broadcast effects in `after-broadcast.data.ts`). Adding an action: `docs/AUTH.md` §9 "Adding an action".
 The viewer's own state on a page (votes, follows, joins, likes) comes in one batched request
-(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable.
+(`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The list of
+communities the viewer joined ("Your communities": left navigation, directory) is one more per-user read,
+`/api/viewer/communities`, loaded lazily by the joined-communities store in `PostingProvider`
+(`useJoinedCommunities()`) and read again after a join or leave.
 
 Server code also runs outside Next.js in `src/jobs`: Node with tsx (TypeScript and the `@/` alias) and
 `--conditions=react-server`, under which `import "server-only"` resolves to its no-op build. So jobs reuse the same
@@ -246,18 +251,33 @@ Rules:
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
   `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/`. Feed rules (Hot score,
   penalties, caps, the automated-replier rule) and every threshold they use live in `src/domain/feed/feed.ts`.
+  Every posts feed (home, a community, a topic) is ONE feed with a scope (`PostScope` in `post.ts`;
+  `scopeFilter` in `post.data.ts` is the only place a scope becomes SQL), composed on pages by
+  `ScopedPostFeed` (`src/components/post`). Topic URLs are normalised by `topicOf` (`content.ts`, over
+  `normaliseTags`). The tabs are `FEED_TABS` in `post.ts` (Hot, New, Following); `feedTabsOf(scope)` gives
+  Hot and New everywhere and Following on home only. The Following feed is
+  `src/domain/feed/following.ts` / `following.data.ts`: the user's on-chain follow list and mutes from HafSQL,
+  cached per account (tag `followingTag(account)`, invalidated by the follow action's after-broadcast effect),
+  plus their pending follows; posts are New's query (`newPage` in `post.data.ts`) narrowed to those authors,
+  per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
+  origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
   `snap.data.ts` (`getSnapTimeline` from the mirror, `IS_PUBLIC_SNAP` the one visibility rule, `getSnapPage` for
   the shared permalink: a snap, or a reply under one with the snap as its root, `getSnapComposeTarget` the newest
-  container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, owner
-  decision) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+  container post). New snaps go into the container `SNAP_COMPOSE_CONTAINER` (`src/config/snaps.ts`, `peak.snaps`,
+  owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
   rendering and sanitising each exist exactly once. Already placed: payout display and plain text / excerpts
   (`src/domain/content/content.ts`), image proxy URLs (`src/domain/media/media.ts`; no image is loaded from its
   own host), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
-  optimistic thread changes (`src/domain/comment/comment-edits.ts`).
+  optimistic thread changes (`src/domain/comment/comment-edits.ts`), post tags in the composer (`parsePostTag`
+  in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
+  `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
+  page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
+  `post-source.data.ts`, fresh from Hive RPC), community search for the picker (`findCommunities` in `community.actions.ts`, over the
+  directory's `getCommunityDirectory`), `toTopicRef` (`src/domain/post/topic.ts`).
 
 ---
 
@@ -293,6 +313,9 @@ Rules:
   notes on tables the skill does not cover). Indexed queries only; always bound by time or account.
 - **Request-time reads never hit the public HafSQL node directly for feeds.** An ingest job (`pnpm ingest`,
   `docs/INGEST.md`) mirrors recent posts, snaps, communities and likes into our database; feeds read the mirror.
+  Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
+  mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
+  (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
 - **Our PostgreSQL** holds: the post mirror, likes index, events (impressions, views, dwell), interest profiles,
   bookmarks, sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit.

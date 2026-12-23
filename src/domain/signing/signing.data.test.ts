@@ -144,6 +144,8 @@ describe("every posting action, both routes", () => {
     deleteComment: { permlink: "re-bob-abc123", root },
     follow: { following: "bob", follow: true },
     community: { community: "hive-193552", subscribe: false },
+    post: { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Photos ![x](https://i.example/a.jpg)", tags: ["travel"], community: "hive-193552", category: "hive-193552" },
+    editPost: { mode: "edit", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip (edited)", body: "Fixed", tags: ["travel", "photo"], community: null, category: "travel" },
   } as const;
 
   it("covers every registry entry", () => {
@@ -156,6 +158,16 @@ describe("every posting action, both routes", () => {
     expect(await signForUser(testServerSession("alice"), action as keyof typeof inputs, input)).toEqual({ ok: true, txId: TX });
     const [signed] = state.signAndBroadcast.mock.calls.at(-1) as [unknown];
     expect(JSON.stringify(signed)).toBe(JSON.stringify(wallet));
+  });
+
+  it("names the session's account to the signer, which refuses operations for anyone else", async () => {
+    await signForUser(testServerSession("alice"), "post", inputs.post);
+    expect(state.signAndBroadcast.mock.calls.at(-1)?.[1]).toBe("alice");
+  });
+
+  it("refuses a post sent as an edit and an edit sent as a new post", async () => {
+    expect(await signForUser(testServerSession("alice"), "post", inputs.editPost)).toEqual({ ok: false, error: "invalid-input" });
+    expect(await signForUser(testServerSession("alice"), "editPost", inputs.post)).toEqual({ ok: false, error: "invalid-input" });
   });
 
   it("builds from the validated input only: extra fields (an attacker's operations) are ignored", async () => {

@@ -1,7 +1,57 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
-export const generateMetadata = () => notBuiltMetadata("createPost");
+import { PostComposer, PostComposerSkeleton } from "@/components/post/post-composer";
+import { PageLayout } from "@/components/shell/page-layout";
+import { EmptyState } from "@/components/ui/empty";
+import { routes } from "@/config/routes";
+import { getCommunity } from "@/domain/community/community.data";
+import { toCommunityRef } from "@/domain/community/community";
+import { communityOf } from "@/domain/content/content";
+import { getEditablePost } from "@/domain/post/post-source.data";
+import { verifySession } from "@/domain/session/session.data";
 
-export default function Page() {
-  return <NotBuiltPage feature="createPost" />;
+type Props = PageProps<"/submit">;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("PostComposer");
+  return { title: t("titleCreate"), robots: { index: false } };
+}
+
+/**
+ * Create a post (`/submit`, `?community=hive-NNN` preselects where), or edit one of the viewer's
+ * posts (`/submit?edit=<permlink>`). Login required (proxy.ts redirects optimistically; the page
+ * checks again and comes back here after login). Static shell; the form streams in.
+ */
+export default function SubmitPage({ searchParams }: Props) {
+  return (
+    <PageLayout>
+      <Suspense fallback={<PostComposerSkeleton />}>
+        <Composer searchParams={searchParams} />
+      </Suspense>
+    </PageLayout>
+  );
+}
+
+const single = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+
+async function Composer({ searchParams }: Pick<Props, "searchParams">) {
+  const params = await searchParams;
+  const edit = single(params.edit);
+  const communityName = communityOf(single(params.community) ?? "");
+  const session = await verifySession(edit ? routes.editPost(edit) : routes.createPost({ community: communityName ?? undefined }));
+
+  if (edit !== undefined) {
+    const post = await getEditablePost(session.account, edit).catch(() => null);
+    if (!post) {
+      const t = await getTranslations("PostComposer.editUnavailable");
+      return <EmptyState title={t("title")} description={t("description")} />;
+    }
+    return <PostComposer key={`edit:${edit}`} mode="edit" account={session.account} post={post} />;
+  }
+
+  const community = communityName ? await getCommunity(communityName).catch(() => null) : null;
+  const ref = communityName ? toCommunityRef(communityName, community?.title ?? null) : null;
+  return <PostComposer key={`create:${communityName ?? ""}`} mode="create" account={session.account} community={ref} />;
 }

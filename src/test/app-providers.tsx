@@ -16,7 +16,8 @@ import { renderWithIntl } from "./render";
  * posting stores), as the root layout does. Test files must mock `next/navigation`,
  * `@/domain/session/session.actions`, `@/domain/signing/posting.actions` and
  * `@/domain/vote/vote.actions` (they reach the server), and usually `@/chain`. Viewer state
- * answers "unknown" and the vote context is empty unless `postingDeps` say otherwise.
+ * answers "unknown", the vote context and the joined communities are empty unless `postingDeps`
+ * say otherwise.
  */
 export async function renderWithApp(
   ui: ReactElement,
@@ -40,7 +41,14 @@ export async function renderWithApp(
       <SessionProvider viewerPromise={sessionPromise}>
         <LoginDialogProvider>
           <LikeStoreProvider deps={likeDeps}>
-            <PostingProvider deps={{ ...TEST_POSTING_DEPS, ...postingDeps, vote: { ...TEST_POSTING_DEPS.vote, ...postingDeps?.vote } }}>
+            <PostingProvider
+              deps={{
+                ...TEST_POSTING_DEPS,
+                ...postingDeps,
+                vote: { ...TEST_POSTING_DEPS.vote, ...postingDeps?.vote },
+                joined: { ...TEST_POSTING_DEPS.joined, ...postingDeps?.joined },
+              }}
+            >
               {children}
             </PostingProvider>
           </LikeStoreProvider>
@@ -61,6 +69,7 @@ export async function renderWithApp(
 const TEST_POSTING_DEPS: PostingDeps = {
   fetchState: async () => null,
   vote: { loadContext: async () => null, savePreferences: async () => undefined },
+  joined: { fetchJoined: async () => null },
 };
 
 /** A logged-in wallet session for tests. */

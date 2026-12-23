@@ -2,6 +2,7 @@ import "server-only";
 
 import { invalidateCommentThreads } from "@/domain/comment/comment.data";
 import { contentKey } from "@/domain/content/content";
+import { invalidateFollowedAccounts } from "@/domain/feed/following.data";
 import { recordInterestSignal, removeInterestSignal } from "@/domain/interest-profile/interest-profile.data";
 import { recordPendingLikes } from "@/domain/like/like-viewer.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
@@ -28,11 +29,16 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   // A new snap reaches the timeline through the light ingest pass (≤ 30 s); the author's own
   // timeline shows it at once meanwhile (SnapComposeProvider). Nothing to invalidate before that.
   snap: async () => undefined,
+  // A post's page and the feeds are refreshed once HafSQL has it: the author's pending view asks
+  // (checkPostPublished, src/domain/post/post-publish.data.ts). Nothing to do before the chain.
+  post: async () => {},
+  editPost: async () => {},
   deleteComment: async (account, { permlink, root }) => {
     invalidateCommentThreads([root, { author: account, permlink }]);
   },
   follow: async (account, { following, follow }, txId) => {
     await recordPendingAction(account, "follow", following, follow ? 1 : 0, txId);
+    invalidateFollowedAccounts(account);
     await (follow ? recordInterestSignal(account, "follow", following) : removeInterestSignal(account, "follow", following));
   },
   community: async (account, { community, subscribe }, txId) => {

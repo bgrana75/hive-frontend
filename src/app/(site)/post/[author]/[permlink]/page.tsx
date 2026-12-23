@@ -12,7 +12,9 @@ import { CommentSortTabs } from "@/components/comment/comment-sort-tabs";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPhoneHeader } from "@/components/post/post-phone-header";
+import { NavLocation } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapDetail } from "@/components/snap/snap-detail";
 import { SnapPhoneHeader } from "@/components/snap/snap-phone-header";
@@ -81,6 +83,7 @@ async function PostView({ params, searchParams }: Props) {
     const root = { author: snap.author.name, permlink: snap.permlink };
     return (
       <>
+        <NavLocation path={routes.snaps()} />
         <SnapPhoneHeader />
         <SnapDetail snap={snap} repliesId={COMMENTS_ID} />
         <CommentSection
@@ -98,7 +101,9 @@ async function PostView({ params, searchParams }: Props) {
   return (
     <>
       <PostPhoneHeader community={post.community} />
-      <PostDetail post={post} />
+      <PendingPostSwitch state="found" url={post.url}>
+        <PostDetail post={post} />
+      </PendingPostSwitch>
       <CommentSection
         root={{ author: post.author.name, permlink: post.permlink }}
         anchor={focus ?? { author: post.author.name, permlink: post.permlink }}

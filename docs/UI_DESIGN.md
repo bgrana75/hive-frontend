@@ -32,8 +32,13 @@
     comment box pinned at the bottom. Snaps: a round "new snap" button.
   - Open detail: the phone action row. As built, it wraps to two lines with the vote badge on the second; the
     mock-up kept one line by moving Save and Share into a menu.
-- **Remaining screens** (post composer, profile, wallet, notifications, topic page) are not mocked up: they are
+- **Remaining screens** (post composer, profile, wallet, notifications) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
+
+- **Author before community on posts (owner, 2026-12-23).** A post's meta line (cards and the post page) leads
+  with the author: small avatar and @name in the strong style, then "in <community>" (or "in #topic") in the
+  quiet muted style, then the age. It stays on one line: a long community name is truncated, the author never
+  is. On a community's own page the cards leave the community out (the header already says it).
 
 ## Visual language (owner, 2026-12-19)
 
@@ -103,7 +108,65 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   removes it and keeps the text in the composer.
 - Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
   Never shown on your own profile.
-- Snaps timeline (`/snaps`, branch `feature/snaps-timeline`): one column, newest first, only the "Latest" tab
+- Post composer (`/submit`, 2026-12-22): one card, "Create a post" / "Edit your post"; "Post to" as a searchable
+  pill (community picture, "My blog" first, then communities by members, a check on the chosen one); title;
+  the comment composer's Write / Preview body at post size (a 320px field, the post page's 17px preview); tags as
+  chips under the body (Enter, comma or space adds; a refused tag stays in the entry with the reason); Cancel and
+  Post bottom right. Checks show only after the first Post press, each under its field, plus "Check the
+  highlighted fields." and focus on the first one. The place of a post being edited is shown as text ("A post
+  stays where it was posted."). Full width of the main column, edge to edge on phones.
+- After posting: the post's page shows the author's own copy with a "Pending" badge and "Publishing your post…"
+  until Hive has it (then the real page), never "not found"; after a minute "Check again".
+- "Edit post": a ghost button with a pencil at the end of the post's meta line, for its author only.
+
+## Communities and topics (built 2026-12-23)
+
+Screens: `docs/mockups/built/community-*.jpg`, `communities-*.jpg`, `topic-photography-*.jpg` (Night, 1280 and 390).
+
+**Built, not yet approved** (raise with the owner):
+- Community page `/c/hive-NNN`: a header card (64px picture, title as h1, name · subscribers · active authors,
+  the about line, Join; Join on the right from `sm`, under the text on phones), then Hot / New and the same feed
+  and cards as home. Cards inside a community leave the community out of their meta line. No banner: Hive
+  communities rarely have one.
+- Pinned posts: in Hot only, all of a community's pins (up to 5) as full cards at the top with a "Pinned"
+  badge, as PeakD does. Reddit shows them as a compact "Community highlights" row instead; with four pins
+  (LeoFinance) the feed starts below the fold, so the owner may prefer the compact form or a lower limit.
+- "About community", Reddit-style: from `xl` (where the sidebar shows) three sidebar cards — About (the
+  community's description rendered small, created date, language, name), Rules (numbered, from hivemind's
+  `flag_text`, one per line), Team (owner, admins, moderators with role badges and flair). Below `xl` the same
+  sections fold into one collapsed "About community" panel under the header.
+- Communities directory `/communities`: a name filter (search box, `?q=`), "Your communities" first for a
+  logged-in viewer (no filter, page 1), then all communities most active first (active authors, then
+  subscribers; NSFW ones left out), 25 a page with Previous / Next, Join on every row.
+- Left navigation: a "Your communities" group under Explore for a logged-in viewer who joined some (first 8,
+  then "See all N" to the directory). Phones keep the Communities tab, whose page lists them first.
+- Topic page `/t/<tag>`: a header with the topic sign and "#tag", then Hot / New over every public post
+  carrying the tag (in a community or not), same caps as home, and the home sidebar.
+- Unknown community or a URL that is not a tag: the shared not-found page ("Community not found", "Topic not
+  found"), as for posts.
+
+## Following feed (2026-12-22)
+
+Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populated state and the empty states from
+`/dev/ui`, the logged-out state from the real home page).
+
+**Built, not yet approved** (raise with the owner):
+- A third home tab, **Following**, after Hot and New (`/?sort=following`, the same pill tabs). It is shown logged out
+  too. The left navigation's "Following" entry (`/following`) redirects to it, and is the highlighted entry
+  on that tab ("Popular" on Hot and New).
+- Posts by the accounts you follow, newest first, in the normal PostCard, with Load more.
+- Logged out: an EmptyState "Posts from people you follow" with a primary "Log in" button that returns to the tab.
+- Follows nobody: "You don't follow anyone yet", a secondary "Browse Hot". Nobody followed posted within the
+  mirror's 30 days: "No recent posts from people you follow", "Browse Hot".
+- Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
+- Reblogs are not shown yet.
+
+## Snaps (built 2026-12-23)
+
+Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
+
+**Built, not yet approved** (raise with the owner):
+- Snaps timeline (`/snaps`): one column, newest first, only the "Latest" tab
   (For you and Following not built). Each snap: avatar, @author, age, a "via Snaps/Waves/Threads/Sportsbites"
   badge at the end of the line, the body (trailing hashtag runs hidden), the snap action row (on phones tip is an
   icon and share is left out, so the row is one line). Long snaps are not clamped. Accounts marked automated and
@@ -113,7 +176,7 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   appears at once at the top with "Posting…", then "Posted".
 - Snap page: `/@author/permlink` shows a snap (not a post) when the content is a snap, with the replies below in
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
-  switch shows Posts there, because the URL is the shared permalink.
+  switch and the left navigation show Snaps there.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 

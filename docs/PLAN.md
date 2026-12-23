@@ -36,18 +36,18 @@
 
 | # | Task | Days |
 |---|---|---|
-| 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. | 2 |
+| 2.1 | Entities `user` and `community`: DTOs, data layer, entity components, profile and community pages. **Community side built 2026-12-23** (`feature/community-topic-pages`): community page (header, Join, About / Rules / Team, Hot / New with pinned posts), communities directory with "Your communities", joined communities in the left navigation. Profiles remain. | 2 |
 | 2.2 | The content renderer: markdown, sanitising, embeds, images. Ported from mycommunity, one home. | 1.5 |
 | 2.3 | Entities `post` and `comment`: post page rendered on the server with link-preview metadata, whole comment tree in one query, collapsible threads. | 2.5 |
-| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. The Posts home feed (Hot, New) reads the mirror: **done 2026-12-20** (`feature/shell-feed`, `src/domain/post`). Remaining: community and topic feeds. | 2 |
+| 2.4 | Ingest job: mirror recent posts into our DB. Community and global feeds (New, Hot) read from the mirror. **Ingest done 2026-12-19** (`pnpm ingest`, `docs/INGEST.md`): posts, snaps, communities and likes, refresh, retention. The Posts home feed (Hot, New) reads the mirror: **done 2026-12-20** (`feature/shell-feed`, `src/domain/post`). Community and topic feeds: **built 2026-12-23** (`feature/community-topic-pages`; one feed with a scope, `PostScope` in `src/domain/post/post.ts`). | 2 |
 | 2.5 | Public feed quality: moderation mirrored from hivemind (community mutes, grey reputation, muted role, hidden, shared mute lists) in the one public-post rule; reply mirror and a data-driven automated-replier detector; Hot scored on distinct engaged human repliers with series / template / automated-author / chat penalties and per-author / per-community caps; light ingest pass every 30 s. **Built 2026-12-20** (`feature/feed-quality`; `docs/RECOMMENDER.md` §12, `docs/INGEST.md`). | 2 |
 
 ## Phase 3 — Writing to Hive (about 1 week)
 
 | # | Task | Days |
 |---|---|---|
-| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge whose arrows always open the weight control (approved, owner 2026-12-23: no one-click votes), estimates and starting weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: the builder is ready (3.2). | 2 |
-| 3.2 | Post composer with image upload, tags, community picker. | 2.5 |
+| 3.1 | Vote (presented as "reward"), comment, follow, mute, subscribe. **Built 2026-12-22** (`feature/posting-actions`), all through both signing routes: the live vote badge whose arrows always open the weight control (approved, owner 2026-12-23: no one-click votes), estimates and starting weights on /settings; the comment composer (replies, edit, delete); Follow and Join; viewer state per page; per-action limits; audit retention. Mute not built (slots in next to follow). Root posts: 3.2. | 2 |
+| 3.2 | Post composer with image upload, tags, community picker. **Built 2026-12-22** (`feature/create-post`): `/submit` (community picker, title, markdown body with preview, tags, drafts), root posts through both signing routes (allow-list entry, 1 / 5 min and 10 / day), the pending view on the post page, Edit for the author. Not built: image upload (paste links for now; options in the report), deleting a root post. | 2.5 |
 
 ## Phase 4 — Likes (3–5 days)
 
@@ -61,8 +61,8 @@
 | # | Task | Days |
 |---|---|---|
 | 5.1 | Entity `snap`: one timeline across all microblog containers, snap page, threads. **Built 2026-12-23** (`feature/snaps-timeline`): `/snaps` Latest timeline (keyset cursor, Load more), snap page on the shared permalink with the post page's comment thread, reply permalinks open their snap. Snaps were already mirrored by the `content` stream, so no new stream or migration. | 3 |
-| 5.2 | Snap composer, replies, reblogs, quote-snaps. **Composer and replies built 2026-12-23** (`feature/snaps-timeline`): `snap` posting action (reply to the newest post of `SNAP_COMPOSE_CONTAINER`, owner decision), 280 characters, images by URL/markdown, optimistic insert. Image upload, reblogs and quote-snaps not built. | 2.5 |
-| 5.3 | Hashtags, mentions, trending tags, Following tab. | 2 |
+| 5.2 | Snap composer, replies, reblogs, quote-snaps. **Composer and replies built 2026-12-23** (`feature/snaps-timeline`): `snap` posting action (reply to the newest post of `SNAP_COMPOSE_CONTAINER` = `peak.snaps`, owner decision 2026-12-23), 280 characters, images by URL/markdown, optimistic insert. Image upload, reblogs and quote-snaps not built. | 2.5 |
+| 5.3 | Hashtags, mentions, trending tags, Following tab. **Following tab built 2026-12-22** (`feature/following-feed`): on-chain follows minus mutes, newest first, unranked; reblogs not yet. | 2 |
 
 ## Phase 6 — Recommender v1 (1–2 weeks)
 

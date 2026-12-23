@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeCursor, encodeCursor, FEED_CURSOR_MAX_LENGTH, mobileMediaOf, parsePostSort } from "./post";
+import { decodeCursor, encodeCursor, FEED_CURSOR_MAX_LENGTH, mobileMediaOf, parseFeedTab, parsePostSort } from "./post";
 
 const asOf = new Date("2026-12-19T12:00:00Z");
 
@@ -37,6 +37,13 @@ describe("parsePostSort and mobileMediaOf", () => {
     expect(parsePostSort("new")).toBe("new");
     expect(parsePostSort("trending")).toBe("hot");
     expect(parsePostSort(undefined)).toBe("hot");
+    expect(parsePostSort("following")).toBe("hot");
+    expect(parseFeedTab({ kind: "all" }, "following")).toBe("following");
+    expect(parseFeedTab({ kind: "all" }, "new")).toBe("new");
+    expect(parseFeedTab({ kind: "all" }, ["following"])).toBe("hot");
+    // Following is a home tab only.
+    expect(parseFeedTab({ kind: "community", name: "hive-1" }, "following")).toBe("hot");
+    expect(parseFeedTab({ kind: "topic", tag: "travel" }, "new")).toBe("new");
   });
 
   it("shows the image, else the excerpt, on phones", () => {

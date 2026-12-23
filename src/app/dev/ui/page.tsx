@@ -10,7 +10,11 @@ import { LoginPanelDemo } from "@/components/auth/login-panel-demo";
 import { LoginProgress } from "@/components/auth/login-panel";
 import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
 import { CommentList } from "@/components/comment/comment-thread";
+import { CommunityAboutCards, CommunityAboutPanel } from "@/components/community/community-about";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
+import { CommunityHeader } from "@/components/community/community-header";
+import { CommunityRows } from "@/components/community/community-row";
+import { JoinedCommunitiesNavView, YourCommunitiesCardView } from "@/components/community/joined-communities";
 import { ActionBar } from "@/components/content/action-bar";
 import { ContentImage } from "@/components/content/content-image";
 import { HiddenContent } from "@/components/content/hidden-content";
@@ -21,11 +25,16 @@ import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { LikeButton } from "@/components/like/like-button";
+import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { PendingPostCard } from "@/components/post/pending-post";
+import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PostSortTabs } from "@/components/post/post-sort-tabs";
 import { SnapCard } from "@/components/snap/snap-card";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { TopicHeader } from "@/components/topic/topic-header";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +56,7 @@ import { VoteBadge } from "@/components/vote/vote-badge";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
 import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
-import { toCommunityRef } from "@/domain/community/community";
+import { communityRules, toCommunityRef, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
 import type { PostSummary } from "@/domain/post/post";
@@ -68,6 +77,7 @@ import {
   OwnerMenuDemo,
   RelationDemo,
   SliderDemo,
+  TagsDemo,
   ToastDemo,
   TooltipDemo,
   VoteWeightDemo,
@@ -131,6 +141,26 @@ export default function DevUiPage() {
     mobileMedia: "image",
   };
 
+  const sampleCommunity: CommunityProfile = {
+    ...toCommunityRef("hive-194913", s("community")),
+    subscribers: 26_267,
+    activeAuthors: 175,
+    about: s("communityAbout"),
+    descriptionHtml: renderBody(s("communityDescription"), { variant: "comment", playLabel: (provider) => content("playVideo", { provider }) }),
+    rules: communityRules(s("communityRules")),
+    lang: "en",
+    createdAt: "2020-02-12T10:00:00.000Z",
+    team: [
+      { user: toUserRef("hive-194913"), role: "owner", title: null },
+      { user: toUserRef(s("postAuthor")), role: "admin", title: null },
+      { user: toUserRef(s("commentAuthor")), role: "mod", title: s("flair") },
+    ],
+  };
+  const joinedSample = [
+    { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
+    { ...toCommunityRef("hive-140217", s("secondCommunity")), subscribers: 16_619 },
+  ];
+
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-col gap-10 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-4">
@@ -144,6 +174,23 @@ export default function DevUiPage() {
         <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { amount: s("finalPayout"), paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
         <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
+      </Section>
+
+      <Section title={t("sections.following")} description={t("descriptions.following")}>
+        <Stack label={t("labels.followingFeed")}>
+          <PostSortTabs sort="following" />
+          <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} />
+          <PostCard post={{ ...samplePost, id: 4, author: toUserRef(s("commentAuthor")), thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.followingLoggedOut")}>
+          <FollowingFeedEmpty reason="logged-out" />
+        </Stack>
+        <Stack label={t("labels.followingNoFollows")}>
+          <FollowingFeedEmpty reason="no-follows" />
+        </Stack>
+        <Stack label={t("labels.followingNoPosts")}>
+          <FollowingFeedEmpty reason="no-posts" />
+        </Stack>
       </Section>
 
       <Section title={t("sections.post")} description={t("descriptions.post")}>
@@ -182,9 +229,84 @@ export default function DevUiPage() {
             <UserCard user={toUserRef(s("postAuthor"))} title={sidebar("author")} />
           </div>
         </Stack>
+        <Stack label={t("labels.postComposer")}>
+          <div data-demo="post-composer">
+            <PostComposer mode="create" account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.postComposerEdit")}>
+          <div data-demo="post-composer-edit">
+            <PostComposer
+              mode="edit"
+              account={s("postAuthor")}
+              post={{ permlink: "demo-post", title: s("postTitle"), body: s("composerText"), tags: ["photography"], category: "photography", community: null }}
+            />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pendingPost")}>
+          <div data-demo="pending-post">
+            <PendingPostCard
+              url={routes.post(s("postAuthor"), "demo-post")}
+              watch={false}
+              pending={{
+                mode: "create",
+                author: s("postAuthor"),
+                permlink: "demo-post",
+                title: s("postTitle"),
+                body: s("composerText"),
+                tags: ["photography"],
+                community: { name: "hive-194913", title: s("community") },
+                digest: "0".repeat(64),
+                sentAt: Date.parse(SAMPLE_NOW),
+              }}
+            />
+          </div>
+        </Stack>
         <Stack label={t("labels.postSkeletons")}>
           <PostDetailSkeleton />
           <CommentThreadSkeleton />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.communities")} description={t("descriptions.communities")}>
+        <Stack label={t("labels.communityHeader")}>
+          <CommunityHeader community={sampleCommunity} />
+        </Stack>
+        <Stack label={t("labels.communityAboutCards")}>
+          <div className="flex max-w-80 flex-col gap-4">
+            <CommunityAboutCards community={sampleCommunity} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.communityAboutPanel")}>
+          <div className="max-w-97.5">
+            <CommunityAboutPanel community={sampleCommunity} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.communityRows")}>
+          <Card>
+            <CommunityRows
+              communities={[
+                { ...joinedSample[0], about: s("communityAbout"), activeAuthors: 175 },
+                { ...joinedSample[1], about: s("secondAbout"), activeAuthors: 154 },
+              ]}
+            />
+          </Card>
+        </Stack>
+        <Stack label={t("labels.yourCommunities")}>
+          <YourCommunitiesCardView communities={joinedSample} />
+        </Stack>
+        <Stack label={t("labels.joinedNav")}>
+          <div className="w-57">
+            <NavList label={t("labels.joinedNav")}>
+              <JoinedCommunitiesNavView communities={joinedSample} pathname={joinedSample[0].url} />
+            </NavList>
+          </div>
+        </Stack>
+        <Stack label={t("labels.topicHeader")}>
+          <TopicHeader tag={s("topicTag")} />
+        </Stack>
+        <Stack label={t("labels.pinnedPost")}>
+          <PostCard post={{ ...samplePost, id: 3 }} reference={SAMPLE_NOW} hideCommunity pinned />
         </Stack>
       </Section>
 
@@ -231,6 +353,7 @@ export default function DevUiPage() {
           <TextField label={t("fields.disabled")} defaultValue={t("fields.disabledValue")} disabled />
           <TextareaField label={t("fields.comment")} placeholder={t("fields.commentPlaceholder")} hint={t("fields.commentHint")} />
           <SliderDemo label={t("fields.slider")} />
+          <TagsDemo initial={["photography", "travel"]} />
           <SelectField
             label={t("fields.language")}
             placeholder={t("fields.languagePlaceholder")}

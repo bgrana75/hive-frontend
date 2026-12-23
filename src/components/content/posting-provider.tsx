@@ -3,6 +3,13 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
+import {
+  createJoinedCommunitiesStore,
+  fetchJoinedCommunities,
+  type JoinedCommunities,
+  type JoinedCommunitiesStore,
+  type JoinedCommunitiesStoreDeps,
+} from "@/components/community/joined-communities-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { SITE } from "@/config/site";
 import { contentKey, formatPayout } from "@/domain/content/content";
@@ -25,6 +32,7 @@ import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps }
 interface PostingStores {
   votes: VoteStore;
   flags: FlagStore;
+  joined: JoinedCommunitiesStore;
 }
 
 const PostingContext = createContext<PostingStores | null>(null);
@@ -33,6 +41,7 @@ export type PostingDeps = {
   fetchState?: ViewerStateClientDeps["fetchState"];
   vote?: Partial<VoteStoreDeps>;
   flag?: Partial<FlagStoreDeps>;
+  joined?: Partial<JoinedCommunitiesStoreDeps>;
   schedule?: (run: () => void, ms: number) => unknown;
 };
 
@@ -41,7 +50,9 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
   const showError = usePostingError();
   const [stores] = useState<PostingStores>(() => {
     const viewer = createViewerStateClient({ fetchState: deps.fetchState ?? fetchViewerState, schedule: deps.schedule });
+    const joined = createJoinedCommunitiesStore({ fetchJoined: fetchJoinedCommunities, ...deps.joined });
     return {
+      joined,
       votes: createVoteStore({
         fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
         loadContext: async () => {
@@ -59,10 +70,13 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
           const state = await viewer.request({ follows, communities });
           return { follows: state.follows, communities: state.communities };
         },
-        send: (sender, kind, target, on) =>
-          kind === "follow"
-            ? submitPostingAction(sender, "follow", { following: target, follow: on })
-            : submitPostingAction(sender, "community", { community: target, subscribe: on }),
+        send: async (sender, kind, target, on) => {
+          if (kind === "follow") return submitPostingAction(sender, "follow", { following: target, follow: on });
+          const result = await submitPostingAction(sender, "community", { community: target, subscribe: on });
+          // The server recorded the join or leave as pending, so a fresh read already includes it.
+          if (result.ok) joined.refresh();
+          return result;
+        },
         onError: (error, kind) => showError(error, kind),
         schedule: deps.schedule,
         ...deps.flag,
@@ -74,6 +88,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     const sender = session ? { account: session.account, signing: session.signing } : null;
     stores.votes.setSender(sender);
     stores.flags.setSender(sender);
+    stores.joined.setAccount(sender?.account ?? null);
   }, [session, stores]);
   return <PostingContext value={stores}>{children}</PostingContext>;
 }
@@ -112,6 +127,12 @@ export function useVote(target: { author: string; permlink: string }, basePayout
     pending: item?.phase === "sending",
     vote: (weight: number, sender: VoteSender) => votes.vote(key, weight, sender),
   };
+}
+
+/** The communities the viewer joined: undefined while unknown, null when none can be shown (logged out). */
+export function useJoinedCommunities(): JoinedCommunities {
+  const { joined } = usePostingStores();
+  return useSyncExternalStore(joined.subscribe, joined.get, () => undefined);
 }
 
 /** A Follow or Join button wired to the store. */

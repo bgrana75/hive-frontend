@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { BoldIcon, ImageIcon, ItalicIcon, LinkIcon, QuoteIcon } from "@/components/ui/icons";
@@ -22,18 +22,26 @@ export type MarkdownComposerProps = {
   placeholder: string;
   /** Accessible name of the text field. */
   label: string;
+  /** The text field's id, for a visible label outside the composer. */
+  id?: string;
   /** True while posting: the field and buttons are locked. */
   pending?: boolean;
   /** A message under the field (a refused post); cleared by the parent. */
   error?: string | null;
   autoFocus?: boolean;
   maxBytes?: number;
+  /** A comment (3 rows, comment typography) or a post (a tall field, the post page's typography in the preview). */
+  variant?: "comment" | "post";
+  /** Fields shown between the text and the submit row (a post's tags). */
+  beforeActions?: ReactNode;
   /**
    * A limit in characters on top of the byte limit (snaps): `measure` counts the text, and the
    * counter "used / max" shows all the time. Over the limit, posting is refused.
    */
   characterLimit?: { max: number; measure: (text: string) => number };
 };
+
+
 
 const TOOLS: { format: MarkdownFormat; icon: typeof BoldIcon }[] = [
   { format: "bold", icon: BoldIcon },
@@ -47,7 +55,7 @@ const TOOLS: { format: MarkdownFormat; icon: typeof BoldIcon }[] = [
 const COUNTER_FROM = 0.8;
 
 /**
- * The shared markdown composer core (comments now, posts and snaps later): a toolbar (bold,
+ * The shared markdown composer core (comments and posts; snaps later): a toolbar (bold,
  * italic, link, quote, image by URL), Write / Preview (the preview is rendered by THE content
  * renderer on the server, exactly as the thread will show it), the size limit, and submit state.
  * Controlled: the parent owns the text (`useDraft`), the login gate and what submit does.
@@ -60,10 +68,13 @@ export function MarkdownComposer({
   submitLabel,
   placeholder,
   label,
+  id,
   pending = false,
   error = null,
   autoFocus = false,
   maxBytes = MAX_COMMENT_BODY_BYTES,
+  variant = "comment",
+  beforeActions = null,
   characterLimit,
 }: MarkdownComposerProps) {
   const t = useTranslations("Composer");
@@ -93,7 +104,7 @@ export function MarkdownComposer({
     setTab("preview");
     if (preview?.body === value || empty) return;
     startPreview(async () => {
-      const result = await previewBody(value);
+      const result = await previewBody(value, variant);
       setPreview({ body: value, html: result.success && result.data ? result.data.html : null });
     });
   };
@@ -137,6 +148,7 @@ export function MarkdownComposer({
       {tab === "write" ? (
         <Textarea
           ref={field}
+          id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -151,31 +163,37 @@ export function MarkdownComposer({
           readOnly={pending}
           autoFocus={autoFocus}
           rows={3}
+          size={variant === "post" ? "lg" : "md"}
         />
       ) : (
-        <div className="min-h-20 rounded-lg border border-border px-3.5 py-3" aria-live="polite" aria-busy={loadingPreview || undefined}>
+        <div
+          className={`rounded-lg border border-border px-3.5 py-3 ${variant === "post" ? "min-h-80" : "min-h-20"}`}
+          aria-live="polite"
+          aria-busy={loadingPreview || undefined}
+        >
           {empty ? (
             <p className="text-sm text-muted-foreground">{t("previewEmpty")}</p>
           ) : loadingPreview || preview?.body !== value ? (
             <p className="text-sm text-muted-foreground">{t("previewLoading")}</p>
           ) : preview.html !== null ? (
-            <RenderedBody html={preview.html} variant="comment" />
+            <RenderedBody html={preview.html} variant={variant} />
           ) : (
             <p className="text-sm text-destructive">{t("previewError")}</p>
           )}
         </div>
       )}
+      {beforeActions}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs ${tooLong || error ? "text-destructive" : "text-muted-foreground"}`} role={error || tooLong ? "alert" : undefined}>
           {error ?? sizeNote()}
         </p>
         <div className="ml-auto flex gap-2">
           {onCancel ? (
-            <Button variant="ghost" size="sm" onClick={onCancel} disabled={pending}>
+            <Button variant="ghost" size={variant === "post" ? "md" : "sm"} onClick={onCancel} disabled={pending}>
               {t("cancel")}
             </Button>
           ) : null}
-          <Button variant="primary" size="sm" onClick={submit} loading={pending} disabled={empty || tooLong}>
+          <Button variant="primary" size={variant === "post" ? "md" : "sm"} onClick={submit} loading={pending} disabled={empty || tooLong}>
             {submitLabel}
           </Button>
         </div>

@@ -362,7 +362,8 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `custom_json` id `follow` | `["follow", {follower, following, what: ["blog"] \| []}]`, follower = poster, following ≠ poster | reblog, mute (`ignore`), blacklists, any other key |
      | `custom_json` id `community` | `["subscribe"\|"unsubscribe", {community: "hive-NNN"}]` | roles, pins, mutes, flair, any other key |
      | `vote` | exactly `voter, author, permlink, weight`, integer weight −10000…10000 | |
-     | `comment` | replies and their edits only (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | root posts (not offered yet), `comment_options` (beneficiaries, payout limits: reward-moving) |
+     | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
+     | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
      | `delete_comment` | exactly `author, permlink` | |
 
      At most 5 operations per transaction, all for the same account.
@@ -371,14 +372,15 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
 - **Checks before signing,** in order: valid input → a Google session whose account is linked **now** → signer
   ready → app account in the posting authority (cached 30 s) → the action's own limits → per-account (30 / min)
   and global (600 / min) limits. Then the builder builds the operations for the session's account.
-- **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits)
-  6 / min and 100 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day. Likes have only
+- **Per-action limits** (`rate-limit.ts`), per account: votes 10 / min and 200 / day; comments (and edits,
+  including edits of root posts) 6 / min and 100 / day; new root posts 1 / 5 min (the chain's own interval) and
+  10 / day; deletions 10 / min; follows and joins together 20 / min and 300 / day. Likes have only
   the shared limits (they batch). The wallet route's after-broadcast recording: likes 120 / min, the rest
   120 / min. **What a stolen session can do at most** through our signer in a day: 200 votes (each spends
   voting mana the owner regains in 5 days; it cannot move funds), 100 comments or edits (spam under the
-  user's name; edits overwrite their own replies), 300 follows / joins, and deletions of their own comments
-  that have no replies and no votes. It cannot transfer, power down, change keys or authorities, write root
-  posts or set beneficiaries. Revoking the authority on /settings, or the kill switch, stops it at once.
+  user's name; edits overwrite their own replies and posts), 10 root posts, 300 follows / joins, and deletions of their own comments
+  that have no replies and no votes. It cannot transfer, power down, change keys or authorities, or set
+  beneficiaries or payout options. Revoking the authority on /settings, or the kill switch, stops it at once.
 - **Audit** `signing_audit`: one row per attempt (account, action, validated input, outcome
   `started | broadcast | refused | failed`, reason, tx id, time). Written before signing, so nothing is signed
   unaudited. No IPs, tokens or signatures. Kept `SIGNING_AUDIT_RETENTION_DAYS` (90) days, then deleted by the
@@ -386,7 +388,8 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
 - **Errors** reach the user as one clear message each (`Posting.errors` in the messages, `usePostingError`):
   `rc-exhausted`, `authority-missing` (with a link to Settings), `server-signing-off`, `rate-limited`, `failed`,
   `unavailable`, and the chain's rules, recognised in its error text by `chainRuleOf` (`src/lib/hive-errors.ts`):
-  `too-soon` (3 s between votes or comments), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
+  `post-interval` (5 minutes between root posts), `too-soon` (3 s between votes or comments), `permlink-taken`
+  (the address is used by another post or reply), `vote-unchanged`, `vote-changes-exhausted`, `payout-lockout`
   (last 12 hours), `cannot-delete` (replies or votes).
 
 ### The one switch

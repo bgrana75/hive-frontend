@@ -12,6 +12,7 @@ import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
+import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
 import { LikeButton } from "@/components/like/like-button";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Slider } from "@/components/ui/slider";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
-import { formatPayout } from "@/domain/content/content";
+import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
+import { parsePostTag } from "@/domain/post/post-operation";
 import { estimateVoteMilliHbd, manaPercent, percentToWeight, type VotePower } from "@/domain/vote/vote";
 
 const FAKE_BROADCAST_MS = 700;
@@ -285,5 +287,27 @@ export function SliderDemo({ label }: { label: string }) {
       <Slider value={value} onValueChange={setValue} label={label} />
       <span className="w-10 text-sm tabular-nums">{value}</span>
     </div>
+  );
+}
+
+/** Post tags as chips, normalised by the one tag normaliser; refused text says why. */
+export function TagsDemo({ initial = [] }: { initial?: string[] }) {
+  const t = useTranslations("PostComposer");
+  const [tags, setTags] = useState(initial);
+  return (
+    <TagsField
+      label={t("tags")}
+      hint={t("tagsHintBlog", { max: 10 })}
+      placeholder={t("tagsPlaceholder")}
+      values={tags}
+      onChange={setTags}
+      max={10}
+      removeLabel={(tag) => t("removeTag", { tag })}
+      parse={(text) => {
+        const parsed = parsePostTag(text);
+        if (parsed === null) return null;
+        return parsed.ok ? { ok: true, value: parsed.tag } : { ok: false, message: t(`tagProblems.${parsed.problem}`, { max: MAX_TAG_LENGTH }) };
+      }}
+    />
   );
 }

@@ -1,4 +1,4 @@
-import { chainRuleOf, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
+import { chainRuleOf, isChainRule, isResourceCreditError } from "@/lib/hive-errors";
 
 /**
  * The chain gateway's error codes: one small, stable list the UI maps to messages, whatever the
@@ -25,8 +25,12 @@ export const CHAIN_ERRORS = [
   "server-signing-off",
   /** Too many actions in a short time (server signing limits). */
   "rate-limited",
-  /** Chain rules (src/lib/hive-errors.ts `ChainRule`): acted too recently (3 s between comments or votes). */
+  /** Chain rules (src/lib/hive-errors.ts `ChainRule`): a new post within 5 minutes of the last one. */
+  "post-interval",
+  /** Acted too recently (3 s between comments or votes). */
   "too-soon",
+  /** The author already has a comment with this permlink elsewhere. */
+  "permlink-taken",
   /** The same vote again. */
   "vote-unchanged",
   /** A vote on one post can be changed only a few times. */
@@ -63,9 +67,6 @@ export function chainErrorFrom(failure: { errorCode?: number; error?: string }):
 }
 
 /** A server signing refusal (a Server Action's error code) as a gateway error the UI already maps. */
-const CHAIN_RULES: ReadonlySet<string> = new Set<ChainRule>(["too-soon", "vote-unchanged", "vote-changes-exhausted", "payout-lockout", "cannot-delete"]);
-const isChainRule = (code: string): code is ChainRule => CHAIN_RULES.has(code);
-
 export function chainErrorFromServer(code: string): ChainErrorCode {
   if (code === "rc-exhausted" || code === "authority-missing" || code === "rate-limited") return code;
   if (isChainRule(code)) return code;

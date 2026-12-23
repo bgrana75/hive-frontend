@@ -8,8 +8,8 @@ import { EMBED_PROVIDER_NAMES, embedPlayerUrl, isEmbedProvider } from "@/domain/
 export type RenderedBodyProps = {
   /** Sanitised HTML from the one content renderer (PostDetail.bodyHtml, Comment.bodyHtml). Never raw text. */
   html: string;
-  /** Long-form post typography, the smaller comment size, or a snap (between the two, X-like). */
-  variant?: "post" | "comment" | "snap";
+  /** Long-form post typography, the smaller comment size, a snap (between the two, X-like), or the small sidebar size (`compact`). */
+  variant?: "post" | "comment" | "snap" | "compact";
 };
 
 /**

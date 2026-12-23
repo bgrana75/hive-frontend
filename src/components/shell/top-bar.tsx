@@ -4,9 +4,10 @@ import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 
 import { AccountMenu } from "@/components/auth/account-menu";
+import { CreatePostButton } from "@/components/post/create-post-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { SearchIcon } from "@/components/ui/icons";
 import { SearchBox } from "@/components/ui/search-box";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
@@ -46,10 +47,7 @@ export function TopBar() {
             </Button>
           </span>
           <span className="max-md:hidden">
-            <Button variant="primary" nativeButton={false} render={<Link href={routes.createPost()} />}>
-              <PlusIcon aria-hidden />
-              {t("createPost")}
-            </Button>
+            <CreatePostButton />
           </span>
           <ThemeToggle />
           <span className="flex max-md:hidden">

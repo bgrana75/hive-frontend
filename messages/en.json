@@ -27,7 +27,9 @@
       "following": "Following",
       "explore": "Explore",
       "communities": "Communities",
-      "snaps": "Snaps"
+      "snaps": "Snaps",
+      "yourCommunities": "Your communities",
+      "allYourCommunities": "See all {count}"
     },
     "tabs": {
       "label": "Main",
@@ -43,23 +45,103 @@
     "sortLabel": "Sort posts",
     "sorts": {
       "hot": "Hot",
-      "new": "New"
+      "new": "New",
+      "following": "Following"
     },
     "loading": "Loading posts",
     "empty": {
       "title": "No posts yet",
-      "description": "New posts from Hive appear here within a few minutes."
+      "description": "New posts from Hive appear here within a few minutes.",
+      "scopedDescription": "No public posts here recently. New ones appear within a few minutes of being published."
     },
     "error": {
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment."
     },
-    "loadMoreError": "More posts could not load. Try again in a moment."
+    "loadMoreError": "More posts could not load. Try again in a moment.",
+    "following": {
+      "loggedOut": {
+        "title": "Posts from people you follow",
+        "description": "Log in with your Hive account to see the newest posts from everyone you follow on Hive.",
+        "action": "Log in"
+      },
+      "noFollows": {
+        "title": "You don't follow anyone yet",
+        "description": "Follow authors you like and their new posts will show up here. Hot is a good place to find them.",
+        "action": "Browse Hot"
+      },
+      "noPosts": {
+        "title": "No recent posts from people you follow",
+        "description": "Nobody you follow has posted in the last few weeks. Hot has what everyone is reading now.",
+        "action": "Browse Hot"
+      },
+      "error": {
+        "title": "Your Following feed could not load",
+        "description": "We could not read who you follow from Hive right now. Try again in a moment."
+      }
+    }
+  },
+  "Community": {
+    "separator": "·",
+    "subscribers": "{formatted} {count, plural, one {subscriber} other {subscribers}}",
+    "activeAuthors": "{formatted} active {count, plural, one {author} other {authors}}",
+    "error": {
+      "title": "This community could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "about": {
+      "title": "About community",
+      "panel": "About community",
+      "created": "Created",
+      "language": "Language",
+      "name": "Name",
+      "description": "Description"
+    },
+    "rules": {
+      "title": "Rules"
+    },
+    "team": {
+      "title": "Team",
+      "roles": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "mod": "Moderator"
+      }
+    },
+    "directory": {
+      "title": "Communities",
+      "description": "Hive communities, most active first. Find one by name and join it.",
+      "searchLabel": "Find a community",
+      "searchPlaceholder": "Find a community by name",
+      "yours": "{count, plural, one {Your community} other {Your communities}}",
+      "all": "All communities",
+      "results": "Communities matching “{query}”",
+      "sortNote": "Most active first",
+      "page": "Page {page}",
+      "loading": "Loading communities",
+      "empty": {
+        "title": "No communities match",
+        "description": "Try a shorter or different name.",
+        "action": "Show all communities"
+      },
+      "emptyPage": {
+        "title": "No more communities"
+      },
+      "error": {
+        "title": "Communities could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      }
+    }
+  },
+  "Topic": {
+    "title": "#{tag}",
+    "description": "Posts tagged #{tag}, from every community."
   },
   "Post": {
     "separator": "·",
     "author": "@{name}",
     "topic": "#{tag}",
+    "in": "in",
     "imageAlt": "Image from the post “{title}”",
     "community": "Community: {title}",
     "edited": "edited",
@@ -71,7 +153,8 @@
     "error": {
       "title": "This post could not load",
       "description": "Something went wrong on our side. Try again in a moment."
-    }
+    },
+    "pinned": "Pinned"
   },
   "Sidebar": {
     "label": "About this page",
@@ -110,7 +193,8 @@
       "reply": "reply",
       "follow": "follow people",
       "join": "join communities",
-      "snap": "post snaps"
+      "snap": "post snaps",
+      "post": "create posts"
     },
     "actionNames": {
       "like": "Liking",
@@ -120,7 +204,8 @@
       "reply": "Replying",
       "follow": "Following people",
       "join": "Joining communities",
-      "snap": "Posting snaps"
+      "snap": "Posting snaps",
+      "post": "Posting"
     }
   },
   "Share": {
@@ -129,25 +214,9 @@
   },
   "NotBuilt": {
     "back": "Back to the feed",
-    "createPost": {
-      "title": "Create a post",
-      "description": "Writing posts from here is coming soon."
-    },
     "search": {
       "title": "Search",
       "description": "Search across posts, communities and people is coming soon."
-    },
-    "community": {
-      "title": "Community",
-      "description": "Community pages are coming soon."
-    },
-    "communities": {
-      "title": "Communities",
-      "description": "A directory of Hive communities is coming soon."
-    },
-    "topic": {
-      "title": "Topic",
-      "description": "Topic pages for posts outside communities are coming soon."
     },
     "post": {
       "title": "Post",
@@ -165,10 +234,6 @@
       "title": "For you",
       "description": "A feed built from what you like is coming soon. It needs you to log in first."
     },
-    "following": {
-      "title": "Following",
-      "description": "Posts from people you follow are coming soon. They need you to log in first."
-    },
     "notFound": {
       "title": "Page not found",
       "description": "There is nothing at this address. It may have moved, or the link may be mistyped."
@@ -176,6 +241,14 @@
     "postNotFound": {
       "title": "Post not found",
       "description": "There is no post at this address. It may have been deleted, or the link may be mistyped."
+    },
+    "communityNotFound": {
+      "title": "Community not found",
+      "description": "There is no Hive community at this address. Community names look like hive-123456."
+    },
+    "topicNotFound": {
+      "title": "Topic not found",
+      "description": "This address is not a topic. Topics are single tags made of letters, digits and hyphens."
     }
   },
   "UI": {
@@ -269,6 +342,7 @@
     "intro": "Every shared component in each of its states, in the current theme. Switch the theme to check both. This page is for design review and is not indexed.",
     "sections": {
       "composed": "Composed examples",
+      "following": "Following feed",
       "buttons": "Buttons",
       "fields": "Form fields",
       "tabs": "Tabs",
@@ -281,10 +355,12 @@
       "tokens": "Colour tokens",
       "navigation": "Navigation",
       "post": "Post page",
-      "account": "Account and wallet"
+      "account": "Account and wallet",
+      "communities": "Communities and topics"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
+      "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
       "buttons": "Primary for the one main action, secondary for the rest, ghost for quiet rows. Icon-only buttons carry a label.",
       "fields": "The field wrappers from src/components/form: label, control, hint and error wired together.",
       "tabs": "The pill bar used for sorting and switching feeds. Arrow keys move between pills.",
@@ -297,7 +373,8 @@
       "tokens": "The semantic colours of the current theme. Values live in src/app/globals.css.",
       "navigation": "Links between pages: the Posts / Snaps switch, the left navigation and the phone tab bar. The current page is marked for assistive tech.",
       "post": "The pieces of the post page with sample data: the content renderer's torture test (one body that uses every rule, hostile input included), the hidden-content notices, a comment thread, the sidebar boxes and the loading skeletons.",
-      "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed."
+      "account": "Login, the account menu and the shared wallet prompt. The account menu is live (it shows this browser's session). The login panel here is the real one: its wallet rows show what this browser has installed.",
+      "communities": "The community page header, its \"About community\" boxes (sidebar cards, and the collapsed panel phones get), directory rows, the \"Your communities\" lists a logged-in viewer sees, the topic header and a pinned post card."
     },
     "labels": {
       "variants": "Variants",
@@ -374,7 +451,22 @@
       "composerError": "Composer, error",
       "inlineReply": "Inline reply (under a comment)",
       "inlineEdit": "Editing your comment",
-      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)"
+      "ownerMenu": "Your comment's menu (Delete allowed, not allowed)",
+      "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
+      "postComposerEdit": "Post composer: editing a post (its place is fixed)",
+      "pendingPost": "Just posted: the author's pending view until Hive has the post",
+      "communityHeader": "Community header",
+      "communityAboutCards": "About community (sidebar)",
+      "communityAboutPanel": "About community (phones, collapsed)",
+      "communityRows": "Directory rows",
+      "yourCommunities": "Your communities (logged in)",
+      "joinedNav": "Left navigation with joined communities (logged in)",
+      "topicHeader": "Topic header",
+      "pinnedPost": "Pinned post in a community feed",
+      "followingFeed": "Following, with posts",
+      "followingLoggedOut": "Logged out",
+      "followingNoFollows": "Follows nobody",
+      "followingNoPosts": "No recent posts"
     },
     "fields": {
       "searchLabel": "Search",
@@ -483,7 +575,13 @@
       "commentC": "Woahhh you got skills buddy",
       "commentBot": "This post was curated by an automated account.",
       "estimatedPayout": "$15.99",
-      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography"
+      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography",
+      "communityDescription": "A place for photography lovers to share their work and photography tips. Original photos only; tell us the story behind the picture.",
+      "communityRules": "1. Post your own photos only\n2. Tell us about the picture: where, when, which camera\n3. No AI-generated images",
+      "flair": "Curator",
+      "secondCommunity": "Hive Gaming",
+      "secondAbout": "Games, gamers and everything in between.",
+      "topicTag": "photography"
     },
     "error": {
       "title": "The feed could not load",
@@ -822,7 +920,8 @@
       "delete": "the deletion",
       "follow": "the follow",
       "community": "the change to your communities",
-      "snap": "your snap"
+      "snap": "your snap",
+      "post": "your post"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -840,7 +939,9 @@
       "vote-unchanged": "You have already voted this way on this post.",
       "vote-changes-exhausted": "Hive lets you change a vote on one post only a few times, and this one has reached the limit.",
       "payout-lockout": "This post pays out within 12 hours, and Hive does not allow raising its payout now.",
-      "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted."
+      "cannot-delete": "Hive keeps a comment once it has replies or upvotes, or has paid out, so it cannot be deleted.",
+      "post-interval": "Hive allows one new post every 5 minutes, so {what} was not sent. Try again in a few minutes.",
+      "permlink-taken": "You already have a post or comment at this address, so {what} was not sent. Send it again to use a new address."
     }
   },
   "Composer": {
@@ -875,6 +976,64 @@
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
     "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
+
+  },
+  "PostComposer": {
+    "titleCreate": "Create a post",
+    "titleEdit": "Edit your post",
+    "postTo": "Post to",
+    "myBlog": "My blog",
+    "myBlogDetail": "@{account}",
+    "members": "{count, plural, one {# member} other {# members}}",
+    "pickerPlaceholder": "Search communities",
+    "pickerOpen": "Show communities",
+    "searching": "Searching…",
+    "noMatches": "No community matches “{query}”.",
+    "searchFailed": "Communities could not be searched. Try again.",
+    "communityLocked": "A post stays where it was posted.",
+    "title": "Title",
+    "titlePlaceholder": "An interesting title",
+    "body": "Body",
+    "bodyPlaceholder": "Write your post. Markdown works; paste an image link to show the image.",
+    "tags": "Tags",
+    "tagsHintBlog": "Up to {max} tags. The first one is the post's topic.",
+    "tagsHintCommunity": "Up to {max} tags.",
+    "tagsPlaceholder": "Add a tag and press Enter",
+    "removeTag": "Remove {tag}",
+    "tagProblems": {
+      "community": "That is a community: choose it under “Post to”.",
+      "too-long": "A tag has at most {max} characters.",
+      "format": "Tags use lower-case letters, digits and hyphens."
+    },
+    "errors": {
+      "titleEmpty": "Add a title.",
+      "titleTooLong": "The title is too long: Hive allows {max, number} bytes.",
+      "tagsRequired": "Add at least one tag: it is the post's topic.",
+      "tagsTooMany": "Too many tags: at most {max}.",
+      "rateLimited": "This site sends one new post every 5 minutes per account. Try again in a few minutes.",
+      "summary": "Check the highlighted fields."
+    },
+    "submit": "Post",
+    "submitEdit": "Save changes",
+    "cancel": "Cancel",
+    "draftRestored": "Your draft was restored.",
+    "discardDraft": "Discard draft",
+    "editUnavailable": {
+      "title": "This post cannot be edited here",
+      "description": "It is not one of your posts, or it could not be loaded. Try again in a moment."
+    },
+    "edit": "Edit post"
+  },
+  "PendingPost": {
+    "sending": {
+      "create": "Publishing your post…",
+      "edit": "Saving your edit…"
+    },
+    "waiting": "Sent. It shows here as soon as Hive has it, usually within a few seconds.",
+    "slow": "Hive is taking longer than usual. Your post was sent; this page updates when it arrives.",
+    "checkNow": "Check again",
+    "label": "Pending",
+    "tabTitle": "{title} (publishing…)"
   },
   "Snaps": {
     "heading": "Snaps",

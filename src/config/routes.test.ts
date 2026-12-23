@@ -18,6 +18,25 @@ describe("routes", () => {
     expect(routes.postsFeed()).toBe("/");
     expect(routes.postsFeed("hot")).toBe("/");
     expect(routes.postsFeed("new")).toBe("/?sort=new");
+    expect(routes.postsFeed("following")).toBe("/?sort=following");
+  });
+
+  it("builds community and topic feeds in a sort, and any scope's feed", () => {
+    expect(routes.community("hive-1", "hot")).toBe("/c/hive-1");
+    expect(routes.community("hive-1", "new")).toBe("/c/hive-1?sort=new");
+    expect(routes.topic("travel", "new")).toBe("/t/travel?sort=new");
+    expect(routes.scopedFeed({ kind: "all" }, "new")).toBe("/?sort=new");
+    expect(routes.scopedFeed({ kind: "community", name: "hive-1" }, "new")).toBe("/c/hive-1?sort=new");
+    expect(routes.scopedFeed({ kind: "topic", tag: "travel" })).toBe("/t/travel");
+    expect(routes.scopedFeed({ kind: "all" }, "following")).toBe("/?sort=following");
+    // A tab the scope does not offer gives its default.
+    expect(routes.scopedFeed({ kind: "community", name: "hive-1" }, "following")).toBe("/c/hive-1");
+  });
+
+  it("builds directory URLs with a filter and a page, leaving out the defaults", () => {
+    expect(routes.communities()).toBe("/communities");
+    expect(routes.communities({ query: "photo & art", page: 1 })).toBe("/communities?q=photo+%26+art");
+    expect(routes.communities({ query: "", page: 3 })).toBe("/communities?page=3");
   });
 
   it("builds community, section and stub URLs", () => {

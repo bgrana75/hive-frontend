@@ -4,8 +4,22 @@ import type { CommunityRef } from "@/domain/community/community";
 
 import { CommunityAvatar } from "./community-avatar";
 
-/** A community's picture and title, linking to its page: the header of a post card. */
-export function CommunityLink({ community }: { community: CommunityRef }) {
+/** The quiet link style of PostMeta's "in <place>": muted text, underlined on hover. */
+export const QUIET_PLACE_LINK = "focus-ring rounded-sm hover:text-foreground hover:underline";
+
+/**
+ * A community's title linking to its page.
+ * - `chip` (default): with its picture, in the strong style (the phone post header).
+ * - `quiet`: the title only, in the surrounding muted text ("in <community>" on a post's meta line).
+ */
+export function CommunityLink({ community, variant = "chip" }: { community: CommunityRef; variant?: "chip" | "quiet" }) {
+  if (variant === "quiet") {
+    return (
+      <Link href={community.url} className={QUIET_PLACE_LINK}>
+        {community.title}
+      </Link>
+    );
+  }
   return (
     <Link
       href={community.url}

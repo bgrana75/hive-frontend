@@ -28,13 +28,20 @@ const MAX_TITLE_BYTES = 255;
 const MAX_ACCOUNT_LENGTH = 16;
 const MAX_PERMLINK_LENGTH = 256;
 const FULL_WEIGHT = 10_000;
+/** A root post's json_metadata: the keys this app writes (commentMetadata), and their list limits. */
+const ROOT_METADATA_KEYS: ReadonlySet<string> = new Set(["app", "format", "tags", "users", "links", "image"]);
+const MAX_METADATA_LIST = 10;
+const MAX_METADATA_TAG_LENGTH = 24;
+const MAX_METADATA_ITEM_LENGTH = 1_000;
+const MAX_APP_LENGTH = 100;
 
 /**
  * The allow-list (the safety net behind the domain's builder registry, src/domain/signing): the
  * operation names and, for custom_json, the ids the server may sign, each with its exact shape.
  * Grows with each posting-level feature; never a catch-all: games and layer-2 apps accept
  * posting-key custom_json for things of value. `comment_options` is not on it (nothing may move
- * rewards elsewhere, e.g. beneficiaries), nor are root posts yet (the post composer adds them).
+ * rewards elsewhere, e.g. beneficiaries). Root posts are, with a stricter shape than replies (a
+ * title, a plain category, and only the json_metadata keys this app writes).
  */
 export const SIGNABLE_CUSTOM_JSON_IDS: ReadonlySet<string> = new Set(["like", "follow", "community"]);
 const SIGNABLE_OPERATIONS: ReadonlySet<string> = new Set(["custom_json", "vote", "comment", "delete_comment"]);
@@ -91,8 +98,12 @@ export interface SignerDeps {
 
 export interface Signer {
   status(): SignerStatus;
-  /** Signs `operations` in one transaction with the app account's key and broadcasts it. Throws SignerError. */
-  signAndBroadcast(operations: readonly HiveOperation[]): Promise<{ txId: string }>;
+  /**
+   * Signs `operations` in one transaction with the app account's key and broadcasts it. Throws
+   * SignerError. With `account` (the session's account; the signing DAL always passes it), every
+   * operation must act for exactly that account.
+   */
+  signAndBroadcast(operations: readonly HiveOperation[], account?: string): Promise<{ txId: string }>;
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -115,6 +126,33 @@ const parseJson = (text: string): unknown => {
     return undefined;
   }
 };
+
+/** A root post's category: a plain tag or community name (no dots or underscores, as new content writes). */
+const isCategory = (value: unknown): value is string =>
+  typeof value === "string" && value.length >= 1 && value.length < MAX_PERMLINK_LENGTH && /^[a-z0-9][a-z0-9-]*$/.test(value);
+
+const isStringList = (value: unknown, maxItemLength: number, pattern?: RegExp): value is string[] =>
+  Array.isArray(value) &&
+  value.length <= MAX_METADATA_LIST &&
+  value.every((item) => typeof item === "string" && item.length >= 1 && item.length <= maxItemLength && (pattern === undefined || pattern.test(item)));
+
+/**
+ * A root post's json_metadata, exactly as this app writes it (commentMetadata): only the keys
+ * `app`, `format` ("markdown"), `tags`, `users`, `links` and `image`; each list at most 10 short
+ * strings; tags are topic tags (letters, digits, hyphens). A community post's first tag is its
+ * community (its category).
+ */
+function isRootPostMetadata(metadata: unknown, category: string): boolean {
+  if (!isPlainObject(metadata) || !Object.keys(metadata).every((key) => ROOT_METADATA_KEYS.has(key))) return false;
+  const { app, format, tags, users, links, image } = metadata;
+  if (typeof app !== "string" || app.length === 0 || app.length > MAX_APP_LENGTH || format !== "markdown") return false;
+  if (tags !== undefined && !isStringList(tags, MAX_METADATA_TAG_LENGTH, /^[\p{L}\p{N}-]+$/u)) return false;
+  if (users !== undefined && !isStringList(users, MAX_ACCOUNT_LENGTH)) return false;
+  if (links !== undefined && !isStringList(links, MAX_METADATA_ITEM_LENGTH)) return false;
+  if (image !== undefined && !isStringList(image, MAX_METADATA_ITEM_LENGTH)) return false;
+  if (/^hive-\d+$/.test(category) && (!Array.isArray(tags) || tags[0] !== category)) return false;
+  return true;
+}
 
 /** The exact payloads of the allow-listed custom_json ids, for the one posting account `account`. */
 const CUSTOM_JSON_SHAPES: Readonly<Record<string, (payload: unknown, account: string) => boolean>> = {
@@ -166,11 +204,18 @@ export function signableAccount(operation: HiveOperation): string | null {
       const keys = ["parent_author", "parent_permlink", "author", "permlink", "title", "body", "json_metadata"];
       if (!hasKeys(body, keys)) return null;
       const { parent_author: parentAuthor, parent_permlink: parentPermlink, author, permlink, title, body: text, json_metadata: metadata } = body;
-      // Replies and their edits only: root posts are not offered yet.
-      if (!isName(parentAuthor) || !isLink(parentPermlink) || !isName(author) || !isLink(permlink)) return null;
+      if (!isName(author) || !isLink(permlink)) return null;
       if (typeof title !== "string" || bytes(title) > MAX_TITLE_BYTES) return null;
       if (typeof text !== "string" || text.trim() === "" || bytes(text) > MAX_COMMENT_BODY_BYTES) return null;
-      if (typeof metadata !== "string" || bytes(metadata) > MAX_JSON_METADATA_BYTES || !isPlainObject(parseJson(metadata))) return null;
+      if (typeof metadata !== "string" || bytes(metadata) > MAX_JSON_METADATA_BYTES) return null;
+      const parsed = parseJson(metadata);
+      if (parentAuthor === "") {
+        // A root post (new or edited): a title, a plain category, and only the metadata this app writes.
+        if (!isCategory(parentPermlink) || title.trim() === "" || !isRootPostMetadata(parsed, parentPermlink)) return null;
+        return author;
+      }
+      // A reply or its edit.
+      if (!isName(parentAuthor) || !isLink(parentPermlink) || !isPlainObject(parsed)) return null;
       return author;
     }
     case "delete_comment": {
@@ -217,10 +262,11 @@ export function createSigner(deps: SignerDeps): Signer {
 
   return {
     status,
-    async signAndBroadcast(operations) {
+    async signAndBroadcast(operations, account) {
       const current = status();
       if (current !== "ready") throw new SignerError(current);
       if (!isSignableBatch(operations)) throw new SignerError("not-allowed");
+      if (account !== undefined && signableAccount(operations[0]) !== account) throw new SignerError("not-allowed");
       const signingKey = loadKey() as SigningKey;
 
       let head: HeadBlock;

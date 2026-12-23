@@ -199,7 +199,7 @@ describe("isSignableOperation (the signer's own allow-list)", () => {
       vote({ weight: 1.5 }),
       vote({ extra: 1 }),
       vote({ voter: "Alice" }),
-      comment({ parent_author: "" }), // a root post: not offered yet
+      comment({ parent_author: "" }), // a root post without a title (root posts: see below)
       comment({ body: "" }),
       comment({ body: "x".repeat(50_001) }),
       comment({ json_metadata: "[]" }),
@@ -232,6 +232,15 @@ describe("isSignableOperation (the signer's own allow-list)", () => {
     }
   });
 
+  it("signs a snap for the session's account as an ordinary reply, and refuses it for another account", async () => {
+    const snap = snapOperation("alice", { container: "peak.snaps", containerPermlink: "snap-container-1", permlink: "re-peak-snaps-x1", body: "hi #hive" }, "hivebr.app/0.1");
+    const { key, sent, signer } = setup();
+    const { txId } = await signer.signAndBroadcast([snap], "alice");
+    expect(sent[0].operations).toEqual([snap]);
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+    await expect(signer.signAndBroadcast([snap], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+  });
+
   it("refuses a batch mixing accounts, even of allowed shapes", async () => {
     const { deps, signer } = setup();
     await expect(signer.signAndBroadcast([vote(), vote({ voter: "bob" })])).rejects.toMatchObject({ kind: "not-allowed" });
@@ -247,5 +256,116 @@ describe("isSignableOperation (the signer's own allow-list)", () => {
       }).signer.signAndBroadcast([vote()]);
     await expect(refuse("Voter has used the maximum number of vote changes on this comment.")).rejects.toMatchObject({ kind: "rejected", rule: "vote-changes-exhausted" });
     await expect(refuse("Can only vote once every 3 seconds.")).rejects.toMatchObject({ kind: "rejected", rule: "too-soon" });
+  });
+});
+
+const APP_METADATA = { app: "hivebr.app/0.1", format: "markdown" };
+const rootPost = (extra: Record<string, unknown> = {}, metadata: Record<string, unknown> = { ...APP_METADATA, tags: ["travel", "photo"] }): HiveOperation => [
+  "comment",
+  {
+    parent_author: "",
+    parent_permlink: "travel",
+    author: "alice",
+    permlink: "my-trip-mjq3k2x1b4zq",
+    title: "My trip",
+    body: "Photos from the trip.",
+    json_metadata: JSON.stringify(metadata),
+    ...extra,
+  },
+];
+const communityPost = (tags: unknown = ["hive-193552", "travel"]) =>
+  rootPost({ parent_permlink: "hive-193552" }, { ...APP_METADATA, tags, image: ["https://i.example/a.jpg"], users: ["bob"], links: ["https://example.com"] });
+
+describe("root posts in the allow-list", () => {
+  it("accepts a new or edited root post of the exact shape this app writes, in a community or on the blog", () => {
+    for (const operation of [
+      rootPost(),
+      communityPost(),
+      rootPost({}, APP_METADATA), // no tags in the metadata (an edit of an old post)
+      rootPost({ permlink: "old_style.permlink" }), // an edit keeps an old permlink
+      rootPost({ title: "Ação & café", body: "Olá" }),
+      rootPost({}, { ...APP_METADATA, tags: ["travel", "português"] }), // body hashtags may be any letters
+    ]) {
+      expect(isSignableOperation(operation)).toBe(true);
+    }
+  });
+
+  it("refuses malformed or over-broad root posts", () => {
+    for (const operation of [
+      rootPost({ title: "" }),
+      rootPost({ title: "   " }),
+      rootPost({ title: "t".repeat(256) }),
+      rootPost({ body: "" }),
+      rootPost({ body: "x".repeat(50_001) }),
+      rootPost({ parent_permlink: "" }),
+      rootPost({ parent_permlink: "Travel" }),
+      rootPost({ parent_permlink: "travel.blog" }),
+      rootPost({ parent_permlink: "travel_blog" }),
+      rootPost({ parent_permlink: "-travel" }),
+      rootPost({ parent_permlink: "t".repeat(256) }),
+      rootPost({ author: "Alice" }),
+      rootPost({ permlink: "" }),
+      rootPost({ max_accepted_payout: "0.000 HBD" }), // an eighth key
+      rootPost({ json_metadata: "not json" }),
+      rootPost({ json_metadata: "[]" }),
+      rootPost({}, { ...APP_METADATA, beneficiaries: [{ account: "mallory", weight: 10000 }] }), // keys this app never writes
+      rootPost({}, { ...APP_METADATA, description: "x" }),
+      rootPost({}, { app: "hivebr.app/0.1" }), // no format
+      rootPost({}, { app: "hivebr.app/0.1", format: "html" }),
+      rootPost({}, { format: "markdown" }), // no app
+      rootPost({}, { ...APP_METADATA, app: "x".repeat(101) }),
+      rootPost({}, { ...APP_METADATA, tags: "travel" }),
+      rootPost({}, { ...APP_METADATA, tags: Array.from({ length: 11 }, (_, i) => `tag${i}`) }),
+      rootPost({}, { ...APP_METADATA, tags: ["t".repeat(25)] }),
+      rootPost({}, { ...APP_METADATA, tags: ["has space"] }),
+      rootPost({}, { ...APP_METADATA, tags: [1] }),
+      rootPost({}, { ...APP_METADATA, image: ["x".repeat(1001)] }),
+      rootPost({}, { ...APP_METADATA, users: ["a-very-long-account-name"] }),
+      rootPost({}, { ...APP_METADATA, image: Array.from({ length: 11 }, (_, i) => `https://i.example/${i}.jpg`) }),
+      rootPost({}, { ...APP_METADATA, tags: ["travel"], extra: { nested: true } }),
+      rootPost({ json_metadata: JSON.stringify({ ...APP_METADATA, links: ["x".repeat(9000)] }) }),
+      communityPost(["travel", "hive-193552"]), // a community post's first tag must be its community
+      rootPost({ parent_permlink: "hive-193552" }, APP_METADATA), // a community post without its community tag
+      ["comment_options", { author: "alice", permlink: "my-trip-mjq3k2x1b4zq", max_accepted_payout: "1000000.000 HBD", percent_hbd: 10000, allow_votes: true, allow_curation_rewards: true, extensions: [[0, { beneficiaries: [{ account: "mallory", weight: 10000 }] }]] }] as HiveOperation,
+    ]) {
+      expect(isSignableOperation(operation)).toBe(false);
+    }
+  });
+
+  it("refuses a root post batched with comment_options, or more than 5 operations", async () => {
+    const { deps, signer } = setup();
+    const options: HiveOperation = ["comment_options", { author: "alice", permlink: "my-trip-mjq3k2x1b4zq", max_accepted_payout: "0.000 HBD", percent_hbd: 0, allow_votes: true, allow_curation_rewards: true, extensions: [] }];
+    await expect(signer.signAndBroadcast([rootPost(), options], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    await expect(signer.signAndBroadcast(Array.from({ length: 6 }, () => rootPost()), "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("signs a root post for the named account only", async () => {
+    const { key, deps, sent, signer } = setup();
+    await expect(signer.signAndBroadcast([rootPost()], "bob")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+    const { txId } = await signer.signAndBroadcast([communityPost()], "alice");
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+  });
+
+  it("keeps the reply, edit and delete shapes as they were", () => {
+    expect(isSignableOperation(comment())).toBe(true);
+    expect(isSignableOperation(comment({ json_metadata: JSON.stringify({ app: "x", anything: { goes: true } }) }))).toBe(true); // replies: any JSON object, as before
+    expect(isSignableOperation(comment({ permlink: "old_style.reply" }))).toBe(true);
+    expect(isSignableOperation(comment({ parent_permlink: "old_style.parent" }))).toBe(true);
+    expect(isSignableOperation(["delete_comment", { author: "alice", permlink: "my-trip-mjq3k2x1b4zq" }])).toBe(true);
+    expect(isSignableOperation(comment({ json_metadata: "[]" }))).toBe(false);
+  });
+
+  it("names the 5-minute root post rule and a taken permlink behind a refusal", async () => {
+    const refuse = (message: string) =>
+      setup({
+        broadcast: async () => {
+          throw new FakeRpcError(message);
+        },
+      }).signer.signAndBroadcast([rootPost()]);
+    await expect(refuse("You may only post once every 5 minutes.")).rejects.toMatchObject({ kind: "rejected", rule: "post-interval" });
+    await expect(refuse("The parent of a comment cannot change.")).rejects.toMatchObject({ kind: "rejected", rule: "permlink-taken" });
+    await expect(refuse("You may only comment once every 3 seconds.")).rejects.toMatchObject({ kind: "rejected", rule: "too-soon" });
   });
 });

@@ -1,6 +1,6 @@
 import { parseAsset } from "@/domain/asset/asset";
 
-import { isAccountName } from "./hive-identifiers";
+import { isAccountName, isCommunityName } from "./hive-identifiers";
 
 /**
  * Shared behaviour of Hive "comments": root posts, snaps and (later) replies are all Hive comments
@@ -119,15 +119,13 @@ export const TAG_ALIASES: Readonly<Record<string, string>> = {};
 /** Tags kept per item, in the author's order. Hive front-ends allow up to 10. */
 export const MAX_TAGS = 10;
 /** Hive's tag length limit. Longer values are not real tags. */
-const MAX_TAG_LENGTH = 24;
+export const MAX_TAG_LENGTH = 24;
 /** Image URLs kept per item (the card needs one; a gallery a few). */
 export const MAX_IMAGES = 10;
 const MAX_URL_LENGTH = 1_000;
 const MAX_APP_LENGTH = 100;
 
 export type ContentKind = "POST" | "SNAP";
-
-const COMMUNITY_NAME = /^hive-\d+$/;
 
 /** The kind of a Hive comment from its parent author, or null for an ordinary reply. */
 export function contentKindOf(parentAuthor: string): ContentKind | null {
@@ -146,7 +144,7 @@ export function parseContentKey(key: string): { author: string; permlink: string
 
 /** The community name when a category is one (`hive-NNNNNN`), else null. */
 export function communityOf(category: string): string | null {
-  return COMMUNITY_NAME.test(category) ? category : null;
+  return isCommunityName(category) ? category : null;
 }
 
 /**
@@ -168,12 +166,21 @@ export function normaliseTags(
       .replace(/^#+/, "")
       .replace(/\s+/g, "-")
       .replace(/[^\p{L}\p{N}-]/gu, "");
-    if (cleaned === "" || cleaned.length > MAX_TAG_LENGTH || COMMUNITY_NAME.test(cleaned)) continue;
+    if (cleaned === "" || cleaned.length > MAX_TAG_LENGTH || isCommunityName(cleaned)) continue;
     const tag = aliases[cleaned] ?? cleaned;
     if (!tags.includes(tag)) tags.push(tag);
     if (tags.length === MAX_TAGS) break;
   }
   return tags;
+}
+
+/**
+ * A topic page's tag from an untrusted value (a URL segment): the tag as `normaliseTags` stores it,
+ * or null when nothing of it is a tag (empty, too long, a community name). The one normalisation
+ * for topic URLs, so `/t/Photography` and the stored `photography` agree.
+ */
+export function topicOf(value: string): string | null {
+  return normaliseTags([value])[0] ?? null;
 }
 
 export interface AppInfo {

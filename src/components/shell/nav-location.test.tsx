@@ -1,0 +1,22 @@
+// @vitest-environment jsdom
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { NavLocation, useNavPathname } from "./nav-location";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/@alice/re-peak-snaps-x1" }));
+
+function Where() {
+  return <p>{useNavPathname()}</p>;
+}
+
+describe("useNavPathname", () => {
+  it("is the URL's pathname, or the page's NavLocation while it is mounted", () => {
+    const { rerender } = render(<Where />);
+    expect(screen.getByText("/@alice/re-peak-snaps-x1")).toBeTruthy();
+    act(() => rerender(<><NavLocation path="/snaps" /><Where /></>));
+    expect(screen.getByText("/snaps")).toBeTruthy();
+    act(() => rerender(<Where />));
+    expect(screen.getByText("/@alice/re-peak-snaps-x1")).toBeTruthy();
+  });
+});

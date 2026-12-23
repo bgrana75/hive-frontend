@@ -5,6 +5,7 @@ import {
   bodyImages,
   bodyLinks,
   bodyMentions,
+  communityOf,
   isStorableImageUrl,
   MAX_IMAGES,
   MAX_METADATA_LINKS,
@@ -17,7 +18,7 @@ import { isNewPermlink } from "@/domain/content/permlink";
 import type { CommentOperation, DeleteCommentOperation } from "@/lib/hive-operations";
 
 /**
- * Writing comments (and, later, root posts: the same builder with an empty parent): the input
+ * Writing comments (and root posts: the same builder with an empty parent, src/domain/post/post-operation.ts): the input
  * rules, `json_metadata`, and the `comment` and `delete_comment` operations. Pure; the composer
  * (browser) and the server signer build the operation with these functions from the same input,
  * so both routes send exactly the same bytes.
@@ -45,7 +46,8 @@ export const utf8Length = (text: string) => new TextEncoder().encode(text).lengt
 
 const account = z.string().refine(isAccountName);
 const permlink = z.string().refine(isPermlink);
-const body = z
+/** A comment's or post's body: not blank, within MAX_COMMENT_BODY_BYTES. */
+export const commentBodySchema = z
   .string()
   .refine((value) => value.trim() !== "", "empty")
   .refine((value) => utf8Length(value) <= MAX_COMMENT_BODY_BYTES, "too-long");
@@ -61,7 +63,7 @@ export const commentInputSchema = z.object({
   parentAuthor: account,
   parentPermlink: permlink,
   permlink,
-  body,
+  body: commentBodySchema,
   root: z.object({ author: account, permlink }),
 }).refine(({ mode, permlink: value }) => mode === "edit" || isNewPermlink(value), { path: ["permlink"], message: "invalid" });
 export type CommentInput = z.infer<typeof commentInputSchema>;
@@ -86,10 +88,16 @@ export interface CommentMetadata {
  * tags (after `tags`, a post's own), mentions, links and images. Empty lists are left out; lists
  * are cut, last ones first, until the text fits MAX_JSON_METADATA_BYTES. Key order is fixed, so
  * the text is the same wherever it is built.
+ *
+ * A community post carries its community as the FIRST tag (the convention of hive.blog, peakd and
+ * ecency; hivemind reads the community from the category, `parent_permlink`). `normaliseTags`
+ * drops community names from topic tags on purpose, so the community is passed on its own and
+ * put in front here, never through the tag list. The community itself never cuts.
  */
-export function commentMetadata(text: string, app: string, tags: readonly string[] = []): string {
+export function commentMetadata(text: string, app: string, tags: readonly string[] = [], community: string | null = null): string {
+  const lead = community !== null && communityOf(community) !== null ? [community] : [];
   const lists = {
-    tags: normaliseTags([...tags, ...bodyHashtags(text)]).slice(0, MAX_TAGS),
+    tags: [...lead, ...normaliseTags([...tags, ...bodyHashtags(text)]).slice(0, MAX_TAGS - lead.length)],
     users: bodyMentions(text).slice(0, MAX_METADATA_USERS),
     links: bodyLinks(text).slice(0, MAX_METADATA_LINKS),
     image: bodyImages(text).filter(isStorableImageUrl).slice(0, MAX_IMAGES),
@@ -101,7 +109,7 @@ export function commentMetadata(text: string, app: string, tags: readonly string
   };
   let json = toJson();
   for (const key of ["links", "image", "users", "tags"] as const) {
-    while (utf8Length(json) > MAX_JSON_METADATA_BYTES && lists[key].length > 0) {
+    while (utf8Length(json) > MAX_JSON_METADATA_BYTES && lists[key].length > (key === "tags" ? lead.length : 0)) {
       lists[key] = lists[key].slice(0, -1);
       json = toJson();
     }
@@ -116,8 +124,10 @@ export interface CommentDraft {
   permlink: string;
   title: string;
   body: string;
-  /** A post's own tags (community first); replies have none. */
+  /** A post's own topic tags; replies have none. */
   tags?: readonly string[];
+  /** A community post's community (`hive-NNN`): also its category (`parentPermlink`) and first metadata tag. */
+  community?: string | null;
 }
 
 /** The `comment` operation (a new comment, or an edit when the author already has this permlink). */
@@ -131,7 +141,7 @@ export function commentOperation(author: string, draft: CommentDraft, app: strin
       permlink: draft.permlink,
       title: draft.title,
       body: draft.body,
-      json_metadata: commentMetadata(draft.body, app, draft.tags),
+      json_metadata: commentMetadata(draft.body, app, draft.tags, draft.community ?? null),
     },
   ];
 }

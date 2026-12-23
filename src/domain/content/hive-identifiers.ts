@@ -1,5 +1,5 @@
 /**
- * The identifiers of Hive content: account names and permlinks. The one copy of each rule.
+ * The identifiers of Hive content: account names, permlinks and community names. The one copy of each rule.
  *
  * No imports: src/config/routes.ts (which next.config loads without path aliases) uses it too.
  */
@@ -29,3 +29,6 @@ export function isAccountName(name: string): boolean {
 export function isPermlink(permlink: string): boolean {
   return /^[a-z0-9-][a-z0-9._-]{0,255}$/.test(permlink);
 }
+
+/** Whether `name` is a community's name (`hive-NNNNNN`): the one copy of the rule (`communityOf`, routes). */
+export const isCommunityName = (name: string): boolean => /^hive-\d+$/.test(name);

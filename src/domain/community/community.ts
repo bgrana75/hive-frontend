@@ -3,6 +3,7 @@ import { z } from "zod";
 import { routes } from "@/config/routes";
 import { communityOf } from "@/domain/content/content";
 import { avatarUrl } from "@/domain/media/media";
+import type { UserRef } from "@/domain/user/user";
 import { postingCustomJson, type CustomJsonOperation } from "@/lib/hive-operations";
 
 /** Communities: the DTOs components receive. Pure; the DAL is `community.data.ts`. */
@@ -29,7 +30,7 @@ export function toCommunityRef(name: string, title: string | null): CommunityRef
   return { name, title: trimmed === "" ? name : trimmed, url: routes.community(name), avatarUrl: avatarUrl(name) };
 }
 
-/** A community as its "about" box shows it (post page sidebar, later the community page). */
+/** A community as its "about" box shows it (post page sidebar), and as a directory row. */
 export interface CommunityDetail extends CommunitySummary {
   /** The one-line description; empty when the community has none. */
   about: string;
@@ -39,6 +40,91 @@ export interface CommunityDetail extends CommunitySummary {
 
 /** Communities in the "Popular communities" sidebar box. */
 export const POPULAR_COMMUNITIES_LIMIT = 6;
+
+// ---------------------------------------------------------------------------------------------
+// The community page
+
+/** The roles a community's team shows, highest first (hivemind role ids 8, 6, 4). */
+export const TEAM_ROLES = ["owner", "admin", "mod"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+export const isTeamRole = (value: unknown): value is TeamRole =>
+  typeof value === "string" && (TEAM_ROLES as readonly string[]).includes(value);
+
+/** A member of a community's team: owner, admin or moderator, with their flair in it. */
+export interface TeamMember {
+  user: UserRef;
+  role: TeamRole;
+  /** The flair the community gave them; null when none. */
+  title: string | null;
+}
+
+/** Most team members a community page lists (a few communities name dozens). */
+export const MAX_TEAM_MEMBERS = 30;
+/** Most pinned posts a community feed shows at its top. */
+export const MAX_PINNED_POSTS = 5;
+
+/** Everything the community page shows about a community: the header and the "About community" boxes. */
+export interface CommunityProfile extends CommunityDetail {
+  /** The long description as sanitised HTML (the one content renderer); empty when none. */
+  descriptionHtml: string;
+  /** The rules (hivemind's `flag_text`), one per line, numbering removed; empty when none. */
+  rules: string[];
+  /** Two-letter language code the community declares; null when none. */
+  lang: string | null;
+  /** ISO 8601. */
+  createdAt: string;
+  /** Owner, admins and moderators, highest role first; null when they could not be read. */
+  team: TeamMember[] | null;
+}
+
+/** "1. Be kind" / "- Be kind" / "Be kind": a rule line without its list marker. */
+const RULE_MARKER = /^\s*(?:\d+[.)]|[-*•])\s+/;
+
+/**
+ * The ONE place hivemind's `flag_text` becomes rules: one rule per non-empty line, with a leading
+ * number or bullet removed (the page numbers them itself).
+ */
+export function communityRules(flagText: string | null): string[] {
+  if (!flagText) return [];
+  return flagText
+    .split(/\r?\n/)
+    .map((line) => line.replace(RULE_MARKER, "").trim())
+    .filter((line) => line !== "");
+}
+
+// ---------------------------------------------------------------------------------------------
+// The directory
+
+/** Communities per directory page. */
+export const DIRECTORY_PAGE_SIZE = 25;
+/** Longest name filter accepted. */
+export const DIRECTORY_QUERY_MAX_LENGTH = 60;
+
+/** Communities the post composer's "Post to" picker lists per query (the directory's read, first page). */
+export const COMMUNITY_PICKER_LIMIT = 8;
+
+/** One page of the communities directory. */
+export interface CommunityDirectoryPage {
+  communities: CommunityDetail[];
+  /** 1-based. */
+  page: number;
+  hasNext: boolean;
+}
+
+/**
+ * The name filter from an untrusted value (a search param): trimmed, bounded, without the LIKE
+ * wildcards `%` and `\\` (so a filter is always a plain "contains"); empty = no filter.
+ */
+export function directoryQuery(value: unknown): string {
+  return typeof value === "string" ? value.replace(/[%\\]/g, "").trim().slice(0, DIRECTORY_QUERY_MAX_LENGTH) : "";
+}
+
+/** The page number from an untrusted value: a whole number from 1, else 1. Bounded so offsets stay small. */
+export function directoryPage(value: unknown): number {
+  const page = typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : 1;
+  return page >= 1 ? page : 1;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Joining (the standard hivemind `community` custom_json, so every Hive front-end sees it)
