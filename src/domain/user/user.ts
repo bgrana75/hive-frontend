@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { routes } from "@/config/routes";
+import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl, proxiedImageUrl } from "@/domain/media/media";
 
 /**
@@ -20,6 +21,24 @@ export interface UserRef {
 /** The ONE place an account name becomes a UserRef. */
 export function toUserRef(name: string): UserRef {
   return { name, avatarUrl: avatarUrl(name), profileUrl: routes.user(name) };
+}
+
+/** An ISO time with seconds and optional milliseconds, in UTC: the key of "newest first" account lists. */
+export const ISO_TIME_KEY = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+/**
+ * The keyset cursor of a list of accounts ordered by a key, then by account name (who voted, who
+ * liked): "<key>~<account>". The one copy of its format and checks.
+ */
+export const encodeAccountKeyCursor = (key: string, account: string): string => `${key}~${account}`;
+
+/** A cursor back to its parts; null unless the key matches `keyPattern` and the account is valid. */
+export function decodeAccountKeyCursor(cursor: string, keyPattern: RegExp): { key: string; account: string } | null {
+  const at = cursor.lastIndexOf("~");
+  if (at <= 0) return null;
+  const key = cursor.slice(0, at);
+  const account = cursor.slice(at + 1);
+  return keyPattern.test(key) && isAccountName(account) ? { key, account } : null;
 }
 
 /** A user with what their profile says: a row in a followers list. Built by the DAL mapper only. */

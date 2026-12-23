@@ -34,12 +34,48 @@ describe("VoteBadge", () => {
     expect(group.className).toContain("[&_[data-direction=down][aria-pressed=true]]:bg-destructive");
   });
 
-  it("after payout: only the final amount, no arrows", () => {
-    renderWithIntl(<VoteBadge amount="$13.24" paidOut />);
+  it("after payout: only the count and the final amount, no arrows", () => {
+    renderWithIntl(<VoteBadge amount="$13.24" count={12} paidOut />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(screen.queryByRole("group")).toBeNull();
     expect(screen.getByText("$13.24")).toBeTruthy();
-    expect(screen.getByText("Final payout")).toBeTruthy();
+    expect(screen.getByText("12")).toBeTruthy();
+    expect(screen.getByText("Final payout $13.24")).toBeTruthy();
+  });
+
+  it("the vote count sits next to the up arrow; with the voters list, count and amount are one button that is not an arrow", async () => {
+    const onVotersOpenChange = vi.fn();
+    const onUpvote = vi.fn();
+    renderWithIntl(
+      <VoteBadge
+        amount="$2.01"
+        count={1234}
+        onUpvote={onUpvote}
+        votersPanel={<p>voters</p>}
+        onVotersOpenChange={onVotersOpenChange}
+        votersLabel="Pending payout $2.01, 1,234 votes. Show who voted"
+      />,
+    );
+    const group = screen.getByRole("group", { name: "Hive vote" });
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Upvote with your Hive stake",
+      "Pending payout $2.01, 1,234 votes. Show who voted",
+      "Downvote with your Hive stake",
+    ]);
+    const list = buttons[1];
+    expect(list.textContent).toBe("1.2K$2.01");
+    expect(list.querySelector("svg")).toBeNull();
+    expect(list.getAttribute("aria-haspopup")).toBe("dialog");
+    await userEvent.click(list);
+    expect(onVotersOpenChange).toHaveBeenCalledWith(true);
+    expect(onUpvote).not.toHaveBeenCalled();
+  });
+
+  it("no number while the count is unknown, 0 when there are no votes", () => {
+    const { rerender } = renderWithIntl(<VoteBadge amount="$0.00" />);
+    expect(document.querySelector('[data-slot="vote-count"]')).toBeNull();
+    rerender(<VoteBadge amount="$0.00" count={0} />);
+    expect(document.querySelector('[data-slot="vote-count"]')?.textContent).toBe("0");
   });
 });
 
@@ -59,7 +95,7 @@ describe("VoteBadge with the weight control", () => {
     expect(onUpvote).toHaveBeenCalledTimes(1);
     expect(onDownvote).toHaveBeenCalledTimes(1);
     expect(screen.getAllByRole("button")).toHaveLength(2);
-    expect(screen.getByText("Pending payout, including the estimated value of your vote")).toBeTruthy();
+    expect(screen.getByText("Pending payout, including the estimated value of your vote $1.20")).toBeTruthy();
   });
 
   it("shows the control, titled, when open; Escape asks to close it", async () => {

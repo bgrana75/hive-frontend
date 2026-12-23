@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PostActions } from "@/components/post/post-actions";
 import type { LikeStoreDeps } from "@/components/like/like-store";
-import { renderWithApp, testSession } from "@/test/app-providers";
+import { likeHeart, renderWithApp, testSession } from "@/test/app-providers";
 
 /**
  * The heart end to end in the browser, with the broadcast (wallet or server, which also records
@@ -48,26 +48,24 @@ beforeEach(() => {
   toast.error.mockClear();
 });
 
-const likeButton = (name: RegExp | string) => screen.getByRole("button", { name });
-
 describe("liking", () => {
   it("fills the heart and adds one at once, then broadcasts one like", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostActions post={post("p1", 5)} />, { session: testSession(), likeDeps: deps });
-    await user.click(likeButton("Like 5"));
-    expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
+    await user.click(likeHeart(5));
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => expect(deps.broadcast).toHaveBeenCalled());
     expect(deps.broadcast).toHaveBeenCalledWith({ account: "alice", signing: "wallet" }, [{ author: "bob", permlink: "p1", action: "like" }]);
-    expect(likeButton("Like 6").getAttribute("aria-pressed")).toBe("true");
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("rolls the heart back and reports the error when the wallet refuses", async () => {
     deps.broadcast.mockResolvedValueOnce({ ok: false, error: "cancelled" });
     const user = userEvent.setup();
     await renderWithApp(<PostActions post={post("p1", 5)} />, { session: testSession(), likeDeps: deps });
-    await user.click(likeButton("Like 5"));
+    await user.click(likeHeart(5));
     await waitFor(() => expect(deps.onError).toHaveBeenCalledWith("cancelled"));
-    expect(likeButton("Like 5").getAttribute("aria-pressed")).toBe("false");
+    expect(likeHeart(5).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("sends taps on several items in one transaction, and a tap undone before sending not at all", async () => {
@@ -86,11 +84,11 @@ describe("liking", () => {
       { session: testSession(), likeDeps: deps },
     );
     send?.(); // the viewer-state request
-    await user.click(likeButton("Like 10"));
-    await user.click(likeButton("Like 20"));
-    await user.click(likeButton("Like 30"));
-    await user.click(likeButton("Like 31")); // p3 again: cancels its like
-    expect(likeButton("Like 30").getAttribute("aria-pressed")).toBe("false");
+    await user.click(likeHeart(10));
+    await user.click(likeHeart(20));
+    await user.click(likeHeart(30));
+    await user.click(likeHeart(31)); // p3 again: cancels its like
+    expect(likeHeart(30).getAttribute("aria-pressed")).toBe("false");
     await act(async () => send?.());
     expect(deps.broadcast).toHaveBeenCalledTimes(1);
     expect(deps.broadcast).toHaveBeenCalledWith({ account: "alice", signing: "wallet" }, [
@@ -108,8 +106,8 @@ describe("liking", () => {
       </>,
       { session: testSession(), likeDeps: deps },
     );
-    await waitFor(() => expect(likeButton("Like 9").getAttribute("aria-pressed")).toBe("true"));
-    expect(likeButton("Like 4").getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(likeHeart(9).getAttribute("aria-pressed")).toBe("true"));
+    expect(likeHeart(4).getAttribute("aria-pressed")).toBe("false");
     expect(deps.fetchStates).toHaveBeenCalledTimes(1);
     expect(deps.fetchStates).toHaveBeenCalledWith([
       { author: "bob", permlink: "p1" },
@@ -120,9 +118,9 @@ describe("liking", () => {
   it("asks nobody for viewer state and sends nothing when logged out: a tap opens login", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostActions post={post("p1", 5)} />, { likeDeps: deps });
-    await user.click(likeButton("Like 5"));
+    await user.click(likeHeart(5));
     expect(await screen.findByRole("dialog", { name: "Log in" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Like 5", hidden: true }).getAttribute("aria-pressed")).toBe("false");
+    expect(likeHeart(5, { hidden: true }).getAttribute("aria-pressed")).toBe("false");
     expect(deps.fetchStates).not.toHaveBeenCalled();
     expect(deps.broadcast).not.toHaveBeenCalled();
   });

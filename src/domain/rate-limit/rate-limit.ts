@@ -57,6 +57,10 @@ export const RATE_LIMITS = {
   viewerState: { limit: 240, windowMs: 60_000 },
   /** Pages of an item's voters list (public; per account, or per IP when logged out). */
   voters: { limit: 120, windowMs: 60_000 },
+  /** Vote count requests (public; one or two per feed page, up to 100 items each), per account or IP. */
+  voteCounts: { limit: 240, windowMs: 60_000 },
+  /** Pages of an item's likers list (public; per account, or per IP when logged out). */
+  likers: { limit: 120, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */
   votePower: { limit: 60, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */

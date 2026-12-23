@@ -302,7 +302,22 @@
     "switchToNight": "Switch to the night theme"
   },
   "Like": {
-    "label": "Like"
+    "label": "Like",
+    "group": "Likes",
+    "open": "{count, plural, =0 {No likes yet} one {# like} other {# likes}}. Show who liked",
+    "likers": {
+      "title": "{count, plural, =0 {Likes} one {# like} other {# likes}}",
+      "list": "People who liked this",
+      "empty": "No likes yet.",
+      "error": "The likes could not be loaded.",
+      "hint": "Likes are free and public. They are not Hive votes and pay nothing."
+    }
+  },
+  "Reactions": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "more": "Show more",
+    "you": "You ·"
   },
   "Vote": {
     "group": "Hive vote",
@@ -358,7 +373,6 @@
       "sortValue": "Biggest",
       "sortNewest": "Newest",
       "list": "Voters",
-      "you": "You ·",
       "weightUp": "{percent} %",
       "weightDown": "−{percent} %",
       "downvote": "Downvote",
@@ -366,11 +380,8 @@
       "shareDown": "−{amount}",
       "shareTiny": "< {amount}",
       "shareHint": "Each vote's share of the payout, from its weight in rshares. The chain settles the exact amounts at payout.",
-      "more": "Show more",
-      "loading": "Loading votes…",
       "empty": "No votes yet.",
-      "error": "The votes could not be loaded.",
-      "retry": "Try again"
+      "error": "The votes could not be loaded."
     }
   },
   "Tip": {
@@ -451,7 +462,7 @@
       "saving": "Saving",
       "disabled": "Disabled",
       "pressed": "Pressed",
-      "like": "Like: off, on, pending, compact",
+      "like": "Like: the heart likes, the number opens who liked (liked, pending, compact, none, loading, error)",
       "vote": "Vote: open, upvoted, pending, paid out",
       "voteCompact": "Vote, compact (comments)",
       "tip": "Tip",
@@ -504,7 +515,8 @@
       "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
       "voteWeight": "Vote badge with the weight control (an arrow opens it; estimated amount)",
       "voteWeightOpen": "Vote weight control (press an arrow; the comment badge already has an upvote, so its arrow offers Remove)",
-      "voters": "Who voted (click the amount; sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "voters": "Who voted: the number next to the up arrow and the amount are one button (sample: 137 votes, 3 downvotes, the viewer's vote pinned; loading, error)",
+      "likersOpen": "Who liked, opened (click a number; newest first, Show more; the viewer's own like on top)",
       "votersOpen": "Who voted, opened (Show more pages through the list; Biggest / Newest)",
       "voteSettings": "Starting vote weights (Settings)",
       "follow": "Follow / Join (off, on)",
@@ -1452,7 +1464,7 @@
         "power-down-cancel": "Stopped the power down",
         "power-down-payment": "Power down payment",
         "power-down-routed": "Power down payment routed to",
-          "power-down-received": "Power down payment from",
+        "power-down-received": "Power down payment from",
         "delegate": "Delegated to",
         "delegate-remove": "Removed the delegation to",
         "delegation-received": "Delegation from",

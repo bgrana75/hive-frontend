@@ -9,7 +9,7 @@
   centre feed of cards, right sidebar with community information.
 - **Three separate actions on every post and comment, kept visually apart:**
   - **Like** — a heart with a count. Free and unlimited. This is the interest signal that drives the feed.
-  - **Hive vote** — a badge of its own, away from the heart: up arrow, payout amount, down arrow. This is the
+  - **Hive vote** — a badge of its own, away from the heart: up arrow, vote count with the payout amount, down arrow. This is the
     stake-weighted (financial) vote. After the 7-day payout the arrows go and the final amount stays.
   - **Tip** — always available, before and after payout. Sends HIVE or HBD to the author.
 - **The feed is the product's differentiator**: ranked by interest (likes, reading time and the other signals in
@@ -95,22 +95,32 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   2026-12-23 after the owner did not see an earlier vote: a coloured icon alone was too weak next to the
   green amount, especially in Light).
 - The amount has no chevron (the arrows are the way in to voting). While a vote is pending the amount shows "≈"
-  with the estimate added. It opens the voters list (below, built, not yet approved).
+  with the estimate added. With the vote count it opens the voters list (below, built, not yet approved).
 
 **Built, not yet approved** (raise with the owner):
-- Who voted (2026-12-23; `actions-voters-*.jpg`): the payout amount between the arrows is a button. It is plain
-  text in the payout colour with no icon and no border (so it never reads as a third arrow); hover and an open
-  list give it a soft surface, and the keyboard gets the usual focus ring. Clicking it (no hover popups: phones have
-  no hover and the arrows already open the weight control) opens the list in a `PopoverSheet`: a popover under
-  the badge on desktop, a bottom sheet on phones. Its title is the count and the amount ("128 votes · $2.01
-  pending", "… paid" after payout; the count comes from a count query, not from the rows loaded). Inside: Biggest /
-  Newest tabs, then rows of avatar, @name (link to the profile), the weight ("50 %"; a downvote in red with
-  its arrow, "−50 %"), the vote's share of the payout ("$0.42", "−$0.75", "< $0.001" for a tiny vote) and when it
-  was cast. The viewer's own vote is pinned first and marked "You ·". 20 rows per page in a scroll area with a fixed
-  height (320px; half the screen on phones), "Show more" for the next 20. A one-line note under it says the
-  shares are estimates from rshares. Loaded only when opened, never with the feed. The paid-out badge opens it too.
-  Same control on post cards, the post page, snaps and comments. The heart's likers are not part of it: votes
-  and likes stay apart.
+- Action + count (owner request 2026-12-23; `actions-reactions-*.jpg`, `actions-likers-*.jpg`, `actions-voters-*.jpg`):
+  the heart and the vote badge are each ONE control with two separate hit targets: the icon acts, the number
+  opens who did it. The groups keep their looks so votes and likes stay apart: the like stays a tinted pill
+  (filled in the like colour once liked) split by a thin line into [heart | count]; the vote stays its card pill
+  [up arrow | count and payout | down arrow], the voted arrow still a filled circle. Comments keep the quiet
+  versions (no surface). Each target has its own hover tint, focus ring and name: "Like" (pressed when liked),
+  "86 likes. Show who liked"; "Upvote with your Hive stake", "Pending payout $2.01, 128 votes. Show who voted".
+  The count and the payout are one button (one tab stop, no third arrow), the count in muted type before the
+  green amount; no number while the count is unknown, "0" when there are none. After payout the arrows go and
+  [count payout] stays. No hover popups (phones have no hover).
+- Who voted: the vote's count button opens the list in a `PopoverSheet` (a popover against the badge on desktop,
+  a bottom sheet on phones). Its title is the count and the amount ("128 votes · $2.01 pending", "… paid" after
+  payout). Inside: Biggest / Newest tabs, then rows of avatar, @name (link to the profile), the weight ("50 %"; a
+  downvote in red with its arrow, "−50 %"), the vote's share of the payout ("$0.42", "−$0.75", "< $0.001" for a
+  tiny vote) and when it was cast. The viewer's own vote is pinned first and marked "You ·". 20 rows per page in
+  a scroll area with a fixed height (320px; half the screen on phones), "Show more" for the next 20. A note says
+  the shares are estimates from rshares. Loaded only when opened, never with the feed.
+- Who liked: the like's count button opens the same kind of list, titled "113 likes": newest first, avatar,
+  @name and when, 20 per page with "Show more", the viewer's own like on top ("You ·") as soon as they tap the
+  heart, and a note: "Likes are free and public. They are not Hive votes and pay nothing."
+- The counts: the like count is the one the card already carries (our likes index), the vote count is read live
+  for the items on screen after first paint (one request per page) and moves at once with the viewer's own vote
+  (+1, −1 on removal, back on a refusal), as the like count does.
 - Downvote explainer: the first downvote on a device opens a short dialog (what it does, that it costs downvote
   mana) before the weight control; "Continue" or "Cancel" ("Downvote" when the downvote was chosen on the
   control's tab). Remembered per device.

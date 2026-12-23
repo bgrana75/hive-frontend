@@ -16,7 +16,8 @@ import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
 import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
-import { LikeButton } from "@/components/like/like-button";
+import { LikeControl } from "@/components/like/like-control";
+import { LikersPanel } from "@/components/like/likers-panel";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,7 @@ import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
+import { LIKERS_PAGE_SIZE, withViewerLike, type Liker } from "@/domain/like/like";
 import { NO_VIEWER } from "@/domain/session/session";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
@@ -65,8 +67,23 @@ import {
 
 const FAKE_BROADCAST_MS = 700;
 
-/** A like that toggles optimistically and shows the pending state while a fake broadcast runs. */
-export function LikeDemo({ liked: initialLiked, count: initialCount, size }: { liked: boolean; count: number; size?: "md" | "sm" }) {
+/**
+ * A like that toggles optimistically and shows the pending state while a fake broadcast runs; its
+ * count opens who liked (sample accounts, paged locally; the viewer "demo-viewer" on top once liked).
+ */
+export function LikeDemo({
+  liked: initialLiked,
+  count: initialCount,
+  size,
+  pending: alwaysPending = false,
+  status = "ready",
+}: {
+  liked: boolean;
+  count: number;
+  size?: "md" | "sm";
+  pending?: boolean;
+  status?: "ready" | "loading" | "error";
+}) {
   const [liked, setLiked] = useState(initialLiked);
   const [pending, setPending] = useState(false);
   const toggle = () => {
@@ -75,7 +92,30 @@ export function LikeDemo({ liked: initialLiked, count: initialCount, size }: { l
     window.setTimeout(() => setPending(false), FAKE_BROADCAST_MS);
   };
   const count = initialCount - (initialLiked ? 1 : 0) + (liked ? 1 : 0);
-  return <LikeButton liked={liked} count={count} pending={pending} onToggle={toggle} size={size} />;
+  const likers = useDemoLikers(initialCount - (initialLiked ? 1 : 0), liked, status);
+  return <LikeControl liked={liked} count={count} pending={pending || alwaysPending} onToggle={toggle} size={size} {...likers} />;
+}
+
+/** The likers list of a demo heart: `others` sample accounts paged locally, the demo viewer on top once liked. */
+function useDemoLikers(others: number, liked: boolean, status: "ready" | "loading" | "error" = "ready") {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(LIKERS_PAGE_SIZE);
+  const list = DEMO_LIKERS.slice(0, Math.max(0, others));
+  return {
+    likersOpen: open,
+    onLikersOpenChange: setOpen,
+    likersPanel: (
+      <LikersPanel
+        likers={withViewerLike(list.slice(0, shown), "demo-viewer", liked, DEMO_REFERENCE)}
+        viewer="demo-viewer"
+        status={status}
+        hasMore={shown < list.length}
+        onMore={() => setShown((current) => current + LIKERS_PAGE_SIZE)}
+        onRetry={() => undefined}
+        reference={DEMO_REFERENCE}
+      />
+    ),
+  };
 }
 
 export type ActionBarDemoProps = {
@@ -84,21 +124,26 @@ export type ActionBarDemoProps = {
   replies: number;
   amount: string;
   paidOut?: boolean;
+  /** Votes before the demo viewer's own. */
+  votes: number;
 };
 
 /** A working action bar: heart, save and vote toggle; tip and share show a toast. */
-export function ActionBarDemo({ variant, likes, replies, amount, paidOut }: ActionBarDemoProps) {
+export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes }: ActionBarDemoProps) {
   const t = useTranslations("DevUi.toasts");
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
   const [vote, setVote] = useState<VoteDirection | null>(null);
   const toggleVote = (direction: VoteDirection) => setVote((current) => (current === direction ? null : direction));
+  const likers = useDemoLikers(likes, liked);
+  const count = votes + (vote ? 1 : 0);
+  const voters = useDemoVoters(amount, 14_990, paidOut ?? false, count);
   return (
     <ActionBar
       variant={variant}
-      like={{ liked, count: likes + (liked ? 1 : 0), onToggle: () => setLiked((value) => !value) }}
+      like={{ liked, count: likes + (liked ? 1 : 0), onToggle: () => setLiked((value) => !value), ...likers }}
       replies={{ count: replies, onReply: () => toast(t("reply")) }}
-      vote={{ amount, paidOut, vote, onUpvote: () => toggleVote("up"), onDownvote: () => toggleVote("down") }}
+      vote={{ amount, count, paidOut, vote, onUpvote: () => toggleVote("up"), onDownvote: () => toggleVote("down"), ...voters }}
       onTip={() => toast(t("tip"))}
       save={{ saved, onToggle: () => setSaved((value) => !value) }}
       onShare={() => toast(t("share"))}
@@ -259,49 +304,63 @@ const DEMO_VOTERS: Voter[] = Array.from({ length: 137 }, (_, i) => {
   return { voter: toUserRef(i === 17 ? "demo-viewer" : `voter-${String(i + 1).padStart(3, "0")}`), weight, rshares, votedAt: new Date(Date.parse(DEMO_REFERENCE) - ((i * 7919) % 6000) * 60_000).toISOString() };
 });
 const DEMO_NET_RSHARES = DEMO_VOTERS.reduce((sum, { rshares }) => sum + rshares, 0);
+/** Sample likers, newest first. */
+const DEMO_LIKERS: Liker[] = Array.from({ length: 140 }, (_, i) => ({
+  liker: toUserRef(`liker-${String(i + 1).padStart(3, "0")}`),
+  likedAt: new Date(Date.parse(DEMO_REFERENCE) - (i * i * 3 + i * 11) * 60_000).toISOString(),
+}));
 
 /** The vote badge with the voters list behind its amount, paging through the sample votes locally. */
 export function VotersDemo({ amount, milliHbd, paidOut = false, size = "md", status = "ready" }: { amount: string; milliHbd: number; paidOut?: boolean; size?: "md" | "sm"; status?: "ready" | "loading" | "error" }) {
-  const t = useTranslations("Vote.voters");
-  const [open, setOpen] = useState(false);
-  const [sort, setSort] = useState<VoterSort>("value");
-  const [shown, setShown] = useState(VOTERS_PAGE_SIZE);
-  const ordered = [...DEMO_VOTERS].sort((a, b) => (sort === "value" ? Math.abs(b.rshares) - Math.abs(a.rshares) : b.votedAt.localeCompare(a.votedAt)));
-  const mine = DEMO_VOTERS.find(({ voter }) => voter.name === "demo-viewer") ?? null;
-  const count = DEMO_VOTERS.length;
+  const voters = useDemoVoters(amount, milliHbd, paidOut, DEMO_VOTERS.length, status);
   return (
     <VoteBadge
       amount={amount}
+      count={DEMO_VOTERS.length}
       size={size}
       paidOut={paidOut}
       vote={paidOut ? null : "up"}
       votePercent={paidOut ? null : 50}
       onUpvote={() => undefined}
       onDownvote={() => undefined}
-      votersOpen={open}
-      onVotersOpenChange={setOpen}
-      votersTitle={t(paidOut ? "titlePaidCount" : "titleCount", { count, amount })}
-      votersLabel={t(paidOut ? "openPaidCount" : "openCount", { count, amount })}
-      votersPanel={
-        <VotersPanel
-          voters={pinVoter(ordered.slice(0, shown), mine)}
-          viewer="demo-viewer"
-          netRshares={DEMO_NET_RSHARES}
-          payoutMilliHbd={milliHbd}
-          sort={sort}
-          onSortChange={(next) => {
-            setSort(next);
-            setShown(VOTERS_PAGE_SIZE);
-          }}
-          status={status}
-          hasMore={shown < ordered.length}
-          onMore={() => setShown((current) => current + VOTERS_PAGE_SIZE)}
-          onRetry={() => undefined}
-          reference={DEMO_REFERENCE}
-        />
-      }
+      {...voters}
     />
   );
+}
+
+/** The voters list of a demo badge: the sample votes (the first `count`, at most all), sorted and paged locally. */
+function useDemoVoters(amount: string, milliHbd: number, paidOut: boolean, count: number, status: "ready" | "loading" | "error" = "ready") {
+  const t = useTranslations("Vote.voters");
+  const [open, setOpen] = useState(false);
+  const [sort, setSort] = useState<VoterSort>("value");
+  const [shown, setShown] = useState(VOTERS_PAGE_SIZE);
+  const sample = DEMO_VOTERS.slice(0, count);
+  const ordered = [...sample].sort((a, b) => (sort === "value" ? Math.abs(b.rshares) - Math.abs(a.rshares) : b.votedAt.localeCompare(a.votedAt)));
+  const mine = sample.find(({ voter }) => voter.name === "demo-viewer") ?? null;
+  return {
+    votersOpen: open,
+    onVotersOpenChange: setOpen,
+    votersTitle: t(paidOut ? "titlePaidCount" : "titleCount", { count, amount }),
+    votersLabel: t(paidOut ? "openPaidCount" : "openCount", { count, amount }),
+    votersPanel: (
+      <VotersPanel
+        voters={pinVoter(ordered.slice(0, shown), mine)}
+        viewer="demo-viewer"
+        netRshares={DEMO_NET_RSHARES}
+        payoutMilliHbd={milliHbd}
+        sort={sort}
+        onSortChange={(next) => {
+          setSort(next);
+          setShown(VOTERS_PAGE_SIZE);
+        }}
+        status={status}
+        hasMore={shown < ordered.length}
+        onMore={() => setShown((current) => current + VOTERS_PAGE_SIZE)}
+        onRetry={() => undefined}
+        reference={DEMO_REFERENCE}
+      />
+    ),
+  };
 }
 
 /** The markdown composer with demo state: a comment, an inline reply or an edit; empty, with text, or with an error. */

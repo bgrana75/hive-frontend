@@ -24,7 +24,6 @@ import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
-import { LikeButton } from "@/components/like/like-button";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
@@ -546,9 +545,12 @@ export default function DevUiPage() {
         <Row label={t("labels.like")}>
           <LikeDemo liked={false} count={86} />
           <LikeDemo liked count={113} />
-          <LikeButton liked count={1234} pending />
+          <LikeDemo liked count={1234} pending />
           <LikeDemo liked={false} count={9} size="sm" />
           <LikeDemo liked count={6} size="sm" />
+          <LikeDemo liked={false} count={0} />
+          <LikeDemo liked={false} count={12} status="loading" />
+          <LikeDemo liked={false} count={12} status="error" />
         </Row>
         <Row label={t("labels.vote")}>
           <VoteBadge amount={s("postPayout")} />
@@ -579,6 +581,12 @@ export default function DevUiPage() {
           <VotersDemo amount={s("postPayout")} milliHbd={14990} status="loading" />
           <VotersDemo amount={s("postPayout")} milliHbd={14990} status="error" />
         </Row>
+        <Stack label={t("labels.likersOpen")}>
+          <div className="flex min-h-[30rem] items-start gap-3" data-demo="likers-open">
+            <LikeDemo liked count={113} />
+            <LikeDemo liked={false} count={9} size="sm" />
+          </div>
+        </Stack>
         <Stack label={t("labels.votersOpen")}>
           <div className="flex min-h-[34rem] items-start justify-end" data-demo="voters-open">
             <VotersDemo amount={s("postPayout")} milliHbd={14990} />
@@ -641,22 +649,28 @@ export default function DevUiPage() {
           </div>
         </Stack>
         <Stack label={t("labels.actionBarCard")}>
-          <ActionBarDemo variant="card" likes={112} replies={24} amount={s("postPayout")} />
+          <div data-demo="action-bar-card">
+            <ActionBarDemo variant="card" likes={112} replies={24} votes={128} amount={s("postPayout")} />
+          </div>
         </Stack>
         <Stack label={t("labels.actionBarPaidOut")}>
           <ActionBar
             variant="card"
             like={{ liked: true, count: 57 }}
             replies={{ count: 0 }}
-            vote={{ amount: s("finalPayout"), paidOut: true }}
+            vote={{ amount: s("finalPayout"), count: 96, paidOut: true }}
             save={{ saved: true }}
           />
         </Stack>
         <Stack label={t("labels.actionBarSnap")}>
-          <ActionBarDemo variant="snap" likes={31} replies={3} amount={s("snapPayout")} />
+          <div data-demo="action-bar-snap">
+            <ActionBarDemo variant="snap" likes={31} replies={3} votes={14} amount={s("snapPayout")} />
+          </div>
         </Stack>
         <Stack label={t("labels.actionBarComment")}>
-          <ActionBarDemo variant="comment" likes={9} replies={0} amount={s("commentPayout")} />
+          <div data-demo="action-bar-comment">
+            <ActionBarDemo variant="comment" likes={9} replies={0} votes={0} amount={s("commentPayout")} />
+          </div>
         </Stack>
       </Section>
 

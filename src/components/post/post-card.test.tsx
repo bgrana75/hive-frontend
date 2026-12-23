@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PostSummary } from "@/domain/post/post";
-import { renderWithApp, testSession } from "@/test/app-providers";
+import { likeHeart, renderWithApp, testSession } from "@/test/app-providers";
 
 import { PostCard } from "./post-card";
 
@@ -78,7 +78,7 @@ describe("PostCard", () => {
     expect(screen.getByText(post.excerpt)).toBeTruthy();
     const image = screen.getByRole("img", { name: "Image from the post “Almost Winter”" });
     expect(image.getAttribute("loading")).toBe("lazy");
-    expect(screen.getByRole("button", { name: "Like 86" })).toBeTruthy();
+    expect(likeHeart(86)).toBeTruthy();
     expect(screen.getByText("$14.99")).toBeTruthy();
   });
 
@@ -102,7 +102,7 @@ describe("PostCard", () => {
   it("logged out: like, vote and tip open the login dialog, saying why", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostCard post={post} reference={reference} />);
-    await user.click(screen.getByRole("button", { name: "Like 86" }));
+    await user.click(likeHeart(86));
     expect(await screen.findByRole("dialog", { name: "Log in" })).toBeTruthy();
     expect(screen.getByText("Log in to like posts.")).toBeTruthy();
     await user.keyboard("{Escape}");

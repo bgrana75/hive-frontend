@@ -31,23 +31,33 @@ export interface VoteItemState {
   adjust: number;
   /** The change the vote in flight would add, applied while it is sending. */
   pendingAdjust: number;
+  /**
+   * Whether the viewer had a vote when their state first loaded: the live vote count already
+   * includes it, so the count shown moves only by the viewer's change since (`countDelta`).
+   */
+  votedAtLoad: boolean;
 }
 
 export function newVoteItem(target: { author: string; permlink: string }, basePayout: number): VoteItemState {
-  return { ...target, basePayout, known: null, loaded: false, wish: null, phase: "idle", adjust: 0, pendingAdjust: 0 };
+  return { ...target, basePayout, known: null, loaded: false, wish: null, phase: "idle", adjust: 0, pendingAdjust: 0, votedAtLoad: false };
 }
 
-/** What the badge shows: the direction of the viewer's vote, its weight, and the payout with the estimate. */
-export function displayedVote(item: VoteItemState): { weight: number; direction: "up" | "down" | null; payout: number; estimated: boolean } {
+/**
+ * What the badge shows: the direction of the viewer's vote, its weight, the payout with the
+ * estimate, and the viewer's change to the vote count on this page (+1 a new vote, −1 a removed
+ * one, 0 otherwise; optimistic while sending).
+ */
+export function displayedVote(item: VoteItemState): { weight: number; direction: "up" | "down" | null; payout: number; estimated: boolean; countDelta: number } {
   const weight = item.phase === "sending" && item.wish !== null ? item.wish : (item.known?.weight ?? 0);
   const adjust = item.adjust + (item.phase === "sending" ? item.pendingAdjust : 0);
-  return { weight, direction: directionOf(weight), payout: Math.max(0, item.basePayout + adjust), estimated: adjust !== 0 };
+  const countDelta = (weight !== 0 ? 1 : 0) - (item.votedAtLoad ? 1 : 0);
+  return { weight, direction: directionOf(weight), payout: Math.max(0, item.basePayout + adjust), estimated: adjust !== 0, countDelta };
 }
 
 /** The viewer state arrived (null: unknown, the badge acts as if there were no vote). Ignored while sending. */
 export function applyViewerVote(item: VoteItemState, vote: ViewerVote | null | undefined): VoteItemState {
   if (item.phase === "sending" || vote === undefined) return item;
-  return { ...item, known: vote, loaded: true };
+  return { ...item, known: vote, loaded: true, votedAtLoad: item.loaded ? item.votedAtLoad : vote !== null };
 }
 
 /**

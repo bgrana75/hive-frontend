@@ -6,7 +6,7 @@ const query = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: vi.fn() }));
 vi.mock("@/server/hafsql", () => ({ hafsql: { query } }));
 
-const { getVoterOf, getVotersPage, getVotersSummary } = await import("./vote.data");
+const { getVoteCounts, getVoterOf, getVotersPage, getVotersSummary } = await import("./vote.data");
 const { VOTERS_PAGE_SIZE } = await import("./vote");
 
 const row = (i: number) => ({ voter: `voter${String(i).padStart(3, "0")}`, percent: i % 5 === 0 ? -5000 : 10000, rshares: String((100 - i) * 1e10 * (i % 5 === 0 ? -1 : 1)), last_update: new Date(Date.UTC(2026, 11, 23, 10, 0, i)) });
@@ -63,5 +63,29 @@ describe("getVotersSummary and getVoterOf", () => {
     expect((await getVoterOf("bob", "post", "voter003"))?.weight).toBe(10000);
     expect(query.mock.calls[0][1]).toEqual(["bob", "post", "voter003"]);
     expect(await getVoterOf("bob", "post", "nobody")).toBeNull();
+  });
+});
+
+describe("getVoteCounts", () => {
+  it("one query for all items by their unique keys, each counted over the post_id index with the list's rule", async () => {
+    query.mockResolvedValueOnce([
+      { author: "alice", permlink: "a", votes: 12 },
+      { author: "bob", permlink: "b", votes: 0 },
+    ]);
+    const counts = await getVoteCounts([
+      { author: "alice", permlink: "a" },
+      { author: "bob", permlink: "b" },
+      { author: "carol", permlink: "not-indexed-yet" },
+    ]);
+    const [sql, params] = query.mock.calls[0];
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(sql).toContain("FROM unnest($1::text[], $2::text[]) AS k(author, permlink)");
+    expect(sql).toContain("WHERE hv.post_id = hp.id AND hv.vote_percent <> 0");
+    expect(sql).toContain("hp.counter_deleted = 0");
+    expect(params).toEqual([
+      ["alice", "bob", "carol"],
+      ["a", "b", "not-indexed-yet"],
+    ]);
+    expect(counts).toEqual({ "alice/a": 12, "bob/b": 0 });
   });
 });
