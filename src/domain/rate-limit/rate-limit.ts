@@ -97,6 +97,8 @@ export const RATE_LIMITS = {
   bookmark: { limit: 60, windowMs: 60_000 },
   /** Reading-privacy changes (personalisation on / off, clearing the history) per account. */
   readingPrivacy: { limit: 20, windowMs: 60_000 },
+  /** Content choices (Settings → Content: automated comments and snaps) per account. */
+  contentPreferences: { limit: 20, windowMs: 60_000 },
   /**
    * Image uploads (docs/AUTH.md §9 "Image uploads"). The hoster counts every upload against the
    * app account, so all users share one quota there (300 a week in its default config, when it is

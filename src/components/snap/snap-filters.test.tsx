@@ -107,7 +107,7 @@ describe("a filtered timeline", () => {
     };
     await renderWithApp(<SnapTimeline initialPage={{ ...page, snaps: [snap] }} filter={{ container: "peak.snaps", community: "hive-178315" }} />);
     await user.click(screen.getByRole("button", { name: /Load more/ }));
-    await waitFor(() => expect(loadMoreSnaps).toHaveBeenCalledWith("abc", { app: "snaps", community: "hive-178315" }));
+    await waitFor(() => expect(loadMoreSnaps).toHaveBeenCalledWith("abc", { app: "snaps", community: "hive-178315" }, true));
   });
 
   it("without a filter, the plain empty state", async () => {

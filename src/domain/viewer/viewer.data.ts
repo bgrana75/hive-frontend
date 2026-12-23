@@ -7,6 +7,7 @@ import { savedStates } from "@/domain/bookmark/bookmark.data";
 import type { CommunitySummary } from "@/domain/community/community";
 import { getCommunitySummaries, readChainSubscriptions, readSubscriptions } from "@/domain/community/community.data";
 import { PAYOUT_WINDOW_DAYS } from "@/domain/content/content";
+import { getContentPreferences } from "@/domain/content/content-preference.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { FALLBACK_CACHE_LIFE } from "@/domain/source/source";
@@ -214,7 +215,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const votes = sorted(request.votes, ({ author, permlink }) => voteTargetKey(author, permlink));
   const follows = [...new Set(request.follows)].sort();
   const communities = [...new Set(request.communities)].sort();
-  const [voteRead, followRead, communityRead, saveRead, pending, notifications] = await Promise.all([
+  const [voteRead, followRead, communityRead, saveRead, pending, notifications, preferences] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
@@ -224,6 +225,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
     request.notifications
       ? orUnknown("notifications", async () => (await import("@/domain/notification/notification.data")).getUnreadNotificationCount(account))
       : null,
+    request.preferences ? orUnknown("preferences", () => getContentPreferences(account)) : null,
   ]);
   return {
     status: "ok",
@@ -233,6 +235,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
       ...(request.saves?.length ? { saves: saveRead } : {}),
       ...(request.notifications ? { notifications } : {}),
+      ...(request.preferences ? { preferences } : {}),
     },
   };
 }

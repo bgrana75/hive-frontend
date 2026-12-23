@@ -20,6 +20,7 @@ import { TextField } from "@/components/form/text-field";
 import { LikeControl } from "@/components/like/like-control";
 import { LikersPanel } from "@/components/like/likers-panel";
 import { ProfileEditForm, type ProfileEditDeps } from "@/components/user/profile-edit-form";
+import { ContentSettings } from "@/components/content/content-settings";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -478,6 +479,11 @@ export function TagsDemo({ initial = [] }: { initial?: string[] }) {
       }}
     />
   );
+}
+
+/** Settings → Content with a demo action: the switch answers at once, nothing is stored. */
+export function ContentSettingsDemo({ hideAutomated }: { hideAutomated: boolean }) {
+  return <ContentSettings initial={{ hideAutomated }} actions={{ save: async () => ({ success: true }) }} />;
 }
 
 /** Settings → Privacy with demo actions: the switch and "Clear" answer at once, nothing is stored. */

@@ -189,6 +189,32 @@ people answered". Reply counts cannot tell a thoughtful thread from a friendly o
 three in 7 days) are not penalised. Curation-notice comments by community accounts are excluded only when
 templated enough to be detected. Reading time and likes, once collected, are the real fix.
 
+### Automated accounts: scoring versus what a viewer sees (built 2026-12-23 on `feature/automated-filter-setting`, not yet approved)
+
+`automated_account` (the detector, INGEST.md §5; overrides in `AUTOMATED_ACCOUNT_OVERRIDES`, feed.ts) is used two ways:
+
+- **Scoring, never switchable.** Automated replies do not count as human repliers (`AUTOMATED_REPLIER`, Hot's
+  quality, `humanReplyStats`), and an automated author's post takes the ×0.3 penalty (`PENALTY.automatedAuthor`),
+  in Hot, For you and search. New users leaves automated authors out of its candidates. These keep bots from
+  inflating rankings; a viewer's setting never changes them.
+- **What the viewer sees: "Hide automated comments and snaps"** (Settings → Content, on by default,
+  `src/domain/content/content-preference.ts`, table `content_preference`, delivered with the viewer batch):
+  - Comment threads (post and snap pages): the thread is the same cached data for everyone, with each comment
+    flagged `automated`; `CommentList` folds them behind "N automated comments hidden · Show" (setting on) or
+    shows them with the same row to fold them (setting off). Browser-side only.
+  - Snaps timeline: leaving automated accounts out stays in SQL (`publicSnapRule(true)` = `IS_PUBLIC_SNAP`) for
+    the shared first page. A viewer with the setting off gets the timeline's second public variant
+    (`publicSnapRule(false)`, cached the same way, keyed by that one boolean, never by user) through
+    `loadMoreSnaps(null, filter, false)` once their setting is known, and Load more stays in it. Auto threads
+    (`AUTO_THREADS`) stay out either way: they are a layout rule, not a bot rule.
+  - Not switchable (yet): notifications (`HIDE_AUTOMATED_ACTORS` per kind; the per-kind settings already decide
+    what shows), search results and the post feeds (automated authors are demoted by scoring, not hidden).
+
+Measured 2026-12-23 (live mirror, last 7 days): 51 automated accounts (49 detected, 2 manual). Of 32,388 replies
+under 7,991 posts, 8,045 (24.8 %) are automated; 3,781 posts (47 %) have at least one (2.1 on average, median 1,
+at most 114). Under snaps: 137 of 2,213 replies (6.2 %), on 115 of 4,400 snaps. The Snaps timeline hides very
+little: 5 of 626 snaps in 24 hours (45 of 4,366 in 7 days, ~1 %), 0.16 per 20-snap page, never more than 1.
+
 ### New users (built 2026-12-23 on `feature/new-users-feed`, not yet approved)
 
 **Where:** the home feed's fifth tab, `/?sort=new-users` (`FEED_TABS`; home only, by `feedTabsOf`), with a

@@ -50,6 +50,28 @@ describe("the batched viewer-state client", () => {
     expect(state.notifications).toBe(7);
   });
 
+  it("asks for the content choices only when a caller wants them, in the first request of a split batch", async () => {
+    const fetchState = vi.fn<ViewerStateClientDeps["fetchState"]>(async (query) => ({
+      votes: {},
+      follows: Object.fromEntries(query.follows.map((name) => [name, true])),
+      communities: {},
+      ...(query.preferences ? { preferences: { hideAutomated: false } } : {}),
+    }));
+    const { client, run } = setup(fetchState);
+    const follows = Array.from({ length: MAX_VIEWER_ACCOUNTS + 1 }, (_, i) => `user${i}`);
+    const thread = client.request({ preferences: true });
+    const card = client.request({ follows });
+    run();
+    const [state] = await Promise.all([thread, card]);
+    expect(fetchState).toHaveBeenCalledTimes(2);
+    expect(fetchState.mock.calls.map(([query]) => query.preferences)).toEqual([true, undefined]);
+    expect(state.preferences).toEqual({ hideAutomated: false });
+    const { client: plain, run: runPlain } = setup(fetchState);
+    const unasked = plain.request({ follows: ["bob"] });
+    runPlain();
+    expect("preferences" in (await unasked)).toBe(false);
+  });
+
   it("asks for the unread count in exactly one request of a split batch, kept when another chunk fails", async () => {
     let call = 0;
     const fetchState = vi.fn<ViewerStateClientDeps["fetchState"]>(async (query) => {

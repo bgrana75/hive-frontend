@@ -192,6 +192,21 @@ Screens: `docs/mockups/built/following-*.jpg` (Night; 1280 and 390; the populate
 - Hive data unavailable: the feed's error state ("Your Following feed could not load") with "Try again".
 - Reblogs are not shown yet.
 
+## Settings → Content: automated comments and snaps (built 2026-12-23, branch `feature/automated-filter-setting`)
+
+Screens: the `/dev/ui` "For you, Saved and privacy" section (`Settings → Content`, both states).
+
+**Built, not yet approved** (raise with the owner):
+- A "Content" card on /settings between Notifications and Privacy: one switch, "Hide automated comments and
+  snaps" (on by default), with a hint that says what counts as automated, what on and off do, and that rankings
+  ignore bots either way. Saved at once with a toast; rolled back if the save fails.
+- Threads: unchanged when on (the existing "N automated comments hidden · Show" row). Off: the automated comments
+  show after the people's, still slightly faded, with the same row reading "N automated comments · Hide".
+- Snaps timeline: off, the bots' snaps appear in place (the page swaps to that timeline once the setting is read,
+  a moment after load). On, unchanged.
+- One switch, not one per surface: threads are where the filter matters (a quarter of replies), the timeline
+  hides about one snap in a hundred, so a second switch would add a choice nobody needs.
+
 ## New users feed (built 2026-12-23, branch `feature/new-users-feed`)
 
 Screens: `docs/mockups/built/new-users-demo-night-1280.jpg` and `-390.jpg` (the `/dev/ui` demo: the live tab needs
