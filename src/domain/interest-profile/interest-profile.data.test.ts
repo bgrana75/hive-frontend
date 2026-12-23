@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The `profiles` stream: marks profiles with likes newer than the likes cursor it last saw, then
+ * rebuilds due profiles (at most PROFILE_REBUILDS_PER_PASS), each from its evidence, with
+ * `computed_at` = the pass time.
+ */
+
+const m = vi.hoisted(() => ({
+  state: { profiles: null as string | null, likes: "500" as string | null },
+  commits: [] as unknown[][],
+  executed: [] as string[],
+  due: [] as { account: string }[],
+  upserts: [] as unknown[],
+  finished: vi.fn(),
+}));
+
+vi.mock("@/domain/ingest/ingest.data", () => ({
+  readStreamState: async (stream: "profiles" | "likes") => ({ cursor: m.state[stream], completedAt: null }),
+  commitPage: async (stream: string, expected: unknown, next: unknown, write: (tx: unknown) => Promise<number>) => {
+    m.commits.push([stream, expected, next]);
+    return write({
+      $executeRaw: async (strings: TemplateStringsArray) => {
+        m.executed.push(strings.join("?"));
+        return 2;
+      },
+    });
+  },
+  finishRun: m.finished,
+}));
+vi.mock("@/server/db", () => ({
+  getDb: () => ({
+    $queryRaw: async (strings: TemplateStringsArray) => {
+      const sql = strings.join("?");
+      if (sql.includes("FROM interest_profile p")) return m.due;
+      return [];
+    },
+    interestProfile: {
+      upsert: async (args: unknown) => {
+        m.upserts.push(args);
+        return args;
+      },
+    },
+  }),
+}));
+
+const { rebuildInterestProfiles, PROFILE_REBUILDS_PER_PASS } = await import("./interest-profile.data");
+
+beforeEach(() => {
+  m.state = { profiles: null, likes: "500" };
+  m.commits = [];
+  m.executed = [];
+  m.due = [];
+  m.upserts = [];
+  m.finished.mockReset();
+});
+
+describe("rebuildInterestProfiles", () => {
+  it("on its first run only takes the likes cursor, then rebuilds what is due", async () => {
+    m.due = [{ account: "alice" }];
+    const now = new Date("2026-12-22T12:00:00Z");
+    const result = await rebuildInterestProfiles(now);
+    expect(m.commits).toEqual([["profiles", null, "500"]]);
+    expect(m.executed).toEqual([]);
+    expect(m.upserts).toEqual([
+      expect.objectContaining({ where: { account: "alice" }, update: expect.objectContaining({ computedAt: now, signals: 0 }) }),
+    ]);
+    expect(result).toMatchObject({ stream: "profiles", written: 1 });
+    expect(PROFILE_REBUILDS_PER_PASS).toBe(50);
+  });
+
+  it("marks profiles with likes after the cursor it last saw", async () => {
+    m.state = { profiles: "400", likes: "500" };
+    const result = await rebuildInterestProfiles();
+    expect(m.commits).toEqual([["profiles", "400", "500"]]);
+    expect(m.executed[0]).toContain("UPDATE interest_profile");
+    expect(result.details).toEqual({ likedDirty: 2 });
+  });
+
+  it("does nothing to the cursor when no like arrived", async () => {
+    m.state = { profiles: "500", likes: "500" };
+    await rebuildInterestProfiles();
+    expect(m.commits).toEqual([]);
+  });
+});

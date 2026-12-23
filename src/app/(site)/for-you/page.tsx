@@ -1,7 +1,8 @@
-import { NotBuiltPage, notBuiltMetadata } from "@/components/shell/not-built";
+import { redirect } from "next/navigation";
 
-export const generateMetadata = () => notBuiltMetadata("forYou");
+import { routes } from "@/config/routes";
 
+/** The left navigation's "For you" entry, and old links to it: the For you tab of the home feed. */
 export default function Page() {
-  return <NotBuiltPage feature="forYou" />;
+  redirect(routes.postsFeed("for-you"));
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import { ActionBar } from "@/components/content/action-bar";
+import { useFlag } from "@/components/content/posting-provider";
 import { useContentActions } from "@/components/content/use-content-actions";
 import { useShare } from "@/components/content/use-share";
+import { contentKey } from "@/domain/content/content";
 import type { PostSummary } from "@/domain/post/post";
 
 export type PostActionsProps = {
@@ -13,12 +15,13 @@ export type PostActionsProps = {
 
 /**
  * A post's action row (ActionBar, card variant) wired the one way (`useContentActions`): the heart
- * likes, the vote badge votes, tip and save need login and are not built yet, share uses the share sheet. Cards and
- * the post page both use it.
+ * likes, the vote badge votes, Save keeps the post on the viewer's Saved page (private, optimistic), tip needs
+ * login and is not built yet, share uses the share sheet. Cards and the post page both use it.
  */
 export function PostActions({ post, repliesHref = post.url }: PostActionsProps) {
   const actions = useContentActions({ author: post.author.name, permlink: post.permlink }, post.likeCount, post.payout);
   const share = useShare();
+  const save = useFlag("save", contentKey(post.author.name, post.permlink));
   return (
     <ActionBar
       variant="card"
@@ -26,7 +29,7 @@ export function PostActions({ post, repliesHref = post.url }: PostActionsProps) 
       replies={{ count: post.replyCount, href: repliesHref }}
       vote={actions.vote}
       onTip={actions.onTip}
-      save={{ saved: false, onToggle: actions.onSave }}
+      save={{ saved: save.on, onToggle: actions.requireLogin("save", (session) => save.toggle(session)) }}
       onShare={() => share({ path: post.url, title: post.title })}
     />
   );

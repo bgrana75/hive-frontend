@@ -60,6 +60,12 @@ export const RATE_LIMITS = {
   postPublishCheck: { limit: 60, windowMs: 60_000 },
   /** Composer previews rendered by the server, per account. */
   contentPreview: { limit: 60, windowMs: 60_000 },
+  /** Reading reports (impressions, opens, reading time) per account; the browser sends one every 10 s at most while reading. */
+  readingReport: { limit: 60, windowMs: 60_000 },
+  /** Saves and unsaves per account. */
+  bookmark: { limit: 60, windowMs: 60_000 },
+  /** Reading-privacy changes (personalisation on / off, clearing the history) per account. */
+  readingPrivacy: { limit: 20, windowMs: 60_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */

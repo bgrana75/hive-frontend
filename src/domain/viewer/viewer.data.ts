@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
+import { savedStates } from "@/domain/bookmark/bookmark.data";
 import type { CommunitySummary } from "@/domain/community/community";
 import { getCommunitySummaries } from "@/domain/community/community.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
@@ -120,10 +121,11 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const votes = sorted(request.votes, ({ author, permlink }) => voteTargetKey(author, permlink));
   const follows = [...new Set(request.follows)].sort();
   const communities = [...new Set(request.communities)].sort();
-  const [voteRead, followRead, communityRead, pending] = await Promise.all([
+  const [voteRead, followRead, communityRead, saveRead, pending] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
+    request.saves?.length ? orUnknown("saves", () => savedStates(account, request.saves ?? [])) : {},
     pendingActions(account).catch(() => []),
   ]);
   return {
@@ -132,11 +134,13 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       votes: voteRead && withPendingVotes(voteRead, pending),
       follows: followRead && withPendingFlags(followRead, pending, "follow"),
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
+      ...(request.saves?.length ? { saves: saveRead } : {}),
     },
   };
 }
 
-async function readJoined(account: string): Promise<string[]> {
+/** The communities the account joined (HafSQL, cached briefly per viewer), newest first; also read by the For-you feed. Throws when HafSQL fails. */
+export async function readJoined(account: string): Promise<string[]> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));

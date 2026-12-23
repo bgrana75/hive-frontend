@@ -28,7 +28,7 @@ import { useLogout } from "./use-logout";
  * its owner only), the linked Hive account with Unlink, how actions are signed in plain words, the
  * app account's authority with Grant / Revoke, and logging out here or on all devices.
  */
-export function AccountSettings({ settings, voting = null }: { settings: LinkSettings; voting?: ReactNode }) {
+export function AccountSettings({ settings, voting = null, privacy = null }: { settings: LinkSettings; voting?: ReactNode; privacy?: ReactNode }) {
   const t = useTranslations("Settings");
   const viewer = useViewer();
   const session = viewer?.session ?? null;
@@ -90,6 +90,8 @@ export function AccountSettings({ settings, voting = null }: { settings: LinkSet
       ) : null}
 
       {voting}
+
+      {privacy}
 
       <DevicesCard />
     </div>

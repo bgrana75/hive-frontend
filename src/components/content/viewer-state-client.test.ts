@@ -20,7 +20,7 @@ describe("the batched viewer-state client", () => {
     run();
     const [ra, rb] = await Promise.all([a, b, c]);
     expect(fetchState).toHaveBeenCalledTimes(1);
-    expect(fetchState).toHaveBeenCalledWith({ votes: [{ author: "bob", permlink: "p" }], follows: ["bob"], communities: ["hive-1"] });
+    expect(fetchState).toHaveBeenCalledWith({ votes: [{ author: "bob", permlink: "p" }], follows: ["bob"], communities: ["hive-1"], saves: [] });
     expect(ra).toEqual(rb);
   });
 
@@ -45,6 +45,6 @@ describe("the batched viewer-state client", () => {
     });
     const pending = client.request({ follows: ["bob"] });
     run();
-    expect(await pending).toEqual({ votes: null, follows: null, communities: null });
+    expect(await pending).toEqual({ votes: null, follows: null, communities: null, saves: null });
   });
 });

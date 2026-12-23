@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 import { ContentImage } from "@/components/content/content-image";
+import { ImpressionMarker } from "@/components/reading/impression-marker";
 import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
 
@@ -31,7 +32,8 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 
 /**
  * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): author, then community or topic, and age;
- * title; excerpt; image; the shared action row (PostActions).
+ * title; excerpt; image; the shared action row (PostActions). For a logged-in reader it reports one
+ * impression when it has been on screen (ImpressionMarker; reading signals, docs/RECOMMENDER.md §12).
  */
 export function PostCard({ post, reference, eagerImage = false, hideCommunity = false, pinned = false }: PostCardProps) {
   const t = useTranslations("Post");
@@ -39,6 +41,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
 
   return (
     <Card as="article" flushOnPhone aria-labelledby={titleId} data-slot="post-card">
+      <ImpressionMarker author={post.author.name} permlink={post.permlink} />
       <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} pinned={pinned} />
       <h2 id={titleId} className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px]">
         <Link href={post.url} className="focus-ring rounded-sm hover:underline">

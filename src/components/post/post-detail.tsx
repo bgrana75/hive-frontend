@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { HiddenContent } from "@/components/content/hidden-content";
+import { ReadingTracker } from "@/components/reading/reading-tracker";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { TopicTags } from "@/components/topic/topic-tags";
 import { Card } from "@/components/ui/card";
@@ -18,12 +19,14 @@ export const COMMENTS_ID = "comments";
  * A post on its own page (docs/mockups/post.light.dc.html): author, community or topic, and age;
  * Edit for its author; the title (the page's one h1); tags; the body; the action row; and, while the payout window is
  * open, what happens to the vote arrows. A hidden post (moderation, NSFW) shows its notice in
- * place of the body until the reader opens it.
+ * place of the body until the reader opens it. For a logged-in reader it reports the open and the
+ * focused reading time (ReadingTracker; reading signals, docs/RECOMMENDER.md §12).
  */
 export function PostDetail({ post }: { post: PostDetailDto }) {
   const t = useTranslations("Post");
   return (
     <Card as="article" padding="lg" flushOnPhone aria-labelledby="post-title" data-slot="post-detail">
+      <ReadingTracker author={post.author.name} permlink={post.permlink} />
       <div className="flex items-start justify-between gap-2">
         <PostMeta post={post} reference={post.asOf} editedAt={post.editedAt} />
         <PostOwnerActions author={post.author.name} permlink={post.permlink} />

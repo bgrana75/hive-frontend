@@ -6,7 +6,7 @@ import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 /**
  * The logged-in viewer's own state on a page, besides likes (which have their own endpoint and
  * store, LIKES_SPEC §6): their vote on each item, whether they follow the authors shown, whether
- * they joined the communities shown. Public pages stay cached; the browser asks for this in ONE
+ * they joined the communities shown, whether they saved the posts shown (our database, not HafSQL). Public pages stay cached; the browser asks for this in ONE
  * batched request per page (`/api/viewer/state`). Pure; the DAL is `viewer.data.ts`.
  *
  * Source (measured 2026-12-22, see the task report and docs/HAFSQL_NOTES.md §2–§3): HafSQL at
@@ -30,6 +30,8 @@ export const viewerStateRequestSchema = z.object({
   votes: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).default([]),
   follows: z.array(z.string().refine(isAccountName)).max(MAX_VIEWER_ACCOUNTS).default([]),
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
+  /** Posts whose Save button is shown: whether the viewer saved them (our database, src/domain/bookmark). */
+  saves: z.array(target).max(MAX_VIEWER_VOTE_TARGETS).optional(),
 });
 export type ViewerStateRequest = z.infer<typeof viewerStateRequestSchema>;
 
@@ -48,6 +50,8 @@ export interface ViewerState {
   votes: Record<string, ViewerVote | null> | null;
   follows: Record<string, boolean> | null;
   communities: Record<string, boolean> | null;
+  /** Keyed `contentKey(author, permlink)`; absent when not asked for. */
+  saves?: Record<string, boolean> | null;
 }
 
 /** What the viewer's pending actions are about. */

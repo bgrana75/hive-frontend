@@ -1,12 +1,30 @@
 import "server-only";
 
+import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
+import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
 import { getDb } from "@/server/db";
 
+import {
+  buildInterestProfile,
+  parseAffinityMap,
+  PROFILE,
+  type InterestProfile,
+  type ProfileEvidence,
+} from "./interest-profile";
+
 /**
- * Interest signals from the user's posting actions (`interest_signal`, docs/RECOMMENDER.md §2):
- * recorded now, read by the recommender when it is built (PLAN 6.2). Personal data: the account's
- * own, never exposed beyond what the chain already shows. Votes are never recorded here
- * (CLAUDE.md §6). The account always comes from the session.
+ * The interest-profile DAL (docs/RECOMMENDER.md §2–§4, §12).
+ *
+ * - Interest signals from the user's posting actions (`interest_signal`): commenting on a post,
+ *   following an author, joining a community, recorded after a broadcast from both signing routes.
+ *   Votes are never recorded (CLAUDE.md §6).
+ * - The precomputed profile (`interest_profile`): built from likes, saves, comments and reading
+ *   (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is built
+ *   from marks the row dirty (`markProfileDirty`); the ingest's `profiles` stream rebuilds dirty
+ *   rows within one light pass (30 s) and every row at least daily (decay, unlikes). The For-you
+ *   feed reads the row by primary key and builds it in the request only the first time.
+ *
+ * Personal data: the account's own, never exposed. The account always comes from the session.
  */
 
 /** Signal kinds: commenting on a post, following an author, joining a community. */
@@ -20,9 +38,172 @@ export async function recordInterestSignal(account: string, kind: InterestSignal
     create: { account, kind, target, count: 1, firstAt: now, lastAt: now },
     update: { count: { increment: 1 }, lastAt: now },
   });
+  await markProfileDirty(account);
 }
 
 /** Removes a signal (unfollowing an author, leaving a community). */
 export async function removeInterestSignal(account: string, kind: InterestSignalKind, target: string): Promise<void> {
   await getDb().interestSignal.deleteMany({ where: { account, kind, target } });
+  await markProfileDirty(account);
+}
+
+/** Marks the account's profile for a rebuild (creating the row when there is none). */
+export async function markProfileDirty(account: string, now: Date = new Date()): Promise<void> {
+  await getDb().interestProfile.upsert({
+    where: { account },
+    create: { account, dirtyAt: now },
+    update: { dirtyAt: now },
+  });
+}
+
+/** Deletes the account's profile (with their reading history: Settings → Clear). It is rebuilt from likes and saves on next use. */
+export async function deleteInterestProfile(account: string): Promise<void> {
+  await getDb().interestProfile.deleteMany({ where: { account } });
+}
+
+/** A stored profile as read, or null when it was never built. */
+export async function readInterestProfile(account: string): Promise<InterestProfile | null> {
+  const row = await getDb().interestProfile.findUnique({
+    where: { account },
+    select: { authors: true, communities: true, tags: true, signals: true, computedAt: true },
+  });
+  if (!row || row.computedAt === null) return null;
+  return {
+    authors: parseAffinityMap(row.authors),
+    communities: parseAffinityMap(row.communities),
+    tags: parseAffinityMap(row.tags),
+    signals: row.signals,
+  };
+}
+
+/** The stored profile, or one built (and stored) now when there is none yet. */
+export async function ensureInterestProfile(account: string, now: Date = new Date()): Promise<InterestProfile> {
+  return (await readInterestProfile(account)) ?? rebuildInterestProfile(account, now);
+}
+
+interface SignalRow {
+  kind: "like" | "save" | "comment";
+  author: string;
+  at: Date;
+  community: string | null;
+  tags: string[] | null;
+}
+
+interface ReadingRow {
+  author: string;
+  at: Date;
+  impressions: number;
+  opened: boolean;
+  dwell_ms: number;
+  word_count: number | null;
+  image_count: number | null;
+  community: string | null;
+  tags: string[] | null;
+}
+
+/**
+ * Everything the profile is built from, for one account, newer than PROFILE.lookbackDays: likes
+ * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`), and
+ * reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
+ * community, tags and length; a post the mirror no longer holds still gives its author.
+ */
+async function readEvidence(account: string, now: Date): Promise<ProfileEvidence[]> {
+  const since = new Date(now.getTime() - PROFILE.lookbackDays * 86_400_000);
+  const db = getDb();
+  const [signals, reading] = await Promise.all([
+    db.$queryRaw<SignalRow[]>`
+      SELECT 'like' AS kind, l.author, l.liked_at AS at, c.community, c.tags[1:5] AS tags
+      FROM "like" l LEFT JOIN content c ON c.author = l.author AND c.permlink = l.permlink
+      WHERE l.account = ${account} AND l.liked_at > ${since}
+      UNION ALL
+      SELECT 'save', b.author, b.created_at, c.community, c.tags[1:5]
+      FROM bookmark b LEFT JOIN content c ON c.author = b.author AND c.permlink = b.permlink
+      WHERE b.account = ${account} AND b.created_at > ${since}
+      UNION ALL
+      SELECT 'comment', split_part(s.target, '/', 1), s.last_at, c.community, c.tags[1:5]
+      FROM interest_signal s
+      LEFT JOIN content c ON c.author = split_part(s.target, '/', 1) AND c.permlink = split_part(s.target, '/', 2)
+      WHERE s.account = ${account} AND s.kind = 'comment' AND s.last_at > ${since}`,
+    db.$queryRaw<ReadingRow[]>`
+      SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags
+      FROM (
+        SELECT author, permlink, max(created_at) AS at,
+          (count(*) FILTER (WHERE kind = 'impression'))::int AS impressions,
+          bool_or(kind <> 'impression') AS opened,
+          COALESCE(sum(dwell_ms), 0)::int AS dwell_ms
+        FROM reading_event
+        WHERE account = ${account} AND created_at > ${since}
+        GROUP BY author, permlink
+      ) e
+      LEFT JOIN content c ON c.author = e.author AND c.permlink = e.permlink`,
+  ]);
+  return [
+    ...signals.map((row): ProfileEvidence => ({ kind: row.kind, author: row.author, at: row.at, community: row.community, tags: row.tags ?? [] })),
+    ...reading.map(
+      (row): ProfileEvidence => ({
+        kind: "reading",
+        author: row.author,
+        at: row.at,
+        community: row.community,
+        tags: row.tags ?? [],
+        impressions: row.impressions,
+        opened: row.opened,
+        dwellMs: row.dwell_ms,
+        wordCount: row.word_count,
+        imageCount: row.image_count,
+      }),
+    ),
+  ];
+}
+
+/**
+ * Builds the account's profile from its evidence and stores it. `computed_at` is when the build
+ * started, so a change that arrives during the build leaves the row dirty for the next pass.
+ */
+export async function rebuildInterestProfile(account: string, now: Date = new Date()): Promise<InterestProfile> {
+  const profile = buildInterestProfile(account, await readEvidence(account, now), now);
+  const data = { authors: profile.authors, communities: profile.communities, tags: profile.tags, signals: profile.signals, computedAt: now };
+  await getDb().interestProfile.upsert({ where: { account }, create: { account, dirtyAt: now, ...data }, update: data });
+  return profile;
+}
+
+/** Profiles rebuilt per pass at most; the rest wait for the next pass (30 s later). */
+export const PROFILE_REBUILDS_PER_PASS = 50;
+/** Every profile is rebuilt at least this often, so decay and unlikes (which leave no row) are applied. */
+export const PROFILE_MAX_AGE_HOURS = 24;
+/**
+ * The ingest's `profiles` stream (light): marks profiles dirty whose account has likes the likes
+ * stream indexed since the last pass (by operation id: the `profiles` cursor is the likes cursor it
+ * last saw), then rebuilds dirty or day-old profiles of accounts with personalisation on, oldest
+ * change first, at most PROFILE_REBUILDS_PER_PASS. Only accounts that already have a row: one is
+ * created by a save, a reading report, a posting signal or the first visit to For you. An unlike
+ * leaves no row to find; the daily rebuild applies it.
+ */
+export async function rebuildInterestProfiles(now: Date = new Date()): Promise<StreamResult> {
+  const started = performance.now();
+  const db = getDb();
+  const [state, likes] = await Promise.all([readStreamState("profiles"), readStreamState("likes")]);
+  let liked = 0;
+  if (likes.cursor !== null && likes.cursor !== state.cursor) {
+    const seenUpTo = state.cursor;
+    liked = await commitPage("profiles", seenUpTo, likes.cursor, (tx) =>
+      seenUpTo === null
+        ? Promise.resolve(0)
+        : tx.$executeRaw`
+            UPDATE interest_profile p SET dirty_at = ${now}
+            WHERE EXISTS (SELECT 1 FROM "like" l WHERE l.account = p.account AND l.op_id > ${seenUpTo}::bigint)`,
+    );
+  }
+  const staleBefore = new Date(now.getTime() - PROFILE_MAX_AGE_HOURS * 3_600_000);
+  const due = await db.$queryRaw<{ account: string }[]>`
+    SELECT p.account FROM interest_profile p
+    LEFT JOIN reading_preference r ON r.account = p.account
+    WHERE r.personalise IS NOT FALSE
+      AND (p.computed_at IS NULL OR p.dirty_at > p.computed_at OR p.computed_at < ${staleBefore})
+    ORDER BY p.dirty_at
+    LIMIT ${PROFILE_REBUILDS_PER_PASS}`;
+  for (const { account } of due) await rebuildInterestProfile(account, now);
+  const durationMs = Math.round(performance.now() - started);
+  await finishRun("profiles", { completed: true, count: due.length, durationMs });
+  return { stream: "profiles", read: 0, written: due.length, details: { likedDirty: liked }, hafsql: emptyQueryStats() };
 }

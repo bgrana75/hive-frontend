@@ -12,7 +12,8 @@ import {
 } from "@/components/community/joined-communities-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { SITE } from "@/config/site";
-import { contentKey, formatPayout } from "@/domain/content/content";
+import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
+import { contentKey, formatPayout, parseContentKey } from "@/domain/content/content";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
 import { loadVoteContext, saveVotePreferences } from "@/domain/vote/vote.actions";
 import { displayedVote, newVoteItem } from "@/domain/vote/vote-state";
@@ -24,7 +25,7 @@ import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps }
 
 /**
  * The page's posting state besides likes (which have their own store): the vote badges and the
- * Follow / Join buttons, over ONE batched viewer-state client, wired to the one posting switch
+ * Follow / Join / Save buttons, over ONE batched viewer-state client, wired to the one posting switch
  * (`submitPostingAction`) and the shared error messages. Follows the session. Mounted once in the
  * root layout; `deps` replaces the wiring in tests.
  */
@@ -66,11 +67,16 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
         ...deps.vote,
       }),
       flags: createFlagStore({
-        fetchFlags: async ({ follows, communities }) => {
-          const state = await viewer.request({ follows, communities });
-          return { follows: state.follows, communities: state.communities };
+        fetchFlags: async ({ follows, communities, saves }) => {
+          const state = await viewer.request({ follows, communities, saves: saves.map(parseContentKey) });
+          return { follows: state.follows, communities: state.communities, saves: state.saves ?? null };
         },
         send: async (sender, kind, target, on) => {
+          if (kind === "save") {
+            // Not a chain action: our database, through its own Server Action.
+            const result = await saveBookmark({ ...parseContentKey(target), saved: on });
+            return result.success ? { ok: true } : { ok: false, error: result.error === "rate-limited" ? "rate-limited" : "failed" };
+          }
           if (kind === "follow") return submitPostingAction(sender, "follow", { following: target, follow: on });
           const result = await submitPostingAction(sender, "community", { community: target, subscribe: on });
           // The server recorded the join or leave as pending, so a fresh read already includes it.
@@ -135,7 +141,7 @@ export function useJoinedCommunities(): JoinedCommunities {
   return useSyncExternalStore(joined.subscribe, joined.get, () => undefined);
 }
 
-/** A Follow or Join button wired to the store. */
+/** A Follow, Join or Save button wired to the store (Save: `kind` "save", target `contentKey(author, permlink)`). */
 export function useFlag(kind: FlagKind, target: string) {
   const { flags } = usePostingStores();
   const key = flagKey(kind, target);

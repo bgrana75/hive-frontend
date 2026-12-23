@@ -46,7 +46,8 @@
     "sorts": {
       "hot": "Hot",
       "new": "New",
-      "following": "Following"
+      "following": "Following",
+      "for-you": "For you"
     },
     "loading": "Loading posts",
     "empty": {
@@ -78,6 +79,27 @@
       "error": {
         "title": "Your Following feed could not load",
         "description": "We could not read who you follow from Hive right now. Try again in a moment."
+      }
+    },
+    "forYou": {
+      "loggedOut": {
+        "title": "Posts picked for you",
+        "description": "Log in with your Hive account and this feed learns from what you like, save and read here, never from votes or payouts.",
+        "action": "Log in"
+      },
+      "noPosts": {
+        "title": "Nothing new for you right now",
+        "description": "You have seen the recent posts that match your interests. Hot has what everyone is reading now.",
+        "action": "Browse Hot"
+      },
+      "error": {
+        "title": "Your For you feed could not load",
+        "description": "Something went wrong on our side. Try again in a moment."
+      },
+      "notice": {
+        "cold": "This is Hot for now. Like and save posts you enjoy, and this feed will follow your interests.",
+        "off": "Personalisation is off, so this is the same feed everyone sees.",
+        "settings": "Change it in Settings"
       }
     }
   },
@@ -778,7 +800,8 @@
     "loggedOutEverywhere": "You are logged out on all devices.",
     "logoutFailed": "Logging out failed. Try again.",
     "settings": "Settings",
-    "finishSignIn": "Finish signing in"
+    "finishSignIn": "Finish signing in",
+    "saved": "Saved"
   },
   "Wallet": {
     "names": {
@@ -909,6 +932,29 @@
       "save": "Save",
       "saved": "Voting weights saved",
       "saveFailed": "Your voting weights could not be saved. Try again."
+    },
+    "privacy": {
+      "title": "Privacy",
+      "description": "To build your For you feed, this site keeps a private record of your reading here:",
+      "stored": {
+        "impressions": "which posts were shown to you in a feed,",
+        "opens": "which posts you opened,",
+        "reading": "how long you read them (only while the page is in front of you, at most 10 minutes per post)."
+      },
+      "promise": "It is stored on our server, not on the blockchain, tied to your account and never shown to anyone. Raw records are deleted after 90 days. Your likes, saves, follows and communities shape the feed too; votes and payouts never do.",
+      "toggle": "Personalise my feed",
+      "toggleHint": "Off: nothing more is recorded and For you shows the same posts as Hot. Your existing history is kept until you clear it.",
+      "turnedOn": "Personalisation is on.",
+      "turnedOff": "Personalisation is off. Nothing more is recorded.",
+      "saveFailed": "Your choice could not be saved. Try again.",
+      "clear": "Clear my reading history",
+      "clearHint": "Deletes every record of what you were shown, opened and read. Likes and saved posts stay.",
+      "confirmTitle": "Clear your reading history?",
+      "confirmBody": "Every record of what you were shown, opened and read here is deleted now and cannot be brought back. Your For you feed is rebuilt from your likes, saves, follows and communities.",
+      "cancel": "Cancel",
+      "confirm": "Clear history",
+      "cleared": "Your reading history is cleared.",
+      "clearFailed": "Your reading history could not be cleared. Try again."
     }
   },
   "Posting": {
@@ -923,7 +969,8 @@
       "follow": "the follow",
       "community": "the change to your communities",
       "snap": "your snap",
-      "post": "your post"
+      "post": "your post",
+      "save": "the save"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -978,7 +1025,6 @@
     "editLoadFailed": "Your comment could not be loaded for editing.",
     "counterCharacters": "{used, number} / {max, number}",
     "tooLongCharacters": "Too long: at most {max, number} characters (pictures do not count)."
-
   },
   "PostComposer": {
     "titleCreate": "Create a post",
@@ -1076,6 +1122,18 @@
     "about": {
       "title": "One timeline, every app",
       "text": "Snaps, Waves, Threads and Sportsbites posts appear together. The badge shows where each one was written."
+    }
+  },
+  "Saved": {
+    "title": "Saved",
+    "description": "Posts you saved. Only you can see this list.",
+    "empty": {
+      "title": "No saved posts yet",
+      "description": "Press Save on any post to keep it here for later."
+    },
+    "error": {
+      "title": "Your saved posts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
     }
   }
 }

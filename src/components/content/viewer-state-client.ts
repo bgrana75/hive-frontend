@@ -10,6 +10,7 @@ export interface ViewerStateQuery {
   votes?: { author: string; permlink: string }[];
   follows?: string[];
   communities?: string[];
+  saves?: { author: string; permlink: string }[];
 }
 
 export interface ViewerStateClientDeps {
@@ -20,7 +21,7 @@ export interface ViewerStateClientDeps {
 /** Requests made within this time share one round trip. */
 const BATCH_DELAY_MS = 50;
 
-const NO_STATE: ViewerState = { votes: null, follows: null, communities: null };
+const NO_STATE: ViewerState = { votes: null, follows: null, communities: null, saves: null };
 
 export function createViewerStateClient({ fetchState, schedule = setTimeout }: ViewerStateClientDeps) {
   let queued: { query: ViewerStateQuery; resolve: (state: ViewerState) => void }[] = [];
@@ -33,18 +34,22 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     const votes = new Map<string, { author: string; permlink: string }>();
     const follows = new Set<string>();
     const communities = new Set<string>();
+    const saves = new Map<string, { author: string; permlink: string }>();
     for (const { query } of batch) {
       for (const target of query.votes ?? []) votes.set(`${target.author}/${target.permlink}`, target);
+      for (const target of query.saves ?? []) saves.set(`${target.author}/${target.permlink}`, target);
       query.follows?.forEach((name) => follows.add(name));
       query.communities?.forEach((name) => communities.add(name));
     }
     const allVotes = [...votes.values()];
+    const allSaves = [...saves.values()];
     const requests: Required<ViewerStateQuery>[] = [];
-    for (let start = 0; start < Math.max(allVotes.length, 1); start += MAX_VIEWER_VOTE_TARGETS) {
+    for (let start = 0; start < Math.max(allVotes.length, allSaves.length, 1); start += MAX_VIEWER_VOTE_TARGETS) {
       requests.push({
         votes: allVotes.slice(start, start + MAX_VIEWER_VOTE_TARGETS),
         follows: start === 0 ? [...follows].slice(0, MAX_VIEWER_ACCOUNTS) : [],
         communities: start === 0 ? [...communities].slice(0, MAX_VIEWER_ACCOUNTS) : [],
+        saves: allSaves.slice(start, start + MAX_VIEWER_VOTE_TARGETS),
       });
     }
     const answers = await Promise.all(requests.map((request) => fetchState(request).catch(() => null)));
@@ -52,6 +57,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     answers.forEach((answer, index) => {
       if (!answer) return;
       if (answer.votes) merged.votes = { ...(merged.votes ?? {}), ...answer.votes };
+      if (answer.saves) merged.saves = { ...(merged.saves ?? {}), ...answer.saves };
       if (index === 0) {
         merged.follows = answer.follows;
         merged.communities = answer.communities;
