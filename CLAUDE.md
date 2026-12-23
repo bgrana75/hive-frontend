@@ -93,7 +93,8 @@ Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them in
 
 ```
 src/
-├── proxy.ts        Optimistic auth redirects only (the Next.js request proxy).
+├── proxy.ts        The Next.js request proxy: optimistic auth redirects, and the 404 status for unknown
+│                   posts, accounts, communities and topics (src/domain/existence).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 ├── components/
 │   ├── ui/         Primitives (shadcn base-nova on Base UI). The only place a raw <input>, <select>, <button>
@@ -248,6 +249,18 @@ Rules:
     `await connection()` from `next/server` first (as `getSystemHealth` does), so it is never prerendered.
 - **Authorisation lives in the DAL and in each Server Action** (`verifySession()` from `session.data.ts`).
   `proxy.ts` does optimistic redirects only and is never the only check.
+- **Not found is a real 404** (`src/domain/existence/`): with Cache Components the static shell starts the
+  response with 200, so a page's own `notFound()` cannot change the status. The proxy checks page loads
+  (`Sec-Fetch-Dest: document`, or a request for HTML; never router fetches or prefetches) of `/@account…`,
+  `/@author/permlink`, `/c/…`, `/t/…`: the URL's form first (`formVerdict`, pure, the same rules as the
+  pages), then the mirror, then the entity's own chain read (`chainContentPresence`, `accountPresence`), which
+  says "missing" only when HafSQL and the Hive API both do (`missConfirmed`). Answers are remembered in the
+  process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
+  is let through to the page's in-stream not-found (200 + noindex). A missing target is rewritten to
+  `/_missing` (root `not-found.tsx`, status 404, `Cache-Control: private, no-store`) with its kind in a
+  request header; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
+  and the app are separate bundles sharing the gateway singletons, so gateway error classes are branded
+  (`brandErrorClass`, `src/lib/branded-error.ts`) for `instanceof` to work across them.
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
   Nothing else renders a user.
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module

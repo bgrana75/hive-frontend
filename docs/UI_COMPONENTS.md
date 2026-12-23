@@ -245,7 +245,8 @@ mean the parent is a Client Component.
 | `MobileTabBar` | `shell-nav.tsx` | Phone tab bar; "Profile" goes to the user's profile when logged in (and stays selected on its tabs and lists, not on the account's posts), else to `/login?next=<this page>`. |
 | Navigation entries | `nav-items.ts` | The one list of hrefs, icons and labels for the section switch, left nav and tab bar. |
 | `DegradedNotice` | `degraded-notice.tsx` | The ONE notice for data read from a Hive node because HafSQL could not answer and the answer is partial (`degraded` on the DTO). `area`: `comments` · `following` · `userList` · `subscriptions`; text in the `Degraded` messages namespace; renders `StatusNote`. |
-| `NotBuiltPage`, `NotBuiltNotice`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". `NotBuiltNotice` is the notice alone (the post 404 wraps it in `PendingPostSwitch`). |
+| `NotBuiltPage`, `NotBuiltNotice`, `notBuiltMetadata` | `not-built.tsx` | The ONE page for routes that are not built yet (and the 404): shell + EmptyState + "Back to the feed". `NotBuiltNotice` is the notice alone. |
+| `MissingPage`, `missingMetadata` | `missing-page.tsx` | The ONE not-found body (`kind`: post, account, community, topic, or null for any URL), over the NotBuilt notice; a missing post is wrapped in `PendingPostSwitch`. Used by every `not-found.tsx`, including the root one that the proxy's 404 rewrite renders (CLAUDE.md §4 "Not found is a real 404"). |
 
 Providers in the root layout (`src/app/layout.tsx`): `SessionProvider` (the viewer promise, never awaited on the
 server), `LoginDialogProvider`, `LikeStoreProvider`, then `WalletApproval`.

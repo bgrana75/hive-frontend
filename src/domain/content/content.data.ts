@@ -140,6 +140,21 @@ export async function commentCreatedAt(
   return created;
 }
 
+/**
+ * What the mirror says of one post or snap by key, by the unique index: `live`, `deleted`, or null
+ * when it does not hold it (a reply, older than RETENTION_DAYS, or newer than the last pass). For
+ * the proxy's existence check (src/domain/existence); pages read their full rows instead.
+ */
+export async function mirroredContentState(author: string, permlink: string): Promise<"live" | "deleted" | null> {
+  const row = await getDb().content.findUnique({ where: { author_permlink: { author, permlink } }, select: { deleted: true } });
+  return row ? (row.deleted ? "deleted" : "live") : null;
+}
+
+/** Whether the mirror holds any post or snap by `author` (an account that surely exists), by the author index. */
+export async function isMirroredAuthor(author: string): Promise<boolean> {
+  return (await getDb().content.findFirst({ where: { author }, select: { id: true } })) !== null;
+}
+
 /** What we store for a post or snap, before the reply stats the refresh pass adds. */
 export interface ContentRecord {
   kind: ContentKind;
@@ -835,8 +850,15 @@ const LOOKUP_MAX_KEYS = 100;
 async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: { freshOnMiss: boolean }): Promise<Map<string, ChainContent>> {
   const found = new Map<string, ChainContent>();
   if (keys.length === 0) return found;
+  const { value: rows, source } = await readLookupRows(keys, freshOnMiss);
+  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row, source));
+  return found;
+}
+
+/** The lookup rows of `keys` (at most LOOKUP_MAX_KEYS) with their source: the ONE chain read by key. */
+function readLookupRows(keys: readonly ContentKeys[], freshOnMiss: boolean) {
   const shown = keys.slice(0, LOOKUP_MAX_KEYS);
-  const { value: rows, source } = await readWithFallback<HafsqlLookupRow[]>({
+  return readWithFallback<HafsqlLookupRow[]>({
     name: "content.byKeys",
     budget: "lookup",
     primary: () =>
@@ -849,8 +871,6 @@ async function readContentByKeys(keys: readonly ContentKeys[], { freshOnMiss }: 
     fallback: async () => (await readBridgePosts(shown)).map((post) => bridgeLookupRow(post, bridgeRoot(post))),
     isMiss: freshOnMiss ? (found) => found.length === 0 : undefined,
   });
-  for (const row of rows) found.set(contentKey(row.author, row.permlink), toChainContent(row, source));
-  return found;
 }
 
 /**
@@ -874,6 +894,22 @@ export async function chainContentByKeys(keys: readonly ContentKeys[]): Promise<
  */
 export async function chainContentByKey(author: string, permlink: string): Promise<ChainContent | null> {
   return (await readContentByKeys([{ author, permlink }], { freshOnMiss: true })).get(contentKey(author, permlink)) ?? null;
+}
+
+/**
+ * Whether one Hive comment exists on chain, for the proxy's existence check (src/domain/existence):
+ * `live` or `deleted` when found, `missing` only when HafSQL and the Hive API both do not have it
+ * (`missConfirmed`), `unknown` when only one source could answer. Never throws.
+ */
+export async function chainContentPresence(author: string, permlink: string): Promise<"live" | "deleted" | "missing" | "unknown"> {
+  try {
+    const { value: rows, missConfirmed } = await readLookupRows([{ author, permlink }], true);
+    const [row] = rows;
+    if (row) return row.deleted ? "deleted" : "live";
+    return missConfirmed ? "missing" : "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

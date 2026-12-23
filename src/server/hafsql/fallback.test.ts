@@ -108,8 +108,10 @@ describe("createFallbackReader", () => {
     expect(await reader().read(fresh)).toEqual({ value: "just-published", source: "fallback", reason: "miss" });
 
     const unknown = read(async () => null, async () => null, { isMiss });
-    expect(await reader().read(unknown)).toEqual({ value: null, source: "primary" });
+    // Both sources agree it does not exist: what a 404 status needs (src/domain/existence).
+    expect(await reader().read(unknown)).toEqual({ value: null, source: "primary", missConfirmed: true });
 
+    // The Hive API could not answer: the miss stands, but it is not confirmed.
     const nodeDown = read(async () => null, async () => Promise.reject(new Error("down")), { isMiss });
     expect(await reader().read(nodeDown)).toEqual({ value: null, source: "primary" });
   });

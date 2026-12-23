@@ -38,6 +38,12 @@ export interface Sourced<T> {
   source: ReadSource;
   /** Why the fallback answered; absent for the primary. */
   reason?: FallbackReason;
+  /**
+   * True only when the primary answered without the item (`isMiss`) AND the fallback was asked and
+   * has nothing either: both sources agree it does not exist. What a 404 status needs
+   * (src/domain/existence); absent when the fallback failed, or when only one source was read.
+   */
+  missConfirmed?: boolean;
 }
 
 /**
@@ -154,7 +160,7 @@ export function createFallbackReader({ forced, log, now = Date.now }: FallbackRe
       // Hive API has nothing better or fails (it is an extra, not a replacement here).
       try {
         const fresh = await request.fallback();
-        if (request.isMiss(fresh)) return { value, source: "primary" };
+        if (request.isMiss(fresh)) return { value, source: "primary", missConfirmed: true };
         record(request.name, "miss");
         log.info(`${request.name}: not in HafSQL yet, answered by the Hive API`);
         return { value: fresh, source: "fallback", reason: "miss" };

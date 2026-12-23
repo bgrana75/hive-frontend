@@ -92,3 +92,8 @@ export async function isNotCrossSite(): Promise<boolean> {
 
 /** Whether cookies get the Secure flag (and the __Host- prefix): always in production. */
 export const SECURE_COOKIES = env.NODE_ENV === "production";
+
+/** One header of the current request, or null (for headers our own proxy sets on a rewrite). */
+export async function requestHeader(name: string): Promise<string | null> {
+  return (await headers()).get(name);
+}

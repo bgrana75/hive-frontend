@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { brandErrorClass } from "@/lib/branded-error";
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
 
 /**
@@ -58,6 +59,9 @@ export class HiveRpcError extends Error {
     this.code = options.code;
   }
 }
+
+// The client is a process singleton shared with the proxy bundle (src/lib/branded-error.ts).
+brandErrorClass(HiveRpcError, "HiveRpcError");
 
 export interface HiveRpcClientDeps {
   nodes: readonly string[];

@@ -380,6 +380,14 @@ async function cachedCommunityProfileBase(name: string): Promise<Omit<CommunityP
   return toCommunityProfileBase(row, await getContentRenderer("comment"));
 }
 
+/**
+ * Whether the mirror holds `name`: the same lookup as the community page (which shows a 404 for a
+ * community the mirror does not hold), uncached, for the proxy's existence check (src/domain/existence).
+ */
+export async function isCommunityMirrored(name: string): Promise<boolean> {
+  return (await getDb().community.count({ where: { name } })) > 0;
+}
+
 /** The ONE place a stored community becomes the mirror part of a CommunityProfile. */
 export function toCommunityProfileBase(
   row: Parameters<typeof toCommunityDetail>[0] & { description: string; lang: string | null; createdAt: Date },
