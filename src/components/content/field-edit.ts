@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 
 import { changedSpan, type TextEdit } from "@/lib/markdown-format";
 
@@ -8,7 +9,9 @@ import { changedSpan, type TextEdit } from "@/lib/markdown-format";
  * Applies a pure edit to a textarea so the browser's own undo and redo keep working: only the
  * span that changed is replaced, with the browser's editing command (which fires the field's
  * input event, so the controlled value follows). Where that command is missing (tests, old
- * browsers), the new text goes through `onChange` instead. The selection is set afterwards.
+ * browsers), the new text goes through `onChange`, committed at once (`flushSync`), so React's
+ * write of the new value (which moves the caret to the end) is done before the selection is set.
+ * The selection is set synchronously, right after the edit: typing that follows always lands in it.
  */
 export function applyFieldEdit(field: HTMLTextAreaElement | null, value: string, edit: TextEdit, onChange: (value: string) => void): void {
   if (!field) {
@@ -25,13 +28,9 @@ export function applyFieldEdit(field: HTMLTextAreaElement | null, value: string,
     } catch {
       native = false;
     }
-    if (!native || field.value !== edit.text) onChange(edit.text);
+    if (!native || field.value !== edit.text) flushSync(() => onChange(edit.text));
   }
   field.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-  // A fallback change re-renders the field first; put the selection back after that.
-  requestAnimationFrame(() => {
-    if (document.activeElement === field) field.setSelectionRange(edit.selectionStart, edit.selectionEnd);
-  });
 }
 
 const APPLE = /Mac|iPhone|iPad|iPod/;

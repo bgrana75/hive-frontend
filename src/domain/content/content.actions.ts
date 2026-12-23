@@ -23,6 +23,7 @@ const variantSchema = z.enum(["post", "comment"]);
  * thread will show). The renderer runs on the server only (its libraries never reach the browser).
  * Same origin only; rate-limited per account, or per IP before login (the composer is usable
  * logged out up to the moment of posting). Pure CPU on at most MAX_COMMENT_BODY_BYTES; nothing stored.
+ * Never throws: when the limit cannot be checked the answer is `unavailable`.
  * `variant` is the renderer's (a post's long-form layout, or a comment's).
  */
 export async function previewBody(body: string, variant: RenderVariant = "comment"): Promise<ActionResult<{ html: string }>> {
@@ -30,9 +31,15 @@ export async function previewBody(body: string, variant: RenderVariant = "commen
   const kind = variantSchema.safeParse(variant);
   if (!parsed.success || !kind.success) return { success: false, error: "invalid-input" };
   if (!(await isSameOrigin())) return { success: false, error: "forbidden-origin" };
-  if (!(await hitRequesterRateLimit("contentPreview")).allowed) return { success: false, error: "rate-limited" };
-  const render = await getContentRenderer(kind.data);
-  return { success: true, data: { html: render(parsed.data) } };
+  try {
+    if (!(await hitRequesterRateLimit("contentPreview")).allowed) return { success: false, error: "rate-limited" };
+    const render = await getContentRenderer(kind.data);
+    return { success: true, data: { html: render(parsed.data) } };
+  } catch (error) {
+    // The limit could not be checked (database down) or the renderer failed: the preview says so; the text is never logged.
+    log.error(`previewBody failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { success: false, error: "unavailable" };
+  }
 }
 
 const log = createLogger("content.actions");
