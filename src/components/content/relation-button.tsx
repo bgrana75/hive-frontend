@@ -32,21 +32,39 @@ export function RelationButton(props: RelationButtonProps) {
   return <RelationToggle {...props} />;
 }
 
-function RelationToggle({ kind, target, offLabel, onLabel, variant = "secondary", size = "md" }: RelationButtonProps) {
+function RelationToggle({ kind, target, ...look }: RelationButtonProps) {
   const requireLogin = useRequireLogin();
   const flag = useFlag(kind, target);
   return (
+    <RelationToggleButton
+      {...look}
+      on={flag.on}
+      pending={flag.pending}
+      onClick={requireLogin(kind === "follow" ? "follow" : "join", (current) => void flag.toggle(current))}
+    />
+  );
+}
+
+export type RelationToggleButtonProps = Omit<RelationButtonProps, "kind" | "target"> & {
+  on: boolean;
+  pending?: boolean;
+  onClick?: () => void;
+};
+
+/** The look of Follow / Join: "off" in the given variant, "on" as a pressed secondary button. Presentational. */
+export function RelationToggleButton({ on, pending = false, onClick, offLabel, onLabel, variant = "secondary", size = "md" }: RelationToggleButtonProps) {
+  return (
     <Button
-      variant={flag.on ? "secondary" : variant}
+      variant={on ? "secondary" : variant}
       size={size}
-      aria-pressed={flag.on}
-      aria-busy={flag.pending || undefined}
-      disabled={flag.pending}
+      aria-pressed={on}
+      aria-busy={pending || undefined}
+      disabled={pending}
       focusableWhenDisabled
       data-slot="relation-button"
-      onClick={requireLogin(kind === "follow" ? "follow" : "join", (current) => void flag.toggle(current))}
+      onClick={onClick}
     >
-      {flag.on ? onLabel : offLabel}
+      {on ? onLabel : offLabel}
     </Button>
   );
 }

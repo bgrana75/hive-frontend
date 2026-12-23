@@ -108,13 +108,17 @@ export interface SigningFacts {
 
 /**
  * The ONE rule for a session's signing mode (docs/AUTH.md §9): the server signs only for a
- * Google-linked session, with the app account's authority on chain now, the kill switch off and the
+ * Google-linked session, with the app account's authority on chain, the kill switch off and the
  * key configured. Anything else signs in the wallet, with the reason the user is shown.
+ *
+ * When the chain could not be asked ("unknown"), a Google-linked session still goes to the server
+ * (owner's rule: a user who granted authority is never sent to their wallet). The signer checks
+ * the authority again before signing and answers `authority-missing` if it is not there.
  */
 export function decideSigning({ method, linked, authority, signerReady }: SigningFacts): { signing: SigningMode; signingState: SigningState } {
   if (method !== "google" || !linked) return { signing: "wallet", signingState: "wallet-login" };
   if (!signerReady) return { signing: "wallet", signingState: "switched-off" };
-  if (authority === "unknown") return { signing: "wallet", signingState: "unknown" };
+  if (authority === "unknown") return { signing: "server", signingState: "unknown" };
   if (authority === "missing") return { signing: "wallet", signingState: "no-authority" };
   return { signing: "server", signingState: "server" };
 }

@@ -43,6 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserCard } from "@/components/user/user-card";
 import { VoteBadge } from "@/components/vote/vote-badge";
+import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
 import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
 import { toCommunityRef } from "@/domain/community/community";
@@ -55,7 +56,19 @@ import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
 import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE } from "./content-sample";
-import { ActionBarDemo, DialogDemo, DropdownDemo, LikeDemo, LoadMoreDemo, ToastDemo, TooltipDemo } from "./demos";
+import {
+  ActionBarDemo,
+  ComposerDemo,
+  DialogDemo,
+  DropdownDemo,
+  LikeDemo,
+  LoadMoreDemo,
+  RelationDemo,
+  SliderDemo,
+  ToastDemo,
+  TooltipDemo,
+  VoteWeightDemo,
+} from "./demos";
 
 /** Shown on the deployed server for design checks, never indexed. */
 export const metadata: Metadata = {
@@ -222,6 +235,7 @@ export default function DevUiPage() {
           <TextField label={t("fields.account")} defaultValue={t("fields.accountValue")} error={t("fields.accountError")} />
           <TextField label={t("fields.disabled")} defaultValue={t("fields.disabledValue")} disabled />
           <TextareaField label={t("fields.comment")} placeholder={t("fields.commentPlaceholder")} hint={t("fields.commentHint")} />
+          <SliderDemo label={t("fields.slider")} />
           <SelectField
             label={t("fields.language")}
             placeholder={t("fields.languagePlaceholder")}
@@ -302,10 +316,40 @@ export default function DevUiPage() {
           <VoteBadge amount={s("commentPayout")} size="sm" vote="down" />
           <VoteBadge amount={s("commentPayout")} size="sm" paidOut />
         </Row>
+        <Row label={t("labels.voteWeight")}>
+          <VoteWeightDemo amount={s("postPayout")} />
+          <VoteBadge amount={s("estimatedPayout")} vote="up" votePercent={50} estimated weightPanel={null} />
+          <VoteWeightDemo amount={s("commentPayout")} size="sm" />
+        </Row>
+        <Stack label={t("labels.voteWeightOpen")}>
+          <div className="flex min-h-[26rem] justify-end" data-demo="vote-weight-open">
+            <VoteWeightDemo amount={s("postPayout")} initiallyOpen />
+          </div>
+        </Stack>
+        <Stack label={t("labels.voteSettings")}>
+          <div className="max-w-md">
+            <VoteWeightSettings initial={{ upPercent: 50, downPercent: 100 }} />
+          </div>
+        </Stack>
         <Row label={t("labels.tip")}>
           <TipButton />
           <TipButton size="sm" />
         </Row>
+        <Row label={t("labels.follow")}>
+          <RelationDemo on={false} offLabel={sidebar("follow")} onLabel={sidebar("following")} />
+          <RelationDemo on offLabel={sidebar("follow")} onLabel={sidebar("following")} />
+          <RelationDemo on={false} offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
+          <RelationDemo on offLabel={sidebar("join")} onLabel={sidebar("joined")} variant="primary" />
+        </Row>
+        <Stack label={t("labels.composerEmpty")}>
+          <ComposerDemo />
+        </Stack>
+        <Stack label={t("labels.composerTyping")}>
+          <ComposerDemo initial={s("composerText")} />
+        </Stack>
+        <Stack label={t("labels.composerError")}>
+          <ComposerDemo initial={s("composerText")} error={t("composerErrorText")} />
+        </Stack>
         <Stack label={t("labels.actionBarCard")}>
           <ActionBarDemo variant="card" likes={112} replies={24} amount={s("postPayout")} />
         </Stack>

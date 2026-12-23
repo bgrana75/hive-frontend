@@ -14,7 +14,8 @@ describe("decideSigning", () => {
     expect(decideSigning(facts({ linked: false }))).toEqual({ signing: "wallet", signingState: "wallet-login" });
     expect(decideSigning(facts({ signerReady: false }))).toEqual({ signing: "wallet", signingState: "switched-off" });
     expect(decideSigning(facts({ authority: "missing" }))).toEqual({ signing: "wallet", signingState: "no-authority" });
-    expect(decideSigning(facts({ authority: "unknown" }))).toEqual({ signing: "wallet", signingState: "unknown" });
+    // The chain could not be asked: the server checks again when signing; never a wallet prompt for a granted user.
+    expect(decideSigning(facts({ authority: "unknown" }))).toEqual({ signing: "server", signingState: "unknown" });
     // A wallet login never signs on the server, even with the authority granted and the signer ready.
     expect(decideSigning(facts({ method: "wallet", authority: "granted", signerReady: true })).signing).toBe("wallet");
   });

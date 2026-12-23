@@ -364,7 +364,14 @@
       "qrCode": "QR code",
       "googleButton": "Continue with Google / Confirm with Google",
       "googleSteps": "Google steps: not linked; linked",
-      "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in"
+      "appAuthority": "App authority: not granted; granted; needs a fresh Google sign-in",
+      "voteWeight": "Vote badge with the weight control (amount opens it; estimated amount)",
+      "voteWeightOpen": "Vote weight control, open",
+      "voteSettings": "Default vote weights (Settings)",
+      "follow": "Follow / Join (off, on)",
+      "composerEmpty": "Composer, empty",
+      "composerTyping": "Composer with text (try Preview)",
+      "composerError": "Composer, error"
     },
     "fields": {
       "searchLabel": "Search",
@@ -402,7 +409,8 @@
       "terms": "I agree to the posting rules",
       "termsError": "You need to agree before posting.",
       "notifications": "Notify me about replies",
-      "disabledSwitch": "Email digest (coming later)"
+      "disabledSwitch": "Email digest (coming later)",
+      "slider": "Slider"
     },
     "tabs": {
       "sortLabel": "Sort posts",
@@ -471,13 +479,16 @@
       "commentA": "Painting white really is its own problem. The squirrel doubling back was the real surprise, though.",
       "commentB": "Yeah it probably does. :D",
       "commentC": "Woahhh you got skills buddy",
-      "commentBot": "This post was curated by an automated account."
+      "commentBot": "This post was curated by an automated account.",
+      "estimatedPayout": "$15.99",
+      "composerText": "Lovely shot, @ellenrose! The **light** on the water is _perfect_.\n\n> Almost winter\n\n#photography"
     },
     "error": {
       "title": "The feed could not load",
       "description": "Something went wrong on our side. Try again in a moment.",
       "action": "Try again"
-    }
+    },
+    "composerErrorText": "Your comment was not posted. The text is still here."
   },
   "Content": {
     "playVideo": "Play the {provider} video",
@@ -763,7 +774,7 @@
         "wallet-login": "Your wallet signs every action.",
         "no-authority": "Your wallet signs every action. Grant {app} posting authority below to stop the prompts.",
         "switched-off": "Signing by this site is paused right now, so your wallet signs every action.",
-        "unknown": "The Hive network could not be asked just now, so your wallet signs for the moment."
+        "unknown": "The Hive network could not be asked just now. Our server signs as usual and checks @{app}'s authority again first."
       },
       "walletOnly": "You logged in with a wallet, so it signs everything. Signing by this site is offered to accounts linked to a Google sign-in."
     },
