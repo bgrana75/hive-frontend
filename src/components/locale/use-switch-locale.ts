@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useState, useSyncExternalStore } from "react";
 
@@ -34,7 +34,6 @@ export function useSwitchLocale(actions: SwitchLocaleActions = SERVER_ACTIONS) {
   const session = useSession();
   const { preferences, confirmed } = useContentPreferences();
   const pathname = usePathname();
-  const search = useSearchParams().toString();
   const [saving, setSaving] = useState(false);
   // Before hydration the cookie is unknown: "auto", the setting of nearly every reader.
   const cookie = useSyncExternalStore(noSubscription, readLocaleCookie, () => null);
@@ -55,7 +54,8 @@ export function useSwitchLocale(actions: SwitchLocaleActions = SERVER_ACTIONS) {
     if (locale === null) clearLocaleCookie();
     else writeLocaleCookie(locale);
     // A full load: the root layout's locale changes, which a client navigation cannot do.
-    window.location.assign(new URL(`${withoutLocale(pathname)}${search ? `?${search}` : ""}${window.location.hash}`, window.location.origin).href);
+    // The query is read at the pick, not with useSearchParams: that hook would hold every page's shell back.
+    window.location.assign(new URL(`${withoutLocale(pathname)}${window.location.search}${window.location.hash}`, window.location.origin).href);
     return true;
   };
 

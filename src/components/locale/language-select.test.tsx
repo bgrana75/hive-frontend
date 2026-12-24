@@ -22,7 +22,6 @@ const nav = vi.hoisted(() => ({ pathname: "/snaps" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
   usePathname: () => nav.pathname,
-  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/domain/session/session.actions", () => ({}));
 vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
@@ -40,7 +39,7 @@ const setCookie = (value: string) => (document.cookie = `NEXT_LOCALE=${value}; p
 beforeEach(() => {
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { protocol: "http:", origin: "http://localhost", hash: "", href: "http://localhost/snaps", assign, reload },
+    value: { protocol: "http:", origin: "http://localhost", search: "", hash: "", href: "http://localhost/snaps", assign, reload },
   });
   Object.defineProperty(navigator, "languages", { configurable: true, value: ["pt-BR", "en"] });
   nav.pathname = "/snaps";
@@ -77,6 +76,14 @@ describe("LanguageSelect", () => {
     expect(cookie()).toBe("NEXT_LOCALE=pt-BR");
     expect(assign).toHaveBeenCalledWith("http://localhost/snaps");
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("reloads the same page without its language prefix, query and hash kept", async () => {
+    nav.pathname = "/es/snaps";
+    Object.assign(window.location, { search: "?app=peak", hash: "#top" });
+    await renderWithApp(<LanguageSelect />);
+    await choose("English");
+    expect(assign).toHaveBeenCalledWith("http://localhost/snaps?app=peak#top");
   });
 
   it("logged out, Automatic removes the cookie so the browser's language decides", async () => {
