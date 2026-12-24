@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/db", () => ({ getDb: () => state.db, isDbConfigured: () => true }));
-vi.mock("@/domain/account-creation/account-creation.data", () => ({ isCustodialAccount: async (account: string) => state.custodial.has(account), hasQueuedRequest: async (sub: string) => state.queued.has(sub), isCreationOffered: () => false }));
+vi.mock("@/domain/account-creation/account-creation.data", () => ({ isCustodialAccount: async (account: string) => state.custodial.has(account), hasQueuedRequest: async (sub: string, email: string) => state.queued.has(sub) || state.queued.has(email), isCreationOffered: () => false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({
   cookies: () => state.request.cookies(),
@@ -290,6 +290,12 @@ describe("account creation guards (docs/AUTH.md §10)", () => {
     state.queued.add(SUB);
     expect(await completeLink({ signature: alice.sign(started.data.message) })).toEqual({ success: false, error: "creation-pending" });
     expect(state.db.accountLink.rows).toHaveLength(0);
+  });
+
+  it("refuses linking while another address of the same mailbox waits (checked by the email)", async () => {
+    await signInWithGoogle(SUB, "alice@gmail.com");
+    state.queued.add("alice@gmail.com");
+    expect(await startLink({ account: "alice" })).toEqual({ success: false, error: "creation-pending" });
   });
 
   it("refuses unlinking an account whose keys the site holds", async () => {

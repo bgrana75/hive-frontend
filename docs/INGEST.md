@@ -87,6 +87,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
+| `account-creation` | ✓ | our `account_creation_request`, `custody_key`; Hive API (`get_accounts`, broadcast via the creator gateway) | none (the queue itself) | `account-creation/account-creation.data.ts` `processCreationQueue`: one requested account at a time, only when `ACCOUNT_CREATION_ENABLED` and the creator are ready, else skipped (docs/AUTH.md §10) |
 
 (`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 

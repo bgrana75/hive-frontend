@@ -1,5 +1,7 @@
 # Login and signing — design
 
+> **Account creation for Google users: BUILT, switched OFF, §10 (branch `feature/account-creation`).**
+>
 > **Status (2026-12-22): wallet login, sessions and the browser broadcast gateway are BUILT (§8). Google login,
 > linking, the posting-authority grant/revoke and the server-side signer (likes only) are BUILT on branch
 > `feature/google-login` (§9); server signing ships switched OFF. §1–§7 remain the agreed design; where §9 differs,
@@ -556,3 +558,279 @@ wallet prompt) and the wallet signs it with the posting key otherwise. The rules
 The Google email and the link are personal data: stored only in our database, shown only to their owner (Settings
 and the guided steps), never on a profile, in an API or a log. Google tokens are not stored at all. The audit
 table holds account names and the actions' public inputs, which are on chain anyway.
+
+## 10. Account creation for Google users (stage 1, branch `feature/account-creation`, 2026-12-23)
+
+> **Status: BUILT, switched OFF** (`ACCOUNT_CREATION_ENABLED` defaults to false; nothing is created, no key is
+> read, the job stream skips). Stage 2 (claiming keys) is designed below, not built. RC delegation to new accounts
+> is a proposal that needs the owner's review (below, "Resource Credits").
+
+### What the owner decided (2026-12-23)
+
+- **Who:** one account per Google account, **Gmail only**, once ever. The `+` and dot tricks give no second
+  account (the mailbox is the unit, by the one `normaliseEmail`, `src/domain/account-link/email.ts`).
+- **How:** `@hivebrapp` creates it with `create_claimed_account`, spending a claimed account token (about one a day).
+  Its **active** key goes on the server for this, and for nothing else.
+- **Custody, posting authority only:** the new account's posting authority also lists `@hivebrapp`, so the existing
+  posting signer handles every social action exactly as for a linked account that granted it. **No stored user key
+  is ever used for signing.** No money actions until the keys are claimed: the wallet dialog says "Claim your keys
+  first".
+- **Stage 2 (claim):** the browser makes new keys; the server uses the stored owner key once to install them, then
+  deletes its copy (designed below, not built).
+- **Backups:** decided later. What is lost without them is listed below.
+
+### Hive facts this relies on (checked 2026-12-23)
+
+Sources: hived `master` on the openhive-network/hive GitHub mirror (`libraries/protocol/include/hive/protocol/config.hpp`,
+`authority.cpp`, `hive_operations.hpp/.cpp`, `libraries/chain/hive_evaluator_account.cpp`, `transaction_util.cpp`,
+`owner_update_limit_mgr.cpp`, `account_object.hpp`, `doc/devs/operations/37_delegate_rc.md`) and read-only calls to
+`api.hive.blog`.
+
+- **Account names** (`is_valid_account_name`): 3–16 characters; dot-separated segments of at least 3; each segment
+  starts with a–z, ends with a–z or 0–9, and has a–z, 0–9 and `-` inside. **Consecutive hyphens are allowed by the
+  chain** (our `isAccountName` used to refuse them; fixed to match, `hive-identifiers.ts`). Our creation policy
+  refuses dots and `--` on top (below).
+- **`create_claimed_account`** = `creator, new_account_name, owner, active, posting, memo_key, json_metadata,
+  extensions`. `validate()` checks the names, the authorities (and their size, at most 40 members), JSON when
+  non-empty, and that `extensions` is empty. It needs the creator's **active** authority. The evaluator asserts
+  `pending_claimed_accounts > 0`, that every account named in the authorities exists, spends one token, and sets
+  the **recovery account to the creator** (`&creator`).
+- **Recovery account = `@hivebrapp`.** It can start an owner recovery for the account (after an owner change made by
+  someone else, within 30 days, `HIVE_OWNER_AUTH_RECOVERY_PERIOD`). It is not a key on the account and cannot sign
+  for it. At stage 2 the user can name another recovery account (a 30-day change, by hived's rule).
+- **Owner key alone suffices to replace all keys** (`account_update` / `account_update2` with `owner` set need only
+  the owner authority), at most twice an hour (`HIVE_OWNER_UPDATE_LIMIT`, previous and last owner update). An owner
+  signature also satisfies an active requirement (role upgrade in `transaction_util.cpp`).
+- **Serialisation:** a `create_claimed_account` built by our builder and signed by `hive-tx` 7.5.0 gives the same
+  transaction id as hived's own serialisation (`condenser_api.get_transaction_hex`, read-only): verified.
+- **`delegate_rc`** is a posting `custom_json`, id `rc`, `["delegate_rc", {from, delegatees, max_rc, extensions: []}]`,
+  at most 100 delegatees, each at least a third of the account creation fee in VESTS, and **only from the
+  delegator's own vesting shares** (not RC it received, not its creation adjustment).
+- Ecency's accounts are made the same way (`create_claimed_account`, posting `account_auths` = `ecency.app`).
+
+### The pieces
+
+| Piece | Where | Notes |
+|---|---|---|
+| Eligibility, states, waits (pure) | `src/domain/account-creation/account-creation.ts` | `creationRefusal` (order: switched off, already created, already linked, not Gmail), `expectedWait`, the `CreationStatus` DTO |
+| Name policy (pure) | `account-name-policy.ts` | chain rules + no dot + no `--` + reserved names + impersonation stems + look-alike folding |
+| The operation (pure) | `account-creation-operation.ts` | the ONE builder of `create_claimed_account` |
+| State machine (pure) | `creation-machine.ts` | `nextStep(facts)`: the one next step from stored facts and the chain |
+| DAL | `account-creation.data.ts` | eligibility, requests, the queue processor (`processCreationQueue`, ingest stream `account-creation`), audit, custody status, health |
+| Server Actions | `account-creation.actions.ts` | status, name check, request (needs a recent Google sign-in), cancel, confirm (session rotation) |
+| Creator gateway | `src/server/account-creator` | the only reader of `HIVEBRAPP_ACTIVE_KEY` (`src/config/creator-key.ts`); its own allow-list; startup key check |
+| Custody gateway | `src/server/custody` | seals the owner key (AES-256-GCM); the only decrypt is its private self-check; email fingerprints |
+| Keys | `generateAccountKeys` in `src/server/hive-crypto` | four independent random keys |
+| UI | `src/components/account-creation` | `CreateAccountPanel` (page `/settings/new-account`), `AccountKeysCard`; the offer in `GoogleSteps`; `CustodialKeysRequired` in the wallet dialog |
+
+Lint boundaries (`eslint.config.mjs`): `boundaries/account-creator` (only `src/domain/account-creation/*.data.ts`
+calls the creator), `boundaries/creator-key` (only the creator reads the active key module), `boundaries/custody`
+(only the creator uses custody), `boundaries/custody-key` (only custody reads its secrets).
+
+### Eligibility and uniqueness
+
+- Gmail only (`gmail.com`, `googlemail.com`); the mailbox key is `normaliseEmail` (dots and `+tag` removed,
+  `googlemail.com` → `gmail.com`).
+- **Forever:** a request in `waiting`, `creating` or `created` holds its Google `sub`, its mailbox and its name.
+  Postgres partial unique indexes on `account_creation_request (google_sub | email_key | account) WHERE state IN
+  ('waiting','creating','created')` make this hold under races (P2002 is explained with the same rule). A failed or
+  cancelled request frees all three, so the person may ask again.
+- The mailbox is stored only as `email_key` = hex HMAC-SHA256(`ACCOUNT_CREATION_EMAIL_KEY`,
+  `"hivebr.app/email/v1\n" + normalised`): no email text in these tables. **This key must never change** (the
+  uniqueness of past requests depends on it).
+- Not eligible: a Google account that already has a link, or whose mailbox is linked through another alias
+  (`canStartLink`). While a request is queued, linking an existing account is refused (`creation-pending`, for the
+  `sub` and for the mailbox), so the new account can always be linked when it is created.
+- Rate limits (`rate-limit.ts`): requests 3/day per IP, 5/day per Google account, 50/day globally; name checks
+  60/min; status 30/min. `ACCOUNT_CREATION_QUEUE_LIMIT` (default 1) caps the requests waiting at once.
+
+### Names
+
+`checkNewAccountName` (shared by the browser's live check and the server): the chain's rule, then **no dot** (a
+dotted name looks like a sub-account of another), **no `--`**, then reserved. Reserved = an exact match with
+`RESERVED_NAMES` (our accounts, Hive infrastructure and major front-ends, `null`, `temp`, …) or containing an
+`IMPERSONATION_STEMS` entry (exchanges, wallets, `support`, `official`, `admin`, `recovery`, `airdrop`, …), each
+checked on the plain form (`-` removed) and on a look-alike folding (`rn`→`m`, `vv`→`w`, `0`→`o`, `1`/`i`→`l`, `3`→`e`,
+`4`→`a`, `5`→`s`, `7`→`t`, `8`→`b`, `9`→`g`). Availability: our holding requests, then `condenser_api.get_accounts`.
+A name is reserved for its request while it waits.
+
+### The operation and the allow-list
+
+The builder makes, for `creator` = `@hivebrapp`:
+
+```
+["create_claimed_account", {
+  creator: "hivebrapp", new_account_name,
+  owner:   { weight_threshold: 1, account_auths: [], key_auths: [[OWNER_PUB, 1]] },
+  active:  { weight_threshold: 1, account_auths: [], key_auths: [[ACTIVE_PUB, 1]] },
+  posting: { weight_threshold: 1, account_auths: [["hivebrapp", 1]], key_auths: [[POSTING_PUB, 1]] },
+  memo_key: MEMO_PUB, json_metadata: "", extensions: []
+}]
+```
+
+**The allow-list** (`isCreatableOperation`, `src/server/account-creator/creator.ts`), checked by the gateway on
+every call, whatever the caller, before anything is signed:
+
+- one operation per transaction, named `create_claimed_account`; the body has **exactly** the 8 keys above (so no
+  `fee`, no `delegation`, nothing extra);
+- `creator` is exactly the app account; `new_account_name` a valid Hive name and not the creator;
+- `owner` and `active`: `weight_threshold` exactly 1, `account_auths` exactly `[]`, `key_auths` exactly one pair
+  `[valid public key, 1]`, exactly the three authority keys;
+- `posting`: `weight_threshold` 1, `account_auths` exactly `[["hivebrapp", 1]]`, `key_auths` exactly one pair
+  `[valid public key, 1]`;
+- `memo_key` a valid public key (`STM` prefix, checksum and curve point checked, `isPublicKey`);
+- the four keys pairwise different, and none of them the app account's own active key;
+- `json_metadata` exactly `""`, `extensions` exactly `[]`.
+
+Tests (`creator.test.ts`) feed it every other operation type the app knows and 28 variations of this one.
+
+### The active key
+
+- `HIVEBRAPP_ACTIVE_KEY`, read only by `src/config/creator-key.ts`, imported only by `src/server/account-creator`.
+  Parsed into a key object that serialises as its public key. Never logged, nor any signature or generated key.
+- **Startup check** (`checkKey`, before the first use and every 10 minutes): the key's public key must be in the
+  app account's **active** `key_auths` with weight ≥ the threshold, and must **not** be any of its owner keys (an
+  owner key is refused, permanently for the process: `owner-key`). Chain down → `unchecked`, nothing signed.
+- Kill switch `ACCOUNT_CREATION_ENABLED`, checked before signing and again right before broadcasting.
+- `/api/health` adds `accountCreation: { enabled, tokens }` only (the claimed token count when on).
+
+### Keys and custody
+
+- **Generation:** `PrivateKey.randomKey()` of `hive-tx` (noble-secp256k1 `keygen` over
+  `crypto.getRandomValues`, the platform CSPRNG). Four independent keys, not `fromLogin` (a password-derived set
+  would mean one secret yields every role, and a stored password; random keys let us keep the owner key only).
+- **Only the owner private key is kept.** The active, posting and memo private keys are dropped at once (the owner
+  key can replace them all, above). The public keys are stored to recognise the account on chain.
+- **Sealing** (`src/server/custody`, Node `crypto`): AES-256-GCM, a fresh random 12-byte nonce per record, 16-byte
+  tag, AAD = `"hivebr.app/custody/v1\n" + account + "\n" + keyVersion` (a record cannot be moved to another account
+  or version). Keys from `CUSTODY_ENCRYPTION_KEYS` = `"1:<base64 32 bytes>,2:<…>"`; the highest version seals,
+  every listed version opens (rotation: add a version, re-seal later, then drop the old one).
+- **Decryption exists in one private function** of the custody module, used only by self-checks: right after
+  sealing (open and compare the derived public key with the stored owner public key) and right before
+  broadcasting (the stored record still opens to the right key). There is no export that returns a private key.
+
+**Storage format** (`custody_key`, one row per request, never deleted in stage 1):
+
+| Column | Type | Meaning |
+|---|---|---|
+| `request_id` | bigint PK, FK → `account_creation_request` (restrict) | |
+| `account` | text | the new account |
+| `owner_public_key`, `active_public_key`, `posting_public_key`, `memo_public_key` | text | the keys put on chain |
+| `key_version` | int, null | which `CUSTODY_ENCRYPTION_KEYS` version sealed it |
+| `nonce` | bytea(12), null | |
+| `ciphertext` | bytea, null | the owner WIF, encrypted |
+| `auth_tag` | bytea(16), null | |
+| `created_at` | timestamptz | |
+| `claimed_at` | timestamptz, null | stage 2: set when the user claimed; the four sealed columns then become null |
+
+CHECKs: the four sealed columns are all set or all null, with the nonce 12 and tag 16 bytes;
+`(claimed_at IS NULL) = (ciphertext IS NOT NULL)`.
+
+### Processing and crash safety
+
+The ingest stream `account-creation` (light, also during the HafSQL fallback) calls `processCreationQueue`: skip
+unless the switch is on, the database configured, custody ready and the creator `ready`. It takes the oldest
+`creating` request, else the oldest `waiting` one, under a 3-minute lease (`lease_until`, compare-and-set), and
+advances it one step at a time (`nextStep`, at most 12 steps a run); then it links up to 5 created-but-unlinked
+requests. Every state change is a compare-and-set with an audit row in the same transaction.
+
+Order: **start** (waiting → creating, only with a token on hand) → **generate keys**, seal, self-check, insert
+`custody_key` (committed) → **record the broadcast** (`broadcasts + 1`, `last_broadcast_at`) → **broadcast** →
+**confirm on chain** (the account exists with OUR stored public keys) → **created** → **link** (the Google account
+↔ the new account, `linkAccount`, then `linked_at`).
+
+| Crash point | Stored state after restart | Chain | What the next run does |
+|---|---|---|---|
+| After start, before keys | creating, no keys, 0 broadcasts | absent | generate keys (once) |
+| Keys generated, not committed | creating, no keys | absent | generate keys again (nothing was sent, nothing lost) |
+| Keys committed, broadcast not recorded | creating, keys, 0 broadcasts | absent | record and broadcast |
+| Broadcast recorded, not sent | creating, keys, n broadcasts | absent | after 90 s: broadcast again, same keys (max 5) |
+| Sent, answer lost | creating, keys, n broadcasts | ours / absent | ours → created; absent after 90 s → same transaction content again; a duplicate is refused by the chain |
+| Confirmed, not marked created | creating, keys | ours | finish → created |
+| Created, not linked | created, `linked_at` null | ours | link (also done when the person next asks for their status) |
+| Name taken by someone else meanwhile | creating / waiting | other | failed `name-taken`, the person picks another name |
+| 5 broadcasts, still absent | creating | absent | failed `broadcast-failed` |
+| Keys missing after a broadcast (should not happen) | creating, no keys, n > 0 | absent | **wait** (`inconsistent`, logged); never new keys |
+
+The two guarantees: **no request spends two tokens** (one name per request; every broadcast uses the same keys,
+so a repeat can only land if the earlier one did not) and **no account exists on chain with its keys lost** (keys
+are committed and self-checked before anything is sent; never regenerated after a broadcast was recorded; never
+deleted in stage 1). `creation-machine.test.ts` simulates a crash at each point above.
+
+### Audit
+
+`account_creation_audit`: one row per state change and step (`requested`, `started`, `keys-sealed`, `broadcast`,
+`broadcast-error` with a key-free reason and the transaction id, `self-check-failed`, `confirmed`, `failed`, `linked`,
+`link-refused`, `cancelled`), with the request id, the account name, from/to state and time. **Never** keys, email
+text or IPs.
+
+### Session and UI
+
+- A Google session for an account with an unclaimed `custody_key` carries `custodial: true` (`Session`). Signing is
+  decided as for any linked account (`decideSigning`): server signing when the app account is in the posting
+  authority, which it is from creation.
+- After the account is created the panel calls `confirmCreatedAccount` (the session token is rotated: a privilege
+  change) and reads the viewer again.
+- Settings: the "Account keys" card ("Held by HiveBR", a disabled "Claim my keys", coming soon). **Unlink is refused**
+  for a custodial account (nobody could log in to it without keys), and the authority panel is hidden (revoking
+  would end social actions; the wallet could not sign it anyway).
+- The wallet dialog shows `CustodialKeysRequired` instead of connecting a wallet.
+- Strings: `AccountCreation.*`, `AccountKeys.*` in en, pt-BR and es.
+
+### Resource Credits (measured on chain, needs the owner's review)
+
+- A fresh claimed account has no HP; its RC is the creation adjustment, **≈ 4.79 × 10⁹ RC** (seen on accounts
+  created the same day by another front-end; `rc_api.find_rc_accounts`).
+- Average costs (`rc_api.get_rc_stats`, block 112,752,000): vote 1.0 × 10⁸, comment 1.19 × 10⁹, custom_json
+  1.68 × 10⁸, account_update2 3.1 × 10⁸, delete_comment 8.2 × 10⁷, claim_reward_balance 9.6 × 10⁷.
+- RC regenerates fully in 5 days, so ≈ 0.96 × 10⁹ a day: about **0.8 comments, or 9–10 votes, or 5–6 likes a day**.
+  A full bar is about 4 comments or 48 votes. That is not enough for normal use.
+- **`@hivebrapp` cannot delegate RC today**: delegations come only from the delegator's own vesting shares, and it
+  has none (it has received RC, and its own creation adjustment, neither of which can be passed on).
+- **Proposal (not built):** power up HP into `@hivebrapp` and delegate RC to each new account with `delegate_rc`.
+  About 10 × 10⁹ RC per account needs ≈ 6.3 HP in `@hivebrapp` at the current ratio (≈ 1,598 VESTS per HIVE); the
+  minimum single delegation is a third of the creation fee in VESTS (≈ 1.6 × 10⁹). `delegate_rc` is a posting
+  `custom_json` (id `rc`) signed by `@hivebrapp` for itself, so it would need **a new entry in the posting signer's
+  allow-list** (exactly `["delegate_rc", {from: "hivebrapp", delegatees: [one account we created], max_rc: ≤ a
+  fixed cap, extensions: []}]`). Per the owner's rule that allow-list is not widened without review: stopped here.
+
+### What is lost without backups (decide before opening it widely)
+
+The only copy of each owner key is the sealed row in our database, and the only way to open it is
+`CUSTODY_ENCRYPTION_KEYS`.
+
+- **Database lost** (or the `custody_key` rows): the users keep their accounts and every social action keeps working
+  (the app account is in their posting authority), but **nobody can ever claim the keys**: money on those accounts
+  is stuck until an owner recovery, which only the recovery account (`@hivebrapp`) can start, and only after an
+  owner change by someone else, so in practice **never**. Memos sent to them can never be read.
+- **Encryption secret lost:** the same as the database lost.
+- **Both leaked together:** every unclaimed account's owner key is exposed: an attacker can take the accounts.
+  `@hivebrapp` as recovery account can recover them within 30 days of the owner change, with the user's help.
+- **Database leaked alone:** ciphertexts and public keys only; no email text (HMAC), no IPs.
+- **Active key leaked:** the attacker can create accounts from our tokens (and spend `@hivebrapp`'s liquid funds,
+  which should therefore be kept near zero). Rotate it with the owner key.
+
+### Threat model (stage 1)
+
+| Threat | Mitigation |
+|---|---|
+| Farming accounts | Gmail only, one per mailbox (alias-proof) and per Google account forever, recent Google sign-in, rate limits per IP / Google / global, queue limit, about one token a day |
+| Impersonation names | no dots, reserved names, impersonation stems, look-alike folding |
+| A bug signs something else with the active key | the gateway's exact allow-list, whatever the caller; the active key is used for nothing else; owner key refused |
+| Double spend of tokens / lost keys | the state machine above; idempotent steps; leases |
+| Server compromise (code execution) | out of scope for stage 1: it can read both the database and the secret. Keep `@hivebrapp`'s liquid balance minimal; the owner key stays offline |
+| Logs leak secrets | no key, signature, WIF, email text or IP is logged; the audit table has none |
+| A user loses access to Google | they cannot log in to their account until claiming exists (stage 2 must also cover recovery) |
+
+### Stage 2: claiming the keys (designed, not built)
+
+1. The user asks to claim (recent Google sign-in, rate limited); the browser generates four new random keys (or
+   derives them from a password it shows once), and sends **only the public keys**.
+2. The server builds exactly one `account_update2` for that account (new owner, active, posting with `@hivebrapp`
+   kept or removed as the user chooses, memo key; an exact shape on its own allow-list), opens the sealed owner key **once**
+   (a new, separate custody function behind its own boundary), signs, broadcasts, confirms on chain that the keys
+   are the user's, then in one transaction sets `claimed_at` and nulls the four sealed columns (the CHECK enforces
+   it). The plaintext exists only in that function's memory.
+3. Offer a recovery account change at the same time (30-day delay by hived's rule).
+4. The owner-update limit (twice an hour) bounds retries; a crash between broadcast and the database update is
+   resolved by comparing the chain's owner key with the stored and the new public key.

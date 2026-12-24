@@ -104,7 +104,7 @@ export async function completeGoogleSignIn(params: { code: string | null; state:
     const linked = await getDb().accountLink.findUnique({ where: { googleSub: verified.value.sub } });
     if (linked) return { ok: true, next: pending.next };
     // Waiting for an account the app creates: back to its queue page; else the guided steps.
-    return { ok: true, next: (await hasQueuedRequest(verified.value.sub)) ? routes.newAccount() : routes.settings() };
+    return { ok: true, next: (await hasQueuedRequest(verified.value.sub, verified.value.email)) ? routes.newAccount() : routes.settings() };
   } catch (error) {
     log.error(`Google sign-in failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { ok: false, error: "failed" };

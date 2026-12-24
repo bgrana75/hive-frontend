@@ -66,3 +66,5 @@ export const verifySealedOwnerKey = (account: string, sealed: SealedOwnerKey, ow
 
 /** The keyed fingerprint of a normalised email (the second uniqueness guard). Throws when not configured. */
 export const emailFingerprint = (normalisedEmail: string): string => custody.emailFingerprint(normalisedEmail);
+/** Whether the email fingerprint key is configured (linking checks the mailbox's queue only then). */
+export const emailFingerprintReady = (): boolean => custody.emailFingerprintReady();

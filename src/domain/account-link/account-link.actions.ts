@@ -47,7 +47,7 @@ export async function startLink(input: { account: string }): Promise<ActionResul
   try {
     const blocked = await canStartLink(google.sub);
     if (blocked) return { success: false, error: blocked === "unknown-identity" ? "not-google" : blocked };
-    if (await hasQueuedRequest(google.sub)) return { success: false, error: "creation-pending" };
+    if (await hasQueuedRequest(google.sub, google.email)) return { success: false, error: "creation-pending" };
     for (const [bucket, subject] of [
       ["loginChallengeIp", `ip:${await clientIp()}`],
       ["linkChallengeGoogle", `google:${google.sub}`],
@@ -74,7 +74,7 @@ export async function completeLink(input: { signature: string }): Promise<Action
     if (!(await hitRateLimit("loginAttemptIp", `ip:${await clientIp()}`)).allowed) return { success: false, error: "rate-limited" };
     const verified = await verifyChallenge("link", parsed.data.signature, { subject: linkSubject(google.sub) });
     if (!verified.ok) return { success: false, error: verified.error };
-    if (await hasQueuedRequest(google.sub)) return { success: false, error: "creation-pending" };
+    if (await hasQueuedRequest(google.sub, google.email)) return { success: false, error: "creation-pending" };
     const linked = await linkAccount(google.sub, verified.account);
     if (!linked.ok) return { success: false, error: linked.error === "unknown-identity" ? "not-google" : linked.error };
     invalidateAppAuthority(verified.account);

@@ -133,6 +133,10 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | Hive RPC calls | `src/server/hive-rpc` |
 | The signer gateway (`@/server/signer`) | `src/domain/signing` |
 | The app account's key (`src/config/signer-key.ts`) | `src/server/signer` |
+| The account creator gateway (`@/server/account-creator`) | `src/domain/account-creation/*.data.ts` |
+| The app account's ACTIVE key (`src/config/creator-key.ts`) | `src/server/account-creator` |
+| The custody gateway (`@/server/custody`) | `src/server/account-creator` |
+| The custody secrets (`src/config/custody-key.ts`) | `src/server/custody` |
 | `jose` (OpenID Connect) | `src/server/google` |
 | The image hoster gateway and `sharp` | `src/server/image-hoster`, `src/domain/media/*.data.ts` |
 | `@aioha/*` | `src/chain` |
@@ -152,6 +156,8 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
 | Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account), `signer.signImageUpload(bytes)` (only the image hoster's challenge for exactly those bytes, under the app account's name) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key or a signature. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit); image uploads through `signImageForUpload` (`image-signing.data.ts`), which also needs `IMAGE_UPLOAD_ENABLED`. |
+| Account creator | `accountCreator.status()`, `.checkKey()`, `.tokenBalance()`, `.createAccount(operation)` from `@/server/account-creator` | Creates Hive accounts with `create_claimed_account` signed by the app account's ACTIVE key (`HIVEBRAPP_ACTIVE_KEY`, read only here), behind `ACCOUNT_CREATION_ENABLED` (default off), with its own exact allow-list (`isCreatableOperation`) and a key check against the chain (active, never owner). Only `src/domain/account-creation/*.data.ts` calls it. `docs/AUTH.md` §10. |
+| Custody | `custody.seal`, `.verify`, `.emailFingerprint` from `@/server/custody` | AES-256-GCM sealing of new accounts' owner keys (`CUSTODY_ENCRYPTION_KEYS`); no exported decrypt; HMAC mailbox fingerprints (`ACCOUNT_CREATION_EMAIL_KEY`). Only the account creator uses it. |
 | Image hoster | `uploadToImageHoster(upload)` from `@/server/image-hoster` | The Hive image hoster (`IMAGE_HOSTER_URL`, default images.hive.blog): one multipart POST, 30 s timeout, zod-checked answer, no cache. Only `src/domain/media/*.data.ts` calls it, and only they use `sharp` (`boundaries/image-hoster`). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
@@ -548,6 +554,11 @@ Rules:
   server only verifies signatures over texts it issued, against public keys read from the chain
   (`docs/AUTH.md` §8, §9). The app account's key lives only in the server environment (`HIVEBRAPP_POSTING_KEY`),
   is read only by `src/server/signer`, and server signing is behind the kill switch `SERVER_SIGNING_ENABLED`.
+- **Account creation** (`docs/AUTH.md` §10): the app creates Hive accounts for Gmail users with the app account's
+  ACTIVE key (`HIVEBRAPP_ACTIVE_KEY`, only `src/server/account-creator`, kill switch `ACCOUNT_CREATION_ENABLED`,
+  one exact operation shape). The new account's owner key is the one user key the server holds: sealed
+  (AES-256-GCM, `CUSTODY_ENCRYPTION_KEYS`), never used to sign in stage 1, and the account is custodial (no money
+  actions) until claimed. Email addresses in that queue are stored only as keyed HMACs.
 - Image uploads (any logged-in user) are signed by the app account and stored on the image hoster under its
   name (the hoster accepts no delegated authority): only the hoster's upload challenge for those exact bytes
   can be signed that way, behind `IMAGE_UPLOAD_ENABLED` as well. Files are checked by their bytes (JPEG, PNG,

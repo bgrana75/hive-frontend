@@ -13,6 +13,7 @@ import {
   CreatorError,
   custodyReady,
   emailFingerprint,
+  emailFingerprintReady,
   prepareNewAccountKeys,
   verifySealedOwnerKey,
   type AccountPublicKeys,
@@ -264,9 +265,16 @@ export async function cancelRequest(sub: string): Promise<boolean> {
   });
 }
 
-/** Whether the Google account `sub` has a request in the queue (linking another account waits until it ends). */
-export async function hasQueuedRequest(sub: string): Promise<boolean> {
-  return (await getDb().accountCreationRequest.findFirst({ where: { googleSub: sub, state: queued }, select: { id: true } })) !== null;
+/**
+ * Whether the Google account `sub`, or its mailbox under any alias, has a request in the queue:
+ * linking an existing account waits until it ends (else the new account could not be linked when
+ * it is created, and nobody could log in to it). Without the email key nothing can be queued by
+ * mailbox, so only `sub` is checked.
+ */
+export async function hasQueuedRequest(sub: string, email: string): Promise<boolean> {
+  const key = emailFingerprintReady() ? mailboxKey(email) : null;
+  const where = key ? { OR: [{ googleSub: sub }, { emailKey: key }], state: queued } : { googleSub: sub, state: queued };
+  return (await getDb().accountCreationRequest.findFirst({ where, select: { id: true } })) !== null;
 }
 
 // ---------------------------------------------------------------------------------------------
