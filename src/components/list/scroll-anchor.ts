@@ -2,8 +2,8 @@ import type { ListScroll } from "@/lib/list-memory";
 
 /**
  * Where the reader is in a page's list, and putting them back there (browser only). The anchor is
- * the item at the top of the screen: the n-th outermost `article` or `li` of the visible `<main>`,
- * and how far it is from the top of the window. A restored list renders the same items in the same
+ * the card the reader opened (else the one at the top of the screen): the n-th outermost `article`
+ * or `li` of the visible `<main>`, and how far it is from the top of the window. A restored list renders the same items in the same
  * order, so the n-th item is the same card, wherever pictures above it end up.
  */
 

@@ -457,7 +457,7 @@ Rules:
 - Loading, empty and error states are required for every data view, built from the shared components.
 - **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
-  `useState`: back / forward brings back the pages, their order and the card at the top of the screen (React
+  `useState`: back / forward brings back the pages, their order and the card the reader opened (React
   Activity while Next.js keeps the page, else the tab's list memory per history entry, `src/lib/list-memory.ts`);
   a new history entry, or a replace on the same one (`bfcacheId`), starts from the server's first page at the top.
   A list paged in the URL (search) renders `RememberedPlace` after its cards: the place only, same rule. Per-user lists pass `personal` (keyed by
