@@ -120,6 +120,11 @@ describe("proxy: the reader's language", () => {
     expect(rewriteOf(portuguese)).toBe("http://localhost:3400/pt-BR/snaps");
   });
 
+  it("ignores a cookie naming a language no longer offered: the browser's language decides", async () => {
+    const stale = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { ...PT, cookie: "NEXT_LOCALE=xx" } }));
+    expect(rewriteOf(stale)).toBe("http://localhost:3400/pt-BR/snaps");
+  });
+
   it("serves a URL that names its language as it is, whatever the reader prefers", async () => {
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/en/snaps", { headers: PT })))).toBeNull();
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/pt-BR/snaps", { headers: { cookie: "NEXT_LOCALE=en" } })))).toBeNull();

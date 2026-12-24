@@ -34,6 +34,13 @@ export const LOCALE_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
  */
 export const LOCALE_HEADER = "x-hivebr-locale";
 
+/**
+ * The reader's language setting: a language they picked, or "auto" (no choice: the browser's
+ * Accept-Language decides on every request; nothing is stored, no cookie). The default.
+ */
+export const AUTO_LOCALE = "auto";
+export type LocaleChoice = Locale | typeof AUTO_LOCALE;
+
 export const isLocale = (value: unknown): value is Locale => typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 
 /** The language a URL path names in its first segment (`/pt-BR/snaps` → "pt-BR"), else null. */

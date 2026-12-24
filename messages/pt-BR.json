@@ -335,7 +335,8 @@
   "Language": {
     "label": "Idioma",
     "title": "Idioma",
-    "hint": "Menus, botões, datas e números. Posts e comentários ficam como os autores escreveram.",
+    "automatic": "Automático: {language}",
+    "hint": "Automático segue o idioma do seu navegador. Menus, botões, datas e números mudam; posts e comentários ficam como os autores escreveram.",
     "names": {
       "en": "English",
       "pt-BR": "Português (Brasil)"
@@ -632,6 +633,7 @@
       "savedEmpty": "Página Salvos, nada salvo",
       "contentSettings": "Configurações → Conteúdo, automáticos ocultos (padrão)",
       "contentSettingsOff": "Configurações → Conteúdo, automáticos visíveis",
+      "languageSettings": "Configurações → Idioma (real: o título do card nomeia a seleção; Automático primeiro, com o idioma que ele dá)",
       "privacySettings": "Configurações → Privacidade",
       "privacySettingsOff": "Configurações → Privacidade, personalização desligada",
       "notificationsList": "Lista com todos os tipos (primeiras linhas não lidas)",
@@ -1435,9 +1437,9 @@
       "failed": "Seu snap não foi publicado. O texto continua aqui.",
       "unavailable": "Não dá para publicar snaps agora: o banco de dados da Hive não respondeu. Tente de novo daqui a alguns minutos.",
       "open": "Novo snap",
-    "community": "Comunidade",
-    "noCommunity": "Sem comunidade",
-    "noCommunityDetail": "Aparece em toda linha do tempo de snaps"
+      "community": "Comunidade",
+      "noCommunity": "Sem comunidade",
+      "noCommunityDetail": "Aparece em toda linha do tempo de snaps"
     },
     "detail": {
       "title": "Snap de @{name}",

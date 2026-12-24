@@ -209,13 +209,19 @@ export function useUnreadNotifications(): { count: number | null | undefined; re
 
 /**
  * The viewer's content choices (Settings → Content): the defaults while unknown and logged out;
- * `known` once read (or logged out); `set` after Settings saved a change.
+ * `known` once read (or logged out); `confirmed` when they are the account's stored choices, not
+ * defaults after a failed read; `update` after Settings saved a change.
  */
-export function useContentPreferences(): { preferences: ContentPreferences; known: boolean; update: ContentPreferenceStore["update"] } {
+export function useContentPreferences(): {
+  preferences: ContentPreferences;
+  known: boolean;
+  confirmed: boolean;
+  update: ContentPreferenceStore["update"];
+} {
   const { preferences } = usePostingStores();
   useEffect(() => preferences.ensure(), [preferences]);
   const value = useSyncExternalStore(preferences.subscribe, preferences.get, () => undefined);
-  return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, update: preferences.update };
+  return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, confirmed: value !== undefined && preferences.confirmed(), update: preferences.update };
 }
 
 /**
