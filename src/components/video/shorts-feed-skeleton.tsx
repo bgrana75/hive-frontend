@@ -7,7 +7,9 @@ export function ShortsFeedSkeleton() {
   const t = useTranslations("Feed");
   return (
     <div role="status" aria-label={t("loading")} className="hc-short">
-      <Skeleton className="hc-short-stage rounded-none" />
+      <div className="hc-short-frame">
+        <Skeleton className="hc-short-stage" />
+      </div>
       <div className="hc-short-info">
         <div className="flex items-center gap-2.5">
           <Skeleton className="size-10 rounded-full" />

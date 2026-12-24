@@ -372,7 +372,7 @@ interface Context {
 function convertChildren(parent: Element | null, given: readonly ChildNode[], ctx: Context, settings: Settings): ChildNode[] {
   const lines = parent === null || LINE_CONTAINERS.has(parent.name);
   const nodes = lines && !ctx.inLink ? withoutThreeSpeakWatchLine(given, settings) : given;
-  return nodes.flatMap((node, index) => {
+  const out = nodes.flatMap((node, index) => {
     if (lines && !ctx.inLink && isTag(node) && node.name === "a" && aloneOnLine(nodes, index)) {
       const href = (node.attribs.href ?? "").trim();
       const embed = embedOf(href);
@@ -381,6 +381,19 @@ function convertChildren(parent: Element | null, given: readonly ChildNode[], ct
     }
     return convert(node, ctx, settings);
   });
+  return parent === null ? withoutTrailingRule(out, settings) : out;
+}
+
+/**
+ * 3Speak's app writes "---" above its "▶ Watch on 3speak.tv" line; once that line is dropped
+ * (`withoutThreeSpeakWatchLine`) the rule would end the body as a stray line, so it goes too.
+ */
+function withoutTrailingRule(nodes: ChildNode[], settings: Settings): ChildNode[] {
+  if (!settings.shown.has("3speak")) return nodes;
+  let end = nodes.length;
+  while (end > 0 && isBlank(nodes[end - 1])) end -= 1;
+  const last = nodes[end - 1];
+  return last && isTag(last) && last.name === "hr" ? nodes.slice(0, end - 1) : nodes;
 }
 
 /** The line 3Speak's app appends under its video ("▶ [Watch on 3speak.tv](https://3speak.tv/@…)"). */

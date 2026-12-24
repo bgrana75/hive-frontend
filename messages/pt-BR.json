@@ -494,7 +494,8 @@
       "wallet": "Carteira",
       "notifications": "Notificações",
       "profile": "Perfil",
-      "install": "Instalar o app"
+      "install": "Instalar o app",
+      "videos": "Vídeos"
     },
     "descriptions": {
       "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
@@ -518,7 +519,8 @@
       "wallet": "Os cards da página da carteira, o histórico e todos os estados dos diálogos de dinheiro. Uma conta de exemplo pelos mapeadores reais; nada aqui é enviado.",
       "notifications": "Todos os tipos e agrupamentos de notificação nos componentes reais de linha e lista, as abas de filtro, os estados vazio, indisponível e carregando, os selos de Alertas e as opções das configurações. Dados de exemplo: o comportamento logado não é simulado contra o banco de dados real.",
       "profile": "O cabeçalho do perfil (com capa, e uma conta nova e discreta sem capa), o botão dele (Editar perfil no seu próprio perfil, Seguir nos outros), a barra de abas, linhas de seguidores e o cabeçalho carregando.",
-      "install": "A entrada discreta de instalação (docs/PWA.md §4): um aviso único acima da barra de abas no celular a partir da terceira visita, e o cartão em Configurações. Instalar abre o aviso do próprio navegador quando existe; no iPhone e no iPad mostra os passos Compartilhar → Adicionar à Tela de Início. Nunca aparece no app instalado."
+      "install": "A entrada discreta de instalação (docs/PWA.md §4): um aviso único acima da barra de abas no celular a partir da terceira visita, e o cartão em Configurações. Instalar abre o aviso do próprio navegador quando existe; no iPhone e no iPad mostra os passos Compartilhar → Adicionar à Tela de Início. Nunca aparece no app instalado.",
+      "videos": "A seção Vídeos: as duas visualizações como abas de link, a de Vídeos (posts que começam com um vídeo, filtro ao lado das ordens) e um short da visualização Shorts com o player não montado (nada carrega do 3Speak aqui), depois os estados: carregando, degradado, 3Speak indisponível, em dia."
     },
     "labels": {
       "variants": "Variantes",
@@ -683,7 +685,10 @@
       "suggestionList": "Lista de sugestões (as sugestões de @menção e #tag do editor, abaixo do cursor; o campo continua com o foco, Cima / Baixo movem, Enter ou Tab aceitam, Esc fecha)",
       "createAccount": "Nova conta: pode pedir (tente “taken”, “ab”, “hivebr-news”); não pode; falhou",
       "createAccountQueue": "Nova conta: esperando; sendo criada; criada",
-      "accountKeys": "Chaves da conta (conta sob custódia)"
+      "accountKeys": "Chaves da conta (conta sob custódia)",
+      "videoTabs": "Abas de visualização, filtro de origem, um post com vídeo",
+      "shortSlide": "Um short (só a imagem)",
+      "shortsStates": "Estados dos Shorts"
     },
     "fields": {
       "searchLabel": "Buscar",

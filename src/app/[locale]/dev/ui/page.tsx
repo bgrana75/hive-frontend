@@ -35,10 +35,13 @@ import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostPageHeader } from "@/components/post/post-page-header";
-import { NewUsersWindowTabs, PostSortTabs } from "@/components/post/post-sort-tabs";
+import { NewUsersWindowTabs, PostSortTabs, VideoSourceTabs } from "@/components/post/post-sort-tabs";
 import { InstallDemo } from "@/components/pwa/install-demo";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
+
+import { ShortsFeedSkeleton } from "@/components/video/shorts-feed-skeleton";
+import { VideoViewTabs } from "@/components/video/video-view-tabs";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { TopicHeader } from "@/components/topic/topic-header";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
@@ -46,6 +49,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorState } from "@/components/ui/error-state";
 import { NavProgressBar } from "@/components/shell/navigation-progress";
@@ -125,6 +129,7 @@ import {
   VotersDemo,
   VoteWeightDemo,
 } from "./demos";
+import { ShortSlideDemo } from "./short-slide-demo";
 
 /** Shown on the deployed server for design checks, never indexed. */
 export const metadata: Metadata = {
@@ -178,6 +183,7 @@ export default function DevUiPage() {
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
   const feed = useTranslations("Feed");
+  const videos = useTranslations("Videos");
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
@@ -302,6 +308,24 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.newUsersEmpty")}>
           <EmptyState title={feed("newUsers.empty.title")} description={feed("newUsers.empty.description")} />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.videos")} description={t("descriptions.videos")}>
+        <Stack label={t("labels.videoTabs")}>
+          <VideoViewTabs current="videos" />
+          <VideoSourceTabs source="3speak" sort="new" />
+          <PostCard post={{ ...samplePost, id: 21, video: CARD_VIDEOS.threeSpeak?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.threeSpeakStill) }} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.shortSlide")}>
+          <VideoViewTabs current="shorts" />
+          <ShortSlideDemo author={s("snapAuthor")} caption={s("snapText")} still={proxiedImageUrl(SAMPLE_IMAGE_2)} reference={SAMPLE_NOW} />
+        </Stack>
+        <Stack label={t("labels.shortsStates")}>
+          <ShortsFeedSkeleton />
+          <DegradedNotice area="shorts" />
+          <ErrorState title={videos("shorts.unavailable.title")} description={videos("shorts.unavailable.description")} />
+          <EmptyState title={videos("shorts.caughtUp.title")} description={videos("shorts.caughtUp.description")} />
         </Stack>
       </Section>
 

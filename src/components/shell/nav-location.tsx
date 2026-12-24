@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 
+import { withoutLocale } from "@/i18n/locales";
+
 /**
  * Where the shell's navigation thinks the page is. Normally the URL's pathname; a page whose URL
  * does not say its section sets another with `<NavLocation path=… />` while it is mounted (a snap
@@ -32,9 +34,13 @@ export function NavLocation({ path }: { path: string }) {
   return null;
 }
 
-/** The pathname the navigation matches against: the page's `NavLocation`, else the URL's. */
+/**
+ * The pathname the navigation matches against: the page's `NavLocation`, else the URL's. Without
+ * the locale segment: a prerendered shell renders under the proxy's rewrite (`/en/snaps`) while the
+ * browser sees `/snaps`, and hydration keeps the server's attributes, so both must match the same.
+ */
 export function useNavPathname(): string {
   const pathname = usePathname();
   const location = useSyncExternalStore(subscribe, () => override, () => null);
-  return location ?? pathname;
+  return location ?? withoutLocale(pathname);
 }

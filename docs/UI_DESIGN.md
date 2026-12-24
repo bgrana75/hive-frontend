@@ -302,6 +302,34 @@ Screens: `docs/mockups/built/card-video-1280.png` (the `/dev/ui` demo: 3Speak, Y
 - Excerpts (cards, page descriptions, link previews) leave out the lines that only link to the video
   ("▶ Watch on 3speak.tv", "▶ Watch Video", "Watch clip").
 
+## Videos section (built 2026-12-24, branch `feature/videos-section`)
+
+Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view) and `videos-shorts-1280.png`,
+`videos-shorts-390.png` (the Shorts view), real data from the mirror and 3Speak.
+
+**Built, not yet approved** (raise with the owner):
+- A third section beside Posts and Snaps: "Videos" in the top bar's section switch, the left navigation's Explore
+  group and the phone tab bar (second, after Home). Two views as link tabs at the top: **Videos** (`/videos`) and
+  **Shorts** (`/videos/shorts`). Order Videos then Shorts: an open question for the owner.
+- **What gives on phones:** the tab bar has six entries; at 360 px every label fits in the three languages ("Comunidades"
+  takes 73 px, the others 57 px; no truncation). The top bar's section switch does not fit a third pill beside the
+  search and theme buttons, so on phones (below `sm`) it shows Posts and Snaps only; Videos is the tab bar's.
+  (Spanish "Publicaciones" already overflowed the top bar by about 19 px at 360 px before this change.)
+- **Videos view:** the posts feed's videos scope: every public post that leads with a video we play (3Speak, YouTube,
+  files on the allow-listed hosts), Hot and New, the same cards as home (PostCard with CardVideo) in the approved list
+  layout. A filter beside the sorts: "All videos" / "3Speak" (`?source=3speak`). A grid of video cards was
+  considered and not built: it would be a new pattern; proposal only.
+- **Shorts view:** one short per screen, a vertical scroll that snaps to each, like Reels. Desktop: a 9:16 stage
+  centred in the column, the details beside it at the bottom (previous / next buttons, author, age, caption, the
+  action row). Phone: the stage on a full-width muted band (always 9:16: 3Speak's player crops any other shape
+  off-centre), the details under it, the tab bar stays. The view tabs stay at the top (sticky). The short on screen
+  plays muted at once; a round sound button on the stage turns the sound on for the whole feed. Keys: ↑/↓ or J/K,
+  M for sound. The caption and the age open the short's page (its comments). Like, comments, tip, share and vote
+  for every short; reblog for a short that is a root post (most shorts are snaps).
+- States: skeleton (one slide), "3Speak is not responding" (no earlier list), a degraded note (an earlier list),
+  "No shorts right now", "You're all caught up" (logged in, every recent short watched), "That's all the recent
+  shorts" at the end.
+
 ## Snaps (built 2026-12-23)
 
 Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).

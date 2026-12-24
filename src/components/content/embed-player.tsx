@@ -110,6 +110,9 @@ function FramePlayer({ provider, src, name }: FramePlayerProps) {
     watched.started();
     iframe.focus();
     return () => {
+      // Unmounted, or hidden with its page (React Activity keeps the frame while another page shows):
+      // a hidden player must not go on playing.
+      sendTo(iframe, provider, FRAME_CONTROLS[provider].pause);
       watched.stop();
       playback.current = null;
     };
@@ -198,10 +201,18 @@ export function FeedFramePlayer({ provider, id, active, muted, onPlayingChange }
     if (active) {
       now.attempts = 0;
       playback.current?.started();
-      if (now.ready && !now.playing) sendTo(ref.current, provider, FRAME_CONTROLS[provider].play);
-    } else {
+      // Always asked (play on a playing player does nothing): after the page was hidden and shown
+      // again (React Activity, going back), its pause may have come while nobody listened.
+      if (now.ready) sendTo(ref.current, provider, FRAME_CONTROLS[provider].play);
+    } else if (now.ready) {
+      // Before it is ready the frame holds no player yet (it starts paused: the URL asks for no autoplay).
       sendTo(ref.current, provider, FRAME_CONTROLS[provider].pause);
     }
+    // Hidden with its page (React Activity keeps the frame while another page shows): pause it.
+    const iframe = ref.current;
+    return () => {
+      if (active) sendTo(iframe, provider, FRAME_CONTROLS[provider].pause);
+    };
   }, [active, provider]);
 
   useEffect(() => {

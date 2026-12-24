@@ -304,6 +304,16 @@ describe("renderBody: embeds", () => {
       const out = html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nFirst line\n▶ [Watch on 3speak.tv](https://3speak.tv/@alice/x)\nLast line");
       expect(out).toContain("<p>First line<br />\nLast line</p>");
     });
+
+    it("drops the rule 3Speak writes above the Watch line (a short's trailer), keeping a rule elsewhere", () => {
+      const short = html(
+        "## Church on fireee lol\n\nhttps://play.3speak.tv/embed?v=dilshadi4/5u3xu7ku\n\nEnjoy with belief and values.\n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/shorts?v=dilshadi4/church-on-fireee-lol-239)",
+      );
+      expect(short).not.toMatch(/<hr|Watch on 3speak/);
+      expect(short).toContain("Enjoy with belief and values.");
+      expect(html("https://play.3speak.tv/embed?v=alice/abcd1234\n\nOne\n\n---\n\nTwo")).toContain("<hr");
+      expect(html("No player\n\n---")).toContain("<hr");
+    });
   });
 
   it("puts a lead still on the first facade only, whole, through the proxy; a video's own still wins", () => {

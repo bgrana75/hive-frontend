@@ -436,10 +436,18 @@
     @apply flex flex-col md:flex-row md:items-end md:justify-center md:gap-5 md:py-3;
     height: calc(100dvh - var(--hc-shell-top) - var(--hc-shorts-head) - var(--hc-shell-bottom));
   }
+  /*
+   * The stage is always 9:16 (3Speak's fill layout crops a box of any other shape off-centre): on
+   * phones it takes the height the details leave, centred on a full-width band; from md, the slide's
+   * height.
+   */
+  .hc-short-frame {
+    @apply flex min-h-0 w-full flex-1 justify-center bg-muted md:h-full md:w-auto md:flex-none md:bg-transparent;
+  }
   .hc-short-stage {
-    @apply relative min-h-0 w-full flex-1 overflow-hidden bg-muted md:aspect-[9/16] md:h-full md:w-auto md:flex-none md:rounded-xl;
+    @apply relative aspect-[9/16] h-full max-w-full overflow-hidden bg-muted md:rounded-xl;
   }
   .hc-short-info {
-    @apply flex shrink-0 flex-col gap-2 px-3 pt-2 md:w-72 md:px-0 md:pt-0;
+    @apply flex shrink-0 flex-col gap-2 px-3 pt-2 md:w-[22rem] md:px-0 md:pt-0;
   }
 }

@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { LinkTabs } from "@/components/ui/nav";
 import { routes } from "@/config/routes";
@@ -58,25 +58,24 @@ function FeedTabRowsFromUrl({ scope: base }: { scope: PostScope }) {
   const sort = parseFeedTab(scope, params.get("sort"));
   return (
     <>
-      <SortRow sort={sort} scope={scope} />
+      <SortRow sort={sort} scope={scope}>
+        {scope.kind === "videos" ? <VideoSourceTabs source={scope.source} sort={sort} /> : null}
+      </SortRow>
       {sort === "new-users" ? (
         <div className="px-3 sm:px-0">
           <NewUsersWindowTabs window={parseNewUsersWindow(params.get("joined"))} />
-        </div>
-      ) : null}
-      {scope.kind === "videos" ? (
-        <div className="px-3 sm:px-0">
-          <VideoSourceTabs source={scope.source} sort={sort} />
         </div>
       ) : null}
     </>
   );
 }
 
-function SortRow({ sort, scope }: { sort: FeedTab | null; scope: PostScope }) {
+/** The sorts, with a filter beside them when the feed has one (the Videos view's source), as the Snaps timeline lays out its order and filters. */
+function SortRow({ sort, scope, children }: { sort: FeedTab | null; scope: PostScope; children?: ReactNode }) {
   return (
-    <div className="px-3 pt-2.5 sm:p-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:p-0">
       <PostSortTabs sort={sort} scope={scope} />
+      {children}
     </div>
   );
 }
