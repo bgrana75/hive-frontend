@@ -75,3 +75,22 @@ describe("the snaps timeline and the automated filter", () => {
     expect(loadMoreSnaps).toHaveBeenLastCalledWith("c2", {}, false);
   });
 });
+
+describe("the snaps timeline and muted accounts", () => {
+  it("folds a snap by an account the viewer mutes in place, and Show opens it", async () => {
+    const user = userEvent.setup();
+    const page: SnapTimelinePage = { snaps: [snap(3, "phisher", "Free tokens here"), snap(1, "carol", "A person's snap")], nextCursor: null, asOf };
+    const fetchState = vi.fn(async (query: { muted?: string[] }) => ({
+      votes: null,
+      follows: null,
+      communities: null,
+      ...(query.muted ? { muted: Object.fromEntries(query.muted.map((name) => [name, name === "phisher"])) } : {}),
+    }));
+    await renderWithApp(<SnapTimeline initialPage={page} />, { session: testSession("alice"), postingDeps: { fetchState } });
+    expect(await screen.findByText("A snap from a muted account is hidden")).toBeTruthy();
+    expect(screen.queryByText("Free tokens here")).toBeNull();
+    expect(screen.getByText("A person's snap")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByText("Free tokens here")).toBeTruthy();
+  });
+});

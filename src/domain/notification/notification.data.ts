@@ -6,6 +6,7 @@ import { decimalTextToUnits, vestsToHp, type VestingRatio } from "@/domain/asset
 import { automatedAccounts } from "@/domain/comment/comment.data";
 import { SHARED_MUTE_LISTS } from "@/domain/content/content";
 import { HIVEMIND_POST_COLUMNS, moderationOfFacts, type HivemindPostFacts } from "@/domain/content/moderation.data";
+import { mutedAccounts } from "@/domain/feed/following";
 import { readFollowGraph } from "@/domain/feed/following.data";
 import { getSession } from "@/domain/session/session.data";
 import { amountOf, LIQUID_PRECISION, VESTS_PRECISION } from "@/domain/wallet/wallet";
@@ -399,7 +400,7 @@ export async function readNotificationPage(
   const { events, nextCursor } = mergePage(reads.map((read) => ({ ...read, events: read.events.filter((event) => kinds.has(event.kind)) })));
   const actors = [...new Set(events.map((event) => event.actor))];
   const automated = await automatedAccounts(actors).catch(() => new Set<string>());
-  const filters = { muted: new Set(graph?.muted ?? []), automated };
+  const filters = { muted: graph ? mutedAccounts(graph) : new Set<string>(), automated };
   return {
     items: groupNotifications(
       events.filter((event) => keepEvent(event, filters)),

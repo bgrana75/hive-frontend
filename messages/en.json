@@ -571,6 +571,7 @@
       "videoFiles": "Video files: Skatehive, Liketu, a failing one, and links that stay links (press play: loads from the host)",
       "hiddenPost": "Hidden post notice",
       "hiddenComment": "Hidden comment notice",
+      "foldRow": "Fold row (muted accounts, automated comments)",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
       "sidebarBoxes": "Sidebar: community and author",
       "postSkeletons": "Loading: post and comments",
@@ -842,6 +843,10 @@
       }
     }
   },
+  "Fold": {
+    "show": "Show",
+    "hide": "Hide"
+  },
   "Comments": {
     "heading": "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
     "sortLabel": "Sort comments",
@@ -868,8 +873,8 @@
     "moreReplies": "{count, plural, one {# more reply} other {# more replies}}",
     "automatedHidden": "{count, plural, one {# automated comment hidden} other {# automated comments hidden}}",
     "automatedShown": "{count, plural, one {# automated comment} other {# automated comments}}",
-    "show": "Show",
-    "hide": "Hide",
+    "mutedHidden": "{count, plural, one {# comment from a muted account hidden} other {# comments from muted accounts hidden}}",
+    "mutedShown": "{count, plural, one {# comment from a muted account} other {# comments from muted accounts}}",
     "singleThread": "You are viewing one comment's thread.",
     "viewFullDiscussion": "View the full discussion",
     "parentComment": "Show the parent comment",
@@ -1375,6 +1380,8 @@
     "tabTitle": "{title} (publishing…)"
   },
   "Snaps": {
+    "mutedHidden": "A snap from a muted account is hidden",
+    "mutedShown": "A snap from a muted account",
     "heading": "Snaps",
     "description": "Short posts from every Hive microblog app in one timeline: Snaps, Waves, Threads and Sportsbites.",
     "orderLabel": "Timeline order",

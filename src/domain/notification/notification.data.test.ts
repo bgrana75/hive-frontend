@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   likesFail: false,
   state: null as unknown,
   muted: [] as string[],
+  listMuted: [] as string[],
   automated: [] as string[],
   hafsqlCalls: [] as { sql: string; params: unknown[] }[],
   executed: [] as { sql: string; values: unknown[] }[],
@@ -30,7 +31,7 @@ vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: (...tags: s
 // The share price, as integer units: 2,000 VESTS per HIVE.
 vi.mock("@/domain/wallet/wallet.data", () => ({ getVestingRatio: async () => ({ fundUnits: "1000", sharesUnits: "2000000000" }) }));
 vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.session }));
-vi.mock("@/domain/feed/following.data", () => ({ readFollowGraph: async () => ({ following: [], muted: m.muted }) }));
+vi.mock("@/domain/feed/following.data", () => ({ readFollowGraph: async () => ({ following: [], muted: m.muted, listMuted: m.listMuted }) }));
 vi.mock("@/domain/comment/comment.data", () => ({ automatedAccounts: async (names: string[]) => new Set(names.filter((name) => m.automated.includes(name))) }));
 vi.mock("@/server/hafsql", () => ({
   hafsql: {
@@ -117,6 +118,7 @@ beforeEach(() => {
   m.socialFails = m.walletFails = m.likesFail = false;
   m.state = null;
   m.muted = [];
+  m.listMuted = [];
   m.automated = [];
   m.hafsqlCalls = [];
   m.executed = [];
@@ -175,6 +177,16 @@ describe("getNotificationPage", () => {
     const result = await getNotificationPage("all", null);
     if (result.status !== "ok") throw new Error("expected a page");
     expect(result.page.items.map(({ kind, actors }) => [kind, actors[0].name])).toEqual([["transfer", "bot"]]);
+  });
+
+  it("drops events by accounts a followed mute list mutes, in the list and the badge alike", async () => {
+    m.state = { lastReadAt: at(40), settings: {} };
+    m.social = [reply(2, "phisher", 50), reply(1, "bob", 49)];
+    m.listMuted = ["phisher"];
+    const result = await getNotificationPage("all", null);
+    if (result.status !== "ok") throw new Error("expected a page");
+    expect(result.page.items.map(({ actors }) => actors[0].name)).toEqual(["bob"]);
+    expect(await getUnreadNotificationCount("alice")).toBe(1);
   });
 
   it("shows likes and a notice when HafSQL is down", async () => {
