@@ -71,7 +71,7 @@ describe("proxy: a 404 status for unknown pages", () => {
     for (const answer of ["exists", null]) {
       m.targetExists.mockResolvedValue(answer);
       const response = await proxy(new NextRequest("http://localhost:3400/@alice", { headers: PAGE_LOAD }));
-      expect(rewriteOf(response)).toBeNull();
+      expect(rewriteOf(response)).toBe("http://localhost:3400/en/user/alice");
     }
   });
 
@@ -80,7 +80,7 @@ describe("proxy: a 404 status for unknown pages", () => {
     m.targetExists.mockReturnValue(new Promise(() => {}));
     const pending = proxy(new NextRequest("http://localhost:3400/c/hive-1", { headers: PAGE_LOAD }));
     await vi.advanceTimersByTimeAsync(1_500);
-    expect(rewriteOf(await pending)).toBeNull();
+    expect(rewriteOf(await pending)).toBe("http://localhost:3400/en/c/hive-1");
     vi.useRealTimers();
   });
 
@@ -96,7 +96,7 @@ describe("proxy: a 404 status for unknown pages", () => {
       new NextRequest("http://localhost:3400/t/hive-123", { headers: PAGE_LOAD }),
       new NextRequest("http://localhost:3400/t/photography", { headers: PAGE_LOAD }),
     ];
-    for (const request of requests) expect(rewriteOf(await proxy(request))).toBeNull();
+    for (const request of requests) expect(missingHeaderOf(await proxy(request))).toBeNull();
     expect(m.targetExists).not.toHaveBeenCalled();
   });
 });
@@ -104,18 +104,24 @@ describe("proxy: a 404 status for unknown pages", () => {
 describe("proxy: the reader's language", () => {
   const PT = { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" };
 
-  it("serves an unprefixed URL in the reader's language by an internal rewrite; English needs none", async () => {
+  it("serves an unprefixed URL in the reader's language by an internal rewrite to its route, query kept", async () => {
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps?app=peak", { headers: PT })))).toBe("http://localhost:3400/pt-BR/snaps?app=peak");
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/", { headers: PT })))).toBe("http://localhost:3400/pt-BR");
-    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: { ...PT, rsc: "1" } })))).toBe("http://localhost:3400/pt-BR/@alice/a-post");
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: { ...PT, rsc: "1" } })))).toBe("http://localhost:3400/pt-BR/post/alice/a-post");
     for (const headers of [{}, { "accept-language": "en-GB,en;q=0.9" }, { "accept-language": "de-DE" }] as Record<string, string>[]) {
-      expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps", { headers })))).toBeNull();
+      expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps", { headers })))).toBe("http://localhost:3400/en/snaps");
     }
+  });
+
+  it("rewrites English in the proxy too, so the client router sees the query the page was rendered with", async () => {
+    // A next.config.ts rewrite would answer `x-nextjs-rewritten-query: ""`, and the router would reuse `/` for these.
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/?sort=following", { headers: { rsc: "1" } })))).toBe("http://localhost:3400/en?sort=following");
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice?view=blog")))).toBe("http://localhost:3400/en/user/alice?view=blog");
   });
 
   it("takes the switcher's cookie before the browser's languages", async () => {
     const english = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { ...PT, cookie: "NEXT_LOCALE=en" } }));
-    expect(rewriteOf(english)).toBeNull();
+    expect(rewriteOf(english)).toBe("http://localhost:3400/en/snaps");
     const portuguese = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { cookie: "NEXT_LOCALE=pt-BR" } }));
     expect(rewriteOf(portuguese)).toBe("http://localhost:3400/pt-BR/snaps");
   });
@@ -123,6 +129,7 @@ describe("proxy: the reader's language", () => {
   it("serves a URL that names its language as it is, whatever the reader prefers", async () => {
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/en/snaps", { headers: PT })))).toBeNull();
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/pt-BR/snaps", { headers: { cookie: "NEXT_LOCALE=en" } })))).toBeNull();
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/pt-BR/@alice", { headers: { cookie: "NEXT_LOCALE=en" } })))).toBe("http://localhost:3400/pt-BR/user/alice");
   });
 
   it("checks existence and login on the path without its language, and answers not-found in the reader's language", async () => {

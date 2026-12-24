@@ -1,15 +1,23 @@
+import { cn } from "cn";
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
-import { CONTROL_SIZE } from "@/components/ui/control";
+import { CONTROL_SIZE, type ControlSize } from "@/components/ui/control";
 import type { IconComponent } from "@/components/ui/icons";
+import { LinkPending } from "@/components/ui/link-pending";
 
 /**
  * Site navigation between pages: links, never buttons, with `aria-current="page"` on the active
- * one. (Tabs are for switching views inside one page.) Shapes from the approved mock-ups, plus NavTabs:
+ * one. Shapes from the approved mock-ups, plus NavTabs / LinkTabs:
  * - NavPills: the Posts / Snaps segmented switch in the top bar.
+ * - NavTabs + NavTab, or LinkTabs from a list: a row of pill tabs that are links (a profile's
+ *   tabs, a feed's sorts, search tabs: any choice that lives in the URL).
  * - NavList + NavListItem: the left navigation (desktop).
  * - TabBar + TabBarItem: the bottom tab bar (phones).
+ *
+ * Every link answers a press at once (CLAUDE.md §5): until its page is shown it looks current and
+ * breathes (`LinkPending`, `useLinkStatus`), the current link of the same group steps back, and the
+ * shell's progress bar hears of it. (Tabs, in tabs.tsx, are for views inside one page.)
  */
 
 type NavLinkProps = Omit<ComponentProps<typeof Link>, "className" | "aria-current"> & {
@@ -17,56 +25,123 @@ type NavLinkProps = Omit<ComponentProps<typeof Link>, "className" | "aria-curren
   active?: boolean;
 };
 
+/** The href LinkPending reports (an object href is not reported). */
+const hrefOf = (href: NavLinkProps["href"]) => (typeof href === "string" ? href : null);
+
 /** A segmented group of links on a sunken track. */
 export function NavPills({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} data-slot="nav-pills">
-      <ul className="flex gap-0.5 rounded-full bg-background p-1">{children}</ul>
+      <ul className="group/nav flex gap-0.5 rounded-full bg-background p-1">{children}</ul>
     </nav>
   );
 }
 
-export function NavPill({ active = false, ...props }: NavLinkProps) {
+export function NavPill({ active = false, children, ...props }: NavLinkProps) {
   return (
     <li className="flex">
       <Link
         aria-current={active ? "page" : undefined}
-        className={`focus-ring inline-flex items-center rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground ${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.md.text}`}
+        className={cn(
+          "focus-ring inline-flex items-center rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-accent has-[[data-pending]]:text-foreground",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+          CONTROL_SIZE.sm.height,
+          CONTROL_SIZE.md.text,
+        )}
         {...props}
-      />
+      >
+        {children}
+        <LinkPending href={hrefOf(props.href)} />
+      </Link>
     </li>
   );
 }
+
+const TABS_OVERFLOW = {
+  /** One line that scrolls sideways when the pills do not fit (a profile's tabs, the search tabs). */
+  scroll: { nav: "-mx-1 overflow-x-auto px-1 [scrollbar-width:none]", list: "w-max" },
+  /** Pills that do not fit go to the next line (a feed's sorts). */
+  wrap: { nav: "", list: "flex-wrap" },
+} as const;
 
 /**
- * A row of page tabs that are links (a profile's Posts / Snaps / Comments …), in the pill look of
- * Tabs (the selected one has the card surface and a border). Scrolls sideways on a narrow screen
- * instead of wrapping, so the row keeps one height.
+ * A row of page tabs that are links, in the pill look of Tabs (the selected one has the card
+ * surface and a border).
  */
-export function NavTabs({ label, children }: { label: string; children: ReactNode }) {
+export function NavTabs({ label, overflow = "scroll", children }: { label: string; overflow?: keyof typeof TABS_OVERFLOW; children: ReactNode }) {
   return (
-    <nav aria-label={label} data-slot="nav-tabs" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
-      <ul className="flex w-max items-center gap-1.5 py-0.5">{children}</ul>
+    <nav aria-label={label} data-slot="nav-tabs" className={TABS_OVERFLOW[overflow].nav}>
+      <ul className={cn("group/nav flex items-center gap-1.5 py-0.5", TABS_OVERFLOW[overflow].list)}>{children}</ul>
     </nav>
   );
 }
 
-export function NavTab({ active = false, ...props }: NavLinkProps) {
+export function NavTab({ active = false, size = "md", children, ...props }: NavLinkProps & { size?: ControlSize }) {
   return (
     <li className="flex">
       <Link
         aria-current={active ? "page" : undefined}
-        className={`focus-ring inline-flex items-center rounded-full border border-transparent px-3.5 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground ${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text}`}
+        className={cn(
+          "focus-ring inline-flex items-center rounded-full border border-transparent px-3.5 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:text-foreground",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+          CONTROL_SIZE[size].height,
+          CONTROL_SIZE[size].text,
+        )}
         {...props}
-      />
+      >
+        {children}
+        <LinkPending href={hrefOf(props.href)} />
+      </Link>
     </li>
+  );
+}
+
+export type LinkTab<T extends string> = { value: T; href: string; label: ReactNode };
+
+/**
+ * NavTabs from a list: the choice is the URL (a feed's sort, a search tab, a filter), so each tab is
+ * a link (prefetched, opens in a new tab, the back button undoes it) and the pressed one shows at
+ * once. `current` is null while the page does not know it yet (none selected). Tabs keep the scroll
+ * position. `onSelect` replaces navigation (the /dev/ui demos).
+ */
+export function LinkTabs<T extends string>({
+  label,
+  tabs,
+  current,
+  size = "md",
+  overflow = "wrap",
+  onSelect,
+}: {
+  label: string;
+  tabs: readonly LinkTab<T>[];
+  current: T | null;
+  size?: ControlSize;
+  overflow?: keyof typeof TABS_OVERFLOW;
+  onSelect?: (value: T) => void;
+}) {
+  const select = onSelect
+    ? (value: T) => (event: MouseEvent<HTMLAnchorElement>) => {
+        event.preventDefault();
+        onSelect(value);
+      }
+    : () => undefined;
+  return (
+    <NavTabs label={label} overflow={overflow}>
+      {tabs.map((tab) => (
+        <NavTab key={tab.value} href={tab.href} active={tab.value === current} size={size} scroll={false} onClick={select(tab.value)}>
+          {tab.label}
+        </NavTab>
+      ))}
+    </NavTabs>
   );
 }
 
 /** A vertical list of links with optional group headings (NavListGroup). */
 export function NavList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav aria-label={label} data-slot="nav-list" className="flex flex-col gap-4">
+    <nav aria-label={label} data-slot="nav-list" className="group/nav flex flex-col gap-4">
       {children}
     </nav>
   );
@@ -95,11 +170,18 @@ export function NavListItem({
     <li>
       <Link
         aria-current={active ? "page" : undefined}
-        className={`focus-ring flex items-center gap-2.5 rounded-lg border border-transparent px-3 font-medium transition-colors hover:bg-accent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold [&_svg]:size-[18px] [&_svg]:text-muted-foreground ${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text}`}
+        className={cn(
+          "focus-ring flex items-center gap-2.5 rounded-lg border border-transparent px-3 font-medium transition-colors hover:bg-accent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold [&_svg]:size-[18px] [&_svg]:text-muted-foreground",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:font-semibold",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:font-medium",
+          CONTROL_SIZE.md.height,
+          CONTROL_SIZE.md.text,
+        )}
         {...props}
       >
         {Icon ? <Icon aria-hidden /> : leading}
         {children}
+        <LinkPending href={hrefOf(props.href)} />
       </Link>
     </li>
   );
@@ -109,7 +191,7 @@ export function NavListItem({
 export function TabBar({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav aria-label={label} data-slot="tab-bar" className="border-t border-border bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
-      <ul className="flex">{children}</ul>
+      <ul className="group/nav flex">{children}</ul>
     </nav>
   );
 }
@@ -120,13 +202,18 @@ export function TabBarItem({ active = false, icon: Icon, badge, children, ...pro
     <li className="flex flex-1">
       <Link
         aria-current={active ? "page" : undefined}
-        className="focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground [&_svg]:size-[22px]"
+        className={cn(
+          "focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground [&_svg]:size-[22px]",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:text-foreground",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+        )}
         {...props}
       >
         <Icon aria-hidden />
         {children}
         {/* After the label, so it is read "Alerts, 3 unread"; drawn on the icon's top right corner. */}
         {badge ? <span className="absolute top-1.5 left-1/2 ml-1 flex">{badge}</span> : null}
+        <LinkPending href={hrefOf(props.href)} />
       </Link>
     </li>
   );

@@ -32,7 +32,7 @@ describe("SearchCombobox", () => {
     renderWithIntl(<SearchCombobox />);
     await userEvent.type(box(), "winter photos");
     fireEvent.submit(box().closest("form")!);
-    expect(router.push).toHaveBeenCalledWith("/search?q=winter%20photos");
+    expect(router.push).toHaveBeenCalledWith("/search?q=winter%20photos", { scroll: true });
   });
 
   it("a query that names a page goes straight there: @name, #tag, hive-NNN, a Hive link", async () => {
@@ -45,7 +45,7 @@ describe("SearchCombobox", () => {
     ]) {
       fireEvent.change(box(), { target: { value: typed } });
       fireEvent.submit(box().closest("form")!);
-      expect(router.push).toHaveBeenLastCalledWith(path);
+      expect(router.push).toHaveBeenLastCalledWith(path, { scroll: true });
     }
   });
 
@@ -59,7 +59,7 @@ describe("SearchCombobox", () => {
     expect(screen.getByRole("option", { name: /#photography/ })).toBeTruthy();
     expect(screen.getByRole("option", { name: /Search for “photo”/ })).toBeTruthy();
     await userEvent.click(screen.getByRole("option", { name: /@photoman/ }));
-    expect(router.push).toHaveBeenCalledWith("/@photoman");
+    expect(router.push).toHaveBeenCalledWith("/@photoman", { scroll: true });
   });
 
   it("asks nothing below the minimum length", async () => {

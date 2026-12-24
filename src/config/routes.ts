@@ -13,7 +13,7 @@ import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hi
 import { NEW_USERS_WINDOWS, type NewUsersWindow } from "../domain/feed/new-users";
 import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
 import { PROFILE_SEGMENTS, type ProfileList, type ProfilePostView, type ProfileTab } from "../domain/user/profile-tabs";
-import { DEFAULT_LOCALE, LOCALES } from "../i18n/locales";
+import { DEFAULT_LOCALE, LOCALES, withoutLocale, type Locale } from "../i18n/locales";
 
 const segment = (value: string) => encodeURIComponent(value);
 
@@ -137,6 +137,29 @@ export const HIVE_PATH_REWRITES = [
   { source: "/@:author/:permlink", destination: "/post/:author/:permlink" },
   { source: "/@:account", destination: "/user/:account" },
 ] as const;
+
+/** A HIVE_PATH_REWRITES entry as a matcher: `:name` takes one segment, `:name(a|b)` one of those words. */
+const HIVE_PATH_MATCHERS = HIVE_PATH_REWRITES.map(({ source, destination }) => ({
+  pattern: new RegExp(`^${source.replace(/:(\w+)(?:\(([^)]*)\))?/g, (_, name: string, words?: string) => `(?<${name}>${words ?? "[^/]+"})`)}$`),
+  destination,
+}));
+
+/**
+ * The route path that serves a public path, under the locale segment: what PATH_REWRITES does,
+ * in one step (`/` → `/en`, `/@alice/a-post` → `/pt-BR/post/alice/a-post`, `/pt-BR/@alice` →
+ * `/pt-BR/user/alice`). The proxy rewrites every page here itself, keeping the query, because a
+ * next.config.ts rewrite tells the client router the page was rendered without the URL's query
+ * (its `x-nextjs-rewritten-query` header is empty), so the router would reuse `/`'s page for
+ * `/?sort=following` (docs/I18N.md §2).
+ */
+export function routePathOf(pathname: string, locale: Locale): string {
+  const path = withoutLocale(pathname);
+  for (const { pattern, destination } of HIVE_PATH_MATCHERS) {
+    const groups = pattern.exec(path)?.groups;
+    if (groups) return `/${locale}${destination.replace(/:(\w+)/g, (_, name: string) => groups[name] ?? "")}`;
+  }
+  return path === "/" ? `/${locale}` : `/${locale}${path}`;
+}
 
 /**
  * First path segments outside the `[locale]` segment that are dynamic routes, so the English rewrite

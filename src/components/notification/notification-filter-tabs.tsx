@@ -1,11 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LinkTabs } from "@/components/ui/nav";
 import { routes } from "@/config/routes";
-import { isNotificationFilter, NOTIFICATION_FILTERS, type NotificationFilter } from "@/domain/notification/notification";
+import { NOTIFICATION_FILTERS, type NotificationFilter } from "@/domain/notification/notification";
 
 /**
  * The filter tabs above the notifications list (All, Replies, Mentions, Likes, Follows, Votes,
@@ -15,23 +14,6 @@ import { isNotificationFilter, NOTIFICATION_FILTERS, type NotificationFilter } f
  */
 export function NotificationFilterTabs({ filter, onChange }: { filter: NotificationFilter | null; onChange?: (filter: NotificationFilter) => void }) {
   const t = useTranslations("Notifications.filters");
-  const router = useRouter();
-  return (
-    <Tabs
-      value={filter}
-      onValueChange={(value) => {
-        if (!isNotificationFilter(value) || value === filter) return;
-        if (onChange) onChange(value);
-        else router.push(routes.alerts(value), { scroll: false });
-      }}
-    >
-      <TabsList aria-label={t("label")}>
-        {NOTIFICATION_FILTERS.map((value) => (
-          <TabsTrigger key={value} value={value} size="sm">
-            {t(value)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
+  const tabs = NOTIFICATION_FILTERS.map((value) => ({ value, href: routes.alerts(value), label: t(value) }));
+  return <LinkTabs label={t("label")} tabs={tabs} current={filter} size="sm" onSelect={onChange} />;
 }

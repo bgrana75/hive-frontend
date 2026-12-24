@@ -499,6 +499,24 @@ Screens: `docs/mockups/built/composer-cover-chooser-*.png`, `composer-mention-su
   Chosen over a strip under the field because the field is tall (posts): a strip at its foot can be far below the
   caret and off-screen behind the keyboard, while the list at the caret stays where the eyes are.
 
+## Navigation feedback (built 2026-12-28, branch `feature/navigation-feedback`)
+
+Screens: `docs/mockups/built/navigation-feedback-*.png` (Night, 1280 and 390: a feed tab 40 / 120 / 1500 ms after
+the press, and `-before-` frames of the old behaviour); the held-still pending looks are on `/dev/ui` → Navigation.
+
+**Built, not yet approved** (raise with the owner):
+- Every press answers within about 100 ms. The pressed link or tab takes the current look at once (the old current
+  one of the same row steps back) and, if the page is not there after 150 ms, breathes gently (opacity, off with
+  reduced motion) until it is.
+- Choices that only change the query (feed tabs, New users windows, Snaps filters, search tabs, community and topic
+  Hot / New, the profile's Posts / Blog filter, comment sorts, notification filters) swap the list to its skeleton
+  at the press; before, the old list stayed frozen for a full round trip with nothing pressed.
+- One thin bar (2px, the primary colour) along the top of the window for any navigation still pending after 150 ms;
+  prefetched pages never show it. Screen readers hear "Loading" after 1 s.
+- Feed tabs and the other pill rows above are now links in a labelled `nav` (`aria-current="page"`), not a
+  tablist: they open in a new tab and are prefetched. They look the same. The New users window row moved out of the
+  feed's loading area, so it no longer jumps while the feed loads (phones: 4px less padding above it).
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

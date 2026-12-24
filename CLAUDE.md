@@ -455,6 +455,14 @@ Rules:
   is `LOCALES` + one messages file (`docs/I18N.md` §6, glossary §7).
 - Server Components by default. `"use client"` only where interactivity or wallet access needs it.
 - Loading, empty and error states are required for every data view, built from the shared components.
+- **Every navigation responds at once** (within about 100 ms, before any data). Links between pages and every
+  pill row whose choice is the URL are the shared links in `src/components/ui/nav.tsx` (`LinkTabs` for sort, tab
+  and filter rows): each carries `LinkPending` (`useLinkStatus`), so the pressed one looks current and breathes.
+  The part of a page its query chooses sits in a `QueryBoundary` (`src/components/shell`) on those params, so a
+  new choice shows its skeleton at the press. A control that navigates without being a link (a select, a picker, a
+  form when done) uses `useNavigate`, never a bare `router.push`. The shell's `NavigationProgress` bar covers
+  anything still pending after 150 ms; it reads the one pending store `src/lib/pending-navigation.ts`. Never
+  add another progress indicator or a pending flag of a page's own.
 - **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
   `useState`: back / forward brings back the pages, their order and the card at the top of the screen (React

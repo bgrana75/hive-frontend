@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState, type FormEvent } from "react";
 
 import { CommunityAvatar } from "@/components/community/community-avatar";
+import { useNavigate } from "@/components/shell/use-navigate";
 import { TopicSign } from "@/components/topic/topic-row";
 import { Combobox, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
 import { ChevronRightIcon, SearchIcon, SpinnerIcon } from "@/components/ui/icons";
@@ -49,13 +49,13 @@ export function SearchCombobox({ onNavigate, autoFocus, id }: SearchComboboxProp
   const p = useTranslations("Post");
   const community = useTranslations("Community");
   const format = useFormatter();
-  const router = useRouter();
+  const { navigate } = useNavigate();
   const [text, setText] = useState("");
   const query = searchQueryOf(text);
   const { suggestions, status } = useSearchSuggestions(query.status === "ok" ? query.text : null);
 
   const go = (href: string) => {
-    router.push(href);
+    navigate(href);
     onNavigate?.();
   };
 
