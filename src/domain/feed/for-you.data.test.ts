@@ -20,7 +20,7 @@ const m = vi.hoisted(() => ({
   built: vi.fn(),
   seen: new Map<number, SeenStats>(),
   seenArgs: [] as unknown[][],
-  graph: { following: [] as string[], muted: [] as string[] } as { following: string[]; muted: string[] } | Error,
+  graph: { following: [] as string[], muted: [] as string[] } as { following: string[]; muted: string[]; listMuted?: string[]; degraded?: boolean } | Error,
   joined: [] as string[],
   candidates: [] as unknown[],
   summaries: vi.fn(),
@@ -126,6 +126,21 @@ describe("getForYouFeed", () => {
     m.graph = new Error("hafsql down");
     const result = await getForYouFeed(null);
     expect(result.status).toBe("ok");
+  });
+
+  it("leaves out authors muted by a mute list the viewer follows, exactly like their own mutes", async () => {
+    m.stored = null;
+    m.graph = { following: ["dave"], muted: [], listMuted: ["bob"] };
+    await getForYouFeed(null);
+    expect(m.summaries).toHaveBeenLastCalledWith([4, 3]);
+  });
+
+  it("degraded graph whose list mutes could not be read: only the own mutes apply, nothing errors", async () => {
+    m.stored = null;
+    m.graph = { following: ["dave"], muted: [], listMuted: [], degraded: true };
+    const result = await getForYouFeed(null);
+    expect(result.status).toBe("ok");
+    expect(m.summaries.mock.calls.at(-1)?.[0]).toContain(1);
   });
 
   it("is not personal when the user turned personalisation off: no profile read or built", async () => {

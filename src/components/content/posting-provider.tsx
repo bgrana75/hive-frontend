@@ -26,6 +26,7 @@ import { shownToggle } from "@/lib/optimistic-toggle";
 import { createContentPreferenceStore, type ContentPreferenceStore } from "./content-preference-store";
 import { createFlagStore, flagKey, type FlagKind, type FlagSender, type FlagStore, type FlagStoreDeps } from "./flag-store";
 import { usePostingError } from "./use-posting-error";
+import { createMutedAuthorStore, type MutedAuthorStore } from "./muted-author-store";
 import { createViewerStateClient, fetchViewerState, type ViewerStateClientDeps } from "./viewer-state-client";
 
 /**
@@ -42,6 +43,7 @@ interface PostingStores {
   joined: JoinedCommunitiesStore;
   unread: UnreadStore;
   preferences: ContentPreferenceStore;
+  muted: MutedAuthorStore;
 }
 
 const PostingContext = createContext<PostingStores | null>(null);
@@ -71,6 +73,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
       preferences: createContentPreferenceStore({
         fetchPreferences: deps.fetchPreferences ?? (async () => (await viewer.request({ preferences: true })).preferences ?? null),
       }),
+      muted: createMutedAuthorStore({ fetchMuted: async (names) => (await viewer.request({ muted: names })).muted ?? null }),
       unread: createUnreadStore({ fetchUnread: deps.fetchUnread ?? (async () => (await viewer.request({ notifications: true })).notifications ?? null) }),
       votes: createVoteStore({
         fetchVotes: async (targets) => (await viewer.request({ votes: targets })).votes,
@@ -116,6 +119,7 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
     stores.joined.setAccount(sender?.account ?? null);
     stores.unread.setAccount(sender?.account ?? null);
     stores.preferences.setAccount(sender?.account ?? null);
+    stores.muted.setAccount(sender?.account ?? null);
   }, [session, stores]);
   return <PostingContext value={stores}>{children}</PostingContext>;
 }
@@ -212,4 +216,18 @@ export function useContentPreferences(): { preferences: ContentPreferences; know
   useEffect(() => preferences.ensure(), [preferences]);
   const value = useSyncExternalStore(preferences.subscribe, preferences.get, () => undefined);
   return { preferences: value ?? DEFAULT_CONTENT_PREFERENCES, known: value !== undefined, update: preferences.update };
+}
+
+/**
+ * Whether the viewer mutes an author (own mutes or a followed mute list), for the comments and snaps
+ * `authors` names: asked once through the viewer batch. Logged out, and until answered: nobody.
+ */
+export function useMutedAuthors(authors: readonly string[]): (author: string) => boolean {
+  const { muted } = usePostingStores();
+  const key = [...new Set(authors)].sort().join(",");
+  useEffect(() => {
+    if (key) muted.ensure(key.split(","));
+  }, [muted, key]);
+  useSyncExternalStore(muted.subscribe, muted.version, () => 0);
+  return muted.isMuted;
 }

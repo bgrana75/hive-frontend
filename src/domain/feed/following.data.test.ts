@@ -174,6 +174,21 @@ describe("getFollowingFeed", () => {
     expect(values).toContainEqual(["alice", "carol", "spammer"]);
   });
 
+  it("never takes reblogs from a followed account that a followed mute list mutes", async () => {
+    m.graph = [
+      { name: "bob", rel: "follow" },
+      { name: "phisher", rel: "follow" },
+      { name: "phisher", rel: "list" },
+    ];
+    m.rows = [{ ...row(1, "erin"), authored: false, rebloggers: ["bob"] }];
+    await getFollowingFeed(null);
+    const [{ sql, values }] = m.queries;
+    expect(sql).toMatch(/r\.account = ANY\(\$\d+::text\[\]\)/);
+    // The rebloggers are the followed authors after mutes: phisher is in neither list of accounts it may enter by.
+    expect(values).toContainEqual(["bob"]);
+    expect(values).toContainEqual(["alice", "phisher"]);
+  });
+
   it("leaves out accounts muted by a mute list the user follows, even ones they follow", async () => {
     m.graph = [
       { name: "bob", rel: "follow" },

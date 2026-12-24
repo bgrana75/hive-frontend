@@ -14,6 +14,7 @@ import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { CommunityPicker } from "@/components/community/community-picker";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { ComposerToolbar } from "@/components/content/composer-toolbar";
+import { FoldRow } from "@/components/content/fold-row";
 import type { ToolSet } from "@/components/content/composer-tools";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
@@ -322,6 +323,13 @@ export function LoadMoreDemo() {
     }, FAKE_BROADCAST_MS);
   };
   return <LoadMore onLoadMore={loadMore} loading={loading} done={loads >= 2} />;
+}
+
+/** The shared fold row, as a thread uses it for comments by muted accounts. */
+export function FoldRowDemo() {
+  const t = useTranslations("Comments");
+  const [expanded, setExpanded] = useState(false);
+  return <FoldRow label={t(expanded ? "mutedShown" : "mutedHidden", { count: 2 })} expanded={expanded} onToggle={() => setExpanded(!expanded)} />;
 }
 
 /** A sample voter for the estimate: a full vote is worth about $2.00. */

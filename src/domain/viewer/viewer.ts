@@ -23,6 +23,13 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 export const MAX_VIEWER_VOTE_TARGETS = 200;
 /** Most authors and communities per request (a page shows a few). */
 export const MAX_VIEWER_ACCOUNTS = 40;
+/**
+ * Most authors per request whose "is muted" the viewer batch answers: a thread page or timeline
+ * page names its authors (the client splits more into several requests). The answer is only the
+ * intersection with the viewer's muted set (own mutes + followed mute lists, `mutedAccounts`), never
+ * the set itself, which can hold thousands of accounts (two lists: ~1,900).
+ */
+export const MAX_VIEWER_MUTE_AUTHORS = 200;
 /** A pending action no read has confirmed after this long is ignored (hivemind lags seconds, not minutes). */
 export const PENDING_ACTION_TTL_MS = 10 * 60_000;
 
@@ -38,6 +45,8 @@ export const viewerStateRequestSchema = z.object({
   notifications: z.boolean().optional(),
   /** The viewer's content choices (src/domain/content/content-preference.ts). */
   preferences: z.boolean().optional(),
+  /** Authors of the comments and snaps shown: which of them the viewer mutes (own or a followed mute list). */
+  muted: z.array(z.string().refine(isAccountName)).max(MAX_VIEWER_MUTE_AUTHORS).optional(),
 });
 export type ViewerStateRequest = z.infer<typeof viewerStateRequestSchema>;
 
@@ -67,6 +76,8 @@ export interface ViewerState {
   notifications?: number | null;
   /** The viewer's content choices, when asked for; null when not readable (the browser then uses the defaults). */
   preferences?: ContentPreferences | null;
+  /** Keyed by account: whether the viewer mutes it; absent when not asked for; null when the follow graph is unreadable (nothing is hidden). */
+  muted?: Record<string, boolean> | null;
 }
 
 /** What the viewer's pending actions are about. */

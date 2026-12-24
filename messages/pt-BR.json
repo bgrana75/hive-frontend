@@ -571,6 +571,7 @@
       "videoFiles": "Arquivos de vídeo: Skatehive, Liketu, um que falha, e links que continuam links (aperte play: carrega do servidor de origem)",
       "hiddenPost": "Aviso de post oculto",
       "hiddenComment": "Aviso de comentário oculto",
+      "foldRow": "Linha recolhida (contas silenciadas, comentários automáticos)",
       "commentThread": "Conversa de comentários: aninhamento, recolher, mais respostas, automáticos",
       "sidebarBoxes": "Barra lateral: comunidade e autor",
       "postSkeletons": "Carregando: post e comentários",
@@ -843,6 +844,10 @@
       }
     }
   },
+  "Fold": {
+    "show": "Mostrar",
+    "hide": "Ocultar"
+  },
   "Comments": {
     "heading": "{count, plural, =0 {Comentários} one {# comentário} other {# comentários}}",
     "sortLabel": "Ordenar comentários",
@@ -869,8 +874,8 @@
     "moreReplies": "{count, plural, one {mais # resposta} other {mais # respostas}}",
     "automatedHidden": "{count, plural, one {# comentário automático oculto} other {# comentários automáticos ocultos}}",
     "automatedShown": "{count, plural, one {# comentário automático} other {# comentários automáticos}}",
-    "show": "Mostrar",
-    "hide": "Ocultar",
+    "mutedHidden": "{count, plural, one {# comentário de uma conta silenciada oculto} other {# comentários de contas silenciadas ocultos}}",
+    "mutedShown": "{count, plural, one {# comentário de uma conta silenciada} other {# comentários de contas silenciadas}}",
     "singleThread": "Você está vendo a conversa de um comentário.",
     "viewFullDiscussion": "Ver a discussão completa",
     "parentComment": "Mostrar o comentário anterior",
@@ -1376,6 +1381,8 @@
     "tabTitle": "{title} (publicando…)"
   },
   "Snaps": {
+    "mutedHidden": "Um snap de uma conta silenciada está oculto",
+    "mutedShown": "Um snap de uma conta silenciada",
     "heading": "Snaps",
     "description": "Posts curtos de todos os apps de microblog da Hive numa só linha do tempo: Snaps, Waves, Threads e Sportsbites.",
     "orderLabel": "Ordem da linha do tempo",

@@ -251,7 +251,8 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const follows = [...new Set(request.follows)].sort();
   const communities = [...new Set(request.communities)].sort();
   const reblogs = request.reblogs ? sorted(request.reblogs, ({ author, permlink }) => contentKey(author, permlink)) : [];
-  const [voteRead, followRead, communityRead, saveRead, reblogRead, pending, notifications, preferences] = await Promise.all([
+  const muted = request.muted ? [...new Set(request.muted)].sort() : [];
+  const [voteRead, followRead, communityRead, saveRead, reblogRead, pending, notifications, preferences, mutedRead] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
@@ -263,6 +264,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       ? orUnknown("notifications", async () => (await import("@/domain/notification/notification.data")).getUnreadNotificationCount(account))
       : null,
     request.preferences ? orUnknown("preferences", () => getContentPreferences(account)) : null,
+    muted.length > 0 ? orUnknown("muted", () => readMuted(account, muted)) : null,
   ]);
   return {
     status: "ok",
@@ -274,8 +276,21 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       ...(reblogs.length > 0 ? { reblogs: reblogRead && withPendingFlags(reblogRead, pending, "reblog") } : {}),
       ...(request.notifications ? { notifications } : {}),
       ...(request.preferences ? { preferences } : {}),
+      ...(muted.length > 0 ? { muted: mutedRead } : {}),
     },
   };
+}
+
+/**
+ * Which of `names` the account mutes: its own mutes and the mute lists it follows (`mutedAccounts`),
+ * from the follow graph the Following feed already caches per account, so no read of its own. A
+ * degraded graph whose list mutes could not be read leaves only the own mutes.
+ */
+async function readMuted(account: string, names: readonly string[]): Promise<Record<string, boolean>> {
+  // Imported here: the following DAL imports this module.
+  const [{ readFollowGraph }, { mutedAccounts }] = await Promise.all([import("@/domain/feed/following.data"), import("@/domain/feed/following")]);
+  const set = mutedAccounts(await readFollowGraph(account));
+  return Object.fromEntries(names.map((name) => [name, set.has(name)]));
 }
 
 /** The communities the account joined (HafSQL, cached briefly per viewer), newest first; also read by the For-you feed. Throws when HafSQL fails. */

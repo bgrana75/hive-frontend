@@ -183,7 +183,9 @@ which picks the route and records the result through the generic Server Actions 
 The viewer's own state on a page (votes, follows, joins, saves, reblogs, likes) comes in one batched request
 (`/api/viewer/state`, `PostingProvider` / `LikeStoreProvider`), so public pages stay cacheable. The same batch
 carries the unread notification count for the Alerts badges (`notifications: true` →
-`useUnreadNotifications()`) and the viewer's content choices (`preferences: true` → `useContentPreferences()`:
+`useUnreadNotifications()`), which of the page's comment and snap authors the viewer mutes (`muted: [authors]` →
+`useMutedAuthors()`: own mutes and followed mute lists, `mutedAccounts` in `src/domain/feed/following.ts`, the one muted
+set every surface applies; threads and timelines fold them behind the shared `FoldRow`) and the viewer's content choices (`preferences: true` → `useContentPreferences()`:
 "Hide automated comments and snaps", Settings → Content, `src/domain/content/content-preference(.data|.actions).ts`,
 table `content_preference`, no row = hide). Threads fold automated comments in the browser from that choice; the
 Snaps timeline has two public cached variants (`publicSnapRule(hideAutomated)` in `snap.data.ts`, keyed by that
