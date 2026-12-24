@@ -18,10 +18,17 @@ function items(): HTMLElement[] {
   });
 }
 
-/** The window's scroll position and the item at the top of the screen. */
-export function readListScroll(): ListScroll {
+/**
+ * The window's scroll position and the item to come back to: `pressed` (the element the reader just
+ * pressed, usually the card they are opening) when it is inside an item on screen, else the item at
+ * the top of the screen. Anchoring on the opened card keeps it in place even when the cards around
+ * it come back at other heights (pictures, embeds).
+ */
+export function readListScroll(pressed?: EventTarget | null): ListScroll {
   const all = items();
-  const index = all.findIndex((element) => element.getBoundingClientRect().bottom > 0);
+  const opened = pressed instanceof Element ? all.findIndex((item) => item.contains(pressed)) : -1;
+  const onScreen = opened >= 0 && all[opened].getBoundingClientRect().bottom > 0 && all[opened].getBoundingClientRect().top < window.innerHeight;
+  const index = onScreen ? opened : all.findIndex((element) => element.getBoundingClientRect().bottom > 0);
   return { y: window.scrollY, anchor: index < 0 ? null : { index, offset: all[index].getBoundingClientRect().top } };
 }
 

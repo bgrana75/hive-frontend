@@ -148,6 +148,13 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
         scroll = readListScroll();
       });
     };
+    // A press inside the list (opening a card): remember that card, as it is on screen now.
+    const onPress = (event: MouseEvent) => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      scroll = readListScroll(event.target);
+      y = scroll.y;
+    };
     const save = () => {
       const { value: shown, pages: count, viewer: who } = latest.current;
       if (who === undefined) return;
@@ -155,9 +162,11 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
       listMemory().write(listId(at, who, listKey), shown, count(shown), where);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("click", onPress, { capture: true });
     window.addEventListener("pagehide", save);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("click", onPress, { capture: true });
       window.removeEventListener("pagehide", save);
       if (frame !== null) cancelAnimationFrame(frame);
       save();
