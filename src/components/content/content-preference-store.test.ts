@@ -46,4 +46,23 @@ describe("the content preference store", () => {
     store.setAccount("bob");
     expect(store.get()).toBeUndefined();
   });
+
+  it("is confirmed only by a real read or a save, never by the defaults after a failed read", async () => {
+    const failing = createContentPreferenceStore({ fetchPreferences: async () => null });
+    failing.setAccount("alice");
+    failing.ensure();
+    await flush();
+    expect(failing.get()).toEqual({ hideAutomated: true, locale: null });
+    expect(failing.confirmed()).toBe(false);
+    failing.update({ locale: null });
+    expect(failing.confirmed()).toBe(true);
+
+    const reading = createContentPreferenceStore({ fetchPreferences: async () => ({ hideAutomated: true, locale: null }) });
+    reading.setAccount("alice");
+    reading.ensure();
+    await flush();
+    expect(reading.confirmed()).toBe(true);
+    reading.setAccount("bob");
+    expect(reading.confirmed()).toBe(false);
+  });
 });

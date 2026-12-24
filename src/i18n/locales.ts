@@ -14,7 +14,7 @@
 
 // Relative imports only: next.config.ts imports this file before path aliases exist.
 
-export const LOCALES = ["en", "pt-BR"] as const;
+export const LOCALES = ["en", "pt-BR", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** English: the site's first language, and the answer when nothing else matches. */
@@ -33,6 +33,13 @@ export const LOCALE_COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
  * segment: the global not-found page (src/app/global-not-found.tsx).
  */
 export const LOCALE_HEADER = "x-hivebr-locale";
+
+/**
+ * The reader's language setting: a language they picked, or "auto" (no choice: the browser's
+ * Accept-Language decides on every request; nothing is stored, no cookie). The default.
+ */
+export const AUTO_LOCALE = "auto";
+export type LocaleChoice = Locale | typeof AUTO_LOCALE;
 
 export const isLocale = (value: unknown): value is Locale => typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 

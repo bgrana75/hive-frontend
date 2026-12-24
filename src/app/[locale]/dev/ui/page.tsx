@@ -24,6 +24,7 @@ import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { LanguageSettings } from "@/components/locale/language-settings";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
@@ -337,6 +338,11 @@ export default function DevUiPage() {
         <Stack label={t("labels.contentSettingsOff")}>
           <div className="max-w-md">
             <ContentSettingsDemo hideAutomated={false} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.languageSettings")}>
+          <div className="max-w-md">
+            <LanguageSettings />
           </div>
         </Stack>
         <Stack label={t("labels.privacySettings")}>

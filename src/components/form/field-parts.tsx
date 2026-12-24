@@ -65,20 +65,30 @@ export function StackedField({
   error,
   required,
   labelFor = true,
+  labelledBy,
   children,
 }: FieldTextProps & {
   required?: boolean;
   /** False for controls that are not labelable elements (Select's trigger uses aria-labelledby). */
   labelFor?: boolean;
+  /**
+   * The id of a visible heading that already names the control (a settings card's title): the
+   * field then shows no label of its own, so the same word is not printed twice, and the control is
+   * named by that heading. Only for controls named with aria-labelledby (`labelFor` false).
+   */
+  labelledBy?: string;
   children: (ids: FieldIds) => ReactNode;
 }) {
-  const ids = useFieldIds(hint, error);
+  const own = useFieldIds(hint, error);
+  const ids = labelledBy ? { ...own, labelId: labelledBy } : own;
   return (
     <div data-slot="field" data-invalid={ids.invalid || undefined} className="flex w-full flex-col gap-2">
-      <Label id={ids.labelId} htmlFor={labelFor ? ids.controlId : undefined}>
-        {label}
-        {required ? <RequiredMark /> : null}
-      </Label>
+      {labelledBy ? null : (
+        <Label id={ids.labelId} htmlFor={labelFor ? ids.controlId : undefined}>
+          {label}
+          {required ? <RequiredMark /> : null}
+        </Label>
+      )}
       {children(ids)}
       {hint ? <FieldHint id={ids.hintId}>{hint}</FieldHint> : null}
       {error ? <FieldError id={ids.errorId}>{error}</FieldError> : null}

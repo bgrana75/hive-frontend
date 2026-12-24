@@ -113,6 +113,13 @@ describe("proxy: the reader's language", () => {
     }
   });
 
+  it("serves any Spanish browser in the one Spanish, and its own prefix as it is", async () => {
+    for (const lang of ["es-VE,es;q=0.9", "es-ES", "es-419,es;q=0.9,en;q=0.5"]) {
+      expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { "accept-language": lang } })))).toBe("http://localhost:3400/es/snaps");
+    }
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/es/snaps", { headers: PT })))).toBeNull();
+  });
+
   it("rewrites English in the proxy too, so the client router sees the query the page was rendered with", async () => {
     // A next.config.ts rewrite would answer `x-nextjs-rewritten-query: ""`, and the router would reuse `/` for these.
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/?sort=following", { headers: { rsc: "1" } })))).toBe("http://localhost:3400/en?sort=following");
@@ -124,6 +131,11 @@ describe("proxy: the reader's language", () => {
     expect(rewriteOf(english)).toBe("http://localhost:3400/en/snaps");
     const portuguese = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { cookie: "NEXT_LOCALE=pt-BR" } }));
     expect(rewriteOf(portuguese)).toBe("http://localhost:3400/pt-BR/snaps");
+  });
+
+  it("ignores a cookie naming a language no longer offered: the browser's language decides", async () => {
+    const stale = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { ...PT, cookie: "NEXT_LOCALE=xx" } }));
+    expect(rewriteOf(stale)).toBe("http://localhost:3400/pt-BR/snaps");
   });
 
   it("serves a URL that names its language as it is, whatever the reader prefers", async () => {

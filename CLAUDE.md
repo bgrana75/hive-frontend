@@ -59,7 +59,7 @@ read and formatted inline everywhere.)
 | Login | Wallet login: a one-time challenge signed with the posting key, verified on the server with `hive-tx` (`src/server/hive-crypto`). Optional Google login: OpenID Connect written out in `src/server/google`, ID tokens verified with `jose`; a Hive account is linked by the same signed challenge (purpose `link`). Our own database sessions, no auth library. `docs/AUTH.md` §8, §9 |
 | UI | Tailwind CSS v4 + shadcn/ui, themes as CSS-variable token sets |
 | Validation | zod (env, action inputs, external API responses) |
-| Text | All UI strings in messages files (next-intl): `messages/en.json` first, `messages/pt-BR.json`; the language is the root route segment `[locale]`, chosen by the proxy, never in the URL for readers (`docs/I18N.md`) |
+| Text | All UI strings in messages files (next-intl): `messages/en.json` first, `messages/pt-BR.json`, `messages/es.json`; the language is the root route segment `[locale]`, chosen by the proxy, never in the URL for readers (`docs/I18N.md`) |
 | Tests | Vitest, for domain and ranking logic, pure helpers and component behaviour |
 | Package manager | pnpm |
 

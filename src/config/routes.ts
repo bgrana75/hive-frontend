@@ -170,7 +170,7 @@ export function routePathOf(pathname: string, locale: Locale): string {
  */
 const LOCALE_FREE_SEGMENTS = ["api", "_next", "app-icon"];
 
-/** The first path segment a locale route takes: `:locale(en|pt-BR)`. */
+/** The first path segment a locale route takes: `:locale(<every LOCALES entry, joined by |>)`. */
 const LOCALE_PARAM = `:locale(${LOCALES.join("|")})`;
 
 /**
