@@ -38,6 +38,7 @@ export function WalletActionsProvider({ children }: { children: ReactNode }) {
         request={session ? (current?.request ?? null) : null}
         account={session?.account ?? null}
         method={session?.method ?? null}
+        custodial={session?.custodial ?? false}
         seed={current?.seed ?? null}
         onClose={() => setCurrent(null)}
       />

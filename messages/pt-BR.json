@@ -672,7 +672,10 @@
       "installSettingsPrompt": "Cartão de Configurações, navegador com instalação própria",
       "installSettingsIos": "Cartão de Configurações, iPhone",
       "backLink": "Seta de voltar (páginas de post, snap e resposta): volta nesta aba quando a página anterior é nossa, senão vai para a página-mãe (comunidade ou início, Snaps, a raiz da resposta). No celular: só a seta ao lado da comunidade e do Participar; a partir de sm: “Voltar” acima do título",
-      "suggestionList": "Lista de sugestões (as sugestões de @menção e #tag do editor, abaixo do cursor; o campo continua com o foco, Cima / Baixo movem, Enter ou Tab aceitam, Esc fecha)"
+      "suggestionList": "Lista de sugestões (as sugestões de @menção e #tag do editor, abaixo do cursor; o campo continua com o foco, Cima / Baixo movem, Enter ou Tab aceitam, Esc fecha)",
+      "createAccount": "Nova conta: pode pedir (tente “taken”, “ab”, “hivebr-news”); não pode; falhou",
+      "createAccountQueue": "Nova conta: esperando; sendo criada; criada",
+      "accountKeys": "Chaves da conta (conta sob custódia)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -983,7 +986,8 @@
       "email-alias-in-use": "Outra conta Google com este endereço de e-mail (ou um apelido dele) já tem uma conta Hive vinculada.",
       "reauth-required": "Para sua segurança, confirme com o Google de novo primeiro. É rapidinho.",
       "not-google": "Entre com o Google primeiro.",
-      "not-logged-in": "Sua sessão terminou. Entre de novo."
+      "not-logged-in": "Sua sessão terminou. Entre de novo.",
+      "creation-pending": "Sua conta Google está esperando uma nova conta Hive. Saia da fila primeiro para vincular outra conta."
     },
     "keysNote": "Suas chaves ficam na sua carteira. Este site nunca as vê.",
     "already": "Você entrou como @{name}.",
@@ -1135,7 +1139,8 @@
       "done": "@{account} foi desvinculada.",
       "errors": {
         "reauth-required": "Para sua segurança, confirme com o Google de novo primeiro.",
-        "failed": "Não foi possível desvincular. Tente de novo."
+        "failed": "Não foi possível desvincular. Tente de novo.",
+        "custodial": "Esta conta não pode ser desvinculada antes de você resgatar as chaves."
       }
     },
     "devices": {
@@ -2130,6 +2135,94 @@
       "title": "Você está offline",
       "body": "Esta página precisa de conexão. Verifique sua rede e tente de novo; a página recarrega sozinha quando a conexão voltar.",
       "retry": "Tentar de novo"
+    }
+  },
+  "AccountCreation": {
+    "title": "Criar uma conta Hive",
+    "intro": "Ainda não tem conta Hive? O {siteName} cria uma para você, de graça.",
+    "offer": {
+      "question": "Ainda não tem conta Hive?",
+      "create": "Criar uma para mim"
+    },
+    "what": {
+      "title": "O que você recebe",
+      "account": "Uma conta Hive com o nome que você escolher. Ela é sua, na blockchain Hive.",
+      "social": "Tudo o que é social funciona com o seu login do Google, sem app de carteira: posts, snaps, comentários, votos, curtidas, seguir e comunidades.",
+      "custody": "O {siteName} guarda as chaves da conta com segurança até você resgatá-las. O resgate (em breve) dá a você chaves novas e só suas, e o {siteName} apaga a cópia dele.",
+      "money": "Até você resgatar as chaves, ações com dinheiro não ficam disponíveis: transferências, gorjetas, power up ou down, delegações e poupança.",
+      "once": "Uma conta por conta Google, uma única vez. Por enquanto, só endereços Gmail."
+    },
+    "name": {
+      "label": "Nome da conta",
+      "hint": "De 3 a 16 caracteres: letras minúsculas, números e hífens. Não pode ser mudado depois.",
+      "checking": "Verificando @{name}…",
+      "available": "@{name} está disponível.",
+      "reasons": {
+        "too-short": "Curto demais: pelo menos 3 caracteres.",
+        "too-long": "Longo demais: no máximo 16 caracteres.",
+        "bad-start": "Precisa começar com uma letra.",
+        "bad-end": "Precisa terminar com uma letra ou um número.",
+        "bad-characters": "Use só letras minúsculas (a–z), números e hífens.",
+        "has-dot": "Pontos não são permitidos aqui: um nome com ponto parece pertencer a outra conta.",
+        "double-hyphen": "Dois hífens seguidos não são permitidos.",
+        "reserved": "Este nome é reservado ou parecido demais com um nome conhecido. Escolha outro.",
+        "taken": "@{name} já está em uso.",
+        "unknown": "Não foi possível verificar o nome agora. Tente de novo em instantes."
+      }
+    },
+    "consent": "Entendo que o {siteName} guarda as chaves desta conta até eu resgatá-las, e que as ações com dinheiro esperam até lá.",
+    "submit": "Criar minha conta",
+    "reauth": "Por segurança, confirme com o Google de novo antes de pedir uma conta.",
+    "errors": {
+      "consent-required": "Marque a caixa para confirmar que entendeu como as chaves são guardadas.",
+      "reauth-required": "Por segurança, confirme com o Google de novo primeiro.",
+      "name-unavailable": "Esse nome não pode ser usado. Escolha outro.",
+      "unknown": "Não foi possível verificar o nome agora. Tente de novo em instantes.",
+      "not-cancellable": "Sua conta já está sendo criada, então não dá mais para sair da fila.",
+      "rate-limited": "Tentativas demais. Espere um pouco e tente de novo.",
+      "unavailable": "Algo deu errado. Tente de novo em instantes."
+    },
+    "refusals": {
+      "switched-off": "A criação de contas está pausada agora. Volte mais tarde.",
+      "not-gmail": "Por enquanto só endereços Gmail podem receber uma conta. Você ainda pode vincular uma conta Hive que já tem.",
+      "already-linked": "Seu login do Google já tem uma conta Hive vinculada (ou outro endereço da mesma caixa de e-mail tem).",
+      "already-created": "Esta conta Google, ou outro endereço da mesma caixa do Gmail, já recebeu a sua conta Hive.",
+      "queue-full": "A fila está cheia agora. Volte mais tarde.",
+      "rate-limited": "Pedidos demais daqui. Tente de novo amanhã."
+    },
+    "queue": {
+      "title": "Você está na fila para @{account}",
+      "position": "Você é o número {position} da fila.",
+      "soon": "Sua conta deve ficar pronta em minutos.",
+      "days": "Espera prevista: {days, plural, one {cerca de # dia} other {cerca de # dias}}. Por enquanto o {siteName} consegue criar cerca de uma conta por dia, por ordem de chegada.",
+      "creating": "Sua conta está sendo criada agora.",
+      "safeToClose": "Pode fechar esta página: seu lugar fica guardado. Entre com o Google de novo para voltar.",
+      "leave": "Sair da fila",
+      "left": "Você saiu da fila."
+    },
+    "created": {
+      "title": "@{account} está pronta",
+      "body": "Sua conta Hive existe e você já entrou com ela. Curta, vote, comente e publique agora mesmo, sem pedido de carteira.",
+      "start": "Começar a explorar",
+      "settings": "Configurações"
+    },
+    "failed": {
+      "name-taken": "Outra pessoa pegou @{account} antes. Escolha outro nome.",
+      "broadcast-failed": "Não foi possível criar @{account}. Você pode pedir de novo."
+    },
+    "googleOnly": "Entre com o Google para pedir uma conta."
+  },
+  "AccountKeys": {
+    "title": "Chaves da conta",
+    "status": "Guardadas pelo {siteName}",
+    "body": "O {siteName} criou @{account} para você e guarda as chaves com segurança até você resgatá-las. Tudo o que é social funciona com o seu login do Google.",
+    "claim": "Resgatar minhas chaves",
+    "soon": "Em breve. O resgate cria um novo conjunto de chaves no seu navegador, instala na sua conta, e o {siteName} apaga a cópia dele: a partir daí só você tem as chaves.",
+    "noUnlink": "Esta conta não pode ser desvinculada antes de você resgatar as chaves: sem elas, ninguém conseguiria entrar nela.",
+    "walletGate": {
+      "title": "Resgate suas chaves primeiro",
+      "body": "O {siteName} criou esta conta para você e ainda guarda as chaves dela. Movimentar dinheiro exige as suas próprias chaves; o resgate chega em breve.",
+      "settings": "Chaves da conta"
     }
   }
 }

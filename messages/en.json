@@ -672,7 +672,10 @@
       "installSettingsPrompt": "Settings card, browser with an install prompt",
       "installSettingsIos": "Settings card, iPhone",
       "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title",
-      "suggestionList": "Suggestion list (the composer's @mention and #tag suggestions under the caret; the field keeps focus, Up / Down move, Enter or Tab accept, Escape closes)"
+      "suggestionList": "Suggestion list (the composer's @mention and #tag suggestions under the caret; the field keeps focus, Up / Down move, Enter or Tab accept, Escape closes)",
+      "createAccount": "New account: eligible (try “taken”, “ab”, “hivebr-news”); not eligible; failed",
+      "createAccountQueue": "New account: waiting; being created; created",
+      "accountKeys": "Account keys (custodial account)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -983,7 +986,8 @@
       "email-alias-in-use": "Another Google account with this email address (or an alias of it) already has a Hive account linked.",
       "reauth-required": "For your security, confirm with Google again first. It takes a moment.",
       "not-google": "Sign in with Google first.",
-      "not-logged-in": "Your sign-in has ended. Sign in again."
+      "not-logged-in": "Your sign-in has ended. Sign in again.",
+      "creation-pending": "Your Google account is waiting for a new Hive account. Leave the line first to link another account."
     },
     "keysNote": "Your keys stay in your wallet. This site never sees them.",
     "already": "You are logged in as @{name}.",
@@ -1135,7 +1139,8 @@
       "done": "@{account} is unlinked.",
       "errors": {
         "reauth-required": "For your security, confirm with Google again first.",
-        "failed": "Unlinking did not work. Try again."
+        "failed": "Unlinking did not work. Try again.",
+        "custodial": "This account cannot be unlinked before you claim its keys."
       }
     },
     "devices": {
@@ -2130,6 +2135,94 @@
       "title": "You're offline",
       "body": "This page needs a connection. Check your network and try again; the page reloads by itself when you're back online.",
       "retry": "Try again"
+    }
+  },
+  "AccountCreation": {
+    "title": "Create a Hive account",
+    "intro": "No Hive account yet? {siteName} can create one for you, for free.",
+    "offer": {
+      "question": "No Hive account yet?",
+      "create": "Create one for me"
+    },
+    "what": {
+      "title": "What you get",
+      "account": "A Hive account with the name you choose. It is yours, on the Hive blockchain.",
+      "social": "Everything social works with your Google sign-in, with no wallet app: posts, snaps, comments, votes, likes, follows and communities.",
+      "custody": "{siteName} keeps the account's keys safe for you until you claim them. Claiming (coming soon) gives you your own new keys, and {siteName} then deletes its copy.",
+      "money": "Until you claim your keys, money actions are not available: transfers, tips, power up or down, delegations and savings.",
+      "once": "One account per Google account, once ever. Gmail addresses only, for now."
+    },
+    "name": {
+      "label": "Account name",
+      "hint": "3 to 16 characters: lower-case letters, digits and hyphens. It can never be changed.",
+      "checking": "Checking @{name}…",
+      "available": "@{name} is available.",
+      "reasons": {
+        "too-short": "Too short: at least 3 characters.",
+        "too-long": "Too long: at most 16 characters.",
+        "bad-start": "It must start with a letter.",
+        "bad-end": "It must end with a letter or a digit.",
+        "bad-characters": "Use only lower-case letters (a–z), digits and hyphens.",
+        "has-dot": "Dots are not allowed here: a name with a dot looks like it belongs to another account.",
+        "double-hyphen": "Two hyphens in a row are not allowed.",
+        "reserved": "This name is reserved, or too close to a well-known name. Choose another.",
+        "taken": "@{name} is already taken.",
+        "unknown": "The name could not be checked just now. Try again in a moment."
+      }
+    },
+    "consent": "I understand that {siteName} holds this account's keys until I claim them, and that money actions wait until then.",
+    "submit": "Create my account",
+    "reauth": "For your security, confirm with Google again before asking for an account.",
+    "errors": {
+      "consent-required": "Tick the box to confirm you understand how the keys are kept.",
+      "reauth-required": "For your security, confirm with Google again first.",
+      "name-unavailable": "That name cannot be used. Choose another.",
+      "unknown": "The name could not be checked just now. Try again in a moment.",
+      "not-cancellable": "Your account is already being created, so you cannot leave the line now.",
+      "rate-limited": "Too many tries. Wait a while and try again.",
+      "unavailable": "Something went wrong. Try again in a moment."
+    },
+    "refusals": {
+      "switched-off": "Creating accounts is paused right now. Come back later.",
+      "not-gmail": "For now only Gmail addresses can get an account. You can still link a Hive account you already have.",
+      "already-linked": "Your Google sign-in already has a Hive account linked (or another address of the same mailbox does).",
+      "already-created": "This Google account, or another address of the same Gmail mailbox, has already received its Hive account.",
+      "queue-full": "The line is full right now. Come back later.",
+      "rate-limited": "Too many requests from here. Try again tomorrow."
+    },
+    "queue": {
+      "title": "You are in line for @{account}",
+      "position": "You are number {position} in line.",
+      "soon": "Your account should be ready within minutes.",
+      "days": "Expected wait: {days, plural, one {about # day} other {about # days}}. {siteName} can create about one account a day for now, in order of arrival.",
+      "creating": "Your account is being created now.",
+      "safeToClose": "You can close this page: your place is kept. Sign in with Google again to come back.",
+      "leave": "Leave the line",
+      "left": "You left the line."
+    },
+    "created": {
+      "title": "@{account} is ready",
+      "body": "Your Hive account exists and you are logged in with it. Like, vote, comment and post right away, with no wallet prompt.",
+      "start": "Start exploring",
+      "settings": "Settings"
+    },
+    "failed": {
+      "name-taken": "Someone else got @{account} first. Choose another name.",
+      "broadcast-failed": "@{account} could not be created. You can ask again."
+    },
+    "googleOnly": "Sign in with Google to ask for an account."
+  },
+  "AccountKeys": {
+    "title": "Account keys",
+    "status": "Held by {siteName}",
+    "body": "{siteName} created @{account} for you and keeps its keys safe until you claim them. Everything social works with your Google sign-in.",
+    "claim": "Claim my keys",
+    "soon": "Coming soon. Claiming makes a new set of keys in your browser, installs them on your account, and {siteName} deletes its copy: from then on only you hold them.",
+    "noUnlink": "This account cannot be unlinked before you claim its keys: without them, nobody could log in to it.",
+    "walletGate": {
+      "title": "Claim your keys first",
+      "body": "{siteName} created this account for you and still holds its keys. Moving money needs your own keys; claiming them is coming soon.",
+      "settings": "Account keys"
     }
   }
 }

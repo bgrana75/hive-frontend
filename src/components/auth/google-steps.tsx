@@ -1,14 +1,18 @@
 "use client";
 
 import { cn } from "cn";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
+import { routes } from "@/config/routes";
 import type { Viewer } from "@/domain/session/session";
 
 import { AppAuthorityPanel } from "./app-authority-panel";
 import { LinkAccountPanel } from "./login-panel";
+import { useViewer } from "./session-provider";
 
 /**
  * After a Google sign-in: the guided steps (docs/AUTH.md §9).
@@ -28,6 +32,7 @@ export function GoogleSteps({
 }) {
   const t = useTranslations("GoogleSteps");
   const linked = google.account;
+  const creationOffered = useViewer()?.creationOffered ?? false;
   return (
     <ol className="flex flex-col gap-4" data-slot="google-steps">
       <Step number={1} done title={t("signedIn.title")}>
@@ -40,6 +45,7 @@ export function GoogleSteps({
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">{t("link.body")}</p>
             <LinkAccountPanel onSuccess={() => undefined} />
+            {creationOffered ? <CreateAccountOffer /> : null}
           </div>
         )}
       </Step>
@@ -57,6 +63,19 @@ export function GoogleSteps({
         )}
       </Step>
     </ol>
+  );
+}
+
+/** "No Hive account yet?" → the new account page (docs/AUTH.md §10), when this site offers it. */
+function CreateAccountOffer() {
+  const t = useTranslations("AccountCreation.offer");
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3" data-slot="create-account-offer">
+      <p className="text-sm text-muted-foreground">{t("question")}</p>
+      <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={routes.newAccount()} />}>
+        {t("create")}
+      </Button>
+    </div>
   );
 }
 

@@ -19,10 +19,12 @@ const state = vi.hoisted(() => ({
   signerReady: true,
   limited: false,
   invalidated: [] as string[],
+  custodial: new Set<string>(),
+  queued: new Set<string>(),
 }));
 
 vi.mock("@/server/db", () => ({ getDb: () => state.db, isDbConfigured: () => true }));
-vi.mock("@/domain/account-creation/account-creation.data", () => ({ isCustodialAccount: async () => false, hasQueuedRequest: async () => false }));
+vi.mock("@/domain/account-creation/account-creation.data", () => ({ isCustodialAccount: async (account: string) => state.custodial.has(account), hasQueuedRequest: async (sub: string) => state.queued.has(sub), isCreationOffered: () => false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({
   cookies: () => state.request.cookies(),
@@ -70,6 +72,8 @@ beforeEach(() => {
   state.signerReady = true;
   state.limited = false;
   state.invalidated = [];
+  state.custodial = new Set();
+  state.queued = new Set();
   alice = generateTestKey();
   bob = generateTestKey();
   state.authorities = new Map([
@@ -272,6 +276,28 @@ describe("unlinking", () => {
     await link("alice", alice);
     await unlink();
     expect(await link("bob", bob)).toEqual({ success: true, data: { account: "bob" } });
+  });
+});
+
+describe("account creation guards (docs/AUTH.md §10)", () => {
+  it("refuses linking while this Google account waits for a new account, at both steps", async () => {
+    await signInWithGoogle();
+    state.queued.add(SUB);
+    expect(await startLink({ account: "alice" })).toEqual({ success: false, error: "creation-pending" });
+    state.queued.delete(SUB);
+    const started = await startLink({ account: "alice" });
+    if (!started.success) throw new Error("start failed");
+    state.queued.add(SUB);
+    expect(await completeLink({ signature: alice.sign(started.data.message) })).toEqual({ success: false, error: "creation-pending" });
+    expect(state.db.accountLink.rows).toHaveLength(0);
+  });
+
+  it("refuses unlinking an account whose keys the site holds", async () => {
+    await signInWithGoogle();
+    await link("alice", alice);
+    state.custodial.add("alice");
+    expect(await unlink()).toEqual({ success: false, error: "custodial" });
+    expect(state.db.accountLink.rows).toHaveLength(1);
   });
 });
 

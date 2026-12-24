@@ -672,7 +672,10 @@
       "installSettingsPrompt": "Tarjeta de Configuración, navegador con aviso de instalación",
       "installSettingsIos": "Tarjeta de Configuración, iPhone",
       "backLink": "Flecha de volver (páginas de publicación, snap y respuesta): vuelve en esta pestaña cuando la página anterior es nuestra, si no, al padre (comunidad o inicio, Snaps, la raíz de la respuesta). Teléfonos: solo la flecha junto a la comunidad y Unirse; desde sm: “Volver” sobre el título",
-      "suggestionList": "Lista de sugerencias (las sugerencias de @menciones y #etiquetas del editor bajo el cursor; el campo mantiene el foco, Arriba / Abajo se mueven, Enter o Tab aceptan, Escape cierra)"
+      "suggestionList": "Lista de sugerencias (las sugerencias de @menciones y #etiquetas del editor bajo el cursor; el campo mantiene el foco, Arriba / Abajo se mueven, Enter o Tab aceptan, Escape cierra)",
+      "createAccount": "Cuenta nueva: puede pedir (prueba “taken”, “ab”, “hivebr-news”); no puede; falló",
+      "createAccountQueue": "Cuenta nueva: esperando; creándose; creada",
+      "accountKeys": "Claves de la cuenta (cuenta en custodia)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -983,7 +986,8 @@
       "email-alias-in-use": "Otra cuenta de Google con este correo (o un alias de él) ya tiene una cuenta de Hive vinculada.",
       "reauth-required": "Por tu seguridad, primero confirma de nuevo con Google. Es un momento.",
       "not-google": "Primero entra con Google.",
-      "not-logged-in": "Tu sesión terminó. Vuelve a entrar."
+      "not-logged-in": "Tu sesión terminó. Vuelve a entrar.",
+      "creation-pending": "Tu cuenta de Google está esperando una nueva cuenta de Hive. Sal de la fila primero para vincular otra cuenta."
     },
     "keysNote": "Tus claves se quedan en tu billetera. Este sitio nunca las ve.",
     "already": "Entraste como @{name}.",
@@ -1135,7 +1139,8 @@
       "done": "@{account} quedó desvinculada.",
       "errors": {
         "reauth-required": "Por tu seguridad, primero confirma de nuevo con Google.",
-        "failed": "No se pudo desvincular. Inténtalo de nuevo."
+        "failed": "No se pudo desvincular. Inténtalo de nuevo.",
+        "custodial": "Esta cuenta no se puede desvincular antes de que reclames sus claves."
       }
     },
     "devices": {
@@ -2130,6 +2135,94 @@
       "title": "Estás sin conexión",
       "body": "Esta página necesita conexión. Revisa tu red e inténtalo de nuevo; la página se recarga sola cuando vuelvas a estar en línea.",
       "retry": "Intentar de nuevo"
+    }
+  },
+  "AccountCreation": {
+    "title": "Crear una cuenta de Hive",
+    "intro": "¿Todavía no tienes cuenta de Hive? {siteName} crea una para ti, gratis.",
+    "offer": {
+      "question": "¿Todavía no tienes cuenta de Hive?",
+      "create": "Crear una para mí"
+    },
+    "what": {
+      "title": "Lo que recibes",
+      "account": "Una cuenta de Hive con el nombre que elijas. Es tuya, en la blockchain de Hive.",
+      "social": "Todo lo social funciona con tu inicio de sesión de Google, sin app de billetera: publicaciones, snaps, comentarios, votos, me gusta, seguir y comunidades.",
+      "custody": "{siteName} guarda las claves de la cuenta de forma segura hasta que las reclames. Reclamarlas (pronto) te da claves nuevas y solo tuyas, y {siteName} borra su copia.",
+      "money": "Hasta que reclames tus claves, las acciones con dinero no están disponibles: transferencias, propinas, power up o down, delegaciones y ahorros.",
+      "once": "Una cuenta por cuenta de Google, una sola vez. Por ahora, solo direcciones de Gmail."
+    },
+    "name": {
+      "label": "Nombre de la cuenta",
+      "hint": "De 3 a 16 caracteres: letras minúsculas, números y guiones. No se puede cambiar después.",
+      "checking": "Comprobando @{name}…",
+      "available": "@{name} está disponible.",
+      "reasons": {
+        "too-short": "Muy corto: al menos 3 caracteres.",
+        "too-long": "Muy largo: como máximo 16 caracteres.",
+        "bad-start": "Debe empezar con una letra.",
+        "bad-end": "Debe terminar con una letra o un número.",
+        "bad-characters": "Usa solo letras minúsculas (a–z), números y guiones.",
+        "has-dot": "Aquí no se permiten puntos: un nombre con punto parece pertenecer a otra cuenta.",
+        "double-hyphen": "No se permiten dos guiones seguidos.",
+        "reserved": "Este nombre está reservado o se parece demasiado a un nombre conocido. Elige otro.",
+        "taken": "@{name} ya está en uso.",
+        "unknown": "No se pudo comprobar el nombre ahora. Inténtalo de nuevo en un momento."
+      }
+    },
+    "consent": "Entiendo que {siteName} guarda las claves de esta cuenta hasta que las reclame, y que las acciones con dinero esperan hasta entonces.",
+    "submit": "Crear mi cuenta",
+    "reauth": "Por seguridad, confirma con Google otra vez antes de pedir una cuenta.",
+    "errors": {
+      "consent-required": "Marca la casilla para confirmar que entiendes cómo se guardan las claves.",
+      "reauth-required": "Por seguridad, confirma con Google otra vez primero.",
+      "name-unavailable": "Ese nombre no se puede usar. Elige otro.",
+      "unknown": "No se pudo comprobar el nombre ahora. Inténtalo de nuevo en un momento.",
+      "not-cancellable": "Tu cuenta ya se está creando, así que ya no puedes salir de la fila.",
+      "rate-limited": "Demasiados intentos. Espera un poco e inténtalo de nuevo.",
+      "unavailable": "Algo salió mal. Inténtalo de nuevo en un momento."
+    },
+    "refusals": {
+      "switched-off": "La creación de cuentas está en pausa ahora. Vuelve más tarde.",
+      "not-gmail": "Por ahora solo las direcciones de Gmail pueden recibir una cuenta. Aún puedes vincular una cuenta de Hive que ya tengas.",
+      "already-linked": "Tu inicio de sesión de Google ya tiene una cuenta de Hive vinculada (u otra dirección del mismo buzón la tiene).",
+      "already-created": "Esta cuenta de Google, u otra dirección del mismo buzón de Gmail, ya recibió su cuenta de Hive.",
+      "queue-full": "La fila está llena ahora. Vuelve más tarde.",
+      "rate-limited": "Demasiadas solicitudes desde aquí. Inténtalo de nuevo mañana."
+    },
+    "queue": {
+      "title": "Estás en la fila para @{account}",
+      "position": "Eres el número {position} de la fila.",
+      "soon": "Tu cuenta debería estar lista en minutos.",
+      "days": "Espera prevista: {days, plural, one {unos # día} other {unos # días}}. Por ahora {siteName} puede crear alrededor de una cuenta por día, por orden de llegada.",
+      "creating": "Tu cuenta se está creando ahora.",
+      "safeToClose": "Puedes cerrar esta página: tu lugar se mantiene. Entra con Google otra vez para volver.",
+      "leave": "Salir de la fila",
+      "left": "Saliste de la fila."
+    },
+    "created": {
+      "title": "@{account} está lista",
+      "body": "Tu cuenta de Hive existe y ya entraste con ella. Da me gusta, vota, comenta y publica ahora mismo, sin pedidos de billetera.",
+      "start": "Empezar a explorar",
+      "settings": "Configuración"
+    },
+    "failed": {
+      "name-taken": "Otra persona consiguió @{account} primero. Elige otro nombre.",
+      "broadcast-failed": "No se pudo crear @{account}. Puedes pedirla de nuevo."
+    },
+    "googleOnly": "Entra con Google para pedir una cuenta."
+  },
+  "AccountKeys": {
+    "title": "Claves de la cuenta",
+    "status": "Guardadas por {siteName}",
+    "body": "{siteName} creó @{account} para ti y guarda sus claves de forma segura hasta que las reclames. Todo lo social funciona con tu inicio de sesión de Google.",
+    "claim": "Reclamar mis claves",
+    "soon": "Pronto. Reclamarlas crea un nuevo juego de claves en tu navegador, las instala en tu cuenta y {siteName} borra su copia: desde entonces solo tú las tienes.",
+    "noUnlink": "Esta cuenta no se puede desvincular antes de que reclames sus claves: sin ellas, nadie podría entrar en ella.",
+    "walletGate": {
+      "title": "Reclama tus claves primero",
+      "body": "{siteName} creó esta cuenta para ti y todavía guarda sus claves. Mover dinero requiere tus propias claves; reclamarlas llegará pronto.",
+      "settings": "Claves de la cuenta"
     }
   }
 }

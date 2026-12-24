@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
@@ -9,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { SuccessIcon, WalletIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import type { SessionMethod, WalletProvider } from "@/domain/session/session";
 import type { WalletBalances } from "@/domain/wallet/wallet";
@@ -43,6 +45,7 @@ export function WalletActionDialog({
   request,
   account,
   method,
+  custodial = false,
   seed,
   onClose,
 }: {
@@ -50,12 +53,15 @@ export function WalletActionDialog({
   request: WalletActionRequest | null;
   account: string | null;
   method: SessionMethod | null;
+  /** The account's keys are held by the app until claimed (docs/AUTH.md §10): no money action yet. */
+  custodial?: boolean;
   seed: WalletBalances | null;
   onClose: () => void;
 }) {
   const open = request !== null && account !== null;
   const locale = useLocale();
-  const { state, wallet, connect, review, back, confirm } = useWalletAction(account, open, seed);
+  // A custodial account has no wallet to connect: the flow never starts, the dialog says why.
+  const { state, wallet, connect, review, back, confirm } = useWalletAction(account, open && !custodial, seed);
 
   // Cancel, remove: no form, straight to the review.
   const direct = open && wallet && state.step === "form" ? directPlan(request, wallet, account, locale) : null;
@@ -65,7 +71,9 @@ export function WalletActionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      {open ? (
+      {open && custodial ? (
+        <CustodialKeysRequired title={request.kind} onClose={onClose} />
+      ) : open ? (
         <WalletActionDialogView
           request={request}
           account={account}
@@ -248,6 +256,34 @@ export function WalletRequired({
         <Button onClick={onCancel}>{t("cancel")}</Button>
       </DialogFooter>
     </div>
+  );
+}
+
+/**
+ * The ONE "claim your keys first" gate of money actions (docs/AUTH.md §10): the account was created
+ * by this site, which holds its keys, so nothing can move money until the owner claims them.
+ */
+export function CustodialKeysRequired({ title, onClose }: { title: WalletActionRequest["kind"]; onClose: () => void }) {
+  const t = useTranslations("WalletActions");
+  const c = useTranslations("AccountKeys");
+  return (
+    <DialogContent placement="adaptive" data-slot="wallet-action-dialog" data-step="custodial">
+      <DialogHeader>
+        <DialogTitle>{t(`titles.${title}`)}</DialogTitle>
+      </DialogHeader>
+      <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5" data-slot="custodial-keys-required">
+        <p className="text-sm font-semibold">{c("walletGate.title")}</p>
+        <p className="text-sm text-muted-foreground">{c("walletGate.body", { siteName: SITE.name })}</p>
+      </div>
+      <DialogFooter>
+        <Button nativeButton={false} render={<Link href={routes.settings()} />} onClick={onClose}>
+          {c("walletGate.settings")}
+        </Button>
+        <Button variant="primary" onClick={onClose}>
+          {t("close")}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   );
 }
 

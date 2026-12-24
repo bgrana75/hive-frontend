@@ -62,5 +62,9 @@ export function useSetViewer(): (viewer: Viewer) => void {
 export function useSetSession(): (session: Session | null) => void {
   const { viewer, setViewer } = useContext(SessionContext);
   const googleOffered = viewer?.googleOffered ?? false;
-  return useCallback((session: Session | null) => setViewer({ ...NO_VIEWER, session, googleOffered }), [setViewer, googleOffered]);
+  const creationOffered = viewer?.creationOffered ?? false;
+  return useCallback(
+    (session: Session | null) => setViewer({ ...NO_VIEWER, session, googleOffered, creationOffered }),
+    [setViewer, googleOffered, creationOffered],
+  );
 }

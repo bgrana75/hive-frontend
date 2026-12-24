@@ -73,9 +73,11 @@ export interface Viewer {
   google: GoogleSignIn | null;
   /** Whether this site offers Google sign-in (configured), so the login panel shows the button. */
   googleOffered: boolean;
+  /** Whether this site creates Hive accounts for Google users without one (docs/AUTH.md §10), so the guided steps offer it. */
+  creationOffered: boolean;
 }
 
-export const NO_VIEWER: Viewer = { session: null, google: null, googleOffered: false };
+export const NO_VIEWER: Viewer = { session: null, google: null, googleOffered: false, creationOffered: false };
 
 /** The fields of a stored session the mapper needs, with the account already resolved. */
 export interface SessionRecord {

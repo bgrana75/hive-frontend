@@ -10,7 +10,7 @@ import { cache } from "react";
 import { isGoogleConfigured } from "@/config/env";
 import { routes } from "@/config/routes";
 import type { LinkSettings } from "@/domain/account-link/account-link";
-import { isCustodialAccount } from "@/domain/account-creation/account-creation.data";
+import { isCreationOffered, isCustodialAccount } from "@/domain/account-creation/account-creation.data";
 import { authorityForSettings } from "@/domain/account-link/account-link.data";
 import { getAppAuthorityStatus } from "@/domain/app-authority/app-authority.data";
 import { isServerSigningReady } from "@/domain/signing/signing.data";
@@ -146,13 +146,14 @@ export const getSession = cache(async (): Promise<Session | null> => {
 export const getViewer = cache(async (): Promise<Viewer> => {
   const resolved = await resolveSession();
   const googleOffered = isGoogleConfigured();
-  if (!resolved) return { ...NO_VIEWER, googleOffered };
+  const creationOffered = isCreationOffered();
+  if (!resolved) return { ...NO_VIEWER, googleOffered, creationOffered };
   const { google, account } = resolved;
   const [session, authority] = await Promise.all([
     toSessionDto(resolved),
     google && account ? authorityForSettings(account) : null,
   ]);
-  return { session, google: google ? { email: google.email, account, authority } : null, googleOffered };
+  return { session, google: google ? { email: google.email, account, authority } : null, googleOffered, creationOffered };
 });
 
 /**
@@ -171,6 +172,17 @@ export async function verifyLinkSettings(next: string): Promise<LinkSettings> {
     recentSignIn: Boolean(google) && isRecentSignIn(row.createdAt, new Date()),
     authority,
   };
+}
+
+/**
+ * For pages about this browser's Google sign-in (the new account page): its Google identity, or
+ * null for a wallet session; a redirect to the login page when nobody is signed in. Request-time.
+ */
+export async function verifyGoogleSignIn(next: string): Promise<GoogleActionContext | null> {
+  const resolved = await resolveSession();
+  if (!resolved) redirect(routes.login(next));
+  if (!resolved.google) return null;
+  return { ...resolved.google, account: resolved.account, recentSignIn: isRecentSignIn(resolved.row.createdAt, new Date()) };
 }
 
 /** For pages that need login: the session, or a redirect to the login page (then back to `next`). */

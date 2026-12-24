@@ -8,6 +8,9 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
+import type { CreationStatus } from "@/domain/account-creation/account-creation";
+
+import { CreateAccountPanel, type CreateAccountDeps } from "@/components/account-creation/create-account-panel";
 import { SessionProvider } from "@/components/auth/session-provider";
 
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
@@ -696,7 +699,6 @@ export function ProfileEditDemo({ profile, imageUrl, brokenMetadata = false }: {
   const viewer = useDemoViewer(profile.account);
   const toasts = useTranslations("DevUi.toasts");
   const initial = brokenMetadata ? { ...profile, base: "{not json", baseValid: false } : profile;
-  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
   const deps: Partial<ProfileEditDeps> = {
     read: async () => ({ success: true, data: initial }),
     send: async () => {
@@ -713,4 +715,29 @@ export function ProfileEditDemo({ profile, imageUrl, brokenMetadata = false }: {
       <ProfileEditForm initial={initial} deps={deps} />
     </SessionProvider>
   );
+}
+
+/** A demo delay. */
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Stand-ins for the new account Server Actions: "taken" is taken; asking queues at position 4. */
+const DEMO_CREATION_DEPS: CreateAccountDeps = {
+  status: async () => ({ success: true, data: { kind: "created", account: "newbie" } }),
+  check: async ({ name }) => {
+    await pause(400);
+    return { success: true, data: name === "taken" ? { available: false, reason: "taken" } : { available: true, name } };
+  },
+  request: async ({ name }) => {
+    await pause(600);
+    return { success: true, data: { kind: "queued", account: name, state: "waiting", position: 4, wait: { kind: "days", days: 3 }, requestedAt: SAMPLE_REQUESTED_AT } };
+  },
+  cancel: async () => ({ success: true, data: { kind: "eligible" } }),
+  confirm: async () => ({ success: true, data: undefined }),
+  refresh: async () => ({ success: false, error: "demo" }),
+};
+const SAMPLE_REQUESTED_AT = "2026-12-23T10:00:00.000Z";
+
+/** The new account panel in one state, with demo actions (nothing is asked of the server). */
+export function CreateAccountDemo({ initial }: { initial: CreationStatus }) {
+  return <CreateAccountPanel initial={initial} recentSignIn deps={DEMO_CREATION_DEPS} />;
 }

@@ -37,6 +37,7 @@ export const LOGIN_ERRORS = [
   "account-linked-elsewhere",
   "email-alias-in-use",
   "reauth-required",
+  "creation-pending",
   "not-google",
   "not-logged-in",
 ] as const;

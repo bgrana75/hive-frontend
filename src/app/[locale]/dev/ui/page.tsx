@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { AppAuthorityPanel } from "@/components/auth/app-authority-panel";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { AccountKeysCard } from "@/components/account-creation/account-keys-card";
 import { GoogleSteps } from "@/components/auth/google-steps";
 import { LoginPanelDemo } from "@/components/auth/login-panel-demo";
 import { LoginProgress } from "@/components/auth/login-panel";
@@ -101,6 +102,7 @@ import {
   ComposerToolbarDemo,
   SuggestionListDemo,
   ComposerUploadDemo,
+  CreateAccountDemo,
   ProfileEditDemo,
   SnapComposerDemo,
   JoinedCommunitiesPickerDemo,
@@ -1056,6 +1058,25 @@ export default function DevUiPage() {
             <Card>
               <AppAuthorityPanel account={s("postAuthor")} state="missing" canGrant reauthRequired />
             </Card>
+          </div>
+        </Stack>
+        <Stack label={t("labels.createAccount")}>
+          <div className="grid max-w-5xl gap-4 lg:grid-cols-3">
+            <CreateAccountDemo initial={{ kind: "eligible" }} />
+            <CreateAccountDemo initial={{ kind: "unavailable", refusal: "already-created" }} />
+            <CreateAccountDemo initial={{ kind: "failed", account: "newbie", reason: "name-taken" }} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.createAccountQueue")}>
+          <div className="grid max-w-5xl gap-4 lg:grid-cols-3">
+            <CreateAccountDemo initial={{ kind: "queued", account: "newbie", state: "waiting", position: 4, wait: { kind: "days", days: 3 }, requestedAt: "2026-12-23T10:00:00.000Z" }} />
+            <CreateAccountDemo initial={{ kind: "queued", account: "newbie", state: "creating", position: 1, wait: { kind: "soon" }, requestedAt: "2026-12-23T10:00:00.000Z" }} />
+            <CreateAccountDemo initial={{ kind: "created", account: "newbie" }} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.accountKeys")}>
+          <div className="max-w-md">
+            <AccountKeysCard account="newbie" />
           </div>
         </Stack>
         <Row label={t("labels.walletApproval")}>

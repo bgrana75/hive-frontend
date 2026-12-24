@@ -17,6 +17,8 @@ import { refreshViewer } from "@/domain/session/session.actions";
 
 import type { AuthorityState } from "@/domain/app-authority/app-authority";
 
+import { AccountKeysCard } from "@/components/account-creation/account-keys-card";
+
 import { AppAuthorityPanel } from "./app-authority-panel";
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { GoogleSteps } from "./google-steps";
@@ -46,11 +48,14 @@ export function AccountSettings({
   privacy?: ReactNode;
 }) {
   const t = useTranslations("Settings");
+  const k = useTranslations("AccountKeys");
   const viewer = useViewer();
   const session = viewer?.session ?? null;
   // An account unlinked on this page: its on-chain authority may remain, so its revoke is offered.
   const [unlinked, setUnlinked] = useState<{ account: string; authority: AuthorityState } | null>(null);
   const google = settings.email ? { email: settings.email, account: settings.account, authority: settings.authority } : null;
+  // Created by this site, keys held until claimed (docs/AUTH.md §10): no unlink, no revoke.
+  const custodial = Boolean(session?.custodial && google?.account);
 
   return (
     <div className="flex flex-col gap-3.5" data-slot="account-settings">
@@ -65,7 +70,14 @@ export function AccountSettings({
             <CardDescription>{t("signIn.google", { email: google.email })}</CardDescription>
             <p className="text-xs text-muted-foreground">{t("signIn.private")}</p>
             {google.account ? (
-              <LinkedAccount account={google.account} recentSignIn={settings.recentSignIn} onUnlinked={setUnlinked} />
+              custodial ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm">{t("signIn.linked", { account: google.account })}</p>
+                  <p className="text-sm text-muted-foreground">{k("noUnlink")}</p>
+                </div>
+              ) : (
+                <LinkedAccount account={google.account} recentSignIn={settings.recentSignIn} onUnlinked={setUnlinked} />
+              )
             ) : (
               <GoogleSteps google={google} session={null} />
             )}
@@ -83,7 +95,7 @@ export function AccountSettings({
           <CardDescription>{t(`signing.state.${session?.signingState ?? "wallet-login"}`, { app: `@${SITE.appAccount}` })}</CardDescription>
           {/* Remove is offered to every session whose account has granted, Google or wallet; Grant
               only to Google-linked sessions (wallet-only users sign in their wallet). */}
-          {settings.authority && (google || settings.authority !== "missing") ? (
+          {settings.authority && !custodial && (google || settings.authority !== "missing") ? (
             <AppAuthorityPanel
               account={settings.account}
               state={settings.authority}
@@ -94,6 +106,8 @@ export function AccountSettings({
           {!google ? <p className="text-sm text-muted-foreground">{t("signing.walletOnly")}</p> : null}
         </Card>
       ) : null}
+
+      {custodial && settings.account ? <AccountKeysCard account={settings.account} /> : null}
 
       {unlinked && unlinked.authority !== "missing" ? (
         <Card as="section" aria-labelledby="settings-unlinked">
@@ -144,7 +158,7 @@ function LinkedAccount({
     const result = await unlink();
     setBusy(false);
     if (!result.success) {
-      toast.error(t(`unlink.errors.${result.error === "reauth-required" ? "reauth-required" : "failed"}`));
+      toast.error(t(`unlink.errors.${result.error === "reauth-required" || result.error === "custodial" ? result.error : "failed"}`));
       return;
     }
     setOpen(false);

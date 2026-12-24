@@ -37,7 +37,7 @@ export async function renderWithApp(
     postingDeps?: PostingDeps;
   } = {},
 ) {
-  const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered });
+  const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered, creationOffered: false });
   function Providers({ children }: { children: ReactNode }) {
     return (
       <SessionProvider viewerPromise={sessionPromise}>
