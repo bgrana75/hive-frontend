@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/db", () => ({ getDb: () => state.db, isDbConfigured: () => true }));
+vi.mock("@/domain/account-creation/account-creation.data", () => ({ isCustodialAccount: async () => false, hasQueuedRequest: async () => false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({
   cookies: () => state.request.cookies(),
@@ -209,6 +210,7 @@ describe("session lifecycle", () => {
       signing: "wallet",
       signingState: "wallet-login",
       provider: "keychain",
+      custodial: false,
     });
     const cookie = state.request.jar.get("session")!;
     expect(cookie.options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });

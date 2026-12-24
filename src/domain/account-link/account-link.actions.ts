@@ -11,6 +11,8 @@ import { authorizeGoogleAction, rotateSessionNow } from "@/domain/session/sessio
 import { createLogger } from "@/server/logger";
 import { clientIp } from "@/server/request";
 
+import { hasQueuedRequest, isCustodialAccount } from "@/domain/account-creation/account-creation.data";
+
 import { authorityForSettings, canStartLink, linkAccount, unlinkAccount } from "./account-link.data";
 
 /**
@@ -45,6 +47,7 @@ export async function startLink(input: { account: string }): Promise<ActionResul
   try {
     const blocked = await canStartLink(google.sub);
     if (blocked) return { success: false, error: blocked === "unknown-identity" ? "not-google" : blocked };
+    if (await hasQueuedRequest(google.sub)) return { success: false, error: "creation-pending" };
     for (const [bucket, subject] of [
       ["loginChallengeIp", `ip:${await clientIp()}`],
       ["linkChallengeGoogle", `google:${google.sub}`],
@@ -71,6 +74,7 @@ export async function completeLink(input: { signature: string }): Promise<Action
     if (!(await hitRateLimit("loginAttemptIp", `ip:${await clientIp()}`)).allowed) return { success: false, error: "rate-limited" };
     const verified = await verifyChallenge("link", parsed.data.signature, { subject: linkSubject(google.sub) });
     if (!verified.ok) return { success: false, error: verified.error };
+    if (await hasQueuedRequest(google.sub)) return { success: false, error: "creation-pending" };
     const linked = await linkAccount(google.sub, verified.account);
     if (!linked.ok) return { success: false, error: linked.error === "unknown-identity" ? "not-google" : linked.error };
     invalidateAppAuthority(verified.account);
@@ -91,6 +95,8 @@ export async function unlink(): Promise<ActionResult<{ account: string | null; a
   if (!auth.ok) return { success: false, error: auth.error };
   if (!auth.google.recentSignIn) return { success: false, error: "reauth-required" };
   try {
+    // A custodial account has no keys of its own yet: unlinked, nobody could log in to it.
+    if (auth.google.account && (await isCustodialAccount(auth.google.account))) return { success: false, error: "custodial" };
     const account = await unlinkAccount(auth.google.sub);
     if (account) invalidateAppAuthority(account);
     await rotateSessionNow();

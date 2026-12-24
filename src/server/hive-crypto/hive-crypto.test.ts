@@ -4,7 +4,7 @@ import { planAuthorityChange } from "@/domain/app-authority/app-authority";
 
 import { createHash } from "node:crypto";
 
-import { imageChallengeDigest, loadSigningKey, recoverSigningKey, transactionSigners, type HiveOperation } from "./index";
+import { generateAccountKeys, imageChallengeDigest, isPublicKey, loadSigningKey, publicKeyOfWif, recoverSigningKey, transactionSigners, type HiveOperation } from "./index";
 import { generateTestKey, recoverFromDigest } from "./testing";
 
 describe("recoverSigningKey", () => {
@@ -88,5 +88,53 @@ describe("image upload signatures", () => {
     const signature = key.signImageUpload(image);
     expect(recoverFromDigest(imageChallengeDigest(image), signature)).toBe(test.publicKey);
     expect(JSON.stringify(key)).not.toContain(test.wif);
+  });
+});
+
+describe("account keys", () => {
+  it("generates four independent valid keys and only the owner key as WIF", () => {
+    const first = generateAccountKeys();
+    const second = generateAccountKeys();
+    const all = [...Object.values(first.publicKeys), ...Object.values(second.publicKeys)];
+    expect(new Set(all).size).toBe(8);
+    for (const key of all) expect(isPublicKey(key), key).toBe(true);
+    expect(publicKeyOfWif(first.ownerWif)).toBe(first.publicKeys.owner);
+    expect(Object.keys(first)).toEqual(["publicKeys", "ownerWif"]);
+  });
+
+  it("checks a public key's form and checksum", () => {
+    const key = generateTestKey().publicKey;
+    expect(isPublicKey(key)).toBe(true);
+    // One changed character breaks the checksum (hive-tx's decoder alone does not notice).
+    const tampered = key.slice(0, -1) + (key.endsWith("a") ? "b" : "a");
+    for (const bad of [tampered, `TST${key.slice(3)}`, "STM", "", 7, null, "STM1111111111111111111111111111111114T1Anm"]) {
+      expect(isPublicKey(bad), String(bad)).toBe(false);
+    }
+  });
+
+  it("returns null for a WIF that is not a key", () => {
+    expect(publicKeyOfWif("5notakey")).toBeNull();
+  });
+
+  it("serialises and signs create_claimed_account (hived FC_REFLECT field order) without error", () => {
+    const signer = generateTestKey();
+    const { publicKeys } = generateAccountKeys();
+    const single = (key: string) => ({ weight_threshold: 1, account_auths: [], key_auths: [[key, 1]] });
+    const operation: HiveOperation = [
+      "create_claimed_account",
+      {
+        creator: "hivebrapp",
+        new_account_name: "newuser",
+        owner: single(publicKeys.owner),
+        active: single(publicKeys.active),
+        posting: { weight_threshold: 1, account_auths: [["hivebrapp", 1]], key_auths: [[publicKeys.posting, 1]] },
+        memo_key: publicKeys.memo,
+        json_metadata: "",
+        extensions: [],
+      },
+    ];
+    const key = loadSigningKey(signer.wif);
+    const { transaction, txId } = key!.signTransaction({ ref_block_num: 1, ref_block_prefix: 2, expiration: "2026-12-23T10:01:00", operations: [operation], extensions: [] });
+    expect(transactionSigners(transaction)).toEqual({ txId, signers: [signer.publicKey] });
   });
 });

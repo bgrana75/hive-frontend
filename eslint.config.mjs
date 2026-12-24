@@ -21,6 +21,10 @@ const BOUNDARY_RULES = {
   "hive-crypto": "no-restricted-imports",
   signer: "no-restricted-imports",
   "signer-key": "no-restricted-imports",
+  "account-creator": "no-restricted-imports",
+  "creator-key": "no-restricted-imports",
+  custody: "no-restricted-imports",
+  "custody-key": "no-restricted-imports",
   "image-hoster": "no-restricted-imports",
   google: "no-restricted-imports",
   aioha: "no-restricted-imports",
@@ -174,6 +178,42 @@ export default defineConfig([
     restrictImports(
       [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?signer-key$" }],
       "The app account's key is only read by the signer gateway (src/server/signer).",
+    ),
+  ),
+
+  // Account creation (docs/AUTH.md §10): only the account creation DAL may call the creator
+  // gateway; only the creator reads the app account's ACTIVE key; only the creator and that DAL
+  // reach custody (which seals keys and has no decrypt entry point); only custody reads its secrets.
+  boundary(
+    "account-creator",
+    ["src/server/account-creator/**", "src/domain/account-creation/*.data.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?server/account-creator(/|$)" }],
+      "The account creator gateway is only called by src/domain/account-creation/*.data.ts.",
+    ),
+  ),
+  boundary(
+    "creator-key",
+    ["src/server/account-creator/**", "src/config/creator-key.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?creator-key$" }],
+      "The app account's active key is only read by the account creator gateway (src/server/account-creator).",
+    ),
+  ),
+  boundary(
+    "custody",
+    ["src/server/custody/**", "src/server/account-creator/**"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?server/custody(/|$)" }],
+      "Custody (sealed owner keys) is only used by the account creator gateway (src/server/account-creator).",
+    ),
+  ),
+  boundary(
+    "custody-key",
+    ["src/server/custody/**", "src/config/custody-key.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?custody-key$" }],
+      "The custody secrets are only read by the custody gateway (src/server/custody).",
     ),
   ),
 

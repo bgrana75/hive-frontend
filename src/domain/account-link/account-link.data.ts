@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AuthorityState } from "@/domain/app-authority/app-authority";
 import { getAppAuthorityStatus } from "@/domain/app-authority/app-authority.data";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { getDb } from "@/server/db";
 
 import type { LinkRefusal } from "./account-link";
@@ -62,9 +63,6 @@ export async function canStartLink(sub: string): Promise<LinkRefusal | "unknown-
 }
 
 export type LinkResult = { ok: true } | { ok: false; error: LinkRefusal | "unknown-identity" };
-
-const isUniqueViolation = (error: unknown) =>
-  typeof error === "object" && error !== null && "code" in error && (error as { code: unknown }).code === "P2002";
 
 /**
  * Links `account` to the Google account `sub`. Call only after the user proved control of

@@ -148,7 +148,7 @@ const CARD_VIDEOS = {
 };
 
 /** A Google-linked session the app account does not sign for yet (the steps' third step). */
-const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null } as const;
+const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null, custodial: false } as const;
 
 const ICON_NAMES = Object.keys(Icons).filter((name) => name.endsWith("Icon")) as (keyof typeof Icons)[];
 

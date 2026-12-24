@@ -79,6 +79,21 @@ const serverEnvSchema = z.object({
    * true, and only while SERVER_SIGNING_ENABLED is on too: turns uploads off on their own.
    */
   IMAGE_UPLOAD_ENABLED: z.stringbool().default(false),
+  /**
+   * Account creation for Google users without a Hive account (docs/AUTH.md §10): the app account
+   * creates it with `create_claimed_account`, signed with its ACTIVE key. Off unless set to true;
+   * with it off nobody can request an account and the queue is not processed. The active key and
+   * the custody secrets are NOT part of this schema (src/config/creator-key.ts, custody-key.ts).
+   */
+  ACCOUNT_CREATION_ENABLED: z.stringbool().default(false),
+  /**
+   * How many requests may wait in the creation queue at once (waiting + creating). 1 by default,
+   * for the first real runs; raise it once creation is proven.
+   */
+  ACCOUNT_CREATION_QUEUE_LIMIT: z.coerce.number().int().min(0).max(10_000).default(1),
+  /** Account creation tokens the app account claims per day: only the expected wait shown in the queue uses it. */
+  ACCOUNT_CREATION_TOKENS_PER_DAY: z.coerce.number().positive().max(1_000).default(1),
+
   /** The Hive image hoster that stores uploads (openhive-network/imagehoster). */
   IMAGE_HOSTER_URL: z.url().default("https://images.hive.blog"),
 

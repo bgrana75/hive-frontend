@@ -3,6 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { getCreationHealth } from "@/domain/account-creation/account-creation.data";
 import { getDb, isDbConfigured } from "@/server/db";
 import { readIngestSourceHealth, readHafsqlHead } from "@/domain/ingest/ingest-source.data";
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
@@ -85,10 +86,11 @@ const checkDatabase = () =>
 export async function getSystemHealth(): Promise<SystemHealth> {
   await connection();
   const heads: Heads = { hafsql: null, chainLib: null };
-  const [hafsqlHealth, hiveRpcHealth, databaseHealth] = await Promise.all([
+  const [hafsqlHealth, hiveRpcHealth, databaseHealth, accountCreation] = await Promise.all([
     checkHafsql(heads),
     checkHiveRpc(heads),
     checkDatabase(),
+    getCreationHealth().catch(() => ({ enabled: false, tokens: null })),
   ]);
   const gateways = { hafsql: hafsqlHealth, hiveRpc: hiveRpcHealth, database: databaseHealth };
   const stats = fallbackReader.stats();
@@ -97,5 +99,6 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     checkedAt: new Date().toISOString(),
     gateways,
     fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest: await ingestHealth(heads) },
+    accountCreation,
   };
 }

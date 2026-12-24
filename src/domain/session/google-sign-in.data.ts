@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { routes, safeNextPath } from "@/config/routes";
+import { hasQueuedRequest } from "@/domain/account-creation/account-creation.data";
 import { recordGoogleSignIn } from "@/domain/account-link/account-link.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getDb } from "@/server/db";
@@ -101,7 +102,9 @@ export async function completeGoogleSignIn(params: { code: string | null; state:
     if (!(await recordGoogleSignIn(verified.value))) return { ok: false, error: "email-unverified" };
     await createGoogleSession(verified.value.sub);
     const linked = await getDb().accountLink.findUnique({ where: { googleSub: verified.value.sub } });
-    return { ok: true, next: linked ? pending.next : routes.settings() };
+    if (linked) return { ok: true, next: pending.next };
+    // Waiting for an account the app creates: back to its queue page; else the guided steps.
+    return { ok: true, next: (await hasQueuedRequest(verified.value.sub)) ? routes.newAccount() : routes.settings() };
   } catch (error) {
     log.error(`Google sign-in failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { ok: false, error: "failed" };

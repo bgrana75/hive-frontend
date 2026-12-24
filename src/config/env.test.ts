@@ -31,6 +31,9 @@ describe("parseServerEnv", () => {
       PERF_TRACE: false,
       SERVER_SIGNING_ENABLED: false,
       IMAGE_UPLOAD_ENABLED: false,
+      ACCOUNT_CREATION_ENABLED: false,
+      ACCOUNT_CREATION_QUEUE_LIMIT: 1,
+      ACCOUNT_CREATION_TOKENS_PER_DAY: 1,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
     });
@@ -47,6 +50,9 @@ describe("parseServerEnv", () => {
       PERF_TRACE: false,
       SERVER_SIGNING_ENABLED: false,
       IMAGE_UPLOAD_ENABLED: false,
+      ACCOUNT_CREATION_ENABLED: false,
+      ACCOUNT_CREATION_QUEUE_LIMIT: 1,
+      ACCOUNT_CREATION_TOKENS_PER_DAY: 1,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
     });

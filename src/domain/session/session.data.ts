@@ -10,6 +10,7 @@ import { cache } from "react";
 import { isGoogleConfigured } from "@/config/env";
 import { routes } from "@/config/routes";
 import type { LinkSettings } from "@/domain/account-link/account-link";
+import { isCustodialAccount } from "@/domain/account-creation/account-creation.data";
 import { authorityForSettings } from "@/domain/account-link/account-link.data";
 import { getAppAuthorityStatus } from "@/domain/app-authority/app-authority.data";
 import { isServerSigningReady } from "@/domain/signing/signing.data";
@@ -124,7 +125,11 @@ async function signingFor({ row, account }: ResolvedSession & { account: string 
 async function toSessionDto(resolved: ResolvedSession): Promise<Session | null> {
   const { row, account } = resolved;
   if (!account) return null;
-  return toSession({ account, method: row.method, provider: row.provider }, await signingFor({ ...resolved, account }));
+  const [signing, custodial] = await Promise.all([
+    signingFor({ ...resolved, account }),
+    row.method === "google" ? isCustodialAccount(account) : false,
+  ]);
+  return toSession({ account, method: row.method, provider: row.provider, custodial }, signing);
 }
 
 /**

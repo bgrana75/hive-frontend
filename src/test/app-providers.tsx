@@ -77,12 +77,12 @@ const TEST_POSTING_DEPS: PostingDeps = {
 
 /** A logged-in wallet session for tests. */
 export function testSession(account = "alice"): Session {
-  return { account, user: toUserRef(account), method: "wallet", signing: "wallet", signingState: "wallet-login", provider: "keychain" };
+  return { account, user: toUserRef(account), method: "wallet", signing: "wallet", signingState: "wallet-login", provider: "keychain", custodial: false };
 }
 
 /** A Google-linked session whose actions the server signs (the app account has posting authority). */
 export function testServerSession(account = "alice"): Session {
-  return { account, user: toUserRef(account), method: "google", signing: "server", signingState: "server", provider: null };
+  return { account, user: toUserRef(account), method: "google", signing: "server", signingState: "server", provider: null, custodial: false };
 }
 
 /**

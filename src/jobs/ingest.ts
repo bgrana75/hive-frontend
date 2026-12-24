@@ -3,8 +3,8 @@
  * snaps, replies, likes and reblogs from HafSQL into our database, refreshes recent content, derives the
  * feed's quality facts, rebuilds the For-you interest profiles that changed, and prunes what is
  * kept only for a while (old content, signing audit rows, expired pending actions, old reading
- * events). Every stream resumes from its cursor, so an interrupted pass loses
- * nothing.
+ * events), and creates requested Hive accounts one at a time (docs/AUTH.md §10, off by default).
+ * Every stream resumes from its cursor, so an interrupted pass loses nothing.
  *
  * Two modes over ONE stream list: the full pass (`pnpm ingest`, every 5 minutes) runs every
  * stream; the light pass (`pnpm ingest:light`, `--light`, every 30 seconds) runs only the streams
@@ -21,6 +21,7 @@
  * alias), `--conditions=react-server` (so `server-only` imports resolve to its no-op build) and
  * `--env-file-if-exists=.env`. Exit code 1 when any stream failed.
  */
+import { processCreationQueue } from "@/domain/account-creation/account-creation.data";
 import { detectAutomatedAccounts, ingestReplies } from "@/domain/comment/comment.data";
 import { syncCommunities } from "@/domain/community/community.data";
 import {
@@ -85,6 +86,8 @@ const STREAMS: readonly Stream[] = [
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },
   { name: "retention", run: () => pruneRetention(), light: false, onChain: "same" },
+  // One requested Hive account at a time, when the app account has a token (docs/AUTH.md §10). Off by default.
+  { name: "account-creation", run: processCreationQueue, light: true, onChain: "same" },
 ];
 
 const skipped = (stream: IngestStream, reason: string): StreamResult => ({

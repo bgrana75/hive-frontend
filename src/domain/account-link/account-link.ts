@@ -12,9 +12,13 @@ import type { AuthorityState } from "@/domain/app-authority/app-authority";
  * - `account-linked-elsewhere`: this Hive account is linked to another Google account (shown only
  *   after the user proved they control the Hive account, so it reveals nothing to strangers);
  * - `email-alias-in-use`: another Google account with an alias of this email has a link;
- * - `reauth-required`: linking, unlinking and granting need a recent Google sign-in.
+ * - `reauth-required`: linking, unlinking and granting need a recent Google sign-in;
+ * - `creation-pending`: this Google account is waiting for a new account the app creates for it
+ *   (docs/AUTH.md §10); it cannot link another until that ends (or is cancelled);
+ * - `custodial`: the linked account is held in custody by the app (it has no keys of its own yet),
+ *   so unlinking it would lock its owner out; claiming the keys comes first.
  */
-export const LINK_REFUSALS = ["google-already-linked", "account-linked-elsewhere", "email-alias-in-use", "reauth-required"] as const;
+export const LINK_REFUSALS = ["google-already-linked", "account-linked-elsewhere", "email-alias-in-use", "reauth-required", "creation-pending", "custodial"] as const;
 export type LinkRefusal = (typeof LINK_REFUSALS)[number];
 
 /** What the settings page shows about a signed-in user's link and the app account's authority. */

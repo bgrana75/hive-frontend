@@ -587,3 +587,91 @@ model NotificationState {
 
   @@map("notification_state")
 }
+
+/// One person's request for a new Hive account, created by the app account (docs/AUTH.md §10).
+/// PERMANENT: a request in a holding state (waiting, creating, created) is the record that this
+/// Google account (`google_sub`) and its mailbox (`email_key`) used their one creation, and holds the
+/// name; unlinking, claiming or deleting the Google identity never removes it. Partial unique
+/// indexes in the migration (not expressible here) enforce one holding request per `google_sub`,
+/// per `email_key` and per `account`. Personal data: shown only to its own Google user.
+model AccountCreationRequest {
+  id               BigInt                 @id @default(autoincrement())
+  /// Google's stable account id. Not a foreign key: the record outlives the identity row.
+  googleSub        String                 @map("google_sub")
+  /// HMAC-SHA256 (hex) of the normalised Gmail mailbox (ACCOUNT_CREATION_EMAIL_KEY); never the address.
+  emailKey         String                 @map("email_key")
+  /// The requested Hive account name.
+  account          String
+  /// waiting | creating | created | failed | cancelled (src/domain/account-creation/account-creation.ts).
+  state            String
+  /// For failed: name-taken | broadcast-failed.
+  failureReason    String?                @map("failure_reason")
+  /// Broadcast attempts, each recorded before it is sent (the state machine reads it).
+  broadcasts       Int                    @default(0)
+  lastBroadcastAt  DateTime?              @map("last_broadcast_at") @db.Timestamptz(3)
+  /// The id of the last signed transaction (public once on chain).
+  txId             String?                @map("tx_id")
+  /// A job run owns the request until then (overlapping passes never process it twice at once).
+  leaseUntil       DateTime?              @map("lease_until") @db.Timestamptz(3)
+  /// When the Google ↔ Hive link was created for the new account.
+  linkedAt         DateTime?              @map("linked_at") @db.Timestamptz(3)
+  requestedAt      DateTime               @default(now()) @map("requested_at") @db.Timestamptz(3)
+  /// When the chain confirmed the account with our keys.
+  createdOnChainAt DateTime?              @map("created_on_chain_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  custody          CustodyKey?
+  audit            AccountCreationAudit[]
+
+  @@index([state, id])
+  @@index([googleSub])
+  @@index([account])
+  @@map("account_creation_request")
+}
+
+/// The keys of an account the app created and holds until its user claims them (docs/AUTH.md §10
+/// "Custody storage"). Only the OWNER private key is kept, sealed with AES-256-GCM under
+/// CUSTODY_ENCRYPTION_KEYS (outside the database): a fresh 12-byte nonce per record, the account and
+/// the key version as associated data. The public keys are what was put on chain. Stage 2 (claim)
+/// sets `claimed_at` and clears the sealed columns. Never logged, never in a DTO.
+model CustodyKey {
+  requestId        BigInt                 @id @map("request_id")
+  account          String
+  ownerPublicKey   String                 @map("owner_public_key")
+  activePublicKey  String                 @map("active_public_key")
+  postingPublicKey String                 @map("posting_public_key")
+  memoPublicKey    String                 @map("memo_public_key")
+  /// Which CUSTODY_ENCRYPTION_KEYS version sealed it; null once claimed.
+  keyVersion       Int?                   @map("key_version")
+  nonce            Bytes?
+  ciphertext       Bytes?
+  authTag          Bytes?                 @map("auth_tag")
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Stage 2: when the user installed their own keys; the sealed columns are then NULL.
+  claimedAt        DateTime?              @map("claimed_at") @db.Timestamptz(3)
+  request          AccountCreationRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([account])
+  @@map("custody_key")
+}
+
+/// One row per state change of an account creation request (docs/AUTH.md §10 "Audit"): requested,
+/// started, keys-sealed, broadcast, confirmed, linked, failed, cancelled. Never keys, signatures,
+/// email text or IPs. Kept with the request (permanent).
+model AccountCreationAudit {
+  id        BigInt                 @id @default(autoincrement())
+  requestId BigInt                 @map("request_id")
+  account   String
+  /// The state before the event (null for "requested").
+  fromState String?                @map("from_state")
+  toState   String                 @map("to_state")
+  event     String
+  /// A stable code (failure reason, chain refusal gist), never free text from outside.
+  reason    String?
+  txId      String?                @map("tx_id")
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  request   AccountCreationRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+  @@index([createdAt])
+  @@map("account_creation_audit")
+}

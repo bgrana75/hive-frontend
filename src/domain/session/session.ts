@@ -44,6 +44,11 @@ export interface Session {
   signingState: SigningState;
   /** The wallet used to log in; null for Google sessions. */
   provider: WalletProvider | null;
+  /**
+   * An account the app created and still holds the keys of (docs/AUTH.md §10): every social action
+   * works through the server signer, but money actions need the user to claim their keys first.
+   */
+  custodial: boolean;
 }
 
 /**
@@ -77,6 +82,8 @@ export interface SessionRecord {
   account: string;
   method: string;
   provider: string | null;
+  /** Whether the account is held in custody (Google sessions only). */
+  custodial?: boolean;
 }
 
 /**
@@ -92,6 +99,7 @@ export function toSession(record: SessionRecord, signing: { signing: SigningMode
     method,
     ...signing,
     provider: method === "wallet" && isWalletProvider(record.provider) ? record.provider : null,
+    custodial: method === "google" && record.custodial === true,
   };
 }
 

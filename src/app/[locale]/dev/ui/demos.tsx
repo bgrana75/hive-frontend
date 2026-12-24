@@ -672,7 +672,7 @@ function useDemoViewer(account: string) {
   const [viewer] = useState(() =>
     Promise.resolve({
       ...NO_VIEWER,
-      session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const },
+      session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const, custodial: false },
     }),
   );
   return viewer;

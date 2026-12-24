@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { PrivateKey, Signature, Transaction, type TransactionType } from "hive-tx";
+import { PrivateKey, PublicKey, Signature, Transaction, utils, type TransactionType } from "hive-tx";
 
 /**
  * Hive signature crypto for the server: the only place `hive-tx` is used (besides its tests).
@@ -105,6 +105,55 @@ export function loadSigningKey(wif: string): SigningKey | null {
   // Nothing about the key may leak through logging or serialisation of this object.
   Object.defineProperty(signingKey, "toJSON", { value: () => ({ publicKey }) });
   return Object.freeze(signingKey);
+}
+
+/**
+ * Whether `text` is a well-formed Hive public key: `STM`, then base58 of a 33-byte compressed
+ * secp256k1 point on the curve and its 4-byte RIPEMD-160 checksum. hive-tx's `isValidPublicKey`
+ * checks the point and re-encodes (its decoder alone does not check the checksum); the length and
+ * compression byte are checked here too.
+ */
+export function isPublicKey(text: unknown): text is string {
+  if (typeof text !== "string" || !/^STM[1-9A-HJ-NP-Za-km-z]{45,55}$/.test(text) || !utils.isValidPublicKey(text)) return false;
+  const { key } = PublicKey.fromString(text);
+  return key.length === 33 && (key[0] === 2 || key[0] === 3);
+}
+
+/** The public key (STM…) of a WIF private key, or null when the text is not a valid key. */
+export function publicKeyOfWif(wif: string): string | null {
+  try {
+    return PrivateKey.fromString(wif).createPublic().toString();
+  } catch {
+    return null;
+  }
+}
+
+/** The public keys of a new account's four roles (docs/AUTH.md §10). */
+export interface AccountPublicKeys {
+  owner: string;
+  active: string;
+  posting: string;
+  memo: string;
+}
+
+/**
+ * Fresh keys for a new Hive account (docs/AUTH.md §10 "Keys"): four INDEPENDENT random keys, each
+ * from the platform CSPRNG (hive-tx's `PrivateKey.randomKey`, i.e. @noble/secp256k1's `keygen`
+ * over `crypto.getRandomValues`, which is Node's CSPRNG). Not derived from a master password: a
+ * password would be one more secret that unlocks every role, and custody needs only the owner key
+ * (it can replace every other key). So only the owner key leaves as WIF; the active, posting and
+ * memo private keys are dropped here and never exist anywhere else.
+ *
+ * Only the custody path calls this (src/server/account-creator, through `sealNewAccountKeys`); the
+ * WIF must never be logged, returned to a caller outside src/server, or stored unencrypted.
+ */
+export function generateAccountKeys(): { publicKeys: AccountPublicKeys; ownerWif: string } {
+  const owner = PrivateKey.randomKey();
+  const publicOf = () => PrivateKey.randomKey().createPublic().toString();
+  return {
+    publicKeys: { owner: owner.createPublic().toString(), active: publicOf(), posting: publicOf(), memo: publicOf() },
+    ownerWif: owner.toString(),
+  };
 }
 
 /** The id and the public keys that signed a transaction (each signature recovered over its digest). */

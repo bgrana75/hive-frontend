@@ -121,6 +121,18 @@ export const RATE_LIMITS = {
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */
   linkChallengeGoogle: { limit: 10, windowMs: 10 * 60_000 },
+  /**
+   * Account creation requests (docs/AUTH.md §10). Each Google account and mailbox can create once
+   * anyway (database constraints); these bound how fast anyone can try: per IP, per Google account
+   * (cancel and ask again), and for everyone together (tokens are about one a day).
+   */
+  accountRequestIp: { limit: 3, windowMs: 86_400_000 },
+  accountRequestGoogle: { limit: 5, windowMs: 86_400_000 },
+  accountRequestGlobal: { limit: 50, windowMs: 86_400_000 },
+  /** Name availability checks while typing (debounced), per Google account. */
+  accountNameCheck: { limit: 60, windowMs: 60_000 },
+  /** Reads of one's own request status (the waiting page polls lightly), per Google account. */
+  accountCreationStatus: { limit: 30, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;

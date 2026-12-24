@@ -46,6 +46,8 @@ export interface SystemHealth {
     database: GatewayHealth;
   };
   fallback: FallbackHealth;
+  /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
+  accountCreation: { enabled: boolean; tokens: number | null };
 }
 
 export function overallStatus(gateways: SystemHealth["gateways"]): SystemHealth["status"] {

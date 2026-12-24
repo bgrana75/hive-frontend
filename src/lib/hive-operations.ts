@@ -38,6 +38,25 @@ export type PostingAuthorityUpdateOperation = [
 ];
 
 /**
+ * `create_claimed_account` (hived hive_operations.hpp, fields in FC_REFLECT order): the creator
+ * spends one of its claimed account creation tokens; needs the creator's ACTIVE authority. The
+ * app builds exactly one shape of it (docs/AUTH.md §10).
+ */
+export type CreateClaimedAccountOperation = [
+  "create_claimed_account",
+  {
+    creator: string;
+    new_account_name: string;
+    owner: AuthorityJson;
+    active: AuthorityJson;
+    posting: AuthorityJson;
+    memo_key: string;
+    json_metadata: "";
+    extensions: [];
+  },
+];
+
+/**
  * Longest `posting_json_metadata` the app writes or the server signs, in UTF-8 bytes. Profiles are
  * small (in a sample of 914 accounts, 2026-12-23: median 355 B, 99th percentile 1.8 KB, largest
  * 6.8 KB; some apps keep token lists there), and an update must keep every key it does not edit, so
