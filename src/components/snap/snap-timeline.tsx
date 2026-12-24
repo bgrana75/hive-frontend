@@ -10,7 +10,7 @@ import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { contentKey } from "@/domain/content/content";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
-import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
+import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, snapMatchesFilter, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
 import { loadMoreAuthorSnaps, loadMoreSnaps } from "@/domain/snap/snap.actions";
 
 import { FoldedSnap } from "./folded-snap";
@@ -44,9 +44,9 @@ export function SnapTimeline({
 }) {
   const t = useTranslations("Snaps");
   const composeContext = useSnapCompose();
-  // A new snap goes to SNAP_COMPOSE_CONTAINER and names no community: show it only where it belongs.
-  const showsOwnSnaps = !author && filter.community === null && (filter.container === null || filter.container === SNAP_COMPOSE_CONTAINER);
-  const compose = showsOwnSnaps ? composeContext : null;
+  // The viewer's new snaps (in SNAP_COMPOSE_CONTAINER, naming their chosen community or none) show
+  // only where they belong: never on a profile, and under a filter only when they match it.
+  const compose = author ? null : composeContext;
   const { preferences, known } = useContentPreferences();
   const hideAutomated = Boolean(author) || !known || preferences.hideAutomated;
   const { container, community } = filter;
@@ -84,7 +84,10 @@ export function SnapTimeline({
       return [{ snap, reference: page.asOf }];
     }),
   );
-  const pending = (compose?.pending ?? []).filter(({ snap }) => !seen.has(contentKey(snap.author.name, snap.permlink)));
+  const pending = (compose?.pending ?? []).filter(
+    ({ snap, community: named }) =>
+      snapMatchesFilter({ container: SNAP_COMPOSE_CONTAINER, community: named }, filter) && !seen.has(contentKey(snap.author.name, snap.permlink)),
+  );
 
   // Snaps by accounts the viewer mutes fold in place; a profile's own Snaps tab shows its author anyway.
   const isMuted = useMutedAuthors(author ? [] : items.map(({ snap }) => snap.author.name));

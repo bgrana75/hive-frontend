@@ -47,6 +47,11 @@ export type RenderVariant = "post" | "comment";
  */
 export interface RenderOptions {
   variant: RenderVariant;
+  /**
+   * A still for the body's first video facade when the video brings none of its own (`leadStillOf`:
+   * the item's stored thumbnail). Proxied, shown whole and never enlarged.
+   */
+  leadStill?: string | null;
 }
 
 /** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
@@ -86,6 +91,7 @@ const CONTENT_CLASSES = [
   "hc-table",
   "hc-embed",
   "hc-embed-thumb",
+  "hc-embed-thumb-whole",
   "hc-embed-play",
   "hc-embed-label",
   "hc-embed-source",
@@ -211,6 +217,8 @@ function dimension(value: string | undefined): string | null {
 type Settings = (typeof VARIANTS)[RenderVariant] & {
   /** Providers whose facade this body has shown so far (document order). */
   shown: Set<Embed["provider"]>;
+  /** `RenderOptions.leadStill`, until the first facade takes it. */
+  leadStill: string | null;
 };
 
 /**
@@ -259,7 +267,11 @@ function embedFacade(embed: Embed, settings: Settings): ChildNode[] {
 
 function facadeLink(embed: Embed, settings: Settings): Element {
   const children: ChildNode[] = [];
-  const still = embed.thumbnail === null ? null : proxiedImageUrl(embed.thumbnail);
+  // The lead still belongs to the first facade only (the video the body leads with).
+  const lead = embed.thumbnail === null ? settings.leadStill : null;
+  settings.leadStill = null;
+  const source = embed.thumbnail ?? lead;
+  const still = source === null ? null : proxiedImageUrl(source);
   if (still) {
     children.push(
       new Element("img", {
@@ -267,7 +279,7 @@ function facadeLink(embed: Embed, settings: Settings): Element {
         alt: "",
         loading: "lazy",
         decoding: "async",
-        class: "hc-embed-thumb",
+        class: lead === null ? "hc-embed-thumb" : "hc-embed-thumb hc-embed-thumb-whole",
       }),
     );
   }
@@ -508,8 +520,8 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * A Hive body as safe HTML for `variant`. The result is meant for `dangerouslySetInnerHTML` inside
  * the `.hive-content` wrapper (RenderedBody); nothing else may be done to it.
  */
-export function renderBody(body: string, { variant }: RenderOptions): string {
-  const settings: Settings = { ...VARIANTS[variant], shown: new Set() };
+export function renderBody(body: string, { variant, leadStill = null }: RenderOptions): string {
+  const settings: Settings = { ...VARIANTS[variant], shown: new Set(), leadStill };
   const html = markdown.render(prepareSource(body));
   const document = parseDocument(html);
   const rebuilt = convertChildren(null, document.children, { inLink: false, inCode: false, depth: 0 }, settings);

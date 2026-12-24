@@ -334,7 +334,9 @@ Rules:
   from it), so adding a container is a one-file change. Timeline filters: `SnapFilter` (`parseSnapFilter`,
   `snapTimelineUrl`; `/snaps?app=<slug>&community=<hive-NNN>`); a snap's community is the `hive-NNN` tag its
   metadata names (`taggedCommunityOf`, stored as `content.snap_community`, docs/INGEST.md §8). New snaps go into
-  the container `SNAP_COMPOSE_CONTAINER` (`peak.snaps`, owner decision 2026-12-23) as the `snap` posting action. The post page (`/@author/permlink`) tries a post first, then a snap.
+  the container `SNAP_COMPOSE_CONTAINER` (`peak.snaps`, owner decision 2026-12-23) as the `snap` posting action,
+  optionally naming a community (the first metadata tag, as MyCommunity writes it); the viewer's new snaps show in
+  the timelines they match by `snapMatchesFilter`, the browser twin of `snapFilterSql`. The post page (`/@author/permlink`) tries a post first, then a snap.
 - **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths over the ONE VESTS ↔ HP
   conversion `vestsToHp` / `hpToVests` in `src/domain/asset/asset.ts`, power-down instalments as hived pays them, mana display, memos, history
   filters, `walletTag`), `wallet-operation.ts` (the ONE builder of each money operation, the form checks,
@@ -383,7 +385,8 @@ Rules:
   (`EmbedPlayer`, `src/components/content/embed-player.tsx`, for bodies and cards; one playing at a time and paused
   when scrolled away: `watchPlayback` in `video-playback.ts`; iframe players driven by `postMessage`, `FRAME_CONTROLS`),
   the video a post leads with (`leadVideoOf` in `content.ts`, stored as `content.video_embed` by the mapper; the
-  card's `PostSummary.video` from `postVideoOf`, `src/domain/post/post-video.ts`; shown by `CardVideo`), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
+  card's `PostSummary.video` from `postVideoOf`, `src/domain/post/post-video.ts`; shown by `CardVideo`; the still of a lead video with none of its own is the item's stored first image, `leadStillOf`,
+  passed to the renderer as `leadStill`), site URLs (`src/config/routes.ts`; no component builds a path), vote maths (mana, vote value,
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
   optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
   rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;

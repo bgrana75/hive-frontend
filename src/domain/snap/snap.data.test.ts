@@ -14,6 +14,7 @@ const row: Row = {
   permlink: "wave-20261223t103438210z",
   parent_author: "ecency.waves",
   body: "Have a lovely Wednesday. Good morning. \n#ecency #waves",
+  image: null,
   created_at: created,
   reply_count: 3,
   like_count: BigInt(12),
@@ -43,6 +44,25 @@ describe("toSnapSummary", () => {
       likeCount: 12,
       payout: { paidOut: false, milliHbd: 30 },
     });
+  });
+});
+
+describe("a snap that leads with a video", () => {
+  it("gives the renderer the stored thumbnail as the video's still, through the real renderer", async () => {
+    const { renderBody } = await import("@/domain/content/content-renderer");
+    const real = (body: string, extras?: { leadStill?: string | null }) => renderBody(body, { variant: "comment", ...extras });
+    // A Skatehive snap as its app writes it (2026-12): the video in an iframe, its thumbnail in json_metadata.image.
+    const skatehive = {
+      ...row,
+      parent_author: "peak.snaps",
+      body: 'Flip for restart\n<iframe src="https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme" width="100%"></iframe>',
+      image: "https://ipfs.skatehive.app/ipfs/bafybeifdly3arizw7a2c5henaykqjq3kho43umuypdxntlhtlhuot7vvlq",
+    };
+    const html = toSnapSummary(skatehive, asOf, real).bodyHtml;
+    expect(html).toMatch(/<a [^>]*data-embed="video"[^>]*><img [^>]*class="hc-embed-thumb hc-embed-thumb-whole"/);
+    expect(html).toContain('src="https://images.hive.blog/p/');
+    // No stored image: the dark box, as before.
+    expect(toSnapSummary({ ...skatehive, image: null }, asOf, real).bodyHtml).not.toContain("<img");
   });
 });
 
