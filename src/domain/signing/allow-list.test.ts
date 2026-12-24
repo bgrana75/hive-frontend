@@ -28,6 +28,9 @@ describe("registry builders against the gateway allow-list", () => {
     ["editPost", { ...post, mode: "edit", permlink: "old_style.permlink", category: "life" }],
     ["editPost", { ...post, mode: "edit", tags: [], community: "hive-193552", category: "hive-193552" }],
     ["comment", { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hi #x @y", root: { author: "bob", permlink: "post" } }],
+    ["snap", { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Hi #x" }],
+    // A snap naming a community: the hive-NNN tag first in its metadata, no signer change.
+    ["snap", { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Hi #x", community: "hive-193552" }],
     ["deleteComment", { permlink: "re-bob-abc123", root: { author: "bob", permlink: "post" } }],
     ["reblog", { author: "bob", permlink: "post", reblog: true }],
     ["reblog", { author: "bob.dotted", permlink: "old_style.permlink", reblog: false }],

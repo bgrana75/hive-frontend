@@ -56,6 +56,8 @@ export type CommunityPickerProps = CommonProps &
          * null when unavailable. All of them are listed before typing, by title.
          */
         joined: readonly CommunitySummary[] | null | undefined;
+        /** The null choice is no community at all (a snap), with this label and second line, not the author's blog. */
+        none?: { label: string; detail: string };
         all?: undefined;
         suggestions?: undefined;
       }
@@ -64,6 +66,7 @@ export type CommunityPickerProps = CommonProps &
         all: { label: string; detail: string };
         account?: undefined;
         joined?: undefined;
+        none?: undefined;
         /** What the list offers before typing (instead of the most subscribed communities). */
         suggestions?: readonly CommunitySuggestion[];
       }
@@ -75,9 +78,10 @@ export type CommunityPickerProps = CommonProps &
  * (our community mirror, `findCommunities`).
  * - "Post to" (`account`): the author's own blog first, then every community they joined, A to Z
  *   (`sortCommunitiesByTitle`); with none joined, a hint and the most subscribed communities.
+ *   With `none` (a snap's community), the first choice is "No community" instead of the blog.
  * - A filter (`all`): "All communities" first; before typing, `suggestions` (or the most subscribed).
  */
-export function CommunityPicker({ account, joined, all, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
+export function CommunityPicker({ account, joined, all, none, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
   const t = useTranslations("PostComposer");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommunitySummary[] | null>(null);
@@ -172,7 +176,7 @@ export function CommunityPicker({ account, joined, all, suggestions, value, onCh
       value={selected}
       filter={null}
       disabled={disabled}
-      itemToStringLabel={(choice) => (choice.kind === "blog" ? t("myBlog") : choice.kind === "all" ? (all?.label ?? "") : choice.title)}
+      itemToStringLabel={(choice) => (choice.kind === "blog" ? (none?.label ?? t("myBlog")) : choice.kind === "all" ? (all?.label ?? "") : choice.title)}
       isItemEqualToValue={(item, current) => choiceKey(item) === choiceKey(current)}
       onOpenChange={(open) => {
         if (open && !opened.current) {
@@ -195,7 +199,7 @@ export function CommunityPicker({ account, joined, all, suggestions, value, onCh
         id={id}
         placeholder={t("pickerPlaceholder")}
         triggerLabel={t("pickerOpen")}
-        leading={<ChoicePicture choice={selected} account={account} size="xs" />}
+        leading={<ChoicePicture choice={selected} account={none ? undefined : account} size="xs" />}
         {...aria}
       />
       <ComboboxContent<ChoiceGroup> busy={searching || joinedLoading} status={status} empty={typing && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}>
@@ -203,12 +207,12 @@ export function CommunityPicker({ account, joined, all, suggestions, value, onCh
           <ComboboxGroup key={group.value} label={groupLabel(group.value)} items={group.items}>
             {(choice: Choice) => (
               <ComboboxItem key={choiceKey(choice)} value={choice}>
-                <ChoicePicture choice={choice} account={account} size="sm" />
+                <ChoicePicture choice={choice} account={none ? undefined : account} size="sm" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{choice.kind === "blog" ? t("myBlog") : choice.kind === "all" ? all?.label : choice.title}</span>
+                  <span className="truncate font-medium">{choice.kind === "blog" ? (none?.label ?? t("myBlog")) : choice.kind === "all" ? all?.label : choice.title}</span>
                   <span className="truncate text-xs text-muted-foreground">
                     {choice.kind === "blog"
-                      ? t("myBlogDetail", { account: account ?? "" })
+                      ? (none?.detail ?? t("myBlogDetail", { account: account ?? "" }))
                       : choice.kind === "all"
                         ? all?.detail
                         : (choice.detail ?? (choice.subscribers === undefined ? choice.name : t("members", { count: choice.subscribers })))}
@@ -223,7 +227,7 @@ export function CommunityPicker({ account, joined, all, suggestions, value, onCh
   );
 }
 
-/** A choice's picture: the author's avatar (blog), the communities icon (all), the community's. */
+/** A choice's picture: the author's avatar (blog), the communities icon (all, none), the community's. */
 function ChoicePicture({ choice, account, size }: { choice: Choice; account: string | undefined; size: "xs" | "sm" }) {
   if (choice.kind === "community") return <CommunityAvatar community={choice} size={size} decorative />;
   if (choice.kind === "blog" && account) return <UserAvatar user={toUserRef(account)} size={size} decorative />;

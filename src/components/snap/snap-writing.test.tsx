@@ -4,10 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChainResult, SentTransaction } from "@/chain";
-import { pendingSnapSummary, type SnapComposeTarget, type SnapTimelinePage } from "@/domain/snap/snap";
+import { NO_SNAP_FILTER, pendingSnapSummary, type SnapComposeTarget, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
 import { renderWithApp, testSession } from "@/test/app-providers";
 
-import { SnapComposeProvider, type SnapComposeDeps } from "./snap-compose-provider";
+import { toCommunityRef } from "@/domain/community/community";
+
+import { SnapComposeCommunity, SnapComposeProvider, type SnapComposeDeps } from "./snap-compose-provider";
 import { SnapComposer } from "./snap-composer";
 import { SnapTimeline } from "./snap-timeline";
 
@@ -37,13 +39,19 @@ const page: SnapTimelinePage = { snaps: [existing], nextCursor: null, asOf };
 let send: ReturnType<typeof vi.fn>;
 const deps = (): SnapComposeDeps => ({ send: send as unknown as SnapComposeDeps["send"], render: async (body) => `<p>${body}</p>` });
 
-async function renderTimeline(composeTarget: SnapComposeTarget | null = target) {
+const TRAVEL = toCommunityRef("hive-193552", "Travel Hive");
+const BIRDS = toCommunityRef("hive-100001", "Bird Watchers");
+const fetchJoined = async () => [{ ...BIRDS, subscribers: 20 }];
+
+async function renderTimeline(composeTarget: SnapComposeTarget | null = target, filter: SnapFilter = NO_SNAP_FILTER) {
+  const community = filter.community === null ? null : filter.community === TRAVEL.name ? TRAVEL : toCommunityRef(filter.community, null);
   return renderWithApp(
     <SnapComposeProvider target={composeTarget} deps={deps()}>
       <SnapComposer />
-      <SnapTimeline initialPage={page} />
+      <SnapComposeCommunity community={community} />
+      <SnapTimeline initialPage={page} filter={filter} />
     </SnapComposeProvider>,
-    { session: testSession("alice") },
+    { session: testSession("alice"), postingDeps: { joined: { fetchJoined } } },
   );
 }
 
@@ -103,6 +111,57 @@ describe("writing a snap", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Write a snap" }).value).toBe("Lost?");
+  });
+
+  it("names no community by default; a picked one is sent, remembered for the account, and offered next time", async () => {
+    const user = userEvent.setup();
+    const { unmount } = await renderTimeline();
+    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("No community");
+    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await waitFor(async () =>
+      expect((await screen.findAllByRole("option")).map((option) => option.querySelector(".font-medium")?.textContent)).toEqual(["No community", "Bird Watchers"]),
+    );
+    await user.click(screen.getByRole("option", { name: /Bird Watchers/ }));
+    await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Owl");
+    await user.click(screen.getByRole("button", { name: "Snap" }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][2]).toMatchObject({ community: "hive-100001" });
+    unmount();
+    await renderTimeline();
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Bird Watchers"));
+  });
+
+  it("a snap with no community is sent with none", async () => {
+    const user = userEvent.setup();
+    await renderTimeline();
+    await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Plain");
+    await user.click(screen.getByRole("button", { name: "Snap" }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][2]).toMatchObject({ community: null });
+  });
+
+  it("in a timeline filtered to a community, it is preselected and the new snap shows there at once", async () => {
+    window.localStorage.setItem("snap-community:alice", JSON.stringify({ name: BIRDS.name, title: BIRDS.title }));
+    const user = userEvent.setup();
+    await renderTimeline(target, { container: null, community: TRAVEL.name });
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Travel Hive"));
+    await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Beach day");
+    await user.click(screen.getByRole("button", { name: "Snap" }));
+    const cards = await screen.findAllByRole("article");
+    expect(within(cards[0]).getByText("Beach day")).toBeTruthy();
+    expect(send.mock.calls[0][2]).toMatchObject({ community: "hive-193552" });
+  });
+
+  it("a new snap in another community (or none) stays out of a timeline filtered to one", async () => {
+    const user = userEvent.setup();
+    await renderTimeline(target, { container: null, community: TRAVEL.name });
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Travel Hive"));
+    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await user.click(await screen.findByRole("option", { name: /No community/ }));
+    await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Elsewhere");
+    await user.click(screen.getByRole("button", { name: "Snap" }));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(screen.queryByText("Elsewhere")).toBeNull();
   });
 
   it("says posting is off when the container's post could not be read", async () => {

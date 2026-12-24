@@ -12,6 +12,7 @@ import {
   displayedEditTime,
   encodeAuthorCursor,
   excerptOf,
+  leadStillOf,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
@@ -20,7 +21,7 @@ import {
 } from "@/domain/content/content";
 import { readBridgeAccountPosts, readBridgePost } from "@/domain/content/bridge.data";
 import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
-import { getContentRenderer } from "@/domain/content/content-render";
+import { getContentRenderer, type BodyRender } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
 import { toCommunityRef } from "@/domain/community/community";
@@ -128,6 +129,8 @@ interface SnapRow {
   permlink: string;
   parent_author: string;
   body: string;
+  /** The stored first image (`content.images[1]`): the still of a video the snap leads with (`leadStillOf`). */
+  image: string | null;
   created_at: Date;
   reply_count: number;
   like_count: number | bigint;
@@ -135,7 +138,7 @@ interface SnapRow {
   payout_hbd: bigint;
 }
 
-const SNAP_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.parent_author, c.body, c.created_at, c.reply_count,
+const SNAP_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.parent_author, c.body, c.images[1] AS image, c.created_at, c.reply_count,
   COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd`;
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
 
@@ -143,7 +146,7 @@ const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author
  * The ONE place a snap row becomes a SnapSummary. Add a field or rule here and nowhere else.
  * `render` is the content renderer; `asOf` is when the page was computed (payout state).
  */
-export function toSnapSummary(row: SnapRow, asOf: Date, render: (body: string) => string): SnapSummary {
+export function toSnapSummary(row: SnapRow, asOf: Date, render: BodyRender): SnapSummary {
   return {
     id: row.id,
     author: toUserRef(row.author),
@@ -151,7 +154,7 @@ export function toSnapSummary(row: SnapRow, asOf: Date, render: (body: string) =
     url: routes.snap(row.author, row.permlink),
     source: snapSourceOf(row.parent_author),
     createdAt: row.created_at.toISOString(),
-    bodyHtml: render(displayedSnapBody(row.body)),
+    bodyHtml: render(displayedSnapBody(row.body), { leadStill: leadStillOf(row.body, row.image) }),
     replyCount: row.reply_count,
     likeCount: Number(row.like_count),
     payout: payoutDisplay(
@@ -170,7 +173,7 @@ interface SnapDetailRow extends SnapRow {
 }
 
 /** The ONE place a snap row becomes a SnapDetail: `toSnapSummary` plus the page's fields. */
-export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: (body: string) => string): SnapDetail {
+export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: BodyRender): SnapDetail {
   return {
     ...toSnapSummary(row, asOf, render),
     visibility: visibilityOf(row.moderation, row.tags.includes("nsfw")),
@@ -432,6 +435,7 @@ function toChainSnapRow(chain: ChainContent, likes: ReadonlyMap<string, number>)
     permlink: chain.permlink,
     parent_author: chain.parentAuthor,
     body: record?.body ?? "",
+    image: record?.images[0] ?? null,
     created_at: record?.createdAt ?? new Date(0),
     reply_count: chain.replyCount,
     like_count: likes.get(contentKey(chain.author, chain.permlink)) ?? 0,

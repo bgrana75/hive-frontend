@@ -306,6 +306,17 @@ describe("renderBody: embeds", () => {
     });
   });
 
+  it("puts a lead still on the first facade only, whole, through the proxy; a video's own still wins", () => {
+    const still = "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image";
+    const out = renderBody("https://play.3speak.tv/embed?v=alice/abcd1234\n\nhttps://play.3speak.tv/embed?v=alice/efgh5678", { variant: "post", leadStill: still });
+    const stills = elements(out).filter((el) => el.name === "img");
+    expect(stills).toHaveLength(1);
+    expect(stills[0].attribs.class).toBe("hc-embed-thumb hc-embed-thumb-whole");
+    expect(stills[0].attribs.src).toMatch(/^https:\/\/images\.hive\.blog\/p\//);
+    const youtube = renderBody("https://youtu.be/dQw4w9WgXcQ", { variant: "post", leadStill: still });
+    expect(elements(youtube).find((el) => el.name === "img")?.attribs.class).toBe("hc-embed-thumb");
+  });
+
   it("never keeps embed attributes an author wrote", () => {
     const out = html('<a href="https://example.com" data-embed="youtube" data-embed-id="x" class="hc-embed">x</a>');
     expect(out).not.toContain("data-embed");

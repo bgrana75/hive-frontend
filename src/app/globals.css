@@ -314,8 +314,8 @@
   /*
    * Video facade: a 16:9 link with a still and a play mark; pressing it loads the player in place.
    * Outside .hive-content so a post card's video (CardVideo) is the same box as a body's.
-   * A still marked data-fit="contain" is shown whole and never enlarged (cards: a small or
-   * upright still sits on the muted panel instead of being cropped and blown up).
+   * A still marked .hc-embed-thumb-whole is shown whole and never enlarged (a card's still, a body's
+   * stored thumbnail: a small or upright one sits on the muted panel instead of being cropped and blown up).
    */
   .hc-embed,
   .hc-embed-frame {
@@ -345,7 +345,7 @@
   .hc-embed-frame iframe {
     @apply absolute inset-0 size-full border-0;
   }
-  .hc-embed-thumb[data-fit="contain"] {
+  .hc-embed-thumb-whole {
     object-fit: scale-down;
   }
 }

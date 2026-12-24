@@ -315,6 +315,10 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
 - Snap composer: a compact card above the timeline (avatar, Write / Preview, "n / 280" counter always visible,
   "Posts to Snaps, so it shows there too."); on phones a round floating button opens it in a sheet. A new snap
   appears at once at the top with "Posting…", then "Posted".
+  Community choice (2026-12-23, built, not yet approved): logged in, a compact community picker under the editor
+  ("No community" first, then the joined communities, typing searches all). Default "No community"; on /snaps
+  filtered to a community, that community; otherwise the author's last choice on this device. The new snap shows at
+  once in the timelines it belongs to (all, its community's).
 - Snap page: `/@author/permlink` shows a snap (not a post) when the content is a snap, with the replies below in
   the post page's comment section; the sidebar shows the author and "One timeline, every app". The Posts / Snaps
   switch and the left navigation show Snaps there.

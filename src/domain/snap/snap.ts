@@ -154,6 +154,14 @@ export function snapFilterParams(filter: SnapFilter): { app?: string; community?
 /** The ONE place a filter becomes a timeline URL. */
 export const snapTimelineUrl = (filter: SnapFilter): string => routes.snaps(snapFilterParams(filter));
 
+/**
+ * Whether a snap in `container`, naming `community` (or none), belongs in the timeline narrowed by
+ * `filter`: the same rule `snapFilterSql` applies to the mirror, for snaps the mirror does not hold
+ * yet (the viewer's own new ones).
+ */
+export const snapMatchesFilter = (snap: { container: string; community: string | null }, filter: SnapFilter): boolean =>
+  (filter.container === null || filter.container === snap.container) && (filter.community === null || filter.community === snap.community);
+
 /** Whether the timeline is narrowed at all. */
 export const isSnapFiltered = (filter: SnapFilter): boolean => filter.container !== null || filter.community !== null;
 
@@ -208,6 +216,8 @@ export const snapInputSchema = z.object({
   container: z.string().refine(isSnapContainer),
   containerPermlink: z.string().refine(isPermlink),
   permlink: z.string().refine(isNewPermlink),
+  /** The community the snap names (a `hive-NNN` tag first in its metadata, as other apps write it), or none. */
+  community: z.string().refine(isCommunityName).nullable().optional(),
   body: z
     .string()
     .refine((value) => value.trim() !== "", "empty")
@@ -218,7 +228,9 @@ export type SnapInput = z.infer<typeof snapInputSchema>;
 /**
  * The `comment` operation of a new snap: a reply to the container post, with the `json_metadata`
  * the container's own app writes (its tags first, then the body's hashtags, mentions, links and
- * images, as every comment of this app: `commentMetadata`), so the snap shows there too.
+ * images, as every comment of this app: `commentMetadata`), so the snap shows there too. A chosen
+ * community leads the tags (`["hive-NNN", "snaps", …hashtags]`, as MyCommunity and PeakD write it):
+ * the marker `taggedCommunityOf` reads, here and in other front-ends.
  */
 export function snapOperation(author: string, input: SnapInput, app: string): CommentOperation {
   return commentOperation(
@@ -230,6 +242,7 @@ export function snapOperation(author: string, input: SnapInput, app: string): Co
       title: "",
       body: input.body,
       tags: SNAP_APPS[input.container]?.tags ?? [],
+      community: input.community ?? null,
     },
     app,
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SNAP_COMPOSE_CONTAINER, SNAP_CONTAINER_CONFIG } from "@/config/snaps";
-import { SNAP_CONTAINERS } from "@/domain/content/content";
+import { SNAP_CONTAINERS, taggedCommunityOf } from "@/domain/content/content";
 
 import {
   decodeSnapCursor,
@@ -18,6 +18,7 @@ import {
   SNAP_MAX_LENGTH,
   snapInputSchema,
   snapLength,
+  snapMatchesFilter,
   snapOperation,
   snapSourceOf,
 } from "./snap";
@@ -103,6 +104,34 @@ describe("writing a snap", () => {
       users: ["alice"],
       image: ["https://images.hive.blog/DQmX/sky.jpg"],
     });
+  });
+
+  it("a chosen community leads the tags, as MyCommunity writes it, and our own filter reads it back", () => {
+    const operation = snapOperation("alice", { ...input, community: "hive-193552" }, "hivebr.app/0.1");
+    const metadata = JSON.parse(operation[1].json_metadata) as { tags: string[] };
+    expect(metadata.tags).toEqual(["hive-193552", "snaps", "photography"]);
+    expect(taggedCommunityOf(metadata.tags)).toBe("hive-193552");
+    // The parent stays the container: the community is metadata only.
+    expect(operation[1].parent_author).toBe("peak.snaps");
+  });
+
+  it("the input takes a community name or none, and refuses anything else", () => {
+    expect(snapInputSchema.safeParse({ ...input, community: "hive-193552" }).success).toBe(true);
+    expect(snapInputSchema.safeParse({ ...input, community: null }).success).toBe(true);
+    expect(snapInputSchema.safeParse(input).success).toBe(true);
+    expect(snapInputSchema.safeParse({ ...input, community: "photography" }).success).toBe(false);
+  });
+
+  it("snapMatchesFilter: where a snap the mirror does not hold yet belongs", () => {
+    const named = { container: "peak.snaps", community: "hive-193552" };
+    const none = { container: "peak.snaps", community: null };
+    expect(snapMatchesFilter(named, { container: null, community: null })).toBe(true);
+    expect(snapMatchesFilter(named, { container: null, community: "hive-193552" })).toBe(true);
+    expect(snapMatchesFilter(named, { container: "peak.snaps", community: "hive-193552" })).toBe(true);
+    expect(snapMatchesFilter(named, { container: null, community: "hive-167922" })).toBe(false);
+    expect(snapMatchesFilter(named, { container: "ecency.waves", community: null })).toBe(false);
+    expect(snapMatchesFilter(none, { container: "peak.snaps", community: null })).toBe(true);
+    expect(snapMatchesFilter(none, { container: null, community: "hive-193552" })).toBe(false);
   });
 
   it("the viewer's pending snap is a SnapSummary with a negative id and its own URL", () => {

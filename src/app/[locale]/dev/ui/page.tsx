@@ -460,6 +460,11 @@ export default function DevUiPage() {
             <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={0} />
           </div>
         </Stack>
+        <Stack label={t("labels.pickerSnapCommunity")}>
+          <div data-demo="picker-snap-community" className="max-w-72">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={6} snap />
+          </div>
+        </Stack>
         <Stack label={t("labels.postComposerEdit")}>
           <div data-demo="post-composer-edit">
             <PostComposer

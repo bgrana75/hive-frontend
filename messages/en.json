@@ -603,6 +603,7 @@
       "pickerManyJoined": "Post to: 36 joined communities (blog first, then all of them A to Z; the list scrolls; type to search any community)",
       "pickerJoinedLoading": "Post to: joined communities still loading",
       "pickerNoneJoined": "Post to: no community joined (hint, then the most subscribed)",
+      "pickerSnapCommunity": "A snap's community: “No community” first, then the joined communities (compact, under the snap composer)",
       "pendingPost": "Just posted: the author's pending view until Hive has the post",
       "communityHeader": "Community header",
       "communityAboutCards": "About community (sidebar)",
@@ -1415,7 +1416,10 @@
       "destination": "Posts to {app}, so it shows there too.",
       "failed": "Your snap was not posted. The text is still here.",
       "unavailable": "Snaps cannot be posted right now: the Hive database did not answer. Try again in a few minutes.",
-      "open": "New snap"
+      "open": "New snap",
+    "community": "Community",
+    "noCommunity": "No community",
+    "noCommunityDetail": "Shown in every snaps timeline"
     },
     "detail": {
       "title": "Snap by @{name}",

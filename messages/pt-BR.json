@@ -603,6 +603,7 @@
       "pickerManyJoined": "Publicar em: 36 comunidades (blog primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
       "pickerJoinedLoading": "Publicar em: comunidades ainda carregando",
       "pickerNoneJoined": "Publicar em: nenhuma comunidade (dica, depois as com mais inscritos)",
+      "pickerSnapCommunity": "Comunidade de um snap: “Sem comunidade” primeiro, depois as comunidades que segue (compacto, sob o editor de snap)",
       "pendingPost": "Recém-publicado: a visão pendente do autor até a Hive ter o post",
       "communityHeader": "Cabeçalho da comunidade",
       "communityAboutCards": "Sobre a comunidade (barra lateral)",
@@ -1415,7 +1416,10 @@
       "destination": "Publica no {app}, então aparece lá também.",
       "failed": "Seu snap não foi publicado. O texto continua aqui.",
       "unavailable": "Não dá para publicar snaps agora: o banco de dados da Hive não respondeu. Tente de novo daqui a alguns minutos.",
-      "open": "Novo snap"
+      "open": "Novo snap",
+    "community": "Comunidade",
+    "noCommunity": "Sem comunidade",
+    "noCommunityDetail": "Aparece em toda linha do tempo de snaps"
     },
     "detail": {
       "title": "Snap de @{name}",
