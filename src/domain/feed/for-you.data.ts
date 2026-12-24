@@ -54,14 +54,18 @@ const log = createLogger("for-you");
 const EMPTY_GRAPH: FollowGraph = { following: [], muted: [] };
 
 /** What a request knows about the viewer, gathered in parallel. */
-interface ViewerFacts {
+export interface ViewerFacts {
   personalise: boolean;
   profile: InterestProfile;
   seen: Map<number, SeenStats>;
   viewer: ForYouViewer;
 }
 
-async function viewerFacts(account: string, asOf: Date): Promise<ViewerFacts> {
+/**
+ * The viewer's profile (with follows and joins), reading history of the last HOT_WINDOW_DAYS and
+ * mutes, for a feed ranked by For you's rules: For you, and Shorts (src/domain/video/short-feed.data.ts).
+ */
+export async function viewerFacts(account: string, asOf: Date): Promise<ViewerFacts> {
   const [personal, graph, joined, pending] = await Promise.all([
     personalFacts(account, asOf),
     readFollowGraph(account).catch((error: unknown) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VIDEO_HOSTS } from "@/config/video";
-import { embedName, embedOf, embedPlayerUrl } from "@/domain/content/embed";
+import { embedName, embedOf, embedPlayerUrl, threeSpeakUrlPattern } from "@/domain/content/embed";
 
 import { videoSourceOf } from "./video";
 
@@ -67,6 +67,25 @@ describe("3Speak player URLs", () => {
     );
     expect(embedPlayerUrl("3speak", "alice/bad id")).toBeNull();
     expect(embedPlayerUrl("3speak", "alice/a/b")).toBeNull();
+  });
+
+  it("starts a feed's player muted, looping and filling its box, playing at once only when asked (Shorts)", () => {
+    expect(embedPlayerUrl("3speak", "dilshadi4/5u3xu7ku", { mode: "feed", autoplay: true })).toBe(
+      "https://play.3speak.tv/embed?v=dilshadi4/5u3xu7ku&mode=iframe&mute=1&loop=1&layout=fill&autoplay=1",
+    );
+    expect(embedPlayerUrl("3speak", "dilshadi4/5u3xu7ku", { mode: "feed", autoplay: false })).toBe(
+      "https://play.3speak.tv/embed?v=dilshadi4/5u3xu7ku&mode=iframe&mute=1&loop=1&layout=fill",
+    );
+  });
+
+  it("matches 3Speak's hosts in SQL's pattern (the Videos view's 3Speak filter), and nothing else", () => {
+    const pattern = new RegExp(threeSpeakUrlPattern());
+    for (const url of ["https://play.3speak.tv/embed?v=a/b", "https://3speak.tv/watch?v=a/b", "https://www.3speak.tv/watch?v=a/b", "http://3speak.online/x", "https://3speak.co/x"]) {
+      expect(pattern.test(url), url).toBe(true);
+    }
+    for (const url of ["https://www.youtube.com/embed/x", "https://evil3speak.tv/x", "https://3speak.tv.evil.example/x", ""]) {
+      expect(pattern.test(url), url).toBe(false);
+    }
   });
 
   it("recognises every link form found in posts", () => {

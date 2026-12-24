@@ -23,6 +23,7 @@ import {
 } from "@/domain/content/content";
 import { authorChainPage, chainContentByKey, chainContentByKeys, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
 import { getContentRenderer, type BodyRender } from "@/domain/content/content-render";
+import { threeSpeakUrlPattern } from "@/domain/content/embed";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
   capPage,
@@ -115,12 +116,19 @@ const IS_OWN_POST = Prisma.sql`c.kind = 'POST' AND NOT c.deleted`;
 /**
  * The ONE place a feed scope becomes SQL, ANDed after IS_PUBLIC_POST. A community uses the
  * `(community, created_at)` index; a topic the GIN index on `tags` (`@>`, not `= ANY`, which no
- * index serves); an author the `(author, created_at)` index.
+ * index serves); an author the `(author, created_at)` index. Videos: the post leads with a video we
+ * play (`content.video_embed`, stored by `leadVideoOf`; "" none, null not derived yet), on 3Speak for
+ * that filter (`threeSpeakUrlPattern`); about 1 post in 16, read by the `created_at` order.
  */
 export function scopeFilter(scope: PostScope): Prisma.Sql {
   if (scope.kind === "community") return Prisma.sql`AND c.community = ${scope.name}`;
   if (scope.kind === "topic") return Prisma.sql`AND c.tags @> ARRAY[${scope.tag}]::text[]`;
   if (scope.kind === "author") return Prisma.sql`AND c.author = ${scope.name}`;
+  if (scope.kind === "videos") {
+    return scope.source === "3speak"
+      ? Prisma.sql`AND c.video_embed <> '' AND c.video_embed ~ ${threeSpeakUrlPattern()}`
+      : Prisma.sql`AND c.video_embed <> ''`;
+  }
   return Prisma.empty;
 }
 

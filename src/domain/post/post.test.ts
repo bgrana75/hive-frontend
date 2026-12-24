@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeCursor, encodeCursor, FEED_CURSOR_MAX_LENGTH, mobileMediaOf, parseFeedTab, parsePostSort } from "./post";
+import {
+  ALL_POSTS,
+  capsCommunities,
+  decodeCursor,
+  encodeCursor,
+  FEED_CURSOR_MAX_LENGTH,
+  feedTabsOf,
+  mobileMediaOf,
+  parseFeedTab,
+  parsePostSort,
+  parseVideoSource,
+  scopeWithQuery,
+  VIDEO_POSTS,
+} from "./post";
 
 const asOf = new Date("2026-12-19T12:00:00Z");
 
@@ -50,5 +63,21 @@ describe("parsePostSort and mobileMediaOf", () => {
     expect(mobileMediaOf("https://images.hive.blog/p/x", "text")).toBe("image");
     expect(mobileMediaOf(null, "text")).toBe("excerpt");
     expect(mobileMediaOf(null, "")).toBe("none");
+  });
+});
+
+describe("the videos scope", () => {
+  it("takes its filter from the query, anything unknown being every video", () => {
+    expect(scopeWithQuery(VIDEO_POSTS, { source: "3speak" })).toEqual({ kind: "videos", source: "3speak" });
+    expect(scopeWithQuery(VIDEO_POSTS, { source: "tiktok" })).toEqual({ kind: "videos", source: "all" });
+    expect(scopeWithQuery(VIDEO_POSTS, {})).toEqual({ kind: "videos", source: "all" });
+    expect(parseVideoSource(["3speak"])).toBe("all");
+    expect(scopeWithQuery(ALL_POSTS, { source: "3speak" })).toBe(ALL_POSTS);
+  });
+
+  it("has Hot and New, and no per-community cap", () => {
+    expect(feedTabsOf(VIDEO_POSTS)).toEqual(["hot", "new"]);
+    expect(capsCommunities(VIDEO_POSTS)).toBe(false);
+    expect(capsCommunities(ALL_POSTS)).toBe(true);
   });
 });

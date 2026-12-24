@@ -9,7 +9,7 @@ import { followingEmptyReason } from "@/domain/feed/following";
 import { getFollowingFeed } from "@/domain/feed/following.data";
 import { parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
 import { getNewUsersFeed } from "@/domain/feed/new-users.data";
-import { parseFeedTab, type PostScope, type PostSort } from "@/domain/post/post";
+import { parseFeedTab, scopeWithQuery, type PostScope, type PostSort } from "@/domain/post/post";
 import { getPinnedPosts, getPostFeed } from "@/domain/post/post.data";
 
 import { FollowingFeedEmpty } from "./following-feed-empty";
@@ -43,18 +43,19 @@ export function ScopedPostFeed({ scope, searchParams }: { scope: PostScope; sear
   );
 }
 
-/** The query parameters that choose a feed's list. */
-const FEED_QUERY = ["sort", "joined"] as const;
+/** The query parameters that choose a feed's list (`source`: the Videos view's filter). */
+const FEED_QUERY = ["sort", "joined", "source"] as const;
 
-async function SortedFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
+async function SortedFeed({ scope: base, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
   const t = await getTranslations("Feed");
   const params = await searchParams;
+  const scope = scopeWithQuery(base, params);
   const sort = parseFeedTab(scope, params.sort);
   const window = parseNewUsersWindow(params.joined);
   const error = sort === "following" ? "following.error" : sort === "for-you" ? "forYou.error" : sort === "new-users" ? "newUsers.error" : "error";
   return (
     <ErrorBoundary title={t(`${error}.title`)} description={t(`${error}.description`)}>
-      <Suspense key={sort === "new-users" ? `${sort}:${window}` : sort} fallback={<PostFeedSkeleton />}>
+      <Suspense key={sort === "new-users" ? `${sort}:${window}` : scope.kind === "videos" ? `${sort}:${scope.source}` : sort} fallback={<PostFeedSkeleton />}>
         {sort === "following" ? (
           <FollowingFirstPage />
         ) : sort === "for-you" ? (
@@ -74,7 +75,7 @@ async function FirstPage({ sort, scope }: { sort: PostSort; scope: PostScope }) 
     getPostFeed(sort, null, scope),
     scope.kind === "community" && sort === "hot" ? getPinnedPosts(scope.name).catch(() => []) : [],
   ]);
-  return <PostFeed key={sort} sort={sort} scope={scope} initialPage={page} pinned={pinned} />;
+  return <PostFeed key={scope.kind === "videos" ? `${sort}:${scope.source}` : sort} sort={sort} scope={scope} initialPage={page} pinned={pinned} />;
 }
 
 /** New users (home only) is public and cached: the posts of the window (its choice is a tab row above, `FeedTabRows`). */

@@ -10,7 +10,8 @@
     "sections": {
       "label": "Sección",
       "posts": "Publicaciones",
-      "snaps": "Snaps"
+      "snaps": "Snaps",
+      "videos": "Videos"
     },
     "createPost": "Crear publicación",
     "logIn": "Entrar",
@@ -25,7 +26,8 @@
       "communities": "Comunidades",
       "snaps": "Snaps",
       "yourCommunities": "Tus comunidades",
-      "allYourCommunities": "Ver todas ({count})"
+      "allYourCommunities": "Ver todas ({count})",
+      "videos": "Videos"
     },
     "tabs": {
       "label": "Principal",
@@ -33,7 +35,8 @@
       "communities": "Comunidades",
       "create": "Crear",
       "alerts": "Alertas",
-      "profile": "Perfil"
+      "profile": "Perfil",
+      "videos": "Videos"
     },
     "back": "Volver"
   },
@@ -2038,7 +2041,8 @@
     "comments": "La base de datos de Hive no responde y este hilo es demasiado grande para leerlo desde un nodo de Hive, así que no se muestran sus comentarios. Inténtalo de nuevo en unos minutos.",
     "following": "La base de datos de Hive no responde, así que este feed usa las primeras miles de cuentas que sigues. Inténtalo de nuevo en unos minutos para tener la lista completa.",
     "userList": "La base de datos de Hive no responde: esta lista se lee desde un nodo de Hive, ordenada por nombre en lugar de por fecha, y puede estar incompleta.",
-    "subscriptions": "La base de datos de Hive no responde: estas comunidades se leen desde un nodo de Hive, no en el orden en que te uniste."
+    "subscriptions": "La base de datos de Hive no responde: estas comunidades se leen desde un nodo de Hive, no en el orden en que te uniste.",
+    "shorts": "3Speak no responde: estos son los shorts que listó hace unos minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",
@@ -2223,6 +2227,57 @@
       "title": "Reclama tus claves primero",
       "body": "{siteName} creó esta cuenta para ti y todavía guarda sus claves. Mover dinero requiere tus propias claves; reclamarlas llegará pronto.",
       "settings": "Claves de la cuenta"
+    }
+  },
+  "Videos": {
+    "heading": "Videos",
+    "description": "Publicaciones de Hive que empiezan con un video, de 3Speak, YouTube y otras apps, y los shorts de 3Speak.",
+    "viewLabel": "Vista",
+    "views": {
+      "videos": "Videos",
+      "shorts": "Shorts"
+    },
+    "sourceLabel": "Origen",
+    "sources": {
+      "all": "Todos los videos",
+      "3speak": "3Speak"
+    },
+    "about": {
+      "title": "Videos",
+      "text": "Publicaciones de Hive que empiezan con un video, de 3Speak, YouTube y otras apps, y los shorts de 3Speak, uno a la vez. Ordenadas por me gusta y comentarios, nunca por el pago."
+    },
+    "empty": {
+      "title": "Todavía no hay publicaciones con video aquí",
+      "description": "Las nuevas aparecen pocos minutos después de publicarse."
+    },
+    "shorts": {
+      "heading": "Shorts",
+      "description": "Videos verticales cortos de 3Speak, uno a la vez.",
+      "label": "Shorts",
+      "slide": "Short de @{name}",
+      "soundOn": "Activar el sonido",
+      "soundOff": "Desactivar el sonido",
+      "previous": "Short anterior",
+      "next": "Siguiente short",
+      "keys": "Usa las flechas o J y K para pasar de un short a otro.",
+      "empty": {
+        "title": "No hay shorts por ahora",
+        "description": "Los nuevos shorts de 3Speak aparecen aquí pocos minutos después de publicarse."
+      },
+      "caughtUp": {
+        "title": "Estás al día",
+        "description": "Ya viste todos los shorts recientes. Los nuevos aparecen aquí en pocos minutos."
+      },
+      "unavailable": {
+        "title": "3Speak no responde",
+        "description": "Los shorts vienen de 3Speak. Inténtalo de nuevo en unos minutos."
+      },
+      "error": {
+        "title": "No se pudieron cargar los shorts",
+        "description": "Inténtalo de nuevo en un momento."
+      },
+      "loadMoreError": "No se pudieron cargar más shorts. Inténtalo de nuevo.",
+      "end": "Esos son todos los shorts recientes."
     }
   }
 }

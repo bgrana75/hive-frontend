@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toPostDetail, toPostSummary } from "./post.data";
+import { scopeFilter, toPostDetail, toPostSummary } from "./post.data";
 
 type Row = Parameters<typeof toPostSummary>[0];
 
@@ -155,5 +155,20 @@ describe("toPostDetail", () => {
 
   it("has no payout countdown once paid out", () => {
     expect(toPostDetail(detailRow, new Date("2026-12-26T12:00:00Z"), render).payoutDaysLeft).toBeNull();
+  });
+});
+
+describe("scopeFilter", () => {
+  it("keeps the posts that lead with a video we play, or only 3Speak's", () => {
+    const all = scopeFilter({ kind: "videos", source: "all" });
+    expect(all.sql).toBe("AND c.video_embed <> ''");
+    const threeSpeak = scopeFilter({ kind: "videos", source: "3speak" });
+    expect(threeSpeak.text).toBe("AND c.video_embed <> '' AND c.video_embed ~ $1");
+    expect(threeSpeak.values).toEqual([expect.stringContaining("3speak")]);
+  });
+
+  it("narrows the other scopes as before", () => {
+    expect(scopeFilter({ kind: "all" }).sql).toBe("");
+    expect(scopeFilter({ kind: "community", name: "hive-1" }).values).toEqual(["hive-1"]);
   });
 });

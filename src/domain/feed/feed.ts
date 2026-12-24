@@ -196,9 +196,10 @@ export function hotFlags(inputs: HotInputs): HotFlags {
  * The Hot score with its parts. engagement = 3·likes + 3·engaged repliers + 1·one-liner repliers;
  * quality = 1 + ln(1 + engagement): log-scaled, so the hundredth reaction counts less than the
  * first, and 1 for a post nobody has reacted to yet, so new posts still order by age. Then the
- * PENALTY factors that apply, and freshness halving every HOT_WEIGHTS.halfLifeHours.
+ * PENALTY factors that apply, and freshness halving every `halfLifeHours` (HOT_WEIGHTS.halfLifeHours
+ * for posts; a feed of faster content, Shorts, passes its own: src/domain/feed/shorts.ts).
  */
-export function explainHot(inputs: HotInputs, asOf: Date): HotBreakdown {
+export function explainHot(inputs: HotInputs, asOf: Date, halfLifeHours: number = HOT_WEIGHTS.halfLifeHours): HotBreakdown {
   const humans = nonNegative(inputs.humanRepliers);
   const engaged = Math.min(humans, nonNegative(inputs.engagedRepliers ?? humans));
   const engagement =
@@ -212,7 +213,7 @@ export function explainHot(inputs: HotInputs, asOf: Date): HotBreakdown {
     (flags.automatedAuthor ? PENALTY.automatedAuthor : 1) *
     (flags.chat ? PENALTY.chat : 1);
   const ageHours = nonNegative((asOf.getTime() - inputs.createdAt.getTime()) / 3_600_000);
-  const freshness = 0.5 ** (ageHours / HOT_WEIGHTS.halfLifeHours);
+  const freshness = 0.5 ** (ageHours / halfLifeHours);
   return { engagement, quality, flags, penalty, freshness, score: quality * penalty * freshness };
 }
 

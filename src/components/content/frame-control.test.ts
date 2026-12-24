@@ -15,6 +15,13 @@ describe("FRAME_CONTROLS", () => {
     expect(FRAME_CONTROLS["3speak"].play).toEqual({ type: "play" });
   });
 
+  it("mutes and unmutes each player as it listens (3Speak checked 2026-12-24: volumechange answers)", () => {
+    expect(FRAME_CONTROLS["3speak"].mute).toEqual({ type: "mute" });
+    expect(FRAME_CONTROLS["3speak"].unmute).toEqual({ type: "unmute" });
+    expect(JSON.parse(String(FRAME_CONTROLS.youtube.mute))).toMatchObject({ event: "command", func: "mute" });
+    expect(JSON.parse(String(FRAME_CONTROLS.youtube.unmute))).toMatchObject({ event: "command", func: "unMute" });
+  });
+
   it("reads YouTube's JSON messages, and only those", () => {
     const { stateOf } = FRAME_CONTROLS.youtube;
     expect(stateOf(JSON.stringify({ event: "onStateChange", info: 1 }))).toBe("playing");

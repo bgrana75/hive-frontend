@@ -7,7 +7,7 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 import { getSession } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
-import { FEED_CURSOR_MAX_LENGTH, POST_SORTS, type PostFeedPage, type PostScope } from "./post";
+import { FEED_CURSOR_MAX_LENGTH, POST_SORTS, VIDEO_SOURCES, type PostFeedPage, type PostScope } from "./post";
 import { getAuthorBlog, getAuthorPosts, getPostFeed } from "./post.data";
 
 const log = createLogger("post.actions");
@@ -18,6 +18,7 @@ const scopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("community"), name: z.string().refine((name) => communityOf(name) === name) }),
   z.object({ kind: z.literal("topic"), tag: z.string().refine((tag) => topicOf(tag) === tag) }),
   z.object({ kind: z.literal("author"), name: z.string().refine(isAccountName) }),
+  z.object({ kind: z.literal("videos"), source: z.enum(VIDEO_SOURCES) }),
 ]);
 
 const inputSchema = z.object({

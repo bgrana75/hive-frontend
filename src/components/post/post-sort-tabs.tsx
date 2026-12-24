@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { LinkTabs } from "@/components/ui/nav";
 import { routes } from "@/config/routes";
 import { NEW_USERS_WINDOWS, parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
-import { ALL_POSTS, feedTabsOf, parseFeedTab, type FeedTab, type PostScope } from "@/domain/post/post";
+import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_SOURCES, type FeedTab, type PostScope, type VideoSource } from "@/domain/post/post";
 
 /**
  * The tabs above a posts feed: Hot / New on every scope (home, a community, a topic), plus
@@ -29,8 +29,17 @@ export function NewUsersWindowTabs({ window }: { window: NewUsersWindow }) {
   return <LinkTabs label={t("windowLabel")} tabs={tabs} current={window} />;
 }
 
+/** The Videos view's filter (every video, 3Speak only), in the URL (`routes.videos`), keeping the sort. */
+export function VideoSourceTabs({ source, sort }: { source: VideoSource; sort: FeedTab | null }) {
+  const t = useTranslations("Videos");
+  const kept = sort !== null && isPostSort(sort) ? sort : undefined;
+  const tabs = VIDEO_SOURCES.map((value) => ({ value, href: routes.videos({ sort: kept, source: value }), label: t(`sources.${value}`) }));
+  return <LinkTabs label={t("sourceLabel")} tabs={tabs} current={source} size="sm" />;
+}
+
 /**
- * A feed's tab rows, read from the URL in the browser: the sorts, and on New users its windows. They
+ * A feed's tab rows, read from the URL in the browser: the sorts, on New users its windows, on the
+ * Videos view its filter (the scope then takes `?source=` from the URL: `scopeWithQuery`). They
  * sit above the list's QueryBoundary, so a press moves the selection when the URL changes while the
  * list below shows its skeleton, instead of waiting for the server to name the tab. Before the URL
  * is known (the prerendered shell) the sorts show with none selected.
@@ -43,8 +52,9 @@ export function FeedTabRows({ scope }: { scope: PostScope }) {
   );
 }
 
-function FeedTabRowsFromUrl({ scope }: { scope: PostScope }) {
+function FeedTabRowsFromUrl({ scope: base }: { scope: PostScope }) {
   const params = useSearchParams();
+  const scope = scopeWithQuery(base, { source: params.get("source") });
   const sort = parseFeedTab(scope, params.get("sort"));
   return (
     <>
@@ -52,6 +62,11 @@ function FeedTabRowsFromUrl({ scope }: { scope: PostScope }) {
       {sort === "new-users" ? (
         <div className="px-3 sm:px-0">
           <NewUsersWindowTabs window={parseNewUsersWindow(params.get("joined"))} />
+        </div>
+      ) : null}
+      {scope.kind === "videos" ? (
+        <div className="px-3 sm:px-0">
+          <VideoSourceTabs source={scope.source} sort={sort} />
         </div>
       ) : null}
     </>

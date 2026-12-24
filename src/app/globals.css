@@ -395,4 +395,51 @@
   .hc-embed-thumb-whole {
     object-fit: scale-down;
   }
+
+  /*
+   * The Shorts view (ShortsFeed): one short per screen. The page's own scroll snaps to each short,
+   * so the remembered-list layer restores the place; each snap point fills what the shell leaves:
+   * the screen less the top bar, the view's sticky header (.hc-shorts-head) and, below lg, the tab
+   * bar (their heights: TopBar h-14 / md:h-16, TabBarItem min-h-14 plus its border, each with its
+   * safe area).
+   */
+  :root {
+    --hc-shell-top: calc(3.5rem + env(safe-area-inset-top));
+    --hc-shell-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+    --hc-shorts-head: 3.25rem;
+  }
+  @media (width >= 48rem) {
+    :root {
+      --hc-shell-top: calc(4rem + env(safe-area-inset-top));
+    }
+  }
+  @media (width >= 64rem) {
+    :root {
+      --hc-shell-bottom: 0px;
+    }
+  }
+  html:has([data-slot="shorts-feed"]) {
+    scroll-snap-type: y mandatory;
+    scroll-padding-top: calc(var(--hc-shell-top) + var(--hc-shorts-head));
+  }
+  .hc-shorts-head {
+    @apply sticky z-10 flex items-center bg-background px-3 sm:px-0;
+    top: var(--hc-shell-top);
+    height: var(--hc-shorts-head);
+  }
+  .hc-short-snap {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  /* A short: the stage over its details on phones, side by side from md (stage 9:16, details beside). */
+  .hc-short {
+    @apply flex flex-col md:flex-row md:items-end md:justify-center md:gap-5 md:py-3;
+    height: calc(100dvh - var(--hc-shell-top) - var(--hc-shorts-head) - var(--hc-shell-bottom));
+  }
+  .hc-short-stage {
+    @apply relative min-h-0 w-full flex-1 overflow-hidden bg-muted md:aspect-[9/16] md:h-full md:w-auto md:flex-none md:rounded-xl;
+  }
+  .hc-short-info {
+    @apply flex shrink-0 flex-col gap-2 px-3 pt-2 md:w-72 md:px-0 md:pt-0;
+  }
 }
