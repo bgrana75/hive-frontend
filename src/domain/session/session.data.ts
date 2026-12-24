@@ -13,6 +13,7 @@ import type { LinkSettings } from "@/domain/account-link/account-link";
 import { isCreationOffered, isCustodialAccount } from "@/domain/account-creation/account-creation.data";
 import { authorityForSettings } from "@/domain/account-link/account-link.data";
 import { getAppAuthorityStatus } from "@/domain/app-authority/app-authority.data";
+import { isVideoUploadOffered } from "@/domain/media/video-upload.data";
 import { isServerSigningReady } from "@/domain/signing/signing.data";
 import { getDb, isDbConfigured } from "@/server/db";
 import { isSameOrigin, SECURE_COOKIES } from "@/server/request";
@@ -147,13 +148,14 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   const resolved = await resolveSession();
   const googleOffered = isGoogleConfigured();
   const creationOffered = isCreationOffered();
-  if (!resolved) return { ...NO_VIEWER, googleOffered, creationOffered };
+  const videoUploadOffered = isVideoUploadOffered();
+  if (!resolved) return { ...NO_VIEWER, googleOffered, creationOffered, videoUploadOffered };
   const { google, account } = resolved;
   const [session, authority] = await Promise.all([
     toSessionDto(resolved),
     google && account ? authorityForSettings(account) : null,
   ]);
-  return { session, google: google ? { email: google.email, account, authority } : null, googleOffered, creationOffered };
+  return { session, google: google ? { email: google.email, account, authority } : null, googleOffered, creationOffered, videoUploadOffered };
 });
 
 /**

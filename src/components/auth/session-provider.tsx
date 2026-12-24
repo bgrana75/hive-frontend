@@ -51,6 +51,11 @@ export function useViewer(): Viewer | undefined {
   return useContext(SessionContext).viewer;
 }
 
+/** Whether the composers offer video uploads (the site's switch and key; false while the viewer loads). */
+export function useVideoUploadOffered(): boolean {
+  return useContext(SessionContext).viewer?.videoUploadOffered ?? false;
+}
+
 export function useSetViewer(): (viewer: Viewer) => void {
   return useContext(SessionContext).setViewer;
 }
@@ -63,8 +68,9 @@ export function useSetSession(): (session: Session | null) => void {
   const { viewer, setViewer } = useContext(SessionContext);
   const googleOffered = viewer?.googleOffered ?? false;
   const creationOffered = viewer?.creationOffered ?? false;
+  const videoUploadOffered = viewer?.videoUploadOffered ?? false;
   return useCallback(
-    (session: Session | null) => setViewer({ ...NO_VIEWER, session, googleOffered, creationOffered }),
-    [setViewer, googleOffered, creationOffered],
+    (session: Session | null) => setViewer({ ...NO_VIEWER, session, googleOffered, creationOffered, videoUploadOffered }),
+    [setViewer, googleOffered, creationOffered, videoUploadOffered],
   );
 }

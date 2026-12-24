@@ -11,6 +11,7 @@ import { CommunityPicker, type CommunityPickerProps } from "@/components/communi
 import { useJoinedCommunities } from "@/components/content/posting-provider";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { usePostingErrorMessage } from "@/components/content/use-posting-error";
+import { useVideoUpload } from "@/components/content/use-video-upload";
 import { StackedField } from "@/components/form/field-parts";
 import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
@@ -34,6 +35,7 @@ import {
   type PostInput,
 } from "@/domain/post/post-operation";
 import { postDigest } from "@/domain/post/post-publish";
+import { videoBody } from "@/domain/media/video-upload";
 
 import { savePendingPost } from "./pending-post-store";
 import { CoverChooser } from "./cover-chooser";
@@ -91,6 +93,11 @@ function PostComposerForm(props: PostComposerProps) {
   // have landed) then edits that post instead of publishing it twice.
   const permlink = useRef<string | null>(props.mode === "edit" ? props.post.permlink : null);
   const form = useRef<HTMLDivElement>(null);
+  // A long video (docs/AUTH.md §9 "Video uploads"): uploaded while the post is written. An edit keeps
+  // the video the post already carries (its block stays; the reward split is never sent again).
+  const upload = useVideoUpload("long");
+  const video = props.mode === "edit" ? (props.post.video ?? null) : upload.attachment;
+  const thumbnail = video?.thumbnail ?? null;
 
   // A community named in the URL (`?community=`) wins over the draft's.
   const preselected = props.mode === "create" ? props.community : null;
@@ -118,7 +125,19 @@ function PostComposerForm(props: PostComposerProps) {
     const target = (permlink.current ??= postPermlink(title));
     const category = props.mode === "edit" ? props.post.category : postCategory(communityName, draft.tags);
     if (category === null) return;
-    const input: PostInput = { mode, permlink: target, title, body: draft.body, tags: draft.tags, community: communityName, category, cover: coverToSend(draft.body, draft.cover) };
+    const input: PostInput = {
+      mode,
+      permlink: target,
+      title,
+      body: draft.body,
+      tags: draft.tags,
+      community: communityName,
+      category,
+      cover: coverToSend(draft.body, draft.cover, thumbnail),
+      ...(video ? { video } : {}),
+    };
+    // What the chain will hold (a video post's body leads with its player): the pending view matches it.
+    const sentBody = video ? videoBody(session.account, video.asset, input.body) : input.body;
     setPending(true);
     setError(null);
     const result = await submitPostingAction(session, mode === "create" ? "post" : "editPost", input);
@@ -134,13 +153,14 @@ function PostComposerForm(props: PostComposerProps) {
       author: session.account,
       permlink: target,
       title,
-      body: input.body,
+      body: sentBody,
       tags: input.tags,
       community: toDraftCommunity(community),
-      digest: await postDigest(title, input.body),
+      digest: await postDigest(title, sentBody),
       sentAt: Date.now(),
     });
     clear();
+    upload.reset();
     router.push(url);
   };
   // The form's own checks first, so a logged-out writer sees them before the login dialog.
@@ -215,9 +235,10 @@ function PostComposerForm(props: PostComposerProps) {
             label={t("body")}
             pending={pending}
             error={error}
+            video={props.mode === "create" ? upload : null}
             beforeActions={
               <>
-                <CoverChooser body={draft.body} cover={draft.cover} onChange={(cover) => change({ cover })} disabled={pending} />
+                <CoverChooser body={draft.body} thumbnail={thumbnail} cover={draft.cover} onChange={(cover) => change({ cover })} disabled={pending} />
                 <TagsField
                   label={t("tags")}
                   hint={communityName === null ? t("tagsHintBlog", { max: tagLimit }) : t("tagsHintCommunity", { max: tagLimit })}

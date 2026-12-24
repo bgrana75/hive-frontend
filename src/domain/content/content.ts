@@ -344,6 +344,15 @@ export const isStorableImageUrl = (value: unknown): value is string =>
 export const storableBodyImages = (body: string): string[] => bodyImages(body).filter(isStorableImageUrl);
 
 /**
+ * The pictures a post's cover is chosen from, in metadata order: its video's thumbnail first when it
+ * carries one (src/domain/media/video-upload.ts), then the body's own images.
+ */
+export function coverCandidates(body: string, thumbnail: string | null | undefined = null): string[] {
+  const images = storableBodyImages(body);
+  return thumbnail ? [thumbnail, ...images.filter((image) => image !== thumbnail)] : images;
+}
+
+/**
  * A post's metadata images with its chosen cover first (Hive front-ends and our mirror take the
  * first `image` as the card picture). A cover that is not one of `images` changes nothing.
  */

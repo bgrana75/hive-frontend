@@ -4,6 +4,7 @@ import { loadSigningKey, type HiveOperation, type SigningKey, type UnsignedTrans
 import type { HeadBlock } from "@/server/hive-rpc";
 import { chainRuleOf, isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
 import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
+import { THREESPEAK_ASSET_PATTERN, THREESPEAK_BENEFICIARIES, threeSpeakEmbedUrl } from "@/config/threespeak";
 
 /**
  * The server signer (docs/AUTH.md §4): the only code that holds the app account's posting key.
@@ -30,7 +31,7 @@ const MAX_ACCOUNT_LENGTH = 16;
 const MAX_PERMLINK_LENGTH = 256;
 const FULL_WEIGHT = 10_000;
 /** A root post's json_metadata: the keys this app writes (commentMetadata), and their list limits. */
-const ROOT_METADATA_KEYS: ReadonlySet<string> = new Set(["app", "format", "tags", "users", "links", "image"]);
+const ROOT_METADATA_KEYS: ReadonlySet<string> = new Set(["app", "format", "tags", "users", "links", "image", "video"]);
 const MAX_METADATA_LIST = 10;
 const MAX_METADATA_TAG_LENGTH = 24;
 const MAX_METADATA_ITEM_LENGTH = 1_000;
@@ -40,8 +41,11 @@ const MAX_APP_LENGTH = 100;
  * The allow-list (the safety net behind the domain's builder registry, src/domain/signing): the
  * operation names and, for custom_json, the ids the server may sign, each with its exact shape.
  * Grows with each posting-level feature; never a catch-all: games and layer-2 apps accept
- * posting-key custom_json for things of value. `comment_options` is not on it (nothing may move
- * rewards elsewhere, e.g. beneficiaries). Root posts are, with a stricter shape than replies (a
+ * posting-key custom_json for things of value. `comment_options` is on it in ONE form only: the
+ * mandatory 3Speak reward split, right after the `comment` it belongs to, for a post carrying the
+ * 3Speak video block of an asset the caller confirms our server issued to that author
+ * (`isThreeSpeakPublication`, owner approval 2026-12-24); every other comment_options is refused.
+ * Root posts are, with a stricter shape than replies (a
  * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
  * is the one wallet operation on it: the account's own rewards into its own balances, with exact
  * asset texts and at least one non-zero amount. Nothing that moves money elsewhere (transfer,
@@ -107,6 +111,15 @@ export interface SignerDeps {
   onKeyInvalid?: () => void;
 }
 
+/**
+ * What the signing DAL confirms from our own records for one transaction: the 3Speak assets our server
+ * issued an upload token for to the acting account, not yet published (video_upload). Only with one
+ * of them may a transaction carry the 3Speak reward split.
+ */
+export interface SigningContext {
+  issuedVideoAssets?: readonly string[];
+}
+
 export interface Signer {
   status(): SignerStatus;
   /**
@@ -114,7 +127,7 @@ export interface Signer {
    * SignerError. With `account` (the session's account; the signing DAL always passes it), every
    * operation must act for exactly that account.
    */
-  signAndBroadcast(operations: readonly HiveOperation[], account?: string): Promise<{ txId: string }>;
+  signAndBroadcast(operations: readonly HiveOperation[], account?: string, context?: SigningContext): Promise<{ txId: string }>;
   /**
    * Signs the image hoster's upload challenge for exactly these file bytes (SHA-256 of
    * "ImageSigningChallenge" + bytes, computed inside the key holder) for an upload under the app
@@ -159,14 +172,80 @@ const isStringList = (value: unknown, maxItemLength: number, pattern?: RegExp): 
   value.every((item) => typeof item === "string" && item.length >= 1 && item.length <= maxItemLength && (pattern === undefined || pattern.test(item)));
 
 /**
- * A root post's json_metadata, exactly as this app writes it (commentMetadata): only the keys
- * `app`, `format` ("markdown"), `tags`, `users`, `links` and `image`; each list at most 10 short
- * strings; tags are topic tags (letters, digits, hyphens). A community post's first tag is its
- * community (its category).
+ * A 3Speak upload's `video` block exactly as this app writes it (threeSpeakVideoBlock): `platform`,
+ * `url`, `reusable` false, an optional https `thumbnail`, and `info` with `platform`, `author` = the
+ * post's author, `permlink` an asset name, `title`, an optional whole `duration`, and `sourceMap`
+ * naming the thumbnail (or empty); `url` the canonical player URL for that author and asset.
  */
-function isRootPostMetadata(metadata: unknown, category: string): boolean {
+function isThreeSpeakVideoBlock(video: unknown, author: string): video is { url: string; info: { permlink: string } } {
+  if (!isPlainObject(video) || !(hasKeys(video, ["platform", "url", "reusable", "info"]) || hasKeys(video, ["platform", "url", "reusable", "thumbnail", "info"]))) return false;
+  const { platform, url, reusable, thumbnail, info } = video;
+  if (platform !== "3speak" || reusable !== false || !isPlainObject(info)) return false;
+  if (thumbnail !== undefined && (typeof thumbnail !== "string" || !thumbnail.startsWith("https://") || thumbnail.length > MAX_METADATA_ITEM_LENGTH)) return false;
+  if (!(hasKeys(info, ["platform", "author", "permlink", "title", "sourceMap"]) || hasKeys(info, ["platform", "author", "permlink", "title", "duration", "sourceMap"]))) return false;
+  const { author: owner, permlink, title, duration, sourceMap } = info;
+  if (info.platform !== "3speak" || owner !== author || typeof permlink !== "string" || !THREESPEAK_ASSET_PATTERN.test(permlink)) return false;
+  if (url !== threeSpeakEmbedUrl(author, permlink) || typeof title !== "string" || bytes(title) > MAX_TITLE_BYTES) return false;
+  if (duration !== undefined && !(typeof duration === "number" && Number.isInteger(duration) && duration >= 0 && duration <= 86_400)) return false;
+  if (!Array.isArray(sourceMap)) return false;
+  if (thumbnail === undefined) return sourceMap.length === 0;
+  const [source] = sourceMap;
+  return sourceMap.length === 1 && isPlainObject(source) && hasKeys(source, ["url", "type"]) && source.url === thumbnail && source.type === "thumbnail";
+}
+
+/**
+ * The mandatory 3Speak reward split for `author`/`permlink`, exactly: max payout 1,000,000 HBD,
+ * 50 % HBD, votes and curation allowed, and one extension listing exactly THREESPEAK_BENEFICIARIES
+ * (encoder.pay 100, threespeakfund 1000, sorted by account) and nothing else.
+ */
+function isThreeSpeakOptions(body: unknown, author: string, permlink: string): boolean {
+  const keys = ["author", "permlink", "max_accepted_payout", "percent_hbd", "allow_votes", "allow_curation_rewards", "extensions"];
+  if (!isPlainObject(body) || !hasKeys(body, keys) || body.author !== author || body.permlink !== permlink) return false;
+  if (body.max_accepted_payout !== "1000000.000 HBD" || body.percent_hbd !== 10000 || body.allow_votes !== true || body.allow_curation_rewards !== true) return false;
+  const { extensions } = body;
+  if (!Array.isArray(extensions) || extensions.length !== 1) return false;
+  const [extension] = extensions;
+  if (!Array.isArray(extension) || extension.length !== 2 || extension[0] !== 0 || !isPlainObject(extension[1]) || !hasKeys(extension[1], ["beneficiaries"])) return false;
+  const list: unknown = extension[1].beneficiaries;
+  return (
+    Array.isArray(list) &&
+    list.length === THREESPEAK_BENEFICIARIES.length &&
+    THREESPEAK_BENEFICIARIES.every(({ account, weight }, index) => {
+      const entry: unknown = list[index];
+      return isPlainObject(entry) && hasKeys(entry, ["account", "weight"]) && entry.account === account && entry.weight === weight;
+    })
+  );
+}
+
+/**
+ * A transaction carrying comment_options is signable only as a 3Speak publication: exactly a
+ * `comment` then its `comment_options`, the options being the mandatory split for that same author
+ * and permlink, the comment's metadata carrying the author's own 3Speak video block, its body leading
+ * with that video's player URL, and the asset one the caller confirmed (`context.issuedVideoAssets`).
+ * The comment itself must still pass its own shape check (isSignableBatch).
+ */
+function isThreeSpeakPublication(operations: readonly HiveOperation[], { issuedVideoAssets = [] }: SigningContext): boolean {
+  if (operations.length !== 2) return false;
+  const [[commentName, comment], [optionsName, options]] = operations;
+  if (commentName !== "comment" || optionsName !== "comment_options" || !isPlainObject(comment)) return false;
+  const { author, permlink, body, json_metadata: metadata } = comment;
+  if (typeof author !== "string" || typeof permlink !== "string" || typeof body !== "string" || typeof metadata !== "string") return false;
+  if (!isThreeSpeakOptions(options, author, permlink)) return false;
+  const parsed = parseJson(metadata);
+  if (!isPlainObject(parsed) || !isThreeSpeakVideoBlock(parsed.video, author) || !body.startsWith(parsed.video.url)) return false;
+  return issuedVideoAssets.includes(parsed.video.info.permlink);
+}
+
+/**
+ * A root post's json_metadata, exactly as this app writes it (commentMetadata): only the keys
+ * `app`, `format` ("markdown"), `tags`, `users`, `links`, `image` and a 3Speak `video` block for
+ * the author's own asset; each list at most 10 short strings; tags are topic tags (letters, digits,
+ * hyphens). A community post's first tag is its community (its category).
+ */
+function isRootPostMetadata(metadata: unknown, category: string, author: string): boolean {
   if (!isPlainObject(metadata) || !Object.keys(metadata).every((key) => ROOT_METADATA_KEYS.has(key))) return false;
-  const { app, format, tags, users, links, image } = metadata;
+  const { app, format, tags, users, links, image, video } = metadata;
+  if (video !== undefined && !isThreeSpeakVideoBlock(video, author)) return false;
   if (typeof app !== "string" || app.length === 0 || app.length > MAX_APP_LENGTH || format !== "markdown") return false;
   if (tags !== undefined && !isStringList(tags, MAX_METADATA_TAG_LENGTH, /^[\p{L}\p{N}-]+$/u)) return false;
   if (users !== undefined && !isStringList(users, MAX_ACCOUNT_LENGTH)) return false;
@@ -250,7 +329,7 @@ export function signableAccount(operation: HiveOperation): string | null {
       const parsed = parseJson(metadata);
       if (parentAuthor === "") {
         // A root post (new or edited): a title, a plain category, and only the metadata this app writes.
-        if (!isCategory(parentPermlink) || title.trim() === "" || !isRootPostMetadata(parsed, parentPermlink)) return null;
+        if (!isCategory(parentPermlink) || title.trim() === "" || !isRootPostMetadata(parsed, parentPermlink, author)) return null;
         return author;
       }
       // A reply or its edit.
@@ -288,10 +367,15 @@ export function isSignableOperation(operation: HiveOperation): boolean {
   return signableAccount(operation) !== null;
 }
 
-/** Whether a batch is signable: 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed operations, all acting for the same account. */
-export function isSignableBatch(operations: readonly HiveOperation[]): boolean {
+/**
+ * Whether a batch is signable: 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed operations, all
+ * acting for the same account; comment_options only as a 3Speak publication (`isThreeSpeakPublication`).
+ */
+export function isSignableBatch(operations: readonly HiveOperation[], context: SigningContext = {}): boolean {
   if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION) return false;
-  const accounts = new Set(operations.map(signableAccount));
+  const withoutOptions = operations.filter(([name]) => name !== "comment_options");
+  if (withoutOptions.length !== operations.length && !isThreeSpeakPublication(operations, context)) return false;
+  const accounts = new Set(withoutOptions.map(signableAccount));
   return accounts.size === 1 && !accounts.has(null);
 }
 
@@ -318,10 +402,10 @@ export function createSigner(deps: SignerDeps): Signer {
 
   return {
     status,
-    async signAndBroadcast(operations, account) {
+    async signAndBroadcast(operations, account, context = {}) {
       const current = status();
       if (current !== "ready") throw new SignerError(current);
-      if (!isSignableBatch(operations)) throw new SignerError("not-allowed");
+      if (!isSignableBatch(operations, context)) throw new SignerError("not-allowed");
       if (account !== undefined && signableAccount(operations[0]) !== account) throw new SignerError("not-allowed");
       const signingKey = loadKey() as SigningKey;
 

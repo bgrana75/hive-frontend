@@ -117,6 +117,17 @@ export const RATE_LIMITS = {
   imageUploadDay: { limit: 50, windowMs: 86_400_000 },
   imageUploadGlobalMinute: { limit: 20, windowMs: 60_000 },
   imageUploadGlobalDay: { limit: 300, windowMs: 86_400_000 },
+  /**
+   * Video upload tokens (docs/AUTH.md §9 "Video uploads"): each one lets the browser send up to
+   * 1 GiB to 3Speak under our app's key, and their encoders are shared by everyone. Per account, a
+   * few retries' worth an hour; for everyone, a ceiling on what a bug or a stolen session can spend.
+   */
+  videoTokenHour: { limit: 6, windowMs: 3_600_000 },
+  videoTokenDay: { limit: 20, windowMs: 86_400_000 },
+  videoTokenGlobalMinute: { limit: 10, windowMs: 60_000 },
+  videoTokenGlobalDay: { limit: 300, windowMs: 86_400_000 },
+  /** "My upload finished" and "I cancelled it" reports, per account. */
+  videoUploadReport: { limit: 30, windowMs: 60_000 },
   /** Google sign-ins started per IP address. */
   googleSignInIp: { limit: 30, windowMs: 10 * 60_000 },
   /** Link challenges per Google account. */

@@ -9,6 +9,7 @@ import { useJoinedCommunities } from "@/components/content/posting-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { useDraft } from "@/components/content/use-draft";
+import { useVideoUpload } from "@/components/content/use-video-upload";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +37,8 @@ function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => vo
   const requireLogin = useRequireLogin();
   const compose = useSnapCompose();
   const draft = useDraft(DRAFT_KEY);
+  // A Short (docs/AUTH.md §9 "Video uploads"): uploaded while the text is written, sent with the snap.
+  const video = useVideoUpload("short");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!compose) return null;
@@ -44,14 +47,16 @@ function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => vo
   const submit = requireLogin("snap", (current) => {
     if (!target) return;
     const body = draft.value;
+    const short = video.attachment;
     setPending(true);
     setError(null);
     // The snap shows at once at the top of the timeline; the box clears, and gets the text back on failure.
     draft.clear();
     onPosted?.();
-    void compose.post(current, body).then((result) => {
+    void compose.post(current, body, short).then((result) => {
       setPending(false);
-      if (!result.ok) {
+      if (result.ok) video.reset();
+      else {
         draft.setValue(body);
         if (result.error !== "cancelled") setError(t("failed"));
       }
@@ -76,6 +81,7 @@ function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => vo
           error={target === null ? t("unavailable") : error}
           autoFocus={autoFocus}
           characterLimit={CHARACTER_LIMIT}
+          video={video}
         />
         {session && target ? <SnapCommunityPicker account={session.account} disabled={pending} /> : null}
         {target ? <p className="text-xs text-muted-foreground">{t("destination", { app: target.source.app })}</p> : null}

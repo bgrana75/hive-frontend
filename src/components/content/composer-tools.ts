@@ -7,6 +7,7 @@ import {
   ImageIcon,
   InlineCodeIcon,
   InsertImageIcon,
+  InsertVideoIcon,
   ItalicIcon,
   LinkIcon,
   NumberedListIcon,
@@ -35,6 +36,11 @@ export type ToolAction =
   | { kind: "image" }
   /** The file picker straight away (compact composers). */
   | { kind: "upload" }
+  /**
+   * A video to 3Speak (docs/AUTH.md §9 "Video uploads"): a Short in the snap composer, a long video in
+   * Create post. Shown only where the composer is given a video upload and the site offers it.
+   */
+  | { kind: "video" }
   | { kind: "table" };
 
 export interface ComposerTool {
@@ -51,6 +57,7 @@ export const COMPOSER_TOOLS = {
   link: { icon: LinkIcon, action: { kind: "link" }, shortcut: { code: "KeyK" } },
   image: { icon: InsertImageIcon, action: { kind: "image" } },
   uploadImage: { icon: ImageIcon, action: { kind: "upload" } },
+  video: { icon: InsertVideoIcon, action: { kind: "video" } },
   quote: { icon: QuoteIcon, action: { kind: "format", format: "quote" }, shortcut: { code: "Period", shift: true } },
   bulletList: { icon: BulletListIcon, action: { kind: "format", format: "bulletList" }, shortcut: { code: "Digit8", shift: true } },
   numberedList: { icon: NumberedListIcon, action: { kind: "format", format: "numberedList" }, shortcut: { code: "Digit7", shift: true } },
@@ -75,11 +82,11 @@ export type ToolSet = "full" | "compact";
 export const TOOL_SETS: Readonly<Record<ToolSet, readonly (readonly ComposerToolId[])[]>> = {
   full: [
     ["heading", "bold", "italic", "strike"],
-    ["link", "image", "quote", "bulletList", "numberedList"],
+    ["link", "image", "video", "quote", "bulletList", "numberedList"],
     ["code", "codeBlock", "table", "rule", "center"],
   ],
   compact: [
     ["bold", "italic", "link", "quote"],
-    ["bulletList", "code", "uploadImage"],
+    ["bulletList", "code", "uploadImage", "video"],
   ],
 };

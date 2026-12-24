@@ -7,7 +7,10 @@ import { generateTestKey, recoverFromDigest, referenceImageSignature } from "@/s
 import { snapOperation } from "@/domain/snap/snap";
 import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 
-import { createSigner, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
+import { postOperations } from "@/domain/post/post-operation";
+import { snapOperations } from "@/domain/snap/snap";
+
+import { createSigner, isSignableBatch, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
 
 /**
  * The signer gateway with a throwaway key and a mocked chain: nothing is broadcast anywhere. The
@@ -590,5 +593,79 @@ describe("signImageUpload", () => {
     const { signer, sent } = setup({ imageUploadEnabled: () => false });
     await signer.signAndBroadcast([like()], "alice");
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("the 3Speak reward split (the only comment_options this signer signs)", () => {
+  const asset = "abc123xyz";
+  const context = { issuedVideoAssets: [asset] };
+  const video = { asset, thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
+  const input = { mode: "create" as const, permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Day one", tags: ["travel"], community: null, category: "travel", video };
+  const publication = (author = "alice") => postOperations(author, input, "hivebr.app/0.1");
+  type Body = Record<string, unknown>;
+  /** The publication with its comment_options body changed by `change`. */
+  const withOptions = (change: (options: Body) => Body) => {
+    const [comment, [, options]] = publication();
+    return [comment, ["comment_options", change(options as Body)]] as HiveOperation[];
+  };
+  const withSplit = (beneficiaries: unknown) => withOptions((options) => ({ ...options, extensions: [[0, { beneficiaries }]] }));
+  /** The publication with its comment changed by `change` (body and metadata). */
+  const withComment = (change: (comment: Body) => Body) => {
+    const [[, comment], options] = publication();
+    return [["comment", change(comment as Body)], options] as HiveOperation[];
+  };
+  const metadataOf = (comment: Body) => JSON.parse(comment.json_metadata as string) as Body & { video: Body & { info: Body } };
+
+  it("accepts exactly the comment and its split, for an asset our server issued to that account", () => {
+    expect(isSignableBatch(publication(), context)).toBe(true);
+    const snap = snapOperations("alice", { container: "peak.snaps", containerPermlink: "snap-container-1", permlink: "re-peak-snaps-abc123", body: "", video }, "hivebr.app/0.1");
+    expect(isSignableBatch(snap, context)).toBe(true);
+  });
+
+  it.each([
+    ["other accounts", withSplit([{ account: "encoder.pay", weight: 100 }, { account: "mallory", weight: 1000 }])],
+    ["other weights", withSplit([{ account: "encoder.pay", weight: 100 }, { account: "threespeakfund", weight: 1001 }])],
+    ["an extra beneficiary", withSplit([{ account: "encoder.pay", weight: 100 }, { account: "mallory", weight: 1 }, { account: "threespeakfund", weight: 1000 }])],
+    ["one missing", withSplit([{ account: "threespeakfund", weight: 1000 }])],
+    ["no beneficiaries", withOptions((options) => ({ ...options, extensions: [] }))],
+    ["unsorted", withSplit([{ account: "threespeakfund", weight: 1000 }, { account: "encoder.pay", weight: 100 }])],
+    ["an extra key in an entry", withSplit([{ account: "encoder.pay", weight: 100, x: 1 }, { account: "threespeakfund", weight: 1000 }])],
+    ["two extensions", withOptions((options) => ({ ...options, extensions: [...(options.extensions as unknown[]), [0, { beneficiaries: [] }]] }))],
+    ["a lower max payout", withOptions((options) => ({ ...options, max_accepted_payout: "0.000 HBD" }))],
+    ["another HBD share", withOptions((options) => ({ ...options, percent_hbd: 0 }))],
+    ["votes off", withOptions((options) => ({ ...options, allow_votes: false }))],
+    ["curation off", withOptions((options) => ({ ...options, allow_curation_rewards: false }))],
+    ["an extra key", withOptions((options) => ({ ...options, extra: true }))],
+    ["another permlink", withOptions((options) => ({ ...options, permlink: "another-post" }))],
+    ["another author", withOptions((options) => ({ ...options, author: "bob" }))],
+    ["without its comment", publication().slice(1)],
+    ["options first", [...publication()].reverse()],
+    ["batched with a second comment", [...publication(), publication()[0]]],
+    ["the comment without the video block", withComment((comment) => ({ ...comment, json_metadata: JSON.stringify({ ...metadataOf(comment), video: undefined }) }))],
+    ["another account's asset", withComment((comment) => {
+      const metadata = metadataOf(comment);
+      return { ...comment, json_metadata: JSON.stringify({ ...metadata, video: { ...metadata.video, url: `https://play.3speak.tv/embed?v=bob/${asset}`, info: { ...metadata.video.info, author: "bob" } } }) };
+    })],
+    ["a body not led by the player", withComment((comment) => ({ ...comment, body: `Hello\n\n${comment.body as string}` }))],
+  ])("refuses the split with %s", (_, operations) => {
+    expect(isSignableBatch(operations, context)).toBe(false);
+  });
+
+  it("refuses a post without a token record (no issued asset), and the split on an edit (the edit route passes none)", () => {
+    expect(isSignableBatch(publication())).toBe(false);
+    expect(isSignableBatch(publication(), { issuedVideoAssets: ["other-asset"] })).toBe(false);
+    const edit = postOperations("alice", { ...input, mode: "edit" }, "hivebr.app/0.1");
+    expect(edit).toHaveLength(1);
+    expect(isSignableBatch([...edit, publication()[1]])).toBe(false);
+  });
+
+  it("signs the pair with the app key for the named account, and refuses it for another account", async () => {
+    const { key, deps, sent, signer } = setup();
+    await expect(signer.signAndBroadcast(publication(), "bob", context)).rejects.toMatchObject({ kind: "not-allowed" });
+    await expect(signer.signAndBroadcast(publication(), "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+    const { txId } = await signer.signAndBroadcast(publication(), "alice", context);
+    expect(sent[0].operations.map(([name]) => name)).toEqual(["comment", "comment_options"]);
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
   });
 });

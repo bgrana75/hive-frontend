@@ -27,17 +27,19 @@ export async function renderWithApp(
     session = null,
     google = null,
     googleOffered = false,
+    videoUploadOffered = false,
     likeDeps,
     postingDeps,
   }: {
     session?: Session | null;
     google?: Viewer["google"];
     googleOffered?: boolean;
+    videoUploadOffered?: boolean;
     likeDeps?: Partial<LikeStoreDeps>;
     postingDeps?: PostingDeps;
   } = {},
 ) {
-  const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered, creationOffered: false });
+  const sessionPromise = Promise.resolve<Viewer>({ session, google, googleOffered, creationOffered: false, videoUploadOffered });
   function Providers({ children }: { children: ReactNode }) {
     return (
       <SessionProvider viewerPromise={sessionPromise}>

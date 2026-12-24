@@ -5,16 +5,17 @@ import {
   bodyLinks,
   bodyMentions,
   communityOf,
+  coverCandidates,
   MAX_IMAGES,
   MAX_METADATA_LINKS,
   MAX_METADATA_USERS,
   MAX_TAGS,
   normaliseTags,
-  storableBodyImages,
   withCoverFirst,
 } from "@/domain/content/content";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
+import type { ThreeSpeakVideoBlock } from "@/domain/media/video-upload";
 import type { CommentOperation, DeleteCommentOperation } from "@/lib/hive-operations";
 
 /**
@@ -80,6 +81,8 @@ export interface CommentMetadata {
   users?: string[];
   links?: string[];
   image?: string[];
+  /** A 3Speak upload's block (src/domain/media/video-upload.ts), what other front-ends play it from. */
+  video?: ThreeSpeakVideoBlock;
 }
 
 /**
@@ -96,18 +99,30 @@ export interface CommentMetadata {
  *
  * A post's `cover` (one of the body's images) goes first in `image`, the rest in body order; it is
  * never cut (lists lose their last items first). Any other value changes nothing.
+ *
+ * A post or snap carrying a 3Speak upload adds its `video` block (last, never cut); its thumbnail
+ * leads `image` (the Hive-wide cover convention) unless the writer chose another cover, and may be
+ * that cover. The player's URL leads the body, so it is the first of `links`.
  */
-export function commentMetadata(text: string, app: string, tags: readonly string[] = [], community: string | null = null, cover: string | null = null): string {
+export function commentMetadata(
+  text: string,
+  app: string,
+  tags: readonly string[] = [],
+  community: string | null = null,
+  cover: string | null = null,
+  video: ThreeSpeakVideoBlock | null = null,
+): string {
   const lead = community !== null && communityOf(community) !== null ? [community] : [];
   const lists = {
     tags: [...lead, ...normaliseTags([...tags, ...bodyHashtags(text)]).slice(0, MAX_TAGS - lead.length)],
     users: bodyMentions(text).slice(0, MAX_METADATA_USERS),
     links: bodyLinks(text).slice(0, MAX_METADATA_LINKS),
-    image: withCoverFirst(storableBodyImages(text), cover).slice(0, MAX_IMAGES),
+    image: withCoverFirst(coverCandidates(text, video?.thumbnail), cover).slice(0, MAX_IMAGES),
   };
   const toJson = () => {
     const metadata: CommentMetadata = { app, format: "markdown" };
     for (const key of ["tags", "users", "links", "image"] as const) if (lists[key].length > 0) metadata[key] = lists[key];
+    if (video) metadata.video = video;
     return JSON.stringify(metadata);
   };
   let json = toJson();
@@ -131,8 +146,10 @@ export interface CommentDraft {
   tags?: readonly string[];
   /** A community post's community (`hive-NNN`): also its category (`parentPermlink`) and first metadata tag. */
   community?: string | null;
-  /** A post's chosen card picture: one of the body's images, put first in metadata `image`. */
+  /** A post's chosen card picture: one of the body's images (or its video's thumbnail), put first in metadata `image`. */
   cover?: string | null;
+  /** The 3Speak upload it carries (the body already leads with its player's URL). */
+  video?: ThreeSpeakVideoBlock | null;
 }
 
 /** The `comment` operation (a new comment, or an edit when the author already has this permlink). */
@@ -146,7 +163,7 @@ export function commentOperation(author: string, draft: CommentDraft, app: strin
       permlink: draft.permlink,
       title: draft.title,
       body: draft.body,
-      json_metadata: commentMetadata(draft.body, app, draft.tags, draft.community ?? null, draft.cover ?? null),
+      json_metadata: commentMetadata(draft.body, app, draft.tags, draft.community ?? null, draft.cover ?? null, draft.video ?? null),
     },
   ];
 }

@@ -675,3 +675,38 @@ model AccountCreationAudit {
   @@index([createdAt])
   @@map("account_creation_audit")
 }
+
+/// A 3Speak upload from the composer (docs/AUTH.md §9 "Video uploads"), one row per upload token our
+/// server minted: the record the signer's reward-split rule checks (an asset issued to this account,
+/// uploaded, not yet published), the audit trail of who uploaded what, and what drives the retries of
+/// the bridge call to 3Speak. Asset names, hosts and Hive permlinks only: never the token.
+model VideoUpload {
+  id            BigInt    @id @default(autoincrement())
+  /// The session's Hive account: the owner named in the token, and the only account that may publish it.
+  account       String
+  /// 3Speak's asset permlink (the `?v=owner/<asset>` half), bound to the token. Not the Hive permlink.
+  asset         String    @unique
+  /// The upload host the token was minted on (the chunked session lives there).
+  host          String
+  embedUrl      String    @map("embed_url")
+  /// A Short (snap) or a long video (root post).
+  short         Boolean
+  /// token-issued | uploaded | published-on-hive | linked | failed (src/domain/media/video-upload.data.ts).
+  state         String
+  /// The Hive post's permlink once published (from the after-broadcast effect, either signing route).
+  hivePermlink  String?   @map("hive_permlink")
+  /// For failed: abandoned | cancelled | post-mismatch | bridge-gave-up (a stable code).
+  failureReason String?   @map("failure_reason")
+  /// Bridge attempts so far, and when the next one is due (published-on-hive only).
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime? @map("next_attempt_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  uploadedAt    DateTime? @map("uploaded_at") @db.Timestamptz(3)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
+  linkedAt      DateTime? @map("linked_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([account, createdAt])
+  @@index([state, nextAttemptAt])
+  @@map("video_upload")
+}

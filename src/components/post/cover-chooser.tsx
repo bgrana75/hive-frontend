@@ -6,12 +6,14 @@ import { useTranslations } from "next-intl";
 
 import { FieldHint } from "@/components/form/field-parts";
 import { RadioTile, RadioTileGroup } from "@/components/ui/radio-group";
-import { leadVideoOf, storableBodyImages } from "@/domain/content/content";
+import { coverCandidates, leadVideoOf } from "@/domain/content/content";
 import { proxiedImageUrl } from "@/domain/media/media";
 
 export type CoverChooserProps = {
-  /** The post's body: the pictures to choose from are its own (`storableBodyImages`). */
+  /** The post's body: the pictures to choose from are its own, after its video's thumbnail (`coverCandidates`). */
   body: string;
+  /** The thumbnail of the 3Speak video the post carries: the first candidate, and the default cover. */
+  thumbnail?: string | null;
   /** The chosen picture; null (or one no longer in the body) means the first. */
   cover: string | null;
   onChange: (cover: string) => void;
@@ -24,11 +26,11 @@ export type CoverChooserProps = {
  * move). Hidden when the post has fewer than two pictures. When the post leads with a video, the
  * card plays the video and shows the cover before it starts; the hint says so.
  */
-export function CoverChooser({ body, cover, onChange, disabled = false }: CoverChooserProps) {
+export function CoverChooser({ body, thumbnail = null, cover, onChange, disabled = false }: CoverChooserProps) {
   const t = useTranslations("PostComposer.cover");
   const labelId = useId();
   const hintId = useId();
-  const images = storableBodyImages(body);
+  const images = coverCandidates(body, thumbnail);
   if (images.length < 2) return null;
   const chosen = cover !== null && images.includes(cover) ? cover : images[0];
   return (
@@ -46,7 +48,7 @@ export function CoverChooser({ body, cover, onChange, disabled = false }: CoverC
           );
         })}
       </RadioTileGroup>
-      <FieldHint id={hintId}>{leadVideoOf(body) ? t("hintVideo") : t("hint")}</FieldHint>
+      <FieldHint id={hintId}>{thumbnail || leadVideoOf(body) ? t("hintVideo") : t("hint")}</FieldHint>
     </div>
   );
 }

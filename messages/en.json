@@ -239,6 +239,7 @@
       "snap": "post snaps",
       "post": "create posts",
       "uploadImage": "upload images",
+      "uploadVideo": "upload videos",
       "editProfile": "edit your profile",
       "reblog": "reblog posts"
     },
@@ -253,6 +254,7 @@
       "snap": "Posting snaps",
       "post": "Posting",
       "uploadImage": "Uploading images",
+      "uploadVideo": "Uploading videos",
       "editProfile": "Editing your profile",
       "reblog": "Reblogging"
     }
@@ -650,6 +652,9 @@
       "notificationsSettings": "Settings toggles",
       "composerUpload": "Image upload (a stand-in: pick, paste or drop an image; it uploads for 4 s, then appears)",
       "composerUploadFailed": "Image upload that fails (the stand-in answers: too large)",
+      "videoComposerShort": "Video upload, Short (a stand-in: pick a video; it is read on this device only, then “uploads” in 6 s with one dropped connection)",
+      "videoComposerLong": "Video upload, long video (the same stand-in, in the post composer's toolbar)",
+      "videoUploadStates": "Video upload row: checking, uploading, reconnecting, uploaded, thumbnail failed, and each error",
       "profileHeader": "Profile header",
       "profileHeaderQuiet": "Profile header, new account",
       "profileActions": "Edit profile / Follow / Following",
@@ -1260,6 +1265,7 @@
       "link": "Link",
       "image": "Image",
       "uploadImage": "Upload an image",
+      "video": "Upload a video",
       "quote": "Quote",
       "bulletList": "Bulleted list",
       "numberedList": "Numbered list",
@@ -1299,6 +1305,34 @@
         "upload-off": "Image upload is off right now. You can still paste a link to an image.",
         "unavailable": "The image could not be uploaded. Try again, or paste a link to an image.",
         "failed": "The image could not be uploaded. Try again, or paste a link to an image."
+      }
+    },
+    "video": {
+      "kindShort": "Short",
+      "kindLong": "Video",
+      "progressLabel": "Video upload",
+      "checking": "Checking the video…",
+      "uploading": "Uploading: {percent}%",
+      "reconnecting": "Connection lost at {percent}%. Trying again…",
+      "uploaded": "Uploaded. You can post now; 3Speak prepares the video for viewers in a few minutes.",
+      "thumbnailUploading": "Uploading the thumbnail…",
+      "thumbnailFailed": "The thumbnail could not be uploaded; 3Speak will make one.",
+      "thumbnailAlt": "Video thumbnail",
+      "cancel": "Cancel upload",
+      "retry": "Try again",
+      "changeThumbnail": "Change thumbnail",
+      "remove": "Remove video",
+      "errors": {
+        "not-logged-in": "Log in to upload videos.",
+        "wrong-type": "That file is not a video we can upload (MP4, MOV, WebM, MKV, AVI and similar work).",
+        "too-large": "That video is too large: the limit is {maxMb} MB.",
+        "too-long": "A Short can last at most {seconds} seconds. Post longer videos from Create post.",
+        "not-portrait": "A Short must be upright (portrait). Post wide videos from Create post.",
+        "upload-off": "Video upload is off right now.",
+        "rate-limited": "You have started many uploads just now. Try again later.",
+        "expired": "The upload session ended. Try again to start it over.",
+        "unavailable": "The video service could not be reached. Try again in a moment.",
+        "failed": "The video could not be uploaded. Try again."
       }
     },
     "sideBySide": "Side by side",

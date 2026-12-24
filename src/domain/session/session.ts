@@ -75,9 +75,11 @@ export interface Viewer {
   googleOffered: boolean;
   /** Whether this site creates Hive accounts for Google users without one (docs/AUTH.md §10), so the guided steps offer it. */
   creationOffered: boolean;
+  /** Whether this site takes video uploads to 3Speak (docs/AUTH.md §9 "Video uploads"), so the composers offer the Video tool. */
+  videoUploadOffered: boolean;
 }
 
-export const NO_VIEWER: Viewer = { session: null, google: null, googleOffered: false, creationOffered: false };
+export const NO_VIEWER: Viewer = { session: null, google: null, googleOffered: false, creationOffered: false, videoUploadOffered: false };
 
 /** The fields of a stored session the mapper needs, with the account already resolved. */
 export interface SessionRecord {

@@ -20,6 +20,10 @@ import { ComposerToolbar } from "@/components/content/composer-toolbar";
 import { FoldRow } from "@/components/content/fold-row";
 import type { ToolSet } from "@/components/content/composer-tools";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
+import { useVideoUpload, type VideoThumbnailState, type VideoUploadDeps, type VideoUploadPhase } from "@/components/content/use-video-upload";
+import { probeVideo } from "@/components/content/video-probe";
+import type { PostOutcome } from "@/components/content/video-upload-client";
+import { VideoUploadRow } from "@/components/content/video-upload-row";
 import { RelationToggleButton } from "@/components/content/relation-button";
 import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
@@ -63,6 +67,7 @@ import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
 import { toCommunityRef, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
 import { formatPayout, MAX_TAG_LENGTH } from "@/domain/content/content";
 import type { ImageUploadError, ImageUploadResult } from "@/domain/media/image-upload";
+import type { VideoUploadMode } from "@/domain/media/video-upload";
 import { LIKERS_PAGE_SIZE, withViewerLike, type Liker } from "@/domain/like/like";
 import { REBLOGGERS_PAGE_SIZE, type Reblogger } from "@/domain/reblog/reblog";
 import { NO_VIEWER } from "@/domain/session/session";
@@ -670,11 +675,91 @@ function UploadComposer({ upload }: { upload: (file: File) => Promise<ImageUploa
   );
 }
 
+/** One state of the composer's video row, frozen (its buttons do nothing). */
+export function VideoUploadRowDemo({ mode, state, thumbnail = { status: "none" } }: { mode: VideoUploadMode; state: VideoUploadPhase; thumbnail?: VideoThumbnailState }) {
+  const nothing = () => undefined;
+  return <VideoUploadRow view={{ mode, state, thumbnail, fileName: mode === "short" ? "VID_20261224_1201.mp4" : "trip-to-the-coast.mov" }} onCancel={nothing} onRetry={nothing} onRemove={nothing} onChangeThumbnail={nothing} />;
+}
+
+/**
+ * Video upload in the composer with stand-ins for our server and 3Speak (nothing is sent anywhere;
+ * the file is only read on this device for its length, shape and poster frame): pick a video; it
+ * "uploads" in 10 steps of 0.6 s, the third dropping once to show the reconnect, then the post can be
+ * sent. The poster frame "uploads" for 1 s and becomes `thumbnail`.
+ */
+export function VideoComposerDemo({ account, mode, thumbnail }: { account: string; mode: VideoUploadMode; thumbnail: string }) {
+  const viewer = useDemoViewer(account, { videoUploadOffered: true });
+  return (
+    <SessionProvider viewerPromise={viewer}>
+      <VideoComposer mode={mode} thumbnail={thumbnail} />
+    </SessionProvider>
+  );
+}
+
+const demoVideoDeps = (thumbnail: string): VideoUploadDeps => {
+  const steps = 10;
+  let dropped = false;
+  const wait = (ms: number, signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  return {
+    request: async (mode) => ({ success: true, data: { token: "demo", host: "https://demo.invalid", asset: "demo-asset", embedUrl: "", mode, maxBytes: 1 << 30 } }),
+    confirm: async () => ({ success: true, data: undefined }),
+    cancel: async () => ({ success: true, data: undefined }),
+    probe: probeVideo,
+    uploadImage: (file) => demoUpload(thumbnail, null, 1000)(file),
+    transport: {
+      post: async (url, form, signal): Promise<PostOutcome> => {
+        const path = new URL(url).pathname;
+        if (path.endsWith("/create")) return { kind: "answer", status: 200, body: { sessionId: "s", chunkSize: Math.ceil(Number(form.get("size")) / steps) || 1, totalChunks: steps, received: [], permlink: "demo-asset" } };
+        if (path.endsWith("/finish")) return { kind: "answer", status: 200, body: { success: true, permlink: "demo-asset" } };
+        if (path.endsWith("/status")) return { kind: "answer", status: 200, body: { received: [] } };
+        await wait(600, signal);
+        if (signal.aborted) return { kind: "aborted" };
+        if (form.get("index") === "2" && !dropped) {
+          dropped = true;
+          return { kind: "network" };
+        }
+        return { kind: "answer", status: 200, body: {} };
+      },
+      sleep: (ms, signal) => wait(Math.min(ms, 1500), signal),
+      online: async () => undefined,
+      weakLink: () => false,
+    },
+  };
+};
+
+function VideoComposer({ mode, thumbnail }: { mode: VideoUploadMode; thumbnail: string }) {
+  const t = useTranslations("Composer");
+  const toasts = useTranslations("DevUi.toasts");
+  const [value, setValue] = useState("");
+  const [deps] = useState(() => demoVideoDeps(thumbnail));
+  const video = useVideoUpload(mode, deps);
+  return (
+    <MarkdownComposer
+      value={value}
+      onChange={setValue}
+      onSubmit={() => toast(toasts("reply"))}
+      submitLabel={t("submitReply")}
+      placeholder={t("placeholderPost")}
+      label={t("labelPost")}
+      variant={mode === "short" ? "comment" : "post"}
+      video={video}
+    />
+  );
+}
+
 /** A sample logged-in viewer for one demo only (no session exists). */
-function useDemoViewer(account: string) {
+function useDemoViewer(account: string, offers: { videoUploadOffered?: boolean } = {}) {
   const [viewer] = useState(() =>
     Promise.resolve({
       ...NO_VIEWER,
+      ...offers,
       session: { account, user: toUserRef(account), method: "wallet" as const, signing: "wallet" as const, signingState: "wallet-login" as const, provider: "keychain" as const, custodial: false },
     }),
   );

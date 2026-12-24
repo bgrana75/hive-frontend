@@ -499,6 +499,24 @@ Screens: `docs/mockups/built/composer-cover-chooser-*.png`, `composer-mention-su
   Chosen over a strip under the field because the field is tall (posts): a strip at its foot can be far below the
   caret and off-screen behind the keyboard, while the list at the caret stays where the eyes are.
 
+## Video uploads in the composer (built 2026-12-24, branch `feature/video-upload`)
+
+No screenshots yet: every state is on `/dev/ui` → Actions ("Video upload, Short", "Video upload, long video",
+"Video upload row").
+
+**Built, not yet approved** (raise with the owner):
+- A **Video** tool (clapperboard icon) next to the image tool, in the snap composer (a Short: portrait, at most
+  120 s) and in Create post (a long video). Hidden while uploads are off; it rests while a video is attached
+  (one at a time). Logged out, the login dialog.
+- Under the text, one row: the thumbnail (a portrait box for a Short), "Short" or "Video" with the file name,
+  a thin progress bar of what 3Speak confirmed with "Uploading: 37%", "Connection lost at 62%. Trying again…"
+  (muted bar), then "Uploaded. You can post now…". Buttons: Cancel upload, Try again (after a failure that a new
+  attempt can fix), Change thumbnail, Remove video. A failure says why in plain words (too long for a Short, not
+  upright, too large, not a video, the session ended, the service could not be reached).
+- The text stays editable throughout; Post waits until the bytes are uploaded; a Short or a video post may go
+  without a caption. The video's poster frame is the thumbnail and the post's default cover (the first tile of
+  the cover chooser); editing a video post keeps the video and cannot swap it.
+
 ## Navigation feedback (built 2026-12-28, branch `feature/navigation-feedback`)
 
 Screens: `docs/mockups/built/navigation-feedback-*.png` (Night, 1280 and 390: a feed tab 40 / 120 / 1500 ms after

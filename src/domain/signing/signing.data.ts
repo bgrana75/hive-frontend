@@ -2,11 +2,13 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { getAppAuthorityStatus, invalidateAppAuthority } from "@/domain/app-authority/app-authority.data";
+import type { VideoUploadMode } from "@/domain/media/video-upload";
+import { isPublishableVideo } from "@/domain/media/video-upload.data";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import type { Session } from "@/domain/session/session";
 import { getDb } from "@/server/db";
 import { createLogger } from "@/server/logger";
-import { signer, SignerError, type SignerErrorKind } from "@/server/signer";
+import { signer, SignerError, type SignerErrorKind, type SigningContext } from "@/server/signer";
 
 import { signingBuilder, type SigningAction, type SigningError, type SigningResult } from "./signing";
 import { finishAudit, writeAudit as audit } from "./signing-audit.data";
@@ -20,7 +22,10 @@ import { finishAudit, writeAudit as audit } from "./signing-audit.data";
  * 3. the signer is ready: kill switch off, the app account's key configured and valid;
  * 4. the app account is in the account's posting authority (briefly cached; refreshed on refusal);
  * 5. the action's own per-account limits, then the per-account and global ones (rate-limit.ts);
- * 6. the operations are built here, for the session's account, and the gateway signs and sends them.
+ * 6. a new post or snap carrying a 3Speak upload: the asset must be one our server issued a token
+ *    of that kind for to this account, uploaded and not yet published (video_upload); only then does
+ *    the gateway accept its reward split (SigningContext);
+ * 7. the operations are built here, for the session's account, and the gateway signs and sends them.
  *
  * The acting account is always `session.account`, which the caller took from the session.
  */
@@ -43,6 +48,22 @@ const SIGNER_ERRORS: Record<SignerErrorKind, SigningError> = {
   unavailable: "unavailable",
   "image-upload-off": "server-signing-off",
 };
+
+const videoOf = (input: unknown): { asset: string } | null => {
+  const video = typeof input === "object" && input !== null && "video" in input ? input.video : null;
+  return typeof video === "object" && video !== null && "asset" in video && typeof video.asset === "string" ? { asset: video.asset } : null;
+};
+
+/**
+ * What our records confirm for a new post carrying a 3Speak upload: its asset, when it was issued
+ * to `account` for this kind of post and is uploaded and unpublished; null when it is not (refused).
+ * Every other action, and a post without a video, gets an empty context (no reward split allowed).
+ */
+async function videoContext(account: string, mode: VideoUploadMode | undefined, input: unknown): Promise<SigningContext | null> {
+  const video = videoOf(input);
+  if (mode === undefined || video === null) return {};
+  return (await isPublishableVideo(account, video.asset, mode)) ? { issuedVideoAssets: [video.asset] } : null;
+}
 
 /**
  * Builds, signs and broadcasts `action` for the session's account with the app account's key.
@@ -85,10 +106,13 @@ export async function signForUser(session: Session, action: SigningAction, rawIn
     if (!(await hitRateLimit(bucket, subject)).allowed) return refuse("rate-limited");
   }
 
+  const context = await videoContext(account, builder.video, parsed.data);
+  if (context === null) return refuse("invalid-input");
+
   const operations = builder.build(account, parsed.data);
   const auditId = await audit(account, action, detail, "started");
   try {
-    const { txId } = await signer.signAndBroadcast(operations, account);
+    const { txId } = await signer.signAndBroadcast(operations, account, context);
     await finishAudit(auditId, "broadcast", null, txId);
     return { ok: true, txId };
   } catch (error) {

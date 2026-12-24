@@ -94,6 +94,23 @@ export type CommentOperation = [
   },
 ];
 
+/**
+ * A comment's payout options, sent in the same transaction right after its `comment`. The app writes
+ * it only for a post carrying a 3Speak upload (the mandatory reward split, src/domain/media/video-upload.ts).
+ */
+export type CommentOptionsOperation = [
+  "comment_options",
+  {
+    author: string;
+    permlink: string;
+    max_accepted_payout: string;
+    percent_hbd: number;
+    allow_votes: boolean;
+    allow_curation_rewards: boolean;
+    extensions: [0, { beneficiaries: { account: string; weight: number }[] }][];
+  },
+];
+
 /** Deletes a comment (the chain allows it only without replies and net positive votes, before payout). */
 export type DeleteCommentOperation = ["delete_comment", { author: string; permlink: string }];
 /** Moves the account's own unclaimed rewards into its balances (posting authority suffices). */
@@ -125,6 +142,7 @@ export type PostingOperation =
   | CustomJsonOperation
   | VoteOperation
   | CommentOperation
+  | CommentOptionsOperation
   | DeleteCommentOperation
   | ClaimRewardBalanceOperation
   | ProfileUpdateOperation;

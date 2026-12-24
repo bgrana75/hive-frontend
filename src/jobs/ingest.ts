@@ -3,7 +3,8 @@
  * snaps, replies, likes and reblogs from HafSQL into our database, refreshes recent content, derives the
  * feed's quality facts, rebuilds the For-you interest profiles that changed, and prunes what is
  * kept only for a while (old content, signing audit rows, expired pending actions, old reading
- * events), and creates requested Hive accounts one at a time (docs/AUTH.md §10, off by default).
+ * events), creates requested Hive accounts one at a time (docs/AUTH.md §10, off by default), and
+ * binds published 3Speak uploads to their Hive posts (docs/AUTH.md §9 "Video uploads").
  * Every stream resumes from its cursor, so an interrupted pass loses nothing.
  *
  * Two modes over ONE stream list: the full pass (`pnpm ingest`, every 5 minutes) runs every
@@ -43,6 +44,7 @@ import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
 import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
 import { ingestReblogs } from "@/domain/reblog/reblog.data";
+import { linkPublishedVideos } from "@/domain/media/video-upload.data";
 import { ingestAccountAges, ingestAccountAgesFromChain } from "@/domain/user/account-age.data";
 import { createLogger } from "@/server/logger";
 
@@ -88,6 +90,8 @@ const STREAMS: readonly Stream[] = [
   { name: "retention", run: () => pruneRetention(), light: false, onChain: "same" },
   // One requested Hive account at a time, when the app account has a token (docs/AUTH.md §10). Off by default.
   { name: "account-creation", run: processCreationQueue, light: true, onChain: "same" },
+  // Published 3Speak uploads bound to their Hive posts at 3Speak, retried until it lands (docs/AUTH.md §9). Reads no HafSQL.
+  { name: "video-bridge", run: () => linkPublishedVideos(), light: true, onChain: "same" },
 ];
 
 const skipped = (stream: IngestStream, reason: string): StreamResult => ({

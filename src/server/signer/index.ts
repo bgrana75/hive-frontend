@@ -9,7 +9,7 @@ import { singleton } from "@/server/singleton";
 
 import { createSigner, type Signer } from "./signer";
 
-export type { SignerErrorKind, SignerStatus } from "./signer";
+export type { SignerErrorKind, SignerStatus, SigningContext } from "./signer";
 export { SignerError, SIGNABLE_CUSTOM_JSON_IDS } from "./signer";
 
 /**

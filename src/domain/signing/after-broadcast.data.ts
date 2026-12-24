@@ -5,6 +5,7 @@ import { contentKey } from "@/domain/content/content";
 import { markOwnContentDeleted } from "@/domain/content/content.data";
 import { forgetExistence } from "@/domain/existence/existence.data";
 import { invalidateFollowedAccounts } from "@/domain/feed/following.data";
+import { recordVideoPublished } from "@/domain/media/video-upload.data";
 import { invalidatePost } from "@/domain/post/post.data";
 import { invalidateSnap } from "@/domain/snap/snap.data";
 import { invalidateUserProfile } from "@/domain/user/profile-edit.data";
@@ -40,10 +41,15 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   },
   // A new snap reaches the timeline through the light ingest pass (≤ 30 s); the author's own
   // timeline shows it at once meanwhile (SnapComposeProvider). Nothing to invalidate before that.
-  snap: async () => undefined,
+  // A Short's upload is queued for the bridge to 3Speak (video-upload.data.ts).
+  snap: async (account, { permlink, video }) => {
+    if (video) await recordVideoPublished(account, video.asset, permlink, "short");
+  },
   // A post's page and the feeds are refreshed once HafSQL has it: the author's pending view asks
-  // (checkPostPublished, src/domain/post/post-publish.data.ts). Nothing to do before the chain.
-  post: async () => {},
+  // (checkPostPublished, src/domain/post/post-publish.data.ts). A video's upload is queued for the bridge.
+  post: async (account, { permlink, video }) => {
+    if (video) await recordVideoPublished(account, video.asset, permlink, "long");
+  },
   editPost: async () => {},
   // A reply leaves its thread. A root post or a snap also leaves the mirror's feeds and its page
   // at once (the refresh pass re-reads the flag from HafSQL); the proxy forgets it existed.

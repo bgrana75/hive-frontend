@@ -26,6 +26,8 @@ const BOUNDARY_RULES = {
   custody: "no-restricted-imports",
   "custody-key": "no-restricted-imports",
   "image-hoster": "no-restricted-imports",
+  threespeak: "no-restricted-imports",
+  "threespeak-key": "no-restricted-imports",
   google: "no-restricted-imports",
   aioha: "no-restricted-imports",
   "label-providers": "no-restricted-imports",
@@ -225,6 +227,25 @@ export default defineConfig([
     restrictImports(
       [{ group: ["sharp"] }, { regex: "^(@/|(\\.\\.?/)+)(.*/)?server/image-hoster(/|$)" }],
       "The image hoster gateway and sharp are only used by src/domain/media/*.data.ts.",
+    ),
+  ),
+
+  // 3Speak (docs/AUTH.md §9 "Video uploads"): only the media DAL calls the gateway; only the
+  // gateway reads the API key (it authenticates our app, and 3Speak trusts the owner we name).
+  boundary(
+    "threespeak",
+    ["src/server/threespeak/**", "src/domain/media/*.data.ts", "src/domain/media/*.data.test.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?server/threespeak(/|$)" }],
+      "The 3Speak gateway is only called by src/domain/media/*.data.ts.",
+    ),
+  ),
+  boundary(
+    "threespeak-key",
+    ["src/server/threespeak/**", "src/config/threespeak-key.ts"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?(config/)?threespeak-key$" }],
+      "The 3Speak API key is only read by the 3Speak gateway (src/server/threespeak).",
     ),
   ),
 

@@ -85,6 +85,8 @@ import {
   Upload,
   Download,
   SquarePlus,
+  Clapperboard,
+  RotateCcw,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -172,6 +174,8 @@ export {
   ArrowUpRight as OutgoingIcon,
   Download as InstallIcon,
   SquarePlus as AddToHomeScreenIcon,
+  Clapperboard as InsertVideoIcon,
+  RotateCcw as RetryIcon,
 };
 
 /**

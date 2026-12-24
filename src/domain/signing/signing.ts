@@ -4,10 +4,11 @@ import { SITE } from "@/config/site";
 import { commentInputSchema, deleteCommentInputSchema, deleteCommentOperation, replyOperation } from "@/domain/comment/comment-operation";
 import { communityMembershipInputSchema, communityMembershipOperation } from "@/domain/community/community";
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
-import { postInputSchema, postOperation } from "@/domain/post/post-operation";
+import type { VideoUploadMode } from "@/domain/media/video-upload";
+import { postInputSchema, postOperations } from "@/domain/post/post-operation";
 import type { RateLimitBucket } from "@/domain/rate-limit/rate-limit";
 import { reblogInputSchema, reblogOperation } from "@/domain/reblog/reblog";
-import { snapInputSchema, snapOperation } from "@/domain/snap/snap";
+import { snapInputSchema, snapOperations } from "@/domain/snap/snap";
 import { followInputSchema, followOperation } from "@/domain/user/follow";
 import { profileUpdateInputSchema, profileUpdateOperation } from "@/domain/user/profile-edit";
 import { voteInputSchema, voteOperation } from "@/domain/vote/vote";
@@ -36,6 +37,12 @@ interface SigningBuilder<Schema extends z.ZodType> {
   limits: readonly RateLimitBucket[];
   /** Limit on recording what the user's own wallet broadcast (the wallet route's after-broadcast effects). */
   recordLimit: RateLimitBucket;
+  /**
+   * The kind of 3Speak upload a NEW post of this action may carry (its input's `video`): the server
+   * signs it only for an asset it issued a token of this kind for to the session's account, and then
+   * with the mandatory reward split (signing.data.ts, docs/AUTH.md §9 "Video uploads").
+   */
+  video?: VideoUploadMode;
 }
 
 const builder = <Schema extends z.ZodType>(definition: SigningBuilder<Schema>) => definition;
@@ -62,27 +69,35 @@ export const SIGNING_BUILDERS = {
     limits: ["commentMinute", "commentDay"],
     recordLimit: "postingRecord",
   }),
-  /** A new snap: a reply to a microblog container post (src/domain/snap/snap.ts). Same limits as comments. */
+  /**
+   * A new snap: a reply to a microblog container post (src/domain/snap/snap.ts). Same limits as
+   * comments. With a 3Speak Short, also its reward split (comment_options).
+   */
   snap: builder({
     input: snapInputSchema,
-    build: (account, input) => [snapOperation(account, input, SITE.hiveApp)],
+    build: (account, input) => snapOperations(account, input, SITE.hiveApp),
     limits: ["commentMinute", "commentDay"],
     recordLimit: "postingRecord",
+    video: "short",
   }),
   /**
-   * A new root post (default rewards, no comment_options). Its own limits mirror the chain's one
-   * root post per 5 minutes, plus a daily cap.
+   * A new root post (default rewards; with a 3Speak upload, also its reward split). Its own limits
+   * mirror the chain's one root post per 5 minutes, plus a daily cap.
    */
   post: builder({
     input: postInputSchema.refine(({ mode }) => mode === "create"),
-    build: (account, input) => [postOperation(account, input, SITE.hiveApp)],
+    build: (account, input) => postOperations(account, input, SITE.hiveApp),
     limits: ["postFiveMinutes", "postDay"],
     recordLimit: "postingRecord",
+    video: "long",
   }),
-  /** An edit of the user's own root post (same permlink and category); counted with comments and their edits. */
+  /**
+   * An edit of the user's own root post (same permlink and category); counted with comments and
+   * their edits. A video post's edit keeps its `video` block and never re-sends the reward split.
+   */
   editPost: builder({
     input: postInputSchema.refine(({ mode }) => mode === "edit"),
-    build: (account, input) => [postOperation(account, input, SITE.hiveApp)],
+    build: (account, input) => postOperations(account, input, SITE.hiveApp),
     limits: ["commentMinute", "commentDay"],
     recordLimit: "postingRecord",
   }),

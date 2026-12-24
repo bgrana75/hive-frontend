@@ -80,6 +80,13 @@ const serverEnvSchema = z.object({
    */
   IMAGE_UPLOAD_ENABLED: z.stringbool().default(false),
   /**
+   * Video uploads to 3Speak (docs/AUTH.md §9 "Video uploads"). Off unless set to true: with it off
+   * no upload token is minted, the Video tool is not offered and the server signs no post carrying
+   * a 3Speak upload. Needs THREESPEAK_API_KEY, which is NOT part of this schema (only
+   * src/server/threespeak reads it, src/config/threespeak-key.ts).
+   */
+  VIDEO_UPLOAD_ENABLED: z.stringbool().default(false),
+  /**
    * Account creation for Google users without a Hive account (docs/AUTH.md §10): the app account
    * creates it with `create_claimed_account`, signed with its ACTIVE key. Off unless set to true;
    * with it off nobody can request an account and the queue is not processed. The active key and

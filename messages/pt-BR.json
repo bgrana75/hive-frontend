@@ -239,6 +239,7 @@
       "snap": "publicar snaps",
       "post": "criar posts",
       "uploadImage": "enviar imagens",
+      "uploadVideo": "enviar vídeos",
       "editProfile": "editar seu perfil",
       "reblog": "reblogar posts"
     },
@@ -253,6 +254,7 @@
       "snap": "Publicar snaps",
       "post": "Publicar",
       "uploadImage": "Enviar imagens",
+      "uploadVideo": "Enviar vídeos",
       "editProfile": "Editar seu perfil",
       "reblog": "Reblogar"
     }
@@ -650,6 +652,9 @@
       "notificationsSettings": "Opções das configurações",
       "composerUpload": "Envio de imagem (simulado: escolha, cole ou arraste uma imagem; ela envia por 4 s e depois aparece)",
       "composerUploadFailed": "Envio de imagem que falha (o simulador responde: grande demais)",
+      "videoComposerShort": "Envio de vídeo, Short (simulado: escolha um vídeo; ele só é lido neste aparelho e depois é “enviado” em 6 s, com uma queda de conexão)",
+      "videoComposerLong": "Envio de vídeo, vídeo longo (a mesma simulação, na barra do editor de post)",
+      "videoUploadStates": "Linha de envio de vídeo: verificando, enviando, reconectando, enviado, miniatura com falha e cada erro",
       "profileHeader": "Cabeçalho do perfil",
       "profileHeaderQuiet": "Cabeçalho do perfil, conta nova",
       "profileActions": "Editar perfil / Seguir / Seguindo",
@@ -1260,6 +1265,7 @@
       "link": "Link",
       "image": "Imagem",
       "uploadImage": "Enviar uma imagem",
+      "video": "Enviar um vídeo",
       "quote": "Citação",
       "bulletList": "Lista com marcadores",
       "numberedList": "Lista numerada",
@@ -1299,6 +1305,34 @@
         "upload-off": "O envio de imagens está desligado agora. Você ainda pode colar o link de uma imagem.",
         "unavailable": "Não foi possível enviar a imagem. Tente de novo, ou cole o link de uma imagem.",
         "failed": "Não foi possível enviar a imagem. Tente de novo, ou cole o link de uma imagem."
+      }
+    },
+    "video": {
+      "kindShort": "Short",
+      "kindLong": "Vídeo",
+      "progressLabel": "Envio do vídeo",
+      "checking": "Verificando o vídeo…",
+      "uploading": "Enviando: {percent}%",
+      "reconnecting": "Conexão perdida em {percent}%. Tentando de novo…",
+      "uploaded": "Enviado. Você já pode publicar; a 3Speak prepara o vídeo para quem assiste em alguns minutos.",
+      "thumbnailUploading": "Enviando a miniatura…",
+      "thumbnailFailed": "Não foi possível enviar a miniatura; a 3Speak vai gerar uma.",
+      "thumbnailAlt": "Miniatura do vídeo",
+      "cancel": "Cancelar envio",
+      "retry": "Tentar de novo",
+      "changeThumbnail": "Trocar miniatura",
+      "remove": "Remover vídeo",
+      "errors": {
+        "not-logged-in": "Entre para enviar vídeos.",
+        "wrong-type": "Esse arquivo não é um vídeo que possamos enviar (MP4, MOV, WebM, MKV, AVI e parecidos funcionam).",
+        "too-large": "Esse vídeo é grande demais: o limite é {maxMb} MB.",
+        "too-long": "Um Short pode durar no máximo {seconds} segundos. Publique vídeos mais longos em Criar post.",
+        "not-portrait": "Um Short precisa estar na vertical. Publique vídeos horizontais em Criar post.",
+        "upload-off": "O envio de vídeos está desligado no momento.",
+        "rate-limited": "Você começou muitos envios agora há pouco. Tente mais tarde.",
+        "expired": "A sessão de envio terminou. Tente de novo para recomeçar.",
+        "unavailable": "Não foi possível falar com o serviço de vídeo. Tente de novo daqui a pouco.",
+        "failed": "Não foi possível enviar o vídeo. Tente de novo."
       }
     },
     "sideBySide": "Lado a lado",

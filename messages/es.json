@@ -239,6 +239,7 @@
       "snap": "publicar snaps",
       "post": "crear publicaciones",
       "uploadImage": "subir imágenes",
+      "uploadVideo": "subir videos",
       "editProfile": "editar tu perfil",
       "reblog": "rebloguear publicaciones"
     },
@@ -253,6 +254,7 @@
       "snap": "Publicar snaps",
       "post": "Publicar",
       "uploadImage": "Subir imágenes",
+      "uploadVideo": "Subir videos",
       "editProfile": "Editar tu perfil",
       "reblog": "Rebloguear"
     }
@@ -650,6 +652,9 @@
       "notificationsSettings": "Opciones de configuración",
       "composerUpload": "Subida de imagen (simulada: elige, pega o suelta una imagen; se sube durante 4 s y luego aparece)",
       "composerUploadFailed": "Subida de imagen que falla (la simulación responde: demasiado grande)",
+      "videoComposerShort": "Subida de video, Short (simulada: elige un video; solo se lee en este dispositivo y luego se “sube” en 6 s, con una caída de conexión)",
+      "videoComposerLong": "Subida de video, video largo (la misma simulación, en la barra del editor de publicaciones)",
+      "videoUploadStates": "Fila de subida de video: revisando, subiendo, reconectando, subido, miniatura fallida y cada error",
       "profileHeader": "Encabezado del perfil",
       "profileHeaderQuiet": "Encabezado del perfil, cuenta nueva",
       "profileActions": "Editar perfil / Seguir / Siguiendo",
@@ -1260,6 +1265,7 @@
       "link": "Enlace",
       "image": "Imagen",
       "uploadImage": "Subir una imagen",
+      "video": "Subir un video",
       "quote": "Cita",
       "bulletList": "Lista con viñetas",
       "numberedList": "Lista numerada",
@@ -1299,6 +1305,34 @@
         "upload-off": "La subida de imágenes está desactivada ahora. Aún puedes pegar el enlace de una imagen.",
         "unavailable": "No se pudo subir la imagen. Inténtalo de nuevo, o pega el enlace de una imagen.",
         "failed": "No se pudo subir la imagen. Inténtalo de nuevo, o pega el enlace de una imagen."
+      }
+    },
+    "video": {
+      "kindShort": "Short",
+      "kindLong": "Video",
+      "progressLabel": "Subida del video",
+      "checking": "Revisando el video…",
+      "uploading": "Subiendo: {percent}%",
+      "reconnecting": "Se perdió la conexión en {percent}%. Intentando de nuevo…",
+      "uploaded": "Subido. Ya puedes publicar; 3Speak prepara el video para el público en unos minutos.",
+      "thumbnailUploading": "Subiendo la miniatura…",
+      "thumbnailFailed": "No se pudo subir la miniatura; 3Speak generará una.",
+      "thumbnailAlt": "Miniatura del video",
+      "cancel": "Cancelar subida",
+      "retry": "Intentar de nuevo",
+      "changeThumbnail": "Cambiar miniatura",
+      "remove": "Quitar video",
+      "errors": {
+        "not-logged-in": "Inicia sesión para subir videos.",
+        "wrong-type": "Ese archivo no es un video que podamos subir (MP4, MOV, WebM, MKV, AVI y similares funcionan).",
+        "too-large": "Ese video es demasiado grande: el límite es {maxMb} MB.",
+        "too-long": "Un Short puede durar como máximo {seconds} segundos. Publica videos más largos desde Crear publicación.",
+        "not-portrait": "Un Short debe ser vertical. Publica videos horizontales desde Crear publicación.",
+        "upload-off": "La subida de videos está desactivada por ahora.",
+        "rate-limited": "Has iniciado muchas subidas hace poco. Inténtalo más tarde.",
+        "expired": "La sesión de subida terminó. Inténtalo de nuevo para empezar otra vez.",
+        "unavailable": "No se pudo contactar el servicio de video. Inténtalo de nuevo en un momento.",
+        "failed": "No se pudo subir el video. Inténtalo de nuevo."
       }
     },
     "sideBySide": "Lado a lado",

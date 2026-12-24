@@ -36,6 +36,7 @@ describe("parseServerEnv", () => {
       ACCOUNT_CREATION_TOKENS_PER_DAY: 1,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
+      VIDEO_UPLOAD_ENABLED: false,
     });
   });
 
@@ -55,6 +56,7 @@ describe("parseServerEnv", () => {
       ACCOUNT_CREATION_TOKENS_PER_DAY: 1,
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
+      VIDEO_UPLOAD_ENABLED: false,
     });
   });
 

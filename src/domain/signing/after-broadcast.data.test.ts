@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   invalidatePost: vi.fn(),
   invalidateSnap: vi.fn(),
   invalidateRebloggers: vi.fn(),
+  videoPublished: vi.fn(),
 }));
 vi.mock("@/domain/like/like-viewer.data", () => ({ recordPendingLikes: m.pendingLikes }));
 vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.pending }));
@@ -31,6 +32,7 @@ vi.mock("@/domain/existence/existence.data", () => ({ forgetExistence: m.forgetE
 vi.mock("@/domain/post/post.data", () => ({ invalidatePost: m.invalidatePost }));
 vi.mock("@/domain/snap/snap.data", () => ({ invalidateSnap: m.invalidateSnap }));
 vi.mock("@/domain/reblog/rebloggers.data", () => ({ invalidateRebloggers: m.invalidateRebloggers }));
+vi.mock("@/domain/media/video-upload.data", () => ({ recordVideoPublished: m.videoPublished }));
 
 const { afterBroadcast } = await import("./after-broadcast.data");
 
@@ -43,6 +45,19 @@ beforeEach(() => {
 });
 
 describe("afterBroadcast", () => {
+  it("snap and post with a 3Speak upload queue its bridge under the post's permlink; without one, nothing", async () => {
+    const video = { asset: "abc123", thumbnail: null, duration: null };
+    await afterBroadcast("alice", "snap", { container: "peak.snaps", containerPermlink: "c", permlink: "re-peak-snaps-x", body: "", video }, TX);
+    await afterBroadcast("alice", "post", { mode: "create", permlink: "my-post", title: "T", body: "", tags: [], community: null, category: "travel", video }, TX);
+    expect(m.videoPublished.mock.calls).toEqual([
+      ["alice", "abc123", "re-peak-snaps-x", "short"],
+      ["alice", "abc123", "my-post", "long"],
+    ]);
+    m.videoPublished.mockClear();
+    await afterBroadcast("alice", "snap", { container: "peak.snaps", containerPermlink: "c", permlink: "re-peak-snaps-y", body: "Hi" }, TX);
+    expect(m.videoPublished).not.toHaveBeenCalled();
+  });
+
   it("claimRewards: the claimer's own cached wallet is expired, nothing else", async () => {
     await afterBroadcast("alice", "claimRewards", { rewardHive: "0.000 HIVE", rewardHbd: "1.204 HBD", rewardVests: "5811.402215 VESTS" }, TX);
     expect(m.invalidateWallet).toHaveBeenCalledWith("alice");

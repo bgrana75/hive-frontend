@@ -139,6 +139,8 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | The custody secrets (`src/config/custody-key.ts`) | `src/server/custody` |
 | `jose` (OpenID Connect) | `src/server/google` |
 | The image hoster gateway and `sharp` | `src/server/image-hoster`, `src/domain/media/*.data.ts` |
+| The 3Speak gateway (`@/server/threespeak`) | `src/domain/media/*.data.ts` |
+| The 3Speak API key (`src/config/threespeak-key.ts`) | `src/server/threespeak` |
 | `@aioha/*` | `src/chain` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
@@ -159,6 +161,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Account creator | `accountCreator.status()`, `.checkKey()`, `.tokenBalance()`, `.createAccount(operation)` from `@/server/account-creator` | Creates Hive accounts with `create_claimed_account` signed by the app account's ACTIVE key (`HIVEBRAPP_ACTIVE_KEY`, read only here), behind `ACCOUNT_CREATION_ENABLED` (default off), with its own exact allow-list (`isCreatableOperation`) and a key check against the chain (active, never owner). Only `src/domain/account-creation/*.data.ts` calls it. `docs/AUTH.md` §10. |
 | Custody | `custody.seal`, `.verify`, `.emailFingerprint` from `@/server/custody` | AES-256-GCM sealing of new accounts' owner keys (`CUSTODY_ENCRYPTION_KEYS`); no exported decrypt; HMAC mailbox fingerprints (`ACCOUNT_CREATION_EMAIL_KEY`). Only the account creator uses it. |
 | Image hoster | `uploadToImageHoster(upload)` from `@/server/image-hoster` | The Hive image hoster (`IMAGE_HOSTER_URL`, default images.hive.blog): one multipart POST, 30 s timeout, zod-checked answer, no cache. Only `src/domain/media/*.data.ts` calls it, and only they use `sharp` (`boundaries/image-hoster`). |
+| 3Speak | `pickUploadHost`, `mintUploadToken`, `linkVideoToHive`, `setVideoThumbnail`, `readVideo` from `@/server/threespeak` | Video uploads (`docs/AUTH.md` §9 "Video uploads"): upload hosts' health, single-use upload tokens for the session's account, the mandatory bridge `POST /video/{asset}/hive`, the thumbnail, an asset's public status. Only it reads `THREESPEAK_API_KEY` (`boundaries/threespeak-key`); only `src/domain/media/*.data.ts` calls it (`boundaries/threespeak`). 10 s timeout, zod-checked answers, kinds `not-configured`, `refused`, `not-found`, `unavailable`. Config (app name `hivebr`, hosts, the beneficiaries, limits, the ONE embed URL writer `threeSpeakEmbedUrl`) in `src/config/threespeak.ts`. |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
@@ -396,7 +399,11 @@ Rules:
   estimates, chain rules: `src/domain/vote/vote.ts`), permlink generation (`src/domain/comment/permlink.ts`),
   optimistic thread changes (`src/domain/comment/comment-edits.ts`), image uploads (`src/domain/media/image-upload.ts`
   rules and placeholders, `image-upload.data.ts` checks, metadata stripping and the hoster, `image-upload-audit.data.ts`;
-  the browser side `useImageUpload` in the one `MarkdownComposer`), post tags in the composer (`parsePostTag`
+  the browser side `useImageUpload` in the one `MarkdownComposer`), video uploads to 3Speak (`src/domain/media/video-upload.ts`:
+  the video block, the body's player line, the reward split `threeSpeakCommentOptions`, the browser checks and the
+  record's states; `video-upload.data.ts`: tokens, the `video_upload` record, the publish check the signer relies on,
+  the `video-bridge` ingest stream; the browser side `useVideoUpload` + `uploadVideoInChunks` + `VideoUploadRow`
+  in the one `MarkdownComposer`, Shorts in the snap composer, long videos in Create post; `docs/AUTH.md` §9), post tags in the composer (`parsePostTag`
   in `post-operation.ts`, over `normaliseTags`), "is my new post on chain yet" (`post-publish.ts` /
   `post-publish.data.ts`: HafSQL by key, matched by a digest of title and body, then mirrored and the post's
   page expired; the browser side is `PendingPostSwitch`), the post to edit (`getEditablePost` in
@@ -564,6 +571,11 @@ Rules:
   can be signed that way, behind `IMAGE_UPLOAD_ENABLED` as well. Files are checked by their bytes (JPEG, PNG,
   GIF, WebP; 10 MB), stripped of EXIF and GPS metadata, sent under a generic file name, rate-limited per
   account and globally, and audited per user (`image_upload_audit`, 90 days). `docs/AUTH.md` §9 "Image uploads".
+- Video uploads (any logged-in user) go straight from the browser to 3Speak with a single-use token our server
+  mints for the session's account (`THREESPEAK_API_KEY`, only `src/server/threespeak`, kill switch
+  `VIDEO_UPLOAD_ENABLED`). The signer signs `comment_options` only as the mandatory 3Speak split (exactly
+  `encoder.pay` 100 and `threespeakfund` 1000) next to a new post or snap carrying an asset our record issued to
+  that account; never on an edit, never otherwise. `docs/AUTH.md` §9 "Video uploads".
 - A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,

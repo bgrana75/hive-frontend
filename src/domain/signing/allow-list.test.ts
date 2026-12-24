@@ -126,3 +126,52 @@ describe("updateProfile", () => {
     }
   });
 });
+
+describe("3Speak uploads: the builders and the signer's rule agree", () => {
+  const asset = "abc123xyz";
+  const video = { asset, thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
+  const snap = { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Look", video };
+  const context = { issuedVideoAssets: [asset] };
+
+  it.each([
+    ["snap", snap],
+    ["snap", { ...snap, body: "", community: "hive-193552" }], // a Short without a caption
+    ["post", { ...post, video }],
+    ["post", { ...post, body: "", video: { asset, thumbnail: null, duration: null } }],
+    ["post", { ...post, video, cover: video.thumbnail }],
+  ] as const)("a new %s with a video is the comment and its reward split, accepted with the issued asset only", (action, input) => {
+    const operations = buildPostingOperations("alice", action, input) ?? [];
+    expect(operations.map(([name]) => name)).toEqual(["comment", "comment_options"]);
+    expect(isSignableBatch(operations, context)).toBe(true);
+    expect(isSignableBatch(operations)).toBe(false);
+    expect(isSignableBatch(operations, { issuedVideoAssets: ["other-asset"] })).toBe(false);
+    expect(isSignableBatch(operations.slice(0, 1))).toBe(true); // the comment alone stays an ordinary post
+  });
+
+  it("an edit of a video post keeps the block and never sends the reward split again", () => {
+    const operations = buildPostingOperations("alice", "editPost", { ...post, mode: "edit", video }) ?? [];
+    expect(operations.map(([name]) => name)).toEqual(["comment"]);
+    expect(isSignableBatch(operations)).toBe(true);
+  });
+
+  it("leads the body with the player line and writes the block for the author's own asset", () => {
+    const [[, comment], [, options]] = buildPostingOperations("alice", "post", { ...post, video }) as [[string, Record<string, string>], [string, unknown]];
+    expect(comment.body.startsWith(`https://play.3speak.tv/embed?v=alice/${asset}\n\n`)).toBe(true);
+    const metadata = JSON.parse(comment.json_metadata) as { image: string[]; video: { info: { author: string; permlink: string } } };
+    expect(metadata.image[0]).toBe(video.thumbnail);
+    expect(metadata.video.info).toMatchObject({ author: "alice", permlink: asset });
+    expect(options).toMatchObject({
+      author: "alice",
+      permlink: post.permlink,
+      extensions: [[0, { beneficiaries: [{ account: "encoder.pay", weight: 100 }, { account: "threespeakfund", weight: 1000 }] }]],
+    });
+  });
+
+  it("refuses an empty body without a video, and a malformed video input", () => {
+    expect(buildPostingOperations("alice", "snap", { ...snap, body: "", video: undefined })).toBeNull();
+    expect(buildPostingOperations("alice", "post", { ...post, body: "" })).toBeNull();
+    for (const bad of [{ asset: "Bad Asset", thumbnail: null, duration: null }, { asset, thumbnail: "http://x.example/a.jpg", duration: null }, { asset, thumbnail: null, duration: -1 }]) {
+      expect(buildPostingOperations("alice", "post", { ...post, video: bad })).toBeNull();
+    }
+  });
+});

@@ -10,6 +10,7 @@ import { replyPermlink } from "@/domain/content/permlink";
 import type { Session } from "@/domain/session/session";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
 import type { CommunityRef } from "@/domain/community/community";
+import { videoBody, type VideoInput } from "@/domain/media/video-upload";
 import { pendingSnapSummary, type SnapComposeTarget, type SnapSummary } from "@/domain/snap/snap";
 
 import { readSnapCommunity, writeSnapCommunity } from "./snap-community-memory";
@@ -36,7 +37,8 @@ interface SnapCompose {
   /** Where a new snap goes; null when it could not be read (posting is off), undefined while it loads. */
   target: SnapComposeTarget | null | undefined;
   pending: readonly PendingSnap[];
-  post: (sender: Sender, body: string) => Promise<ChainResult<SentTransaction>>;
+  /** Sends a snap; `video`: a 3Speak Short uploaded from the composer (the text is then its caption). */
+  post: (sender: Sender, body: string, video?: VideoInput | null) => Promise<ChainResult<SentTransaction>>;
   /**
    * The community the next snap names (none by default): the timeline's filtered community while
    * the page shows one, else the author's last choice on this device, until they pick another.
@@ -129,18 +131,21 @@ export function SnapComposeProvider({
       // A new filter is a new starting point: it wins over a pick made under the previous one.
       setChosen(undefined);
     },
-    async post(sender, body) {
+    async post(sender, body, video = null) {
       if (!target) return { ok: false, error: "failed" };
       const at = new Date(now());
       const permlink = replyPermlink(target.container, at);
       const snap = pendingSnapSummary({ author: sender.account, permlink, container: target.container, bodyHtml: "" }, at);
       const named = community?.name ?? null;
       update((current) => [{ snap, text: body, status: "posting", community: named }, ...current]);
-      void render(body).then((html) => html !== null && patch(snap.id, (entry) => ({ ...entry, snap: { ...entry.snap, bodyHtml: html } })));
+      // The preview shows the Short's player as the timeline will (the builder puts its line first).
+      void render(video ? videoBody(sender.account, video.asset, body) : body).then(
+        (html) => html !== null && patch(snap.id, (entry) => ({ ...entry, snap: { ...entry.snap, bodyHtml: html } })),
+      );
       const result = await send(
         { account: sender.account, signing: sender.signing },
         "snap",
-        { container: target.container, containerPermlink: target.permlink, permlink, body, community: named },
+        { container: target.container, containerPermlink: target.permlink, permlink, body, community: named, ...(video ? { video } : {}) },
       );
       if (result.ok) patch(snap.id, (entry) => ({ ...entry, status: "posted" }));
       else {

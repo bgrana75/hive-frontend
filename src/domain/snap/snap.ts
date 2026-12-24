@@ -10,7 +10,8 @@ import type { CommunityRef } from "@/domain/community/community";
 import type { CommentFocus } from "@/domain/post/post";
 import { toUserRef, type UserRef } from "@/domain/user/user";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
-import type { CommentOperation } from "@/lib/hive-operations";
+import { threeSpeakVideoBlock, videoBody, videoInputSchema, withVideoOptions } from "@/domain/media/video-upload";
+import type { CommentOperation, PostingOperation } from "@/lib/hive-operations";
 
 /**
  * Snaps (X-like short posts): top-level replies to a microblog container post (`SNAP_CONTAINERS`,
@@ -210,19 +211,21 @@ export function snapLength(body: string): number {
 
 /**
  * A new snap from outside (an action input): the container account and its post the snap
- * replies to, the permlink the browser generated (`replyPermlink`), and the text.
+ * replies to, the permlink the browser generated (`replyPermlink`), and the text. `video` (optional)
+ * is a 3Speak Short: the text is then its caption (it may be empty) and the builder puts the
+ * player's line in front.
  */
-export const snapInputSchema = z.object({
-  container: z.string().refine(isSnapContainer),
-  containerPermlink: z.string().refine(isPermlink),
-  permlink: z.string().refine(isNewPermlink),
-  /** The community the snap names (a `hive-NNN` tag first in its metadata, as other apps write it), or none. */
-  community: z.string().refine(isCommunityName).nullable().optional(),
-  body: z
-    .string()
-    .refine((value) => value.trim() !== "", "empty")
-    .refine((value) => snapLength(value) <= SNAP_MAX_LENGTH && utf8Length(value) <= MAX_COMMENT_BODY_BYTES, "too-long"),
-});
+export const snapInputSchema = z
+  .object({
+    container: z.string().refine(isSnapContainer),
+    containerPermlink: z.string().refine(isPermlink),
+    permlink: z.string().refine(isNewPermlink),
+    /** The community the snap names (a `hive-NNN` tag first in its metadata, as other apps write it), or none. */
+    community: z.string().refine(isCommunityName).nullable().optional(),
+    body: z.string().refine((value) => snapLength(value) <= SNAP_MAX_LENGTH && utf8Length(value) <= MAX_COMMENT_BODY_BYTES, "too-long"),
+    video: videoInputSchema.nullable().optional(),
+  })
+  .refine(({ body, video }) => video != null || body.trim() !== "", { path: ["body"], message: "empty" });
 export type SnapInput = z.infer<typeof snapInputSchema>;
 
 /**
@@ -233,6 +236,7 @@ export type SnapInput = z.infer<typeof snapInputSchema>;
  * the marker `taggedCommunityOf` reads, here and in other front-ends.
  */
 export function snapOperation(author: string, input: SnapInput, app: string): CommentOperation {
+  const video = input.video ?? null;
   return commentOperation(
     author,
     {
@@ -240,12 +244,19 @@ export function snapOperation(author: string, input: SnapInput, app: string): Co
       parentPermlink: input.containerPermlink,
       permlink: input.permlink,
       title: "",
-      body: input.body,
+      body: video ? videoBody(author, video.asset, input.body) : input.body,
       tags: SNAP_APPS[input.container]?.tags ?? [],
       community: input.community ?? null,
+      // A Short has no title (3Speak's convention).
+      video: video ? threeSpeakVideoBlock(author, video, "") : null,
     },
     app,
   );
+}
+
+/** A snap's operations: its comment, plus the reward split when it carries a 3Speak Short. */
+export function snapOperations(author: string, input: SnapInput, app: string): PostingOperation[] {
+  return withVideoOptions(snapOperation(author, input, app), input.video, true);
 }
 
 /**

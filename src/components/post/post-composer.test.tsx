@@ -215,4 +215,13 @@ describe("editing a post", () => {
     expect(input).toEqual({ cover: null, mode: "edit", permlink: "old_style.permlink", title: "New title", body: "Old body", tags: ["travel"], community: null, category: "life" });
     expect(router.push).toHaveBeenCalledWith("/@alice/old_style.permlink");
   });
+  it("a video post keeps its video and its thumbnail as the default cover; the text edited is the caption", async () => {
+    const user = userEvent.setup();
+    const video = { asset: "abc123", thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 61 };
+    await renderWithApp(<PostComposer mode="edit" account="alice" post={{ ...post, body: "Caption", video }} />, { session: testSession() });
+    expect(screen.queryByRole("button", { name: "Upload a video" })).toBeNull(); // an edit cannot add or swap a video
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]).toMatchObject({ mode: "edit", body: "Caption", video, cover: null });
+  });
 });

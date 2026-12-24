@@ -46,6 +46,8 @@ export type IngestStream =
   | "retention"
   /** Account creation's queue (docs/AUTH.md §10): one account at a time. */
   | "account-creation"
+  /** The bridge from published 3Speak uploads to their Hive posts (docs/AUTH.md §9 "Video uploads"). */
+  | "video-bridge"
   /** The block source's cursor (docs/INGEST.md §9): the last block read; null while on HafSQL. */
   | "chain"
   /** The chain refresh's rotation cursor: the last content id it refreshed. */

@@ -6,6 +6,7 @@ import { getCommunity } from "@/domain/community/community.data";
 import { toCommunityRef } from "@/domain/community/community";
 import { communityOf } from "@/domain/content/content";
 import { isPermlink } from "@/domain/content/hive-identifiers";
+import { ownVideoOf, videoDescription } from "@/domain/media/video-upload";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { currentCover, editableTags, type EditablePost } from "./post-operation";
@@ -41,13 +42,16 @@ export async function getEditablePost(account: string, permlink: string): Promis
   const metadata = parseJson(content.json_metadata);
   const rawTags = typeof metadata === "object" && metadata !== null && "tags" in metadata ? metadata.tags : [];
   const community = name === null ? null : ((await getCommunity(name).catch(() => null)) ?? toCommunityRef(name, null));
+  // A post carrying the author's own 3Speak upload is edited as its description; the edit keeps the block.
+  const video = ownVideoOf(metadata, account);
   return {
     permlink,
     title: content.title,
-    body: content.body,
+    body: video ? videoDescription(account, video.asset, content.body) : content.body,
     tags: editableTags(rawTags, name),
     category: content.parent_permlink,
     community: community === null ? null : toCommunityRef(community.name, community.title),
-    cover: currentCover(metadata, content.body),
+    cover: currentCover(metadata, content.body, video?.thumbnail ?? null),
+    video,
   };
 }

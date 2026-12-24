@@ -32,7 +32,7 @@ node --conditions=react-server --env-file-if-exists=.env --import tsx src/jobs/i
 | Mode | Command | Runs | Recommended interval |
 |---|---|---|---|
 | Full | `pnpm ingest` | every stream | every 5 minutes |
-| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `reblogs`, `series`, `profiles` | every 30 seconds |
+| Light | `pnpm ingest:light` (= `src/jobs/ingest.ts --light`) | `content`, `moderation`, `account-ages`, `likes`, `reblogs`, `series`, `profiles`, `account-creation`, `video-bridge` | every 30 seconds |
 
 The light set is what a new post or like needs to reach the feed **already flagged**: the content mapper
 derives the excerpt and title fingerprint, `moderation` checks the new rows against hivemind, and `series`
@@ -88,6 +88,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 | `account-creation` | ✓ | our `account_creation_request`, `custody_key`; Hive API (`get_accounts`, broadcast via the creator gateway) | none (the queue itself) | `account-creation/account-creation.data.ts` `processCreationQueue`: one requested account at a time, only when `ACCOUNT_CREATION_ENABLED` and the creator are ready, else skipped (docs/AUTH.md §10) |
+| `video-bridge` | ✓ | our `video_upload` rows due for the bridge; the post by key from the Hive bridge API (`readBridgePost`); 3Speak's embed API | none (`next_attempt_at` per row) | `media/video-upload.data.ts` `linkPublishedVideos` (AUTH.md §9 "Video uploads"; skipped without `THREESPEAK_API_KEY`) |
 
 (`excerpts`, the earlier name of `derived`, may still have a row in `ingest_state`; nothing reads it.)
 

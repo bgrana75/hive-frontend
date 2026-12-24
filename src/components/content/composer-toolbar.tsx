@@ -16,10 +16,12 @@ export interface ComposerToolbarProps {
   mac: boolean;
   /** Runs a tool's action (a format from the bar or from its menu). */
   onAction: (action: ToolAction) => void;
+  /** Tools of the set this composer does not offer (left out), or offers but not now (disabled). */
+  toolState?: Partial<Record<ComposerToolId, "hidden" | "disabled">>;
 }
 
 /** The composer's formatting bar: the tools of `set` from THE tool config, in their groups. */
-export function ComposerToolbar({ set, disabled, mac, onAction }: ComposerToolbarProps) {
+export function ComposerToolbar({ set, disabled, mac, onAction, toolState = {} }: ComposerToolbarProps) {
   const t = useTranslations("Composer");
   const keys = (shortcut: Shortcut | undefined) => (shortcut ? { text: shortcutText(shortcut, mac), aria: shortcutAria(shortcut, mac) } : undefined);
 
@@ -44,17 +46,22 @@ export function ComposerToolbar({ set, disabled, mac, onAction }: ComposerToolba
         </DropdownMenu>
       );
     }
-    return <ToolbarButton key={id} label={t(`tools.${id}`)} icon={<Icon />} shortcut={keys(shortcut)} disabled={disabled} onClick={() => onAction(action)} />;
+    return (
+      <ToolbarButton key={id} label={t(`tools.${id}`)} icon={<Icon />} shortcut={keys(shortcut)} disabled={disabled || toolState[id] === "disabled"} onClick={() => onAction(action)} />
+    );
   };
 
   return (
     <Toolbar label={t("toolbar")}>
-      {TOOL_SETS[set].map((group, index) => (
-        <Fragment key={group.join()}>
-          {index > 0 ? <ToolbarSeparator /> : null}
-          {group.map(tool)}
-        </Fragment>
-      ))}
+      {TOOL_SETS[set]
+        .map((group) => group.filter((id) => toolState[id] !== "hidden"))
+        .filter((group) => group.length > 0)
+        .map((group, index) => (
+          <Fragment key={group.join()}>
+            {index > 0 ? <ToolbarSeparator /> : null}
+            {group.map(tool)}
+          </Fragment>
+        ))}
     </Toolbar>
   );
 }

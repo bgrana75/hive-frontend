@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 
+import { useVideoUploadOffered } from "@/components/auth/session-provider";
 import { Button } from "@/components/ui/button";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,6 +14,7 @@ import { previewBody } from "@/domain/content/content.actions";
 import { bodyImages, wordCount } from "@/domain/content/content";
 import { expectedReadingMs } from "@/domain/interest-profile/interest-profile";
 import { IMAGE_FILE_ACCEPT, MAX_UPLOAD_BYTES, type ImageUploadResult } from "@/domain/media/image-upload";
+import { VIDEO_FILE_ACCEPT } from "@/domain/media/video-upload";
 import {
   applyMarkdownFormat,
   continueList,
@@ -35,6 +37,8 @@ import { applyFieldEdit, useApplePlatform } from "./field-edit";
 import { RenderedBody } from "./rendered-body";
 import { useFragmentSuggestions } from "./fragment-suggestions";
 import { filesOf, useImageUpload } from "./use-image-upload";
+import type { VideoUploadControl } from "./use-video-upload";
+import { VideoUploadRow } from "./video-upload-row";
 
 export type MarkdownComposerProps = {
   value: string;
@@ -68,6 +72,12 @@ export type MarkdownComposerProps = {
   characterLimit?: { max: number; measure: (text: string) => number };
   /** The upload call (tests and /dev/ui pass a stand-in); the real upload route by default. */
   uploadImage?: (file: File) => Promise<ImageUploadResult>;
+  /**
+   * The form's video upload (`useVideoUpload`: a Short in the snap composer, a long video in Create
+   * post): the Video tool (when the site offers uploads), its progress row under the text, and
+   * posting held while it uploads. With an uploaded video the text may be empty (a caption is optional).
+   */
+  video?: VideoUploadControl | null;
 };
 
 /** The counter shows from this share of the limit on. */
@@ -122,10 +132,15 @@ export function MarkdownComposer({
   beforeActions = null,
   characterLimit,
   uploadImage,
+  video = null,
 }: MarkdownComposerProps) {
   const t = useTranslations("Composer");
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const videoPicker = useRef<HTMLInputElement>(null);
+  const videoOffered = useVideoUploadOffered() && video !== null;
+  // One upload at a time: the tool rests while a video is being checked, sent, or attached.
+  const videoInUse = video !== null && video.state.phase !== "idle" && video.state.phase !== "failed";
   const previewPane = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const images = useImageUpload({ value, onChange, field, upload: uploadImage });
@@ -142,7 +157,10 @@ export function MarkdownComposer({
   const characters = characterLimit ? characterLimit.measure(value) : 0;
   const tooManyCharacters = characterLimit !== undefined && characters > characterLimit.max;
   const tooLong = bytes > maxBytes || tooManyCharacters;
-  const empty = value.trim() === "";
+  const blank = value.trim() === "";
+  // An uploaded video may go without a caption; a video still uploading, or failed, holds posting.
+  const empty = blank && !video?.attachment;
+  const videoHolds = video !== null && (video.busy || video.state.phase === "failed");
 
   const selection = (): Range => {
     const element = field.current;
@@ -166,6 +184,8 @@ export function MarkdownComposer({
         return setDialog({ kind: action.kind, range, opened: Date.now() });
       case "upload":
         return images.whenLoggedIn(() => picker.current?.click());
+      case "video":
+        return video?.whenLoggedIn(() => videoPicker.current?.click());
       case "menu":
         return undefined;
     }
@@ -199,7 +219,7 @@ export function MarkdownComposer({
 
   const changeMode = (next: Mode) => {
     setMode(next);
-    if (next !== "write" && !empty) preview.load(value);
+    if (next !== "write" && !blank) preview.load(value);
   };
 
   /** What the line under the field says when there is no error: the limit reached, a counter, or the hint. */
@@ -215,7 +235,7 @@ export function MarkdownComposer({
   const note = error ?? uploadError;
 
   const submit = () => {
-    if (empty || tooLong || pending || images.uploading > 0) return;
+    if (empty || tooLong || pending || images.uploading > 0 || videoHolds) return;
     onSubmit();
   };
 
@@ -323,8 +343,11 @@ export function MarkdownComposer({
         </Tabs>
         {words > 0 ? <p className="text-xs text-muted-foreground tabular-nums">{t("stats", { words, minutes })}</p> : null}
       </div>
-      {mode !== "preview" ? <ComposerToolbar set={set} disabled={pending} mac={mac} onAction={run} /> : null}
+      {mode !== "preview" ? (
+        <ComposerToolbar set={set} disabled={pending} mac={mac} onAction={run} toolState={{ video: !videoOffered ? "hidden" : videoInUse ? "disabled" : undefined }} />
+      ) : null}
       <FilePicker ref={picker} accept={IMAGE_FILE_ACCEPT} multiple onFiles={images.uploadFiles} />
+      {videoOffered ? <FilePicker ref={videoPicker} accept={VIDEO_FILE_ACCEPT} onFiles={([file]) => file && video?.pick(file)} /> : null}
       {mode === "split" ? (
         <div className="grid grid-cols-2 items-start gap-3">
           {editor}
@@ -335,6 +358,7 @@ export function MarkdownComposer({
       ) : (
         previewBox
       )}
+      {video ? <VideoUploadRow view={video} onCancel={video.cancel} onRetry={video.retry} onRemove={video.remove} onChangeThumbnail={video.changeThumbnail} /> : null}
       {beforeActions}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-xs ${tooLong || note ? "text-destructive" : "text-muted-foreground"}`} role={note || tooLong ? "alert" : undefined}>
@@ -346,7 +370,7 @@ export function MarkdownComposer({
               {t("cancel")}
             </Button>
           ) : null}
-          <Button variant="primary" size={variant === "post" ? "md" : "sm"} onClick={submit} loading={pending} disabled={empty || tooLong || images.uploading > 0}>
+          <Button variant="primary" size={variant === "post" ? "md" : "sm"} onClick={submit} loading={pending} disabled={empty || tooLong || images.uploading > 0 || videoHolds}>
             {submitLabel}
           </Button>
         </div>

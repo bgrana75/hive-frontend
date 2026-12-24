@@ -17,6 +17,10 @@ const state = vi.hoisted(() => ({
   limited: new Set<string>(),
   invalidated: [] as string[],
   signAndBroadcast: vi.fn(),
+  publishable: vi.fn(async (account: string, asset: string, mode: string) => {
+    void [account, asset, mode];
+    return false;
+  }),
 }));
 
 vi.mock("@/server/db", () => ({ getDb: () => state.db, isDbConfigured: () => true }));
@@ -38,6 +42,7 @@ vi.mock("@/domain/app-authority/app-authority.data", () => ({
   },
   invalidateAppAuthority: (account: string) => void state.invalidated.push(account),
 }));
+vi.mock("@/domain/media/video-upload.data", () => ({ isPublishableVideo: state.publishable }));
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({
   hitRateLimit: async (bucket: string) => (state.limited.has(bucket) ? { allowed: false, retryAfterSeconds: 60 } : { allowed: true }),
 }));
@@ -58,6 +63,8 @@ beforeEach(() => {
   state.invalidated = [];
   state.signAndBroadcast.mockReset();
   state.signAndBroadcast.mockResolvedValue({ txId: TX });
+  state.publishable.mockClear();
+  state.publishable.mockResolvedValue(false);
   state.db.accountLink.rows.push({ googleSub: "g-1", account: "alice", emailNormalised: "alice@example.com" });
 });
 
@@ -197,5 +204,35 @@ describe("every posting action, both routes", () => {
   it("passes the chain's rule through when the chain refuses (vote changes used up, too soon …)", async () => {
     state.signAndBroadcast.mockRejectedValueOnce(Object.assign(new SignerError("rejected"), { rule: "vote-changes-exhausted" }));
     expect(await signForUser(testServerSession("alice"), "vote", inputs.vote)).toEqual({ ok: false, error: "vote-changes-exhausted" });
+  });
+});
+
+describe("signForUser with a 3Speak upload", () => {
+  const video = { asset: "abc123", thumbnail: null, duration: 30 };
+  const snap = { container: "peak.snaps", containerPermlink: "snap-container-1", permlink: "re-peak-snaps-abc123", body: "Hi", video };
+  const post = { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "T", body: "B", tags: ["travel"], community: null, category: "travel", video } as const;
+
+  it("refuses, without signing, a post naming an asset our record does not confirm for this account and kind", async () => {
+    expect(await signForUser(testServerSession("alice"), "snap", snap)).toEqual({ ok: false, error: "invalid-input" });
+    expect(state.publishable).toHaveBeenCalledWith("alice", "abc123", "short");
+    expect(state.signAndBroadcast).not.toHaveBeenCalled();
+  });
+
+  it("passes the confirmed asset to the signer with the comment and its reward split", async () => {
+    state.publishable.mockResolvedValue(true);
+    expect(await signForUser(testServerSession("alice"), "post", post)).toEqual({ ok: true, txId: TX });
+    expect(state.publishable).toHaveBeenCalledWith("alice", "abc123", "long");
+    const [operations, account, context] = state.signAndBroadcast.mock.calls[0];
+    expect((operations as [string][]).map(([name]) => name)).toEqual(["comment", "comment_options"]);
+    expect(account).toBe("alice");
+    expect(context).toEqual({ issuedVideoAssets: ["abc123"] });
+  });
+
+  it("never asks for the record on an edit, and sends no reward split", async () => {
+    expect(await signForUser(testServerSession("alice"), "editPost", { ...post, mode: "edit" })).toEqual({ ok: true, txId: TX });
+    expect(state.publishable).not.toHaveBeenCalled();
+    const [operations, , context] = state.signAndBroadcast.mock.calls[0];
+    expect((operations as [string][]).map(([name]) => name)).toEqual(["comment"]);
+    expect(context).toEqual({});
   });
 });

@@ -102,6 +102,8 @@ import {
   ComposerToolbarDemo,
   SuggestionListDemo,
   ComposerUploadDemo,
+  VideoComposerDemo,
+  VideoUploadRowDemo,
   CreateAccountDemo,
   ProfileEditDemo,
   SnapComposerDemo,
@@ -824,6 +826,33 @@ export default function DevUiPage() {
         <Stack label={t("labels.composerUploadFailed")}>
           <div data-demo="composer-upload-failed">
             <ComposerUploadDemo account={s("postAuthor")} url={SAMPLE_IMAGE} error="too-large" delayMs={1500} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.videoComposerShort")}>
+          <div data-demo="video-composer-short">
+            <VideoComposerDemo account={s("postAuthor")} mode="short" thumbnail={SAMPLE_IMAGE} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.videoComposerLong")}>
+          <div data-demo="video-composer-long">
+            <VideoComposerDemo account={s("postAuthor")} mode="long" thumbnail={SAMPLE_IMAGE} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.videoUploadStates")}>
+          <div className="flex flex-col gap-3" data-demo="video-upload-states">
+            <VideoUploadRowDemo mode="short" state={{ phase: "checking" }} />
+            <VideoUploadRowDemo mode="short" state={{ phase: "uploading", acknowledged: 37, total: 100, reconnecting: false }} thumbnail={{ status: "uploading" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "uploading", acknowledged: 62, total: 100, reconnecting: true }} thumbnail={{ status: "ready", url: SAMPLE_IMAGE }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "uploaded", asset: "demo", duration: 61 }} thumbnail={{ status: "ready", url: SAMPLE_IMAGE }} />
+            <VideoUploadRowDemo mode="short" state={{ phase: "uploaded", asset: "demo", duration: 30 }} thumbnail={{ status: "failed" }} />
+            <VideoUploadRowDemo mode="short" state={{ phase: "failed", error: "too-long" }} />
+            <VideoUploadRowDemo mode="short" state={{ phase: "failed", error: "not-portrait" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "too-large" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "wrong-type" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "expired" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "unavailable" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "rate-limited" }} />
+            <VideoUploadRowDemo mode="long" state={{ phase: "failed", error: "upload-off" }} />
           </div>
         </Stack>
         <Stack label={t("labels.snapComposer")}>

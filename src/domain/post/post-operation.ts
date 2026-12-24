@@ -1,18 +1,20 @@
 import { z } from "zod";
 
-import { commentBodySchema, commentOperation, MAX_TITLE_LENGTH, utf8Length } from "@/domain/comment/comment-operation";
+import { commentOperation, MAX_COMMENT_BODY_BYTES, MAX_TITLE_LENGTH, utf8Length } from "@/domain/comment/comment-operation";
 import type { CommunityRef } from "@/domain/community/community";
-import { communityOf, contentImages, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags, storableBodyImages, topicOf } from "@/domain/content/content";
+import { communityOf, contentImages, coverCandidates, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags, topicOf } from "@/domain/content/content";
 import { isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
-import type { CommentOperation } from "@/lib/hive-operations";
+import { threeSpeakVideoBlock, VIDEO_BODY_ALLOWANCE, videoBody, videoInputSchema, withVideoOptions, type VideoInput } from "@/domain/media/video-upload";
+import type { CommentOperation, PostingOperation } from "@/lib/hive-operations";
 
 /**
  * Writing a root post (and editing one): the input rules and the ONE builder of its `comment`
  * operation, shared by the composer (wallet route) and the server signer (signing.ts registry), so
  * both send the same bytes. A root post is a `comment` with an empty `parent_author`; its
  * `parent_permlink` is its category: the community (`hive-NNN`) when posted into one, else its
- * first tag. Default rewards only: no `comment_options`, no beneficiaries (docs/AUTH.md §9).
+ * first tag. Default rewards, no `comment_options`, except for a new post carrying a 3Speak upload:
+ * its mandatory reward split (`postOperations`, src/domain/media/video-upload.ts; docs/AUTH.md §9).
  *
  * Tags: typed text goes through the ONE tag normaliser (`topicOf`, over `normaliseTags`: the same
  * rule as topic pages), then must also be a tag every Hive front-end accepts and a valid category:
@@ -58,14 +60,16 @@ export const postTitleSchema = z
  * account. `category` is the post's `parent_permlink`: for a new post it must be the community or
  * the first tag; an edit sends the post's existing category (the chain refuses a change of parent).
  * `cover` (optional) is the card picture the author chose: it must be one of the body's own images
- * (`storableBodyImages`), never any other URL; it only reorders metadata `image`.
+ * or the video's thumbnail (`coverCandidates`), never any other URL; it only reorders metadata `image`.
+ * `video` (optional) is a 3Speak upload: the body is then its description (it may be empty) and the
+ * builder puts the player's line in front.
  */
 export const postInputSchema = z
   .object({
     mode: z.enum(["create", "edit"]),
     permlink: z.string().refine(isPermlink),
     title: postTitleSchema,
-    body: commentBodySchema,
+    body: z.string(),
     tags: z.array(z.string().refine(isPostTag)).max(MAX_TAGS),
     community: z
       .string()
@@ -73,6 +77,7 @@ export const postInputSchema = z
       .nullable(),
     category: z.string().refine(isPermlink),
     cover: z.string().nullable().optional(),
+    video: videoInputSchema.nullable().optional(),
   })
   .superRefine((input, context) => {
     const issue = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -80,7 +85,9 @@ export const postInputSchema = z
     if (new Set(input.tags).size !== input.tags.length) issue("tags", "duplicate");
     if (input.tags.length > postTagLimit(input.community)) issue("tags", "too-many");
     if (input.community !== null && input.category !== input.community) issue("category", "not-community");
-    if (input.cover != null && !storableBodyImages(input.body).includes(input.cover)) issue("cover", "not-in-body");
+    if (input.video == null && input.body.trim() === "") issue("body", "empty");
+    if (utf8Length(input.body) > MAX_COMMENT_BODY_BYTES - (input.video ? VIDEO_BODY_ALLOWANCE : 0)) issue("body", "too-long");
+    if (input.cover != null && !coverCandidates(input.body, input.video?.thumbnail).includes(input.cover)) issue("cover", "not-in-body");
     if (input.mode === "create" && input.community === null) {
       if (input.tags.length === 0) issue("tags", "required");
       else if (input.category !== input.tags[0]) issue("category", "not-first-tag");
@@ -90,20 +97,28 @@ export type PostInput = z.infer<typeof postInputSchema>;
 
 /** The `comment` operation of a root post or its edit, from a validated input. */
 export function postOperation(author: string, input: PostInput, app: string): CommentOperation {
+  const title = input.title.trim();
+  const video = input.video ?? null;
   return commentOperation(
     author,
     {
       parentAuthor: "",
       parentPermlink: input.category,
       permlink: input.permlink,
-      title: input.title.trim(),
-      body: input.body,
+      title,
+      body: video ? videoBody(author, video.asset, input.body) : input.body,
       tags: input.tags,
       community: input.community,
       cover: input.cover ?? null,
+      video: video ? threeSpeakVideoBlock(author, video, title) : null,
     },
     app,
   );
+}
+
+/** A post's operations: its comment, plus the reward split when it is new and carries a 3Speak upload (never on an edit). */
+export function postOperations(author: string, input: PostInput, app: string): PostingOperation[] {
+  return withVideoOptions(postOperation(author, input, app), input.video, input.mode === "create");
 }
 
 /** One of the viewer's posts as the composer edits it: its current text, tags and fixed place. */
@@ -117,21 +132,23 @@ export interface EditablePost {
   community: CommunityRef | null;
   /** The post's current card picture when it is one of the body's images and not already the first; else null. */
   cover: string | null;
+  /** The author's own 3Speak upload the post carries (kept on edit, never re-sent with its reward split); `body` is then its description. */
+  video?: VideoInput | null;
 }
 
 /**
  * The cover a post already has, for editing: its first metadata image (what cards show) when that
  * is one of the body's images other than the first; null when the default (the first) applies.
  */
-export function currentCover(metadata: unknown, body: string): string | null {
-  const images = storableBodyImages(body);
+export function currentCover(metadata: unknown, body: string, thumbnail: string | null = null): string | null {
+  const images = coverCandidates(body, thumbnail);
   const shown = contentImages(metadata, body)[0];
   return shown !== undefined && shown !== images[0] && images.includes(shown) ? shown : null;
 }
 
-/** The cover a post sends: the chosen image when it is in the body and not already the first; else null (the default). */
-export function coverToSend(body: string, chosen: string | null | undefined): string | null {
-  const images = storableBodyImages(body);
+/** The cover a post sends: the chosen image when it is a candidate and not already the first; else null (the default). */
+export function coverToSend(body: string, chosen: string | null | undefined, thumbnail: string | null = null): string | null {
+  const images = coverCandidates(body, thumbnail);
   return chosen && chosen !== images[0] && images.includes(chosen) ? chosen : null;
 }
 

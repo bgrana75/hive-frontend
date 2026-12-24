@@ -479,6 +479,128 @@ the app account's posting key and stores it on the Hive image hoster **under the
   or the hoster's quota), upload off, could not upload. A refusal of the app account by the hoster
   (signature, reputation, blacklist) is logged by its name and shown as "could not upload".
 
+### Video uploads (`src/domain/media/video-upload*`, `src/server/threespeak`, owner decisions 2026-12-24)
+
+Writers upload videos to **3Speak** from the one composer: a **Short** (portrait, at most 120 s) from the snap
+composer, posted as a snap in our container with the optional community tag; a **long video** from Create
+post, posted as a root post with title, tags, community and cover. Any logged-in user can upload (wallet,
+Google, custodial). Everything is behind the kill switch **`VIDEO_UPLOAD_ENABLED`** (default off) and the API
+key **`THREESPEAK_API_KEY`** (server only). Built 2026-12-24 on `feature/video-upload`; not yet used against
+3Speak for real.
+
+**The token flow.** The key never reaches the browser.
+
+1. The composer calls `requestVideoUpload(mode)` (Server Action, `authorizeAction`). `issueVideoUpload`
+   checks the switch and the key, the limits (per account **6 an hour, 20 a day**; for everyone **10 a
+   minute, 300 a day**), picks an upload host by health (`THREESPEAK_UPLOAD_HOSTS` in order, skipping one
+   that does not answer in 3 s, is not accepting uploads or has under 3 % free disk), and mints a
+   single-use token with `POST /uploads/token`: `owner` = **the session's account** (3Speak trusts the
+   owner our key names, so it never comes from input), `frontend_app` = `THREESPEAK_APP` ("hivebr", one
+   value in `src/config/threespeak.ts`), `short` by mode, `allowed_origins` = our own origin, the size cap
+   by mode (`VIDEO_UPLOAD_LIMITS`: Short 500 MiB, long 1 GiB) and a 30-minute ttl. 3Speak's answer must
+   name the canonical embed URL for that owner. A `video_upload` row records it (`token-issued`).
+2. The browser sends the bytes **straight to 3Speak** (`uploadVideoInChunks`, `src/components/content/
+   video-upload-client.ts`), then calls `confirmVideoUpload(asset)`: our server checks 3Speak's public
+   `GET /video/{asset}` (the asset exists and is this account's; when 3Speak cannot be asked, our token
+   record is trusted) and sets `uploaded`. From then on the post can be sent (3Speak encodes meanwhile;
+   its player shows its own placeholder until the video is ready).
+3. The post or snap is signed (either route). Its after-broadcast effect sets `published-on-hive` with the
+   Hive permlink. The ingest timer's light stream **`video-bridge`** then reads the post from Hive (bridge
+   API), checks that it carries this asset's block for this account, calls **`POST /video/{asset}/hive`**
+   (mandatory: it binds the asset to the post) and then `/thumbnail` (non-fatal), and sets `linked`.
+
+**Transport: 3Speak's chunked upload, by hand, as the one path** (no `tus-js-client`). Every request is a
+plain multipart POST with no custom header, so there is no CORS preflight and nothing a carrier or WebView
+can drop (some drop PATCH, which TUS needs; the guide's answer is to fall back to this path anyway). Chunks
+are addressed by index and re-sending one is an idempotent success; `/status` says which landed. Chunk size
+is fixed per session by 3Speak's own table (512 KB on a weak or unknown link, else 1, 2 or 4 MB by file
+size), one chunk at a time, pinned to the host that issued the token. Progress counts only bytes 3Speak
+acknowledged. Each chunk has a **45 s byte watchdog** (a slow chunk that is still moving is never killed)
+and a **280 s** hard timeout under nginx's 300 s. Failures (no answer, stall, 408, 429, 5xx) are retried
+after 1, 2, 5, 10, 20, 30, 60, 60 s, asking `/status` first; while the browser is offline it waits without
+spending attempts. A 404 (session gone) or 401/403 (token spent) needs a new token: "Try again" asks for one.
+Cancel aborts at once and records the row as `failed` ("cancelled").
+
+**Checks in the browser, before any token** (`precheckVideoFile`, `checkVideoFacts`): the container from the
+file's first bytes (MP4/MOV, Matroska/WebM, AVI, ASF, FLV, MPEG-TS; the MIME type is not trusted), the size
+cap, and for a Short at most 120 s and not landscape. A file whose metadata the browser cannot read (HEVC on
+many desktops, some MOV) passes: 3Speak decides. A poster frame is drawn on a canvas and uploaded through
+**our image upload** as the thumbnail; the writer can pick another picture. Nothing about the file leaves the
+device before the upload; 3Speak gets the generic name `video.<ext>`.
+
+**What is written on chain** (`src/domain/media/video-upload.ts`, used by both post and snap builders):
+the body leads with `https://play.3speak.tv/embed?v=<owner>/<asset>` on its own line, then the writer's text
+(an empty caption is allowed). `json_metadata` is the one `commentMetadata` plus a `video` block
+(`platform`, `url`, `reusable: false`, `thumbnail`, `info { platform, author, permlink, title, duration,
+sourceMap }`), the thumbnail first in `image` (the default cover). The asset permlink is 3Speak's, not the
+post's. Our own `app` stays (`SITE.hiveApp`), as other front-ends that post 3Speak videos keep theirs; no
+"watch on 3speak.tv" trailer.
+
+**The signer rule (the only `comment_options` the signer signs).** `isSignableBatch(operations, context)`
+in `src/server/signer/signer.ts` accepts `comment_options` only when ALL of these hold:
+
+- the transaction is exactly two operations: an allowed `comment`, then its `comment_options`;
+- both name the same author and permlink;
+- the options are exactly `max_accepted_payout` "1000000.000 HBD", `percent_hbd` 10000, `allow_votes`
+  true, `allow_curation_rewards` true, and one extension `[0, { beneficiaries }]` listing exactly
+  `encoder.pay` 100 then `threespeakfund` 1000 (`THREESPEAK_BENEFICIARIES`, sorted by account), no other key;
+- the comment's metadata carries a 3Speak `video` block of the exact shape above for **that author's own**
+  asset, and its body starts with that block's player URL;
+- the asset is in `context.issuedVideoAssets`, which only `signForUser` fills, and only for the registry
+  actions `snap` (Short) and `post` (long, `mode: "create"`), from our own record: a `video_upload` row
+  for this account, this kind, state `uploaded`, with the switch on (`isPublishableVideo`). Any other case
+  is refused before building (`invalid-input`).
+
+Everything else with `comment_options` is refused, including an edit (`editPost` passes no context and its
+builder never builds options: the chain fixes beneficiaries once set), another account's asset, other
+accounts or weights, an extra or missing beneficiary, other payout fields, the options without their
+comment or for another permlink. There is no exemption for anyone. Wallet users sign the same two
+operations in their wallet (the same pure builders). Editing a video post keeps its block
+(`getEditablePost` reads it back with `ownVideoOf`) and never re-sends the options.
+
+**States** (`video_upload.state`): `token-issued` → `uploaded` → `published-on-hive` → `linked`; `failed`
+from any state before `linked` (`cancelled`; `abandoned`: a token unused for 24 h or an upload unpublished
+for 7 days; `post-mismatch`: the post on chain does not carry this asset; `bridge-gave-up`). The bridge
+retries a due row (10 per run) when the post is not readable yet or 3Speak fails, after 30 s doubling to at
+most 6 h, 24 attempts (about four days). It needs the key but not the switch, so pending bridges finish
+after uploads are turned off.
+
+**Threat notes.**
+
+- *The key* authenticates our app; whoever holds it can mint tokens for any owner. It is read only by
+  `src/server/threespeak` (`boundaries/threespeak-key`), never logged or returned; the gateway's errors
+  carry kinds and status codes only. Tokens go to the browser that asked for them and nowhere else.
+- *Owner spoofing:* the owner is always the session's account. A forged `asset` in a post input is refused
+  unless our record issued it to this account and it is uploaded and unpublished (one asset, one post).
+- *Reward redirection:* the beneficiaries are fixed by the allow-list; nothing in the input can change them.
+- *Wallet route:* the browser's word that a post was sent only queues the bridge call; the job checks the
+  post on chain (author, permlink, the asset in its block) before calling 3Speak.
+- *Abuse of 3Speak's capacity:* our token limits, the size caps, and 3Speak's own limits. Uploads are
+  listed under our `frontend_app`, which 3Speak may show on 3speak.tv.
+- *Retry after an unclear failure:* a new post keeps its permlink; if the first attempt landed, the retry
+  sends the options again and the chain refuses it (beneficiaries already set). The post exists; the
+  writer sees an error. Open item.
+- *RC:* `comment_options` with two beneficiaries adds roughly 100 bytes to the transaction and a little
+  state to the comment object, small next to the comment itself. Not measured: compare the account's
+  RC mana (`rc_api.find_rc_accounts`) before and after the first real upload.
+
+**Deploy checklist (owner).**
+
+1. Apply the migration `20261230090000_video_upload` (`pnpm db:migrate`; additive: one new table).
+2. Put `THREESPEAK_API_KEY` in the server environment (never in the repo). Leave `VIDEO_UPLOAD_ENABLED`
+   off and deploy: the bridge stream runs (nothing to do) and the Video tool stays hidden.
+3. Set `VIDEO_UPLOAD_ENABLED=true` and restart. The Video tool appears in the snap composer and Create post.
+4. First real upload: a short portrait clip from the snap composer, by an account you control. Watch:
+   - `video_upload`: one row `token-issued` → `uploaded` (after the bytes) → `published-on-hive` (after the
+     snap) → `linked` (within a minute or so, on the light timer);
+   - on chain (any block explorer, the snap's transaction): `comment` then `comment_options` with
+     `encoder.pay` 100 then `threespeakfund` 1000, max payout 1000000.000 HBD, percent_hbd 10000;
+   - the snap's `json_metadata.video` block and the body's first line, the player on our site;
+   - at 3Speak, `GET https://embed2.3speak.tv/video/<asset>` (or the host in the row): `hive_permlink`
+     set to the snap's permlink, and `status` moving to `published` once encoded.
+5. Then a long video from Create post, the same checks. To stop new uploads, turn the switch off; to stop
+   everything including the bridge, remove the key.
+
 ### The one switch
 
 A session carries `signing` (`wallet` | `server`) and `signingState` (`server`, `wallet-login`, `no-authority`,
