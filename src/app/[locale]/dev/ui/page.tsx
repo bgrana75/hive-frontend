@@ -28,14 +28,13 @@ import { LanguageSettings } from "@/components/locale/language-settings";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
-import { NewUsersWindowTabs } from "@/components/post/new-users-feed";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostPageHeader } from "@/components/post/post-page-header";
-import { PostSortTabs } from "@/components/post/post-sort-tabs";
+import { NewUsersWindowTabs, PostSortTabs } from "@/components/post/post-sort-tabs";
 import { InstallDemo } from "@/components/pwa/install-demo";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
@@ -48,8 +47,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorState } from "@/components/ui/error-state";
+import { NavProgressBar } from "@/components/shell/navigation-progress";
 import * as Icons from "@/components/ui/icons";
-import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
+import { NavList, NavListGroup, NavListItem, NavPill, NavPills, NavTab, NavTabs, TabBar, TabBarItem } from "@/components/ui/nav";
 import { Pagination } from "@/components/ui/pagination";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { SearchBox } from "@/components/ui/search-box";
@@ -926,6 +926,46 @@ export default function DevUiPage() {
               <TabBarItem href={routes.communities()} icon={Icons.CommunitiesIcon}>{t("labels.communities")}</TabBarItem>
               <TabBarItem href={routes.alerts()} icon={Icons.AlertsIcon}>{t("labels.alerts")}</TabBarItem>
             </TabBar>
+          </div>
+        </Stack>
+        {/* Pending looks, held still: a link is pending while it holds a [data-pending] marker
+            (LinkPending sets it from useLinkStatus); here the marker is written in by hand. */}
+        <Stack label={t("labels.pendingTabs")}>
+          <NavTabs label={t("labels.pendingTabs")}>
+            <NavTab href="/dev/ui" active>{t("labels.hot")}</NavTab>
+            <NavTab href={routes.scopedFeed({ kind: "all" }, "new")}>
+              {t("labels.new")}
+              <span data-pending="" hidden />
+            </NavTab>
+          </NavTabs>
+        </Stack>
+        <Stack label={t("labels.pendingNav")}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="w-57">
+              <NavList label={t("labels.pendingNav")}>
+                <NavListGroup>
+                  <NavListItem href="/dev/ui" icon={Icons.PopularIcon} active>{t("labels.popular")}</NavListItem>
+                  <NavListItem href={routes.communities()} icon={Icons.CommunitiesIcon}>
+                    {t("labels.communities")}
+                    <span data-pending="" hidden />
+                  </NavListItem>
+                </NavListGroup>
+              </NavList>
+            </div>
+            <div className="max-w-97.5 grow">
+              <TabBar label={t("labels.pendingNav")}>
+                <TabBarItem href="/dev/ui" icon={Icons.HomeIcon} active>{t("labels.home")}</TabBarItem>
+                <TabBarItem href={routes.communities()} icon={Icons.CommunitiesIcon}>
+                  {t("labels.communities")}
+                  <span data-pending="" hidden />
+                </TabBarItem>
+              </TabBar>
+            </div>
+          </div>
+        </Stack>
+        <Stack label={t("labels.navProgress")}>
+          <div className="h-0.5 w-full overflow-hidden rounded-full bg-muted">
+            <NavProgressBar />
           </div>
         </Stack>
       </Section>

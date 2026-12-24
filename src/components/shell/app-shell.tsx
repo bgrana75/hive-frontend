@@ -5,6 +5,7 @@ import { LanguageSelect } from "@/components/locale/language-select";
 import { InstallBanner } from "@/components/pwa/install-app";
 
 import { RouteChangeNote } from "./back-link";
+import { NavigationProgress } from "./navigation-progress";
 import { MobileTabBar, SideNav, SideNavView, TabBarView } from "./shell-nav";
 import { TopBar } from "./top-bar";
 
@@ -15,7 +16,8 @@ export const MAIN_ID = "main";
  * The one app shell (docs/UI_DESIGN.md, approved desktop and phone layouts), responsive rather
  * than two apps: top bar; left navigation from `lg`; the page (PageLayout: main column and right
  * sidebar); the bottom tab bar below `lg`. Keyboard order follows the visual order, starting with
- * a skip link to the main column.
+ * a skip link to the main column. NavigationProgress is the thin bar shown while a navigation is
+ * slow to show its page.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations("Shell");
@@ -30,6 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <RouteChangeNote />
       </Suspense>
+      <NavigationProgress />
       <TopBar />
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
         <div className="sticky top-21 hidden w-57 shrink-0 lg:block">

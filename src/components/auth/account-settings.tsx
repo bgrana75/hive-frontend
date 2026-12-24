@@ -191,6 +191,13 @@ function DevicesCard() {
   const a = useTranslations("Account");
   const router = useRouter();
   const logOut = useLogout();
+  const [leaving, setLeaving] = useState<"this-device" | "everywhere" | null>(null);
+  const leave = (scope: "this-device" | "everywhere") => {
+    setLeaving(scope);
+    void logOut(scope)
+      .then(() => router.replace(routes.home()))
+      .finally(() => setLeaving(null));
+  };
   return (
     <Card as="section" aria-labelledby="settings-devices">
       <CardTitle>
@@ -198,10 +205,10 @@ function DevicesCard() {
       </CardTitle>
       <CardDescription>{t("devices.body")}</CardDescription>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => void logOut().then(() => router.replace(routes.home()))}>
+        <Button variant="secondary" loading={leaving === "this-device"} disabled={leaving !== null} onClick={() => leave("this-device")}>
           {a("logOut")}
         </Button>
-        <Button variant="secondary" onClick={() => void logOut("everywhere").then(() => router.replace(routes.home()))}>
+        <Button variant="secondary" loading={leaving === "everywhere"} disabled={leaving !== null} onClick={() => leave("everywhere")}>
           {a("logOutEverywhere")}
         </Button>
       </div>

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
+import { useNavigate } from "@/components/shell/use-navigate";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,13 +31,14 @@ const asGoogleError = (code: string | null): GoogleError | null =>
 export function LoginPageView() {
   const t = useTranslations("Login");
   const a = useTranslations("Account");
-  const router = useRouter();
+  const { navigate } = useNavigate();
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const googleError = asGoogleError(params.get("google"));
   const viewer = useViewer();
   const session = viewer?.session;
   const logOut = useLogout();
+  const [leaving, setLeaving] = useState(false);
 
   return (
     <Card as="section" padding="lg" flushOnPhone aria-labelledby="login-title">
@@ -47,7 +50,7 @@ export function LoginPageView() {
       ) : viewer.google && !viewer.google.account ? (
         <>
           <CardDescription>{t("finish.description")}</CardDescription>
-          <GoogleSteps google={viewer.google} session={viewer.session} onDone={() => router.replace(next)} />
+          <GoogleSteps google={viewer.google} session={viewer.session} onDone={() => navigate(next, { replace: true })} />
         </>
       ) : session ? (
         <div className="flex flex-col gap-4">
@@ -59,7 +62,14 @@ export function LoginPageView() {
             <Button variant="primary" nativeButton={false} render={<Link href={next} />}>
               {t("continue")}
             </Button>
-            <Button variant="secondary" onClick={() => void logOut()}>
+            <Button
+              variant="secondary"
+              loading={leaving}
+              onClick={() => {
+                setLeaving(true);
+                void logOut().finally(() => setLeaving(false));
+              }}
+            >
               {a("logOut")}
             </Button>
           </div>
@@ -72,7 +82,7 @@ export function LoginPageView() {
               {t(`google.errors.${googleError}`)}
             </p>
           ) : null}
-          <LoginPanel onSuccess={() => router.replace(next)} next={next} />
+          <LoginPanel onSuccess={() => navigate(next, { replace: true })} next={next} />
         </>
       )}
     </Card>

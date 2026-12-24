@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HIVE_PATH_REWRITES, localPathOfHiveUrl, routes, safeNextPath } from "./routes";
+import { HIVE_PATH_REWRITES, localPathOfHiveUrl, routePathOf, routes, safeNextPath } from "./routes";
 
 describe("routes", () => {
   it("builds Hive-style post and profile URLs", () => {
@@ -49,6 +49,31 @@ describe("routes", () => {
     expect(routes.snaps()).toBe("/snaps");
     expect(routes.search()).toBe("/search");
     expect(routes.login()).toBe("/login");
+  });
+});
+
+describe("routePathOf", () => {
+  it("maps a public path to the route that serves it under the locale, as next.config.ts's rewrites do", () => {
+    expect(routePathOf("/", "en")).toBe("/en");
+    expect(routePathOf("/snaps", "pt-BR")).toBe("/pt-BR/snaps");
+    expect(routePathOf("/c/hive-1", "en")).toBe("/en/c/hive-1");
+    expect(routePathOf("/@alice", "en")).toBe("/en/user/alice");
+    expect(routePathOf("/@alice/snaps", "pt-BR")).toBe("/pt-BR/user/alice/snaps");
+    expect(routePathOf("/@alice/followers", "en")).toBe("/en/user/alice/followers");
+    expect(routePathOf("/@alice/a-post", "en")).toBe("/en/post/alice/a-post");
+    expect(routePathOf("/@a.b/weird%20permlink%3Fx", "en")).toBe("/en/post/a.b/weird%20permlink%3Fx");
+    expect(routePathOf("/t/caf%C3%A9", "en")).toBe("/en/t/caf%C3%A9");
+  });
+
+  it("serves a path that names its locale in that locale (the locale passed is the named one)", () => {
+    expect(routePathOf("/pt-BR", "pt-BR")).toBe("/pt-BR");
+    expect(routePathOf("/pt-BR/@alice", "pt-BR")).toBe("/pt-BR/user/alice");
+    expect(routePathOf("/en/snaps", "en")).toBe("/en/snaps");
+    expect(routePathOf("/en/user/alice", "en")).toBe("/en/user/alice");
+  });
+
+  it("leaves a deeper @ path alone (no route takes it: the page 404s)", () => {
+    expect(routePathOf("/@alice/a/b", "en")).toBe("/en/@alice/a/b");
   });
 });
 

@@ -1,10 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { PostFeed } from "@/components/post/post-feed";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LinkTabs } from "@/components/ui/nav";
 import { routes } from "@/config/routes";
 import type { PostFeedPage } from "@/domain/post/post";
 import { loadMoreBlogPosts } from "@/domain/post/post.actions";
@@ -12,29 +11,13 @@ import { PROFILE_POST_VIEWS, type ProfilePostView } from "@/domain/user/profile-
 
 /**
  * The Posts tab's view choice (built, not yet approved): the account's posts, or its blog, posts and
- * reblogs, as Hive front-ends show a profile (`routes.userPosts`, `?view=blog`). The same Tabs as the
- * New users windows.
+ * reblogs, as Hive front-ends show a profile (`routes.userPosts`, `?view=blog`). The same link tabs
+ * as the New users windows.
  */
 export function ProfilePostViewTabs({ account, view }: { account: string; view: ProfilePostView }) {
   const t = useTranslations("Profile.postViews");
-  const router = useRouter();
-  return (
-    <Tabs
-      value={view}
-      onValueChange={(value) => {
-        const next = PROFILE_POST_VIEWS.find((candidate) => candidate === value);
-        if (next && next !== view) router.push(routes.userPosts(account, next), { scroll: false });
-      }}
-    >
-      <TabsList aria-label={t("label")}>
-        {PROFILE_POST_VIEWS.map((value) => (
-          <TabsTrigger key={value} value={value}>
-            {t(value)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
+  const tabs = PROFILE_POST_VIEWS.map((value) => ({ value, href: routes.userPosts(account, value), label: t(value) }));
+  return <LinkTabs label={t("label")} tabs={tabs} current={view} />;
 }
 
 /**

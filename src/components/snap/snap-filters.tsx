@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useTransition } from "react";
+import { useOptimistic } from "react";
 
 import { CommunityPicker, type CommunitySuggestion } from "@/components/community/community-picker";
 import { useJoinedCommunities } from "@/components/content/posting-provider";
+import { useNavigate } from "@/components/shell/use-navigate";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import type { CommunityRef } from "@/domain/community/community";
@@ -26,15 +26,17 @@ export type SnapFiltersProps = {
  * The timeline's filters: the app (one choice per SNAP_CONTAINER_CONFIG entry, or All apps) and
  * the community (the shared CommunityPicker: All communities, then the viewer's joined
  * communities, then those with snaps lately; typing searches every community). Each change is a
- * new URL (`snapTimelineUrl`), so filters are shareable and the back button undoes them.
+ * new URL (`snapTimelineUrl`), so filters are shareable and the back button undoes them; the
+ * controls show the choice at once (`useOptimistic`) while the timeline swaps to its skeleton.
  */
 export function SnapFilters({ filter, community, withSnaps }: SnapFiltersProps) {
   const t = useTranslations("Snaps.filters");
-  const router = useRouter();
-  const [pending, startNavigation] = useTransition();
+  const { navigate, pending } = useNavigate();
   const joined = useJoinedCommunities();
+  const [shown, setShown] = useOptimistic({ filter, community });
 
-  const go = (next: SnapFilter) => startNavigation(() => router.push(snapTimelineUrl(next), { scroll: false }));
+  const go = (next: SnapFilter, nextCommunity: CommunityRef | null = shown.community) =>
+    navigate(snapTimelineUrl(next), { scroll: false, optimistic: () => setShown({ filter: next, community: nextCommunity }) });
 
   const counts = new Map(withSnaps.map(({ community: ref, snaps }) => [ref.name, snaps]));
   const detailOf = (name: string, fallback: string) => {
@@ -52,8 +54,8 @@ export function SnapFilters({ filter, community, withSnaps }: SnapFiltersProps) 
     <div role="group" aria-label={t("label")} aria-busy={pending} className="flex flex-wrap items-center gap-2 max-sm:w-full">
       <Select
         items={apps}
-        value={filter.container ?? ALL}
-        onValueChange={(value) => go({ ...filter, container: typeof value === "string" && value !== ALL ? value : null })}
+        value={shown.filter.container ?? ALL}
+        onValueChange={(value) => go({ ...shown.filter, container: typeof value === "string" && value !== ALL ? value : null })}
       >
         <SelectTrigger aria-label={t("app")} className="w-36 shrink-0">
           <SelectValue />
@@ -70,8 +72,8 @@ export function SnapFilters({ filter, community, withSnaps }: SnapFiltersProps) 
         <CommunityPicker
           all={{ label: t("allCommunities"), detail: t("allCommunitiesDetail") }}
           suggestions={suggestions}
-          value={community}
-          onChange={(next) => go({ ...filter, community: next?.name ?? null })}
+          value={shown.community}
+          onChange={(next) => go({ ...shown.filter, community: next?.name ?? null }, next)}
           aria-label={t("community")}
         />
       </div>

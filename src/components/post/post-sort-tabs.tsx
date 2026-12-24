@@ -1,36 +1,67 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Suspense } from "react";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LinkTabs } from "@/components/ui/nav";
 import { routes } from "@/config/routes";
-import { ALL_POSTS, feedTabsOf, isFeedTab, type FeedTab, type PostScope } from "@/domain/post/post";
+import { NEW_USERS_WINDOWS, parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
+import { ALL_POSTS, feedTabsOf, parseFeedTab, type FeedTab, type PostScope } from "@/domain/post/post";
 
 /**
  * The tabs above a posts feed: Hot / New on every scope (home, a community, a topic), plus
- * Following and For you on home (`feedTabsOf`). The choice lives in the URL (`?sort=new`), so it can
- * be shared and the back button works. `sort` is null while the page does not know it yet (none
- * selected). Following and For you are shown logged out too; their panels then invite the user to
- * log in. The left navigation's "For you" links to the same tab.
+ * Following, For you and New users on home (`feedTabsOf`). The choice lives in the URL
+ * (`?sort=new`), so the tabs are links: shareable, the back button works, and a press shows at once.
+ * Following and For you are shown logged out too; their panels then invite the user to log in. The
+ * left navigation's "For you" links to the same tab. `sort` null: none selected.
  */
 export function PostSortTabs({ sort, scope = ALL_POSTS }: { sort: FeedTab | null; scope?: PostScope }) {
   const t = useTranslations("Feed");
-  const router = useRouter();
+  const tabs = feedTabsOf(scope).map((value) => ({ value, href: routes.scopedFeed(scope, value), label: t(`sorts.${value}`) }));
+  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} />;
+}
+
+/** The New users tab's account-age choice (month, 3 months, 6 months), in the URL (`routes.newUsersFeed`). */
+export function NewUsersWindowTabs({ window }: { window: NewUsersWindow }) {
+  const t = useTranslations("Feed.newUsers");
+  const tabs = NEW_USERS_WINDOWS.map((value) => ({ value, href: routes.newUsersFeed(value), label: t(`windows.${value}`) }));
+  return <LinkTabs label={t("windowLabel")} tabs={tabs} current={window} />;
+}
+
+/**
+ * A feed's tab rows, read from the URL in the browser: the sorts, and on New users its windows. They
+ * sit above the list's QueryBoundary, so a press moves the selection when the URL changes while the
+ * list below shows its skeleton, instead of waiting for the server to name the tab. Before the URL
+ * is known (the prerendered shell) the sorts show with none selected.
+ */
+export function FeedTabRows({ scope }: { scope: PostScope }) {
   return (
-    <Tabs
-      value={sort}
-      onValueChange={(value) => {
-        if (isFeedTab(scope, value) && value !== sort) router.push(routes.scopedFeed(scope, value), { scroll: false });
-      }}
-    >
-      <TabsList aria-label={t("sortLabel")}>
-        {feedTabsOf(scope).map((value) => (
-          <TabsTrigger key={value} value={value}>
-            {t(`sorts.${value}`)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
+    <Suspense fallback={<SortRow sort={null} scope={scope} />}>
+      <FeedTabRowsFromUrl scope={scope} />
+    </Suspense>
+  );
+}
+
+function FeedTabRowsFromUrl({ scope }: { scope: PostScope }) {
+  const params = useSearchParams();
+  const sort = parseFeedTab(scope, params.get("sort"));
+  return (
+    <>
+      <SortRow sort={sort} scope={scope} />
+      {sort === "new-users" ? (
+        <div className="px-3 sm:px-0">
+          <NewUsersWindowTabs window={parseNewUsersWindow(params.get("joined"))} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function SortRow({ sort, scope }: { sort: FeedTab | null; scope: PostScope }) {
+  return (
+    <div className="px-3 pt-2.5 sm:p-0">
+      <PostSortTabs sort={sort} scope={scope} />
+    </div>
   );
 }

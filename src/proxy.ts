@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { LOGIN_REQUIRED_PATHS, routes } from "@/config/routes";
+import { LOGIN_REQUIRED_PATHS, routePathOf, routes } from "@/config/routes";
 import { nextServerOrigin } from "@/config/server-origin";
 import {
   EXISTENCE,
@@ -29,10 +29,13 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocale
  *    "Status codes"); this check runs before it. Only page loads (not client navigations or
  *    prefetches) are checked, a lookup is bounded by EXISTENCE.proxyBudgetMs and remembered, and
  *    anything uncertain is let through: the page then shows its not-found in the stream (200, noindex).
- * 3. The reader's language (docs/I18N.md §2). Every page lives under `src/app/[locale]`; a URL that
- *    names no locale is served in the reader's choice (LOCALE_COOKIE, else Accept-Language, else
- *    English) by an internal rewrite to `/<locale>/…`. English needs none (next.config.ts maps
- *    unprefixed paths to `/en`), and a URL that starts with a locale is served in that locale.
+ * 3. The reader's language and the route (docs/I18N.md §2). Every page lives under
+ *    `src/app/[locale]`; a URL that names no locale is served in the reader's choice (LOCALE_COOKIE,
+ *    else Accept-Language, else English), a URL that starts with a locale in that locale. Every page
+ *    is rewritten here, in one step, to the route that serves it (`routePathOf`: the locale and the
+ *    Hive-style paths), with its query: the same mapping as next.config.ts's rewrites, which only
+ *    serve where a proxy rewrite cannot stay internal, because the client router misreads their
+ *    query (it would show `/`'s page for `/?sort=following`).
  */
 export async function proxy(request: NextRequest) {
   const { cookies, nextUrl } = request;
@@ -44,7 +47,7 @@ export async function proxy(request: NextRequest) {
   const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
   const missing = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await missingKind(request, pathname);
   if (missing) return notFoundResponse(request, missing, locale);
-  return named || locale === DEFAULT_LOCALE ? NextResponse.next({ request: { headers: withLocale(request, locale) } }) : localeResponse(request, locale);
+  return routeResponse(request, locale, named);
 }
 
 /** The request's headers plus the chosen language, for the global not-found page (it has no locale segment). */
@@ -55,15 +58,16 @@ function withLocale(request: NextRequest, locale: Locale): Headers {
 }
 
 /**
- * The page in the reader's language: an internal rewrite of `/x` to `/<locale>/x` (the Hive-style
- * rewrites in next.config.ts then apply to it). Where a rewrite cannot stay internal the page is
- * served in English instead of failing.
+ * The page in the reader's language: an internal rewrite to the route that serves it, query kept
+ * (`/?sort=new` → `/en?sort=new`, `/@alice` → `/pt-BR/user/alice`). Where a rewrite cannot stay
+ * internal, next.config.ts's rewrites serve the page in the language its URL names, else English.
  */
-function localeResponse(request: NextRequest, locale: Locale) {
-  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next({ request: { headers: withLocale(request, DEFAULT_LOCALE) } });
+function routeResponse(request: NextRequest, locale: Locale, named: Locale | null) {
+  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next({ request: { headers: withLocale(request, named ?? DEFAULT_LOCALE) } });
   const target = request.nextUrl.clone();
-  target.pathname = `/${locale}${request.nextUrl.pathname === "/" ? "" : request.nextUrl.pathname}`;
-  return NextResponse.rewrite(target, { request: { headers: withLocale(request, locale) } });
+  target.pathname = routePathOf(request.nextUrl.pathname, locale);
+  const headers = withLocale(request, locale);
+  return target.pathname === request.nextUrl.pathname ? NextResponse.next({ request: { headers } }) : NextResponse.rewrite(target, { request: { headers } });
 }
 
 /** The kind of a page load whose target surely does not exist, else null. */
