@@ -94,13 +94,23 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     });
   }, []);
 
-  // A page Next.js kept alive, shown again on another entry with nothing remembered there (a link
-  // to it): Next.js leaves the scroll where it was when the page is still in view, so go to the top.
+  // A page Next.js kept alive, shown again. On another entry with nothing remembered there (a link
+  // to it), Next.js leaves the scroll where it was when the page is still in view: go to the top.
+  // On the same entry (back / forward) with the list still its own, put the reader back on the card
+  // saved when the page was hidden: without the Navigation API (Safari before 26.2) the browser's
+  // own scroll restore lands before pictures settle, hundreds of pixels off on snaps.
   const shownEntry = useRef<string | null>(null);
   useLayoutEffect(() => {
     const now = historyEntryKey(true);
     const before = shownEntry.current;
-    if (before !== null && now !== null && now !== before && !restored) window.scrollTo({ top: 0, behavior: "instant" });
+    if (before === null || now === null || restored) return;
+    if (now !== before) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    const { key, viewer: reader } = latest.current;
+    const saved = reader === undefined ? null : listMemory().read<T>(listId(now, reader, key));
+    if (saved) return restoreListScroll(saved.scroll);
     // Runs on mount and on every reveal only (no dependencies are read on purpose).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

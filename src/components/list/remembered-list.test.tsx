@@ -138,10 +138,15 @@ describe("a remembered feed", () => {
     await renderWithApp(<KeptAlive />);
     await user.click(await screen.findByRole("button", { name: /load more/i }));
     await screen.findByText("Post 4");
-    // Away and back on the same history entry (browser back): as it was.
+    // Away and back on the same history entry (browser back): as it was, at the place it was left
+    // (the browser's own restore is not trusted to have waited for the page).
+    scrollWindow(1500);
+    await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     await act(async () => show(false));
+    scrollWindow(0);
     await act(async () => show(true));
     expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4"]);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1500, behavior: "instant" });
     expect(scrollTo).not.toHaveBeenCalledWith({ top: 0, behavior: "instant" });
     // Away, then shown again by a link (a new history entry): fresh, at the top.
     await act(async () => show(false));
