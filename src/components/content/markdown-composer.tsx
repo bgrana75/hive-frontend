@@ -33,6 +33,7 @@ import { ComposerToolbar } from "./composer-toolbar";
 import { COMPOSER_TOOLS, MENU_FORMAT_SHORTCUTS, TOOL_SETS, type ToolAction, type ToolSet } from "./composer-tools";
 import { applyFieldEdit, useApplePlatform } from "./field-edit";
 import { RenderedBody } from "./rendered-body";
+import { useFragmentSuggestions } from "./fragment-suggestions";
 import { filesOf, useImageUpload } from "./use-image-upload";
 
 export type MarkdownComposerProps = {
@@ -148,6 +149,7 @@ export function MarkdownComposer({
     return [element?.selectionStart ?? value.length, element?.selectionEnd ?? value.length];
   };
   const apply = (edit: TextEdit) => applyFieldEdit(field.current, value, edit, onChange);
+  const suggestions = useFragmentSuggestions({ value, field, apply });
   const applyAt = (range: Range, make: (text: string, start: number, end: number) => TextEdit) => apply(make(value, range[0], range[1]));
 
   const run = (action: ToolAction) => {
@@ -172,6 +174,8 @@ export function MarkdownComposer({
   const shortcuts = shortcutsOf(set);
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || pending) return;
+    // An open suggestion list takes its keys first; closed, it takes none.
+    if (suggestions.onKeyDown(event)) return;
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       submit();
@@ -220,7 +224,7 @@ export function MarkdownComposer({
 
   const editor = (
     <div
-      className={dragging ? "rounded-lg outline-2 outline-offset-2 outline-ring" : undefined}
+      className={dragging ? "relative rounded-lg outline-2 outline-offset-2 outline-ring" : "relative"}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files") || pending) return;
         event.preventDefault();
@@ -239,14 +243,23 @@ export function MarkdownComposer({
         ref={field}
         id={id}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          onChange(event.target.value);
+          suggestions.track();
+        }}
+        onSelect={suggestions.track}
+        onClick={suggestions.track}
+        {...suggestions.fieldProps}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label={label}
         aria-invalid={tooLong || Boolean(error) || undefined}
         readOnly={pending}
         autoFocus={autoFocus}
-        onBlur={images.rememberCaret}
+        onBlur={() => {
+          images.rememberCaret();
+          suggestions.close();
+        }}
         onScroll={(event) => {
           // Side by side, the preview scrolls along (by share of the way down).
           const pane = previewPane.current;
@@ -273,6 +286,7 @@ export function MarkdownComposer({
         rows={3}
         size={mode === "split" ? "pane" : variant === "post" ? "lg" : "md"}
       />
+      {suggestions.list}
     </div>
   );
 

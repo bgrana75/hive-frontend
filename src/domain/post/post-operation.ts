@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { commentBodySchema, commentOperation, MAX_TITLE_LENGTH, utf8Length } from "@/domain/comment/comment-operation";
 import type { CommunityRef } from "@/domain/community/community";
-import { communityOf, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags, topicOf } from "@/domain/content/content";
+import { communityOf, contentImages, MAX_TAG_LENGTH, MAX_TAGS, normaliseTags, storableBodyImages, topicOf } from "@/domain/content/content";
 import { isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
 import type { CommentOperation } from "@/lib/hive-operations";
@@ -57,6 +57,8 @@ export const postTitleSchema = z
  * A new post or an edit of one from outside (an action input). The author is always the session's
  * account. `category` is the post's `parent_permlink`: for a new post it must be the community or
  * the first tag; an edit sends the post's existing category (the chain refuses a change of parent).
+ * `cover` (optional) is the card picture the author chose: it must be one of the body's own images
+ * (`storableBodyImages`), never any other URL; it only reorders metadata `image`.
  */
 export const postInputSchema = z
   .object({
@@ -70,6 +72,7 @@ export const postInputSchema = z
       .refine((name) => communityOf(name) !== null)
       .nullable(),
     category: z.string().refine(isPermlink),
+    cover: z.string().nullable().optional(),
   })
   .superRefine((input, context) => {
     const issue = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -77,6 +80,7 @@ export const postInputSchema = z
     if (new Set(input.tags).size !== input.tags.length) issue("tags", "duplicate");
     if (input.tags.length > postTagLimit(input.community)) issue("tags", "too-many");
     if (input.community !== null && input.category !== input.community) issue("category", "not-community");
+    if (input.cover != null && !storableBodyImages(input.body).includes(input.cover)) issue("cover", "not-in-body");
     if (input.mode === "create" && input.community === null) {
       if (input.tags.length === 0) issue("tags", "required");
       else if (input.category !== input.tags[0]) issue("category", "not-first-tag");
@@ -96,6 +100,7 @@ export function postOperation(author: string, input: PostInput, app: string): Co
       body: input.body,
       tags: input.tags,
       community: input.community,
+      cover: input.cover ?? null,
     },
     app,
   );
@@ -110,6 +115,24 @@ export interface EditablePost {
   /** The post's category (`parent_permlink`), sent back unchanged with the edit. */
   category: string;
   community: CommunityRef | null;
+  /** The post's current card picture when it is one of the body's images and not already the first; else null. */
+  cover: string | null;
+}
+
+/**
+ * The cover a post already has, for editing: its first metadata image (what cards show) when that
+ * is one of the body's images other than the first; null when the default (the first) applies.
+ */
+export function currentCover(metadata: unknown, body: string): string | null {
+  const images = storableBodyImages(body);
+  const shown = contentImages(metadata, body)[0];
+  return shown !== undefined && shown !== images[0] && images.includes(shown) ? shown : null;
+}
+
+/** The cover a post sends: the chosen image when it is in the body and not already the first; else null (the default). */
+export function coverToSend(body: string, chosen: string | null | undefined): string | null {
+  const images = storableBodyImages(body);
+  return chosen && chosen !== images[0] && images.includes(chosen) ? chosen : null;
 }
 
 /**

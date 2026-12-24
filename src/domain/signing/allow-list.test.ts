@@ -25,7 +25,9 @@ describe("registry builders against the gateway allow-list", () => {
   it.each([
     ["post", post],
     ["post", { ...post, community: "hive-193552", category: "hive-193552", tags: Array.from({ length: 9 }, (_, i) => `t${i}`) }],
+    ["post", { ...post, body: `${post.body} ![two](https://i.example/two.jpg)`, cover: "https://i.example/two.jpg" }],
     ["editPost", { ...post, mode: "edit", permlink: "old_style.permlink", category: "life" }],
+    ["editPost", { ...post, mode: "edit", permlink: "old_style.permlink", category: "life", body: `${post.body} ![two](https://i.example/two.jpg)`, cover: "https://i.example/two.jpg" }],
     ["editPost", { ...post, mode: "edit", tags: [], community: "hive-193552", category: "hive-193552" }],
     ["comment", { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hi #x @y", root: { author: "bob", permlink: "post" } }],
     ["deleteComment", { permlink: "re-bob-abc123", root: { author: "bob", permlink: "post" } }],
@@ -39,6 +41,24 @@ describe("registry builders against the gateway allow-list", () => {
     const operations = buildPostingOperations("alice", action, input);
     expect(operations).not.toBeNull();
     expect(isSignableBatch(operations ?? [])).toBe(true);
+  });
+});
+
+describe("a post's cover", () => {
+  const body = `${post.body} ![two](https://i.example/two.jpg)`;
+  const metadataOf = (input: object) => {
+    const [operation] = buildPostingOperations("alice", "post", input) ?? [];
+    return operation && operation[0] === "comment" ? (JSON.parse(operation[1].json_metadata) as { image?: string[] }) : null;
+  };
+
+  it("puts the chosen picture first in metadata image, the rest in body order", () => {
+    expect(metadataOf({ ...post, body })?.image).toEqual(["https://i.example/beach.jpg", "https://i.example/two.jpg"]);
+    expect(metadataOf({ ...post, body, cover: "https://i.example/two.jpg" })?.image).toEqual(["https://i.example/two.jpg", "https://i.example/beach.jpg"]);
+  });
+
+  it("refuses a cover that is not one of the body's pictures", () => {
+    expect(buildPostingOperations("alice", "post", { ...post, body, cover: "https://evil.example/x.jpg" })).toBeNull();
+    expect(buildPostingOperations("alice", "editPost", { ...post, mode: "edit", body, cover: "https://evil.example/x.jpg" })).toBeNull();
   });
 });
 

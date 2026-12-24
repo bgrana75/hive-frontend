@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 import { CommunityAvatar } from "@/components/community/community-avatar";
 import { TopicSign } from "@/components/topic/topic-row";
@@ -13,13 +13,10 @@ import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
 import type { CommunitySummary } from "@/domain/community/community";
 import type { TopicResult } from "@/domain/post/topic-directory";
-import { directJumpOf, searchQueryOf, SEARCH_QUERY_MAX_LENGTH, type DirectJump, type SearchSuggestions } from "@/domain/search/search";
+import { directJumpOf, searchQueryOf, SEARCH_QUERY_MAX_LENGTH, type DirectJump } from "@/domain/search/search";
 import type { PersonResult } from "@/domain/user/user-directory";
 
-/** Wait this long after the last keystroke before asking for suggestions. */
-const SUGGEST_DELAY_MS = 200;
-/** Where suggestions come from (src/app/api/search/suggest/route.ts). */
-const SUGGEST_URL = "/api/search/suggest";
+import { useSearchSuggestions } from "./use-search-suggestions";
 
 type Suggestion =
   | { kind: "jump"; key: string; href: string; jump: DirectJump }
@@ -30,42 +27,6 @@ type Suggestion =
 
 type GroupName = "go" | "search" | "communities" | "people" | "topics";
 type SuggestionGroup = { value: GroupName; items: Suggestion[] };
-
-type Status = "idle" | "loading" | "failed" | "rate-limited";
-
-/**
- * Loads suggestions for `text` (a parsed query) after a pause in typing; a newer text cancels the
- * request in flight. Below the minimum length nothing is asked.
- */
-function useSuggestions(text: string | null): { suggestions: SearchSuggestions | null; status: Status } {
-  const [state, setState] = useState<{ text: string | null; suggestions: SearchSuggestions | null; status: Status }>({
-    text: null,
-    suggestions: null,
-    status: "idle",
-  });
-  useEffect(() => {
-    if (text === null) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setState((current) => ({ ...current, text, status: "loading" }));
-      fetch(`${SUGGEST_URL}?q=${encodeURIComponent(text)}`, { signal: controller.signal, headers: { accept: "application/json" } })
-        .then(async (response) => {
-          if (response.status === 429) return setState({ text, suggestions: null, status: "rate-limited" });
-          if (!response.ok) return setState({ text, suggestions: null, status: "failed" });
-          setState({ text, suggestions: (await response.json()) as SearchSuggestions, status: "idle" });
-        })
-        .catch((error: unknown) => {
-          if (!(error instanceof DOMException && error.name === "AbortError")) setState({ text, suggestions: null, status: "failed" });
-        });
-    }, SUGGEST_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [text]);
-  // Suggestions for an older text are not shown under a newer one.
-  return text !== null && state.text === text ? state : { suggestions: null, status: text === null ? "idle" : "loading" };
-}
 
 export type SearchComboboxProps = {
   /** Called after it navigates (the phone sheet closes itself). */
@@ -91,7 +52,7 @@ export function SearchCombobox({ onNavigate, autoFocus, id }: SearchComboboxProp
   const router = useRouter();
   const [text, setText] = useState("");
   const query = searchQueryOf(text);
-  const { suggestions, status } = useSuggestions(query.status === "ok" ? query.text : null);
+  const { suggestions, status } = useSearchSuggestions(query.status === "ok" ? query.text : null);
 
   const go = (href: string) => {
     router.push(href);

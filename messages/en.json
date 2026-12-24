@@ -662,7 +662,8 @@
       "installBannerIos": "Banner, iPhone (opens the steps)",
       "installSettingsPrompt": "Settings card, browser with an install prompt",
       "installSettingsIos": "Settings card, iPhone",
-      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title"
+      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title",
+      "suggestionList": "Suggestion list (the composer's @mention and #tag suggestions under the caret; the field keeps focus, Up / Down move, Enter or Tab accept, Escape closes)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -1311,6 +1312,10 @@
       "alignRight": "Right, text beside it",
       "insert": "Insert image",
       "cancel": "Cancel"
+    },
+    "suggest": {
+      "people": "People",
+      "topics": "Topics"
     }
   },
   "PostComposer": {
@@ -1361,7 +1366,13 @@
       "title": "This post cannot be edited here",
       "description": "It is not one of your posts, or it could not be loaded. Try again in a moment."
     },
-    "edit": "Edit post"
+    "edit": "Edit post",
+    "cover": {
+      "label": "Cover image",
+      "hint": "The picture shown on the post's card.",
+      "hintVideo": "Your post starts with a video, so its card plays the video. This picture shows before it starts, and in apps that do not play videos.",
+      "image": "Image {number} of {count}"
+    }
   },
   "PendingPost": {
     "sending": {

@@ -98,6 +98,7 @@ import {
   ActionBarDemo,
   ComposerDemo,
   ComposerToolbarDemo,
+  SuggestionListDemo,
   ComposerUploadDemo,
   ProfileEditDemo,
   SnapComposerDemo,
@@ -134,11 +135,13 @@ function sampleSnap(author: string, text: string): SnapSummary {
 }
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
+/** A second picture for the cover chooser demo (a real post's picture). */
+const SAMPLE_IMAGE_2 = "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image";
 
 /** Card videos from real posts' `content.video_embed`, through the mapper's own rule (`postVideoOf`). */
 const CARD_VIDEOS = {
   threeSpeak: postVideoOf("https://play.3speak.tv/embed?v=vitorinov1deos/oinu4gef"),
-  threeSpeakStill: "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image",
+  threeSpeakStill: SAMPLE_IMAGE_2,
   youtube: postVideoOf("https://www.youtube.com/watch?v=yUeSDgCqxl0"),
   skatehive: postVideoOf("https://ipfs.skatehive.app/ipfs/bafybeicm6r2aifigrgu6fhkksfpq6sxydb5wksgfgkwivfjniqdpm6nyme"),
 };
@@ -465,7 +468,15 @@ export default function DevUiPage() {
             <PostComposer
               mode="edit"
               account={s("postAuthor")}
-              post={{ permlink: "demo-post", title: s("postTitle"), body: s("composerText"), tags: ["photography"], category: "photography", community: null }}
+              post={{
+                permlink: "demo-post",
+                title: s("postTitle"),
+                body: `${s("composerText")}\n\n![](${SAMPLE_IMAGE})\n\n![](${SAMPLE_IMAGE_2})`,
+                tags: ["photography"],
+                category: "photography",
+                community: null,
+                cover: SAMPLE_IMAGE_2,
+              }}
             />
           </div>
         </Stack>
@@ -770,6 +781,9 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.composerToolbarCompact")}>
           <ComposerToolbarDemo set="compact" />
+        </Stack>
+        <Stack label={t("labels.suggestionList")}>
+          <SuggestionListDemo names={[s("postAuthor"), s("commentAuthor")]} />
         </Stack>
         <Stack label={t("labels.composerPost")}>
           <div data-demo="composer-post">

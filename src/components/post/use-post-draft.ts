@@ -11,6 +11,8 @@ export interface PostDraft {
   body: string;
   tags: string[];
   community: { name: string; title: string } | null;
+  /** The chosen cover picture (one of the body's images); null for the default, the first. */
+  cover: string | null;
 }
 
 const draftSchema = z.object({
@@ -18,6 +20,8 @@ const draftSchema = z.object({
   body: z.string(),
   tags: z.array(z.string()),
   community: z.object({ name: z.string(), title: z.string() }).nullable(),
+  // Drafts saved before the cover existed have none.
+  cover: z.string().nullable().default(null),
 });
 
 const isBlank = (draft: PostDraft) => draft.title.trim() === "" && draft.body.trim() === "" && draft.tags.length === 0;

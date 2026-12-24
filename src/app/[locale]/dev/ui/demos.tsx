@@ -51,6 +51,8 @@ import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Slider } from "@/components/ui/slider";
+import { SuggestionList } from "@/components/ui/suggestion-list";
+import { UserAvatar } from "@/components/user/user-avatar";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
@@ -481,6 +483,32 @@ export function ComposerDemo({
       error={error}
       variant={variant}
     />
+  );
+}
+
+/** The suggestion list as the composer shows it under "@er" (static: the second option highlighted). */
+export function SuggestionListDemo({ names }: { names: string[] }) {
+  const t = useTranslations("Composer.suggest");
+  const [active, setActive] = useState(1);
+  return (
+    <div className="relative h-32">
+      <SuggestionList
+        id="demo-suggestions"
+        label={t("people")}
+        active={active}
+        onPick={setActive}
+        style={{ top: 0, left: 0 }}
+        items={names.map((name) => ({
+          key: name,
+          content: (
+            <>
+              <UserAvatar user={toUserRef(name)} size="xs" decorative />
+              <span className="font-medium">@{name}</span>
+            </>
+          ),
+        }))}
+      />
+    </div>
   );
 }
 

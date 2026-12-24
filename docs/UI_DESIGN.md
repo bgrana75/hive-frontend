@@ -481,6 +481,20 @@ Screens: `docs/mockups/built/pwa-*.jpg` and `pwa-icon-*.png` (Night, 390 and 128
   themes, at the cost of a light strip above the Night top bar in the installed app on iPhone.
 - In the installed app, links to other sites open in the system browser.
 
+## Composer follow-ups (built 2026-12-27, branch `feature/composer-followups`)
+
+Screens: `docs/mockups/built/composer-cover-chooser-*.png`, `composer-mention-suggest-*.png`,
+`composer-tag-suggest-*.png` (Night and Light, 390 and 1280).
+
+**Built, not yet approved** (raise with the owner):
+- Cover image: under the post's body, "Cover image" and a row of 80px picture tiles (one per body picture, the
+  chosen one ringed with a check), shown only with two or more pictures; default the first. When the post starts
+  with a video the hint says the card plays the video and the picture is its still.
+- @mention / #tag suggestions: a small floating list under the word being typed (up to 4 people with avatar and
+  display name, or 3 topics with their recent-post count), above it when a phone's keyboard leaves no room below.
+  Chosen over a strip under the field because the field is tall (posts): a strip at its foot can be far below the
+  caret and off-screen behind the keyboard, while the list at the caret stays where the eyes are.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

@@ -662,7 +662,8 @@
       "installBannerIos": "Aviso, iPhone (abre os passos)",
       "installSettingsPrompt": "Cartão de Configurações, navegador com instalação própria",
       "installSettingsIos": "Cartão de Configurações, iPhone",
-      "backLink": "Seta de voltar (páginas de post, snap e resposta): volta nesta aba quando a página anterior é nossa, senão vai para a página-mãe (comunidade ou início, Snaps, a raiz da resposta). No celular: só a seta ao lado da comunidade e do Participar; a partir de sm: “Voltar” acima do título"
+      "backLink": "Seta de voltar (páginas de post, snap e resposta): volta nesta aba quando a página anterior é nossa, senão vai para a página-mãe (comunidade ou início, Snaps, a raiz da resposta). No celular: só a seta ao lado da comunidade e do Participar; a partir de sm: “Voltar” acima do título",
+      "suggestionList": "Lista de sugestões (as sugestões de @menção e #tag do editor, abaixo do cursor; o campo continua com o foco, Cima / Baixo movem, Enter ou Tab aceitam, Esc fecha)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1311,6 +1312,10 @@
       "alignRight": "À direita, com texto ao lado",
       "insert": "Inserir imagem",
       "cancel": "Cancelar"
+    },
+    "suggest": {
+      "people": "Pessoas",
+      "topics": "Tópicos"
     }
   },
   "PostComposer": {
@@ -1361,7 +1366,13 @@
       "title": "Este post não pode ser editado aqui",
       "description": "Ele não é um dos seus posts, ou não foi possível carregá-lo. Tente de novo daqui a pouco."
     },
-    "edit": "Editar post"
+    "edit": "Editar post",
+    "cover": {
+      "label": "Imagem de capa",
+      "hint": "A imagem mostrada no card do post.",
+      "hintVideo": "Seu post começa com um vídeo, então o card toca o vídeo. Esta imagem aparece antes de ele começar e nos apps que não tocam vídeos.",
+      "image": "Imagem {number} de {count}"
+    }
   },
   "PendingPost": {
     "sending": {

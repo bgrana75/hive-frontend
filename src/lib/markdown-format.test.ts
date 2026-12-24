@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  acceptFragment,
   applyMarkdownFormat,
   changedSpan,
   continueList,
+  fragmentAt,
   imageMarkdownBlock,
   indentListItems,
   insertBlock,
@@ -254,5 +256,38 @@ describe("shortcuts", () => {
     expect(shortcutText({ code: "Period", shift: true }, false)).toBe("Ctrl+Shift+.");
     expect(shortcutAria({ code: "KeyK" }, true)).toBe("Meta+K");
     expect(shortcutAria({ code: "Digit8", shift: true }, false)).toBe("Control+Shift+8");
+  });
+});
+
+describe("@mention and #tag fragments", () => {
+  const at = (marked: string) => {
+    const { text, selectionStart, selectionEnd } = parse(marked);
+    return fragmentAt(text, selectionStart, selectionEnd);
+  };
+
+  it("finds an account or a tag being typed at the caret, from two characters", () => {
+    expect(at("hi @al|")).toEqual({ kind: "mention", query: "al", start: 3, end: 6 });
+    expect(at("@Bob.X|")).toEqual({ kind: "mention", query: "bob.x", start: 0, end: 6 });
+    expect(at("(#tra|")).toEqual({ kind: "tag", query: "tra", start: 1, end: 5 });
+    expect(at("line\n#café|")).toEqual({ kind: "tag", query: "café", start: 5, end: 10 });
+  });
+
+  it("asks nothing for one character, mid-word, inside URLs, e-mail addresses or code, or with a selection", () => {
+    expect(at("hi @a|")).toBeNull();
+    expect(at("hi @al|ice")).toBeNull();
+    expect(at("mail me@al|")).toBeNull();
+    expect(at("https://x.com/@al|")).toBeNull();
+    expect(at("## Ti|")).toBeNull();
+    expect(at("run `@al|")).toBeNull();
+    expect(at("```\n@al|")).toBeNull();
+    expect(at("```\ncode\n```\n@al|")).toEqual({ kind: "mention", query: "al", start: 13, end: 16 });
+    expect(at("hi [[@al]]")).toBeNull();
+  });
+
+  it("replaces only the fragment, with a space after it unless one follows", () => {
+    const fragment = { kind: "mention" as const, query: "al", start: 3, end: 6 };
+    expect(show(acceptFragment("hi @al", fragment, "alice"))).toBe("hi @alice |");
+    expect(show(acceptFragment("hi @al there", fragment, "alice"))).toBe("hi @alice |there");
+    expect(show(acceptFragment("#tr", { kind: "tag", query: "tr", start: 0, end: 3 }, "travel"))).toBe("#travel |");
   });
 });
