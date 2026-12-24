@@ -14,7 +14,7 @@
 
 // Relative imports only: next.config.ts imports this file before path aliases exist.
 
-export const LOCALES = ["en", "pt-BR"] as const;
+export const LOCALES = ["en", "pt-BR", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** English: the site's first language, and the answer when nothing else matches. */

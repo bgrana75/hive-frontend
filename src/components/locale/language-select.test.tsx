@@ -3,7 +3,9 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LOCALES } from "@/i18n/locales";
 import { renderWithApp, testSession } from "@/test/app-providers";
+import en from "../../../messages/en.json";
 
 import { LanguageSelect } from "./language-select";
 import { LanguageSettings } from "./language-settings";
@@ -65,7 +67,7 @@ describe("LanguageSelect", () => {
     const user = userEvent.setup();
     await user.click(select);
     const options = await screen.findAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["Automatic: English", "English", "Português (Brasil)"]);
+    expect(options.map((option) => option.textContent)).toEqual(["Automatic: English", ...LOCALES.map((locale) => en.Language.names[locale])]);
   });
 
   it("logged out, an explicit pick writes the cookie and reloads; nothing is saved", async () => {

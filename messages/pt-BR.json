@@ -339,7 +339,8 @@
     "hint": "Automático segue o idioma do seu navegador. Menus, botões, datas e números mudam; posts e comentários ficam como os autores escreveram.",
     "names": {
       "en": "English",
-      "pt-BR": "Português (Brasil)"
+      "pt-BR": "Português (Brasil)",
+      "es": "Español"
     },
     "saveFailed": "Não foi possível salvar seu idioma. Tente de novo."
   },

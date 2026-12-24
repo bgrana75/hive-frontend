@@ -113,6 +113,13 @@ describe("proxy: the reader's language", () => {
     }
   });
 
+  it("serves any Spanish browser in the one Spanish, and its own prefix as it is", async () => {
+    for (const lang of ["es-VE,es;q=0.9", "es-ES", "es-419,es;q=0.9,en;q=0.5"]) {
+      expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { "accept-language": lang } })))).toBe("http://localhost:3400/es/snaps");
+    }
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/es/snaps", { headers: PT })))).toBeNull();
+  });
+
   it("takes the switcher's cookie before the browser's languages", async () => {
     const english = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: { ...PT, cookie: "NEXT_LOCALE=en" } }));
     expect(rewriteOf(english)).toBeNull();

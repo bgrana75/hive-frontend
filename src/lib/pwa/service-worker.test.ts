@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { LOCALES } from "@/i18n/locales";
+
 import {
   CACHE_PREFIX,
   isCacheableResponse,
@@ -85,7 +87,7 @@ describe("caches and versions", () => {
   });
 
   it("precaches the offline page of every language and the main icon, nothing per user", () => {
-    expect(config.precache).toEqual(["/en/offline", "/pt-BR/offline", "/app-icon/192"]);
+    expect(config.precache).toEqual([...LOCALES.map((locale) => `/${locale}/offline`), "/app-icon/192"]);
   });
 });
 
