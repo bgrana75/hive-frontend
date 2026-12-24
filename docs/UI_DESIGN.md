@@ -502,7 +502,7 @@ Screens: `docs/mockups/built/composer-cover-chooser-*.png`, `composer-mention-su
 ## Navigation feedback (built 2026-12-28, branch `feature/navigation-feedback`)
 
 Screens: `docs/mockups/built/navigation-feedback-*.png` (Night, 1280 and 390: a feed tab 40 / 120 / 1500 ms after
-the press, and `-before-` frames of the old behaviour); the held-still pending looks are on `/dev/ui` → Navigation.
+the press, and `-before-` frames of the old behaviour); the held-still pending looks are on `/dev/ui` → Navigation, `navigation-feedback-dev-ui-1280-night.png`.
 
 **Built, not yet approved** (raise with the owner):
 - Every press answers within about 100 ms. The pressed link or tab takes the current look at once (the old current
