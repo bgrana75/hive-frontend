@@ -18,6 +18,11 @@ const m = vi.hoisted(() => ({
   chainGraph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; degraded?: true }> => ({ following: [], muted: [] })),
   rpc: vi.fn(),
   preferences: vi.fn(async (account: string) => ({ hideAutomated: account !== "alice", locale: null })),
+  graph: vi.fn(async (): Promise<{ following: string[]; muted: string[]; listMuted?: string[]; degraded?: true }> => ({
+    following: [],
+    muted: ["troll"],
+    listMuted: ["phisher"],
+  })),
 }));
 
 vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, revalidateTag: () => undefined }));
@@ -39,7 +44,7 @@ vi.mock("@/domain/community/community.data", () => ({
 }));
 vi.mock("@/domain/notification/notification.data", () => ({ getUnreadNotificationCount: m.unread }));
 vi.mock("@/domain/content/content-preference.data", () => ({ getContentPreferences: m.preferences }));
-vi.mock("@/domain/feed/following.data", () => ({ readChainFollowGraph: m.chainGraph }));
+vi.mock("@/domain/feed/following.data", () => ({ readChainFollowGraph: m.chainGraph, readFollowGraph: m.graph }));
 vi.mock("@/server/hive-rpc", async (original) => ({ ...(await original<typeof import("@/server/hive-rpc")>()), hiveRpc: { call: m.rpc } }));
 
 const { getViewerCommunities, getViewerState } = await import("./viewer.data");
@@ -107,6 +112,22 @@ describe("getViewerState", () => {
     const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
     expect(unasked.status === "ok" && "preferences" in unasked.state).toBe(false);
     expect(m.preferences.mock.calls.length).toBe(calls);
+  });
+
+  it("answers which of the authors asked for the viewer mutes (own and list mutes), from the cached follow graph", async () => {
+    const asked = await getViewerState({ votes: [], follows: [], communities: [], muted: ["phisher", "bob", "troll"] });
+    expect(asked.status === "ok" && asked.state.muted).toEqual({ bob: false, phisher: true, troll: true });
+    expect(m.graph).toHaveBeenLastCalledWith("alice");
+    expect(m.query).not.toHaveBeenCalled();
+    // A degraded graph whose list mutes could not be read: only the own mutes; an unreadable graph: unknown.
+    m.graph.mockResolvedValueOnce({ following: [], muted: ["troll"], listMuted: [], degraded: true });
+    const degraded = await getViewerState({ votes: [], follows: [], communities: [], muted: ["phisher", "troll"] });
+    expect(degraded.status === "ok" && degraded.state.muted).toEqual({ phisher: false, troll: true });
+    m.graph.mockRejectedValueOnce(new Error("hafsql down"));
+    const failed = await getViewerState({ votes: [], follows: [], communities: [], muted: ["phisher"] });
+    expect(failed.status === "ok" && failed.state.muted).toBeNull();
+    const unasked = await getViewerState({ votes: [], follows: [], communities: [] });
+    expect(unasked.status === "ok" && "muted" in unasked.state).toBe(false);
   });
 
   it("reads each part in one query for the session's account and answers every item asked for", async () => {

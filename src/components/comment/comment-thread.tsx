@@ -6,7 +6,8 @@ import { useState } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { ActionBar } from "@/components/content/action-bar";
-import { useContentPreferences } from "@/components/content/posting-provider";
+import { FoldRow } from "@/components/content/fold-row";
+import { useContentPreferences, useMutedAuthors } from "@/components/content/posting-provider";
 import { useContentActions } from "@/components/content/use-content-actions";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
@@ -38,8 +39,10 @@ export type CommentListProps = {
  * A list of sibling comments, Reddit style. Comments by automated accounts come last (the DAL sorts
  * them there) and are folded behind one "N automated comments hidden · Show" row, unless the viewer
  * turned "Hide automated comments and snaps" off (Settings → Content): then they are shown, with
- * the same row to fold them. The thread data is the same for everyone (flagged `automated`); only
- * this list decides, in the browser.
+ * the same row to fold them. Comments by accounts the viewer mutes (their own mutes and the mute
+ * lists they follow, `useMutedAuthors`) are folded the same way behind their own row. The thread
+ * data is the same for everyone; only this list decides, in the browser. The open permalink's
+ * comment is never folded.
  */
 export function CommentList({ comments: loaded, reference, level = 0, focusKey = null, parentKey = null }: CommentListProps) {
   const t = useTranslations("Comments");
@@ -48,11 +51,15 @@ export function CommentList({ comments: loaded, reference, level = 0, focusKey =
   // The viewer's own Show / Hide on this list wins over their setting.
   const [toggled, setToggled] = useState<boolean | null>(null);
   const showAutomated = toggled ?? !preferences.hideAutomated;
+  const [showMuted, setShowMuted] = useState(false);
   const comments = parentKey ? visibleChildren(loaded, parentKey, writing?.changes ?? NO_CHANGES) : loaded;
-  const people = comments.filter(({ automated }) => !automated);
-  const automated = comments.filter((comment) => comment.automated && comment.key !== focusKey);
+  const isMuted = useMutedAuthors(comments.map(({ author }) => author.name));
+  const folded = (comment: CommentNode) => comment.key !== focusKey && isMuted(comment.author.name);
+  const muted = comments.filter(folded);
+  const people = comments.filter((comment) => !comment.automated && !folded(comment));
+  const automated = comments.filter((comment) => comment.automated && comment.key !== focusKey && !folded(comment));
   const focusedBot = comments.find((comment) => comment.automated && comment.key === focusKey);
-  const visible = showAutomated ? [...people, ...automated] : people;
+  const visible = [...people, ...(showAutomated ? automated : []), ...(showMuted ? muted : [])];
   if (focusedBot) visible.unshift(focusedBot);
 
   return (
@@ -65,13 +72,18 @@ export function CommentList({ comments: loaded, reference, level = 0, focusKey =
         </ul>
       ) : null}
       {automated.length > 0 ? (
-        <p className="flex items-center gap-1 text-[13px] text-muted-foreground">
-          {t(showAutomated ? "automatedShown" : "automatedHidden", { count: automated.length })}
-          <span aria-hidden>·</span>
-          <Button variant="ghost" size="sm" aria-expanded={showAutomated} onClick={() => setToggled(!showAutomated)}>
-            {t(showAutomated ? "hide" : "show")}
-          </Button>
-        </p>
+        <FoldRow
+          label={t(showAutomated ? "automatedShown" : "automatedHidden", { count: automated.length })}
+          expanded={showAutomated}
+          onToggle={() => setToggled(!showAutomated)}
+        />
+      ) : null}
+      {muted.length > 0 ? (
+        <FoldRow
+          label={t(showMuted ? "mutedShown" : "mutedHidden", { count: muted.length })}
+          expanded={showMuted}
+          onToggle={() => setShowMuted(!showMuted)}
+        />
       ) : null}
     </>
   );

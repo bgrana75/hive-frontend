@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useTransition } from "react";
 
-import { useContentPreferences } from "@/components/content/posting-provider";
+import { useContentPreferences, useMutedAuthors } from "@/components/content/posting-provider";
 import { useRememberedState } from "@/components/list/use-remembered-state";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -13,6 +13,7 @@ import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
 import { loadMoreAuthorSnaps, loadMoreSnaps } from "@/domain/snap/snap.actions";
 
+import { FoldedSnap } from "./folded-snap";
 import { SnapCard } from "./snap-card";
 import { useSnapCompose } from "./snap-compose-provider";
 
@@ -85,6 +86,8 @@ export function SnapTimeline({
   );
   const pending = (compose?.pending ?? []).filter(({ snap }) => !seen.has(contentKey(snap.author.name, snap.permlink)));
 
+  // Snaps by accounts the viewer mutes fold in place; a profile's own Snaps tab shows its author anyway.
+  const isMuted = useMutedAuthors(author ? [] : items.map(({ snap }) => snap.author.name));
   if (items.length === 0 && pending.length === 0) {
     if (author) return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: author })} />;
     if (filter.community !== null) {
@@ -124,9 +127,13 @@ export function SnapTimeline({
       {pending.map(({ snap, text, status }) => (
         <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
       ))}
-      {items.map(({ snap, reference }) => (
-        <SnapCard key={snap.id} snap={snap} reference={reference} />
-      ))}
+      {items.map(({ snap, reference }) =>
+        !author && isMuted(snap.author.name) ? (
+          <FoldedSnap key={snap.id} snap={snap} reference={reference} />
+        ) : (
+          <SnapCard key={snap.id} snap={snap} reference={reference} />
+        ),
+      )}
       <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
     </div>
   );

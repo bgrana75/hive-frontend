@@ -173,12 +173,18 @@ list-muted accounts, and the viewer's own posts, are left out (`rebloggedExclude
 appear: a reblog of a post older than the mirror's 30 days is left out (3 of 1,270 reblogs in a day, HafSQL
 2026-12-24; fetching them by key per page would cost a HafSQL read per request for almost nothing). Mute lists the user follows (`follow_muted`) are applied too (built 2026-12-23), as hivemind's own feed
 does (`muted_accounts_by_id_view` = own mutes ∪ the lists' mutes), even to accounts the user follows; blacklists
-(`follow_blacklisted`) are labels in Hive front-ends, never a filter, so they are not read. Where the same set should
-apply next (not built; owner decision): **comments** (the thread hides or collapses replies by those accounts, as
-hive.blog and PeakD do for a logged-in observer; the cached thread is public, so it would be a client-side collapse from
-the viewer batch), **snaps** (the timeline and snap threads, same shape), **For you** (`viewer.muted` in
-`for-you.data.ts` takes `graph.muted` only: adding `graph.listMuted` is one line) and **notifications** (they apply
-`graph.muted` only).
+(`follow_blacklisted`) are labels in Hive front-ends, never a filter, so they are not read. The same set applies everywhere
+(built 2026-12-28), through the ONE `mutedAccounts(graph)` (`following.ts`, own mutes ∪ list mutes):
+**Following** (authors, rebloggers and reblogged authors), **For you** (`viewer.muted`; exploration slots come from
+the same ranked list, so they too), **notifications** (the actor rule; the unread badge counts the same filtered
+first page, so badge and list agree), and **comments and snaps** in the browser: threads and timelines are shared
+public caches, so the viewer batch (`muted: [authors on the page]`, at most `MAX_VIEWER_MUTE_AUTHORS` 200 per request,
+the client splits more) answers only which of those authors the viewer mutes, from the cached follow graph (no read of
+its own), never the whole set (two lists hold ~1,900 accounts). Comments by them fold behind one quiet row per list
+("N comments from muted accounts hidden · Show", the shared `FoldRow`, as automated comments; the open permalink's
+comment never folds), timeline snaps each fold in place (`FoldedSnap`); a profile's own Snaps tab shows its author.
+Logged out: nothing is asked or folded. Degraded graph (Hive API fallback) whose list mutes could not be read: only the
+own mutes apply; an unreadable graph: nothing is hidden, nothing errors.
 
 **A profile's Posts tab** has two views (built 2026-12-27, `?view=blog`, `ProfilePostViewTabs`): Posts (the
 account's own root posts, the default, with the archive past the mirror) and Blog (its posts and reblogs, as Hive

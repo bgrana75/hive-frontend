@@ -107,6 +107,7 @@ import {
   DropdownDemo,
   LikeDemo,
   ReblogDemo,
+  FoldRowDemo,
   LoadMoreDemo,
   OwnerMenuDemo,
   ReadingPrivacyDemo,
@@ -424,6 +425,9 @@ export default function DevUiPage() {
           <HiddenContent visibility={{ hidden: true, reasons: ["lowReputation"] }} kind="comment">
             <p>{s("commentC")}</p>
           </HiddenContent>
+        </Stack>
+        <Stack label={t("labels.foldRow")}>
+          <FoldRowDemo />
         </Stack>
         <Stack label={t("labels.commentThread")}>
           <Card padding="lg">

@@ -43,6 +43,17 @@ export interface FollowGraph extends Degradable {
 export const FOLLOWING_MAX_LIST_MUTED = 10_000;
 
 /**
+ * Everyone the viewer does not want to see: their own mutes and the accounts muted by the mute
+ * lists they follow (hivemind's `muted_accounts_by_id_view`). The ONE muted set every surface
+ * applies: Following (authors and reblogs), For you, notifications, and the collapse of comments
+ * and snaps in the browser (viewer batch). A degraded graph whose list mutes could not be read
+ * has none, so only the own mutes apply.
+ */
+export function mutedAccounts(graph: Pick<FollowGraph, "muted" | "listMuted">): Set<string> {
+  return new Set([...graph.muted, ...(graph.listMuted ?? [])]);
+}
+
+/**
  * The authors whose posts the Following feed shows: the on-chain follows, plus follows made here
  * that HafSQL has not indexed yet (pending value 1), minus unfollows made here (pending value 0),
  * minus anyone the user mutes or a mute list they follow mutes (as hivemind's own feed does, even
@@ -55,8 +66,7 @@ export function followedAuthors(graph: FollowGraph, pending: readonly PendingAct
     if (value === 0) authors.delete(target);
     else authors.add(target);
   }
-  for (const name of graph.muted) authors.delete(name);
-  for (const name of graph.listMuted ?? []) authors.delete(name);
+  for (const name of mutedAccounts(graph)) authors.delete(name);
   return [...authors].sort();
 }
 
@@ -66,7 +76,7 @@ export function followedAuthors(graph: FollowGraph, pending: readonly PendingAct
  * someone they follow is not news to them). Sorted and unique.
  */
 export function rebloggedExcluded(graph: FollowGraph, viewer: string): string[] {
-  return [...new Set([...graph.muted, ...(graph.listMuted ?? []), viewer])].sort();
+  return [...mutedAccounts(graph).add(viewer)].sort();
 }
 
 /**

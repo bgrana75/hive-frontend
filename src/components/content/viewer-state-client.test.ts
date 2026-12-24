@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_VIEWER_ACCOUNTS, MAX_VIEWER_VOTE_TARGETS } from "@/domain/viewer/viewer";
+import { MAX_VIEWER_ACCOUNTS, MAX_VIEWER_MUTE_AUTHORS, MAX_VIEWER_VOTE_TARGETS } from "@/domain/viewer/viewer";
 
 import { createViewerStateClient, type ViewerStateClientDeps } from "./viewer-state-client";
 
@@ -37,6 +37,28 @@ describe("the batched viewer-state client", () => {
     const state = await pending;
     expect(fetchState).toHaveBeenCalledTimes(2);
     expect(Object.keys(state.votes ?? {})).toHaveLength(MAX_VIEWER_VOTE_TARGETS + 5);
+  });
+
+  it("asks which authors are muted only when a caller names some, split by the server's cap and merged", async () => {
+    const fetchState = vi.fn<ViewerStateClientDeps["fetchState"]>(async (query) => ({
+      votes: null,
+      follows: null,
+      communities: null,
+      ...(query.muted ? { muted: Object.fromEntries(query.muted.map((name) => [name, name === "a0"])) } : {}),
+    }));
+    const { client, run } = setup(fetchState);
+    const names = Array.from({ length: MAX_VIEWER_MUTE_AUTHORS + 3 }, (_, i) => `a${i}`);
+    const pending = client.request({ muted: [...names, "a0"] });
+    run();
+    const state = await pending;
+    expect(fetchState).toHaveBeenCalledTimes(2);
+    expect(Object.keys(state.muted ?? {})).toHaveLength(MAX_VIEWER_MUTE_AUTHORS + 3);
+    expect(state.muted?.a0).toBe(true);
+    fetchState.mockClear();
+    const plain = client.request({ follows: ["bob"] });
+    run();
+    await plain;
+    expect(fetchState.mock.calls[0][0]).not.toHaveProperty("muted");
   });
 
   it("asks for the unread notification count only when a caller wants it, in the first request", async () => {
