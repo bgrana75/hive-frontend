@@ -316,12 +316,14 @@ Hooks:
   `useRememberedState(key, initial, { personal?, pages })`, the `useState` of a list's pages (SnapTimeline uses
   it directly): back / forward brings back the pages and the place (React Activity while Next.js keeps the page;
   after that, a reload, or a kept page reused on another entry, the tab's list memory for that history entry,
-  written when the page is left); the place is the card at the top of the screen (`scroll-anchor.ts`), held while
+  written when the page is left); the place is the card the reader opened, else the one at the top of the screen (`scroll-anchor.ts`), held while
   pictures load, else the scroll position. A new visit (a new history entry, or `useRouter().bfcacheId` changing
   on the same one) starts from `initial`, at the top. The key gets the
   language, and for `personal` lists the account (never read while the session is unknown). Rules and bounds:
   `src/lib/list-memory.ts` (`LIST_MEMORY`: 30 min, 8 lists, 12 pages, 900 k characters). A new list keeps its
-  pages through one of these, never in a bare `useState`.
+  pages through one of these, never in a bare `useState`. A list paged in the URL (search results) renders
+  `<RememberedPlace listKey />` after its cards, inside their Suspense boundary: the same rule for the place only
+  (the history entry names the URL; no query or result is stored).
 
 ## Pure helpers — `src/lib`
 

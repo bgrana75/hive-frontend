@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { CommunityRowsSkeleton } from "@/components/community/community-skeletons";
+import { RememberedPlace } from "@/components/list/remembered-place";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
 import {
   CommunitiesSection,
@@ -53,7 +54,8 @@ type Props = PageProps<"/[locale]/search">;
  * Search results (`/search?q=…&type=…&sort=…&page=…`): the query, the result tabs (All, Posts,
  * Snaps, Communities, People, Topics), Relevant / Newest on Posts and Snaps, and the results in the
  * shared cards and rows, paged in the URL so a search can be shared. Never indexed. The frame
- * paints at once; the parameters and results stream in. Every results view has its loading,
+ * paints at once; the parameters and results stream in. Going back to a results page lands on the
+ * card the reader left (`RememberedPlace`), as on every list. Every results view has its loading,
  * empty and error state; a requester over the search limit sees that instead of results.
  */
 export default function SearchPage({ searchParams }: Props) {
@@ -132,6 +134,7 @@ async function Results({ text, type, sort, page }: { text: string; type: SearchT
       <ErrorBoundary title={t("error.title")} description={t("error.description")}>
         <TabResults text={text} type={type} sort={sort} page={page} />
       </ErrorBoundary>
+      <RememberedPlace listKey="search" />
     </>
   );
 }

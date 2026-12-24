@@ -2,8 +2,8 @@ import type { ListScroll } from "@/lib/list-memory";
 
 /**
  * Where the reader is in a page's list, and putting them back there (browser only). The anchor is
- * the item at the top of the screen: the n-th outermost `article` or `li` of the visible `<main>`,
- * and how far it is from the top of the window. A restored list renders the same items in the same
+ * the card the reader opened (else the one at the top of the screen): the n-th outermost `article`
+ * or `li` of the visible `<main>`, and how far it is from the top of the window. A restored list renders the same items in the same
  * order, so the n-th item is the same card, wherever pictures above it end up.
  */
 
@@ -18,10 +18,17 @@ function items(): HTMLElement[] {
   });
 }
 
-/** The window's scroll position and the item at the top of the screen. */
-export function readListScroll(): ListScroll {
+/**
+ * The window's scroll position and the item to come back to: `pressed` (the element the reader just
+ * pressed, usually the card they are opening) when it is inside an item on screen, else the item at
+ * the top of the screen. Anchoring on the opened card keeps it in place even when the cards around
+ * it come back at other heights (pictures, embeds).
+ */
+export function readListScroll(pressed?: EventTarget | null): ListScroll {
   const all = items();
-  const index = all.findIndex((element) => element.getBoundingClientRect().bottom > 0);
+  const opened = pressed instanceof Element ? all.findIndex((item) => item.contains(pressed)) : -1;
+  const onScreen = opened >= 0 && all[opened].getBoundingClientRect().bottom > 0 && all[opened].getBoundingClientRect().top < window.innerHeight;
+  const index = onScreen ? opened : all.findIndex((element) => element.getBoundingClientRect().bottom > 0);
   return { y: window.scrollY, anchor: index < 0 ? null : { index, offset: all[index].getBoundingClientRect().top } };
 }
 
