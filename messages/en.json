@@ -492,7 +492,8 @@
       "wallet": "Wallet",
       "notifications": "Notifications",
       "profile": "Profile",
-      "install": "Install the app"
+      "install": "Install the app",
+      "videos": "Videos"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -516,7 +517,8 @@
       "wallet": "The wallet page's cards, history and every money dialog state. A sample account through the real mappers; nothing here is ever sent.",
       "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
       "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header.",
-      "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app."
+      "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app.",
+      "videos": "The Videos section: its two views as link tabs, the Videos view (posts that lead with a video, filter beside the sorts) and one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up."
     },
     "labels": {
       "variants": "Variants",
@@ -678,7 +680,10 @@
       "suggestionList": "Suggestion list (the composer's @mention and #tag suggestions under the caret; the field keeps focus, Up / Down move, Enter or Tab accept, Escape closes)",
       "createAccount": "New account: eligible (try “taken”, “ab”, “hivebr-news”); not eligible; failed",
       "createAccountQueue": "New account: waiting; being created; created",
-      "accountKeys": "Account keys (custodial account)"
+      "accountKeys": "Account keys (custodial account)",
+      "videoTabs": "View tabs, source filter, a video post",
+      "shortSlide": "A short (still only)",
+      "shortsStates": "Shorts states"
     },
     "fields": {
       "searchLabel": "Search",

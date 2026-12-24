@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { usePagedList } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
@@ -20,6 +20,8 @@ const MOUNTED_AHEAD = 1;
 const LOAD_AHEAD = 3;
 /** Slides whose stills load at once. */
 const EAGER_STILLS = 2;
+
+const noSubscription = () => () => undefined;
 
 export type ShortsFeedProps = {
   initialPage: ShortsPage;
@@ -48,6 +50,9 @@ export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
   });
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
+  // Players mount only in the browser, after hydration: the server's HTML holds stills, so nothing
+  // from 3Speak loads before the page runs, and hydration never replaces a loading frame.
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
   const list = useRef<HTMLDivElement>(null);
 
   const seen = new Set<number>();
@@ -113,7 +118,7 @@ export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
             short={short}
             reference={reference}
             active={index === active}
-            mounted={index >= active && index <= active + MOUNTED_AHEAD}
+            mounted={hydrated && index >= active && index <= active + MOUNTED_AHEAD}
             muted={muted}
             onToggleSound={() => setMuted((value) => !value)}
             onPrevious={index > 0 ? () => goTo(index - 1) : null}

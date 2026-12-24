@@ -51,7 +51,11 @@ export function VideoPlayer({ src, name, autoPlay = false, fixedRatio = false }:
       // Refused without a recent press (some browsers): the controls are there to start it.
       void video.play()?.catch(() => undefined);
     }
-    return stop;
+    return () => {
+      // Hidden with its page (React Activity keeps it while another page shows): never play unseen.
+      video.pause();
+      stop();
+    };
   }, [autoPlay, stage]);
 
   const proxied = proxiedImageUrl(src);

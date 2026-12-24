@@ -361,3 +361,48 @@ records are deleted after 90 days; the summary of your interests is kept until y
 recorded. You can turn personalisation off (nothing more is recorded, For you becomes the same for everyone) and
 clear your reading history (every record and the summary are deleted; likes and saves stay, they are yours).
 
+
+### Videos and Shorts (built 2026-12-24 on `feature/videos-section`, not yet approved)
+
+**Videos view** (`/videos`): the posts feed with the scope `{ kind: "videos", source }` (`PostScope`,
+`scopeFilter`): public posts whose `content.video_embed` is a video we play (`leadVideoOf`; 3Speak, YouTube and
+files on the allow-listed hosts), or only 3Speak's (`source=3speak`, `threeSpeakUrlPattern()`). Hot and New, Hot's
+rules unchanged except **no per-community cap** (`capsCommunities`): a third of video posts are in 3Speak's own
+community. Mirror, 7 days to 2026-12-24: 3Speak 47 posts a day, YouTube 21, files 0.6; everything else 1 067.
+
+**Shorts view** (`/videos/shorts`): which shorts exist comes from 3Speak's public read API; everything we rank by
+comes from our mirror.
+
+- **Candidates:** `GET /shortssorted?chrono=1&nsfw=false&page=N&limit=100` (newest first; never 3Speak's default
+  order, which weighs rewards), the last 7 days (`SHORT_CANDIDATES`): about 25 shorts a day, so 2 pages, at most 3.
+  A short has two identities: its **asset** `owner/permlink` (what the player plays) and its **Hive post**,
+  `embed_url` = `@author/hivePermlink` (`hivePostOf`, `shortKeyOf`); the two differ in permlink, and a short with
+  no Hive post yet is left out. The keys are joined to our mirror by the Hive post: 96 of 100 shorts are snaps
+  (replies in the snap containers, already mirrored), 2 are root posts, so one short is one mirror row, never a
+  copy. The join applies `IS_PUBLIC_POST` for root posts and `IS_PUBLIC_SNAP` for snaps, and gives Hot's inputs.
+- **Score** (`src/domain/feed/shorts.ts`): For you's formula over those candidates, with Shorts' own freshness:
+
+  ```
+  score     = interest × hot × seen                       (For you, above)
+  hot       = quality × penalty × freshness               (Hot: our likes ×3, engaged repliers ×3, one-liners,
+                                                            series/templated 0.5, automated author 0.3, chat 0.6)
+  freshness = 0.5 ^ (age_hours ÷ 24)                       SHORTS.halfLifeHours (posts: 36)
+  ```
+
+  No payout, no Hive votes, no 3Speak views. Logged out: interest = 1 and nothing seen (plain Hot). Logged in: the
+  interest profile with follows and joins, the reading history (`viewerFacts`, shared with For you), own shorts,
+  mutes and followed mute lists left out, a short watched (any dwell) left out, one shown 3 times without being
+  watched left out. Exploration every 8th slot, as For you. Caps: 2 per author in any 20, no community cap.
+- **Signals:** each slide reports an impression (`ImpressionMarker`, as a card) and the time it plays while the
+  tab is visible as `dwell` (`WatchTracker`); no new event kind, no schema change. A dwell marks the short opened
+  (`seenStats`), and the profile reads it as reading time.
+- **Caching:** the 3Speak keys are cached per process for 3 minutes (`'use cache'`, revalidated in the
+  background, expire 10 min; the gateway never caches); while 3Speak fails, the last keys read in the process are
+  used and the view says so (degraded); with none, "3Speak is not responding". The gateway has a circuit breaker
+  (2 failures, 60 s), an 8 s timeout, a generic User-Agent and never sends a user. The mirror join is cached like
+  Hot (30 s). Logged-out pages are cached per cursor; logged-in pages are ranked per request and never cached.
+  Not an ingest stream: the list is small (about 175 keys), public, and needed only by this view; an ingest
+  stream would add a table and a cursor for no gain in freshness.
+- **Measured** (2026-12-24 21:35 UTC, `pnpm feed:report --shorts`): 194 shorts listed for 7 days (two GETs of
+  100 in parallel, 1.4 s and 1.7 s), 193 in our mirror (join 0.6 s over the SSH tunnel); a cold `/videos/shorts`
+  took 2.2 s, cached ones under 0.1 s to first byte.

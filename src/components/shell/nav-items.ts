@@ -44,6 +44,11 @@ export interface NavItem {
    * `?sort=` value (null when there is none or it is unknown yet).
    */
   matches: (pathname: string, sort?: string | null) => boolean;
+  /**
+   * Left out of the top bar's section switch on phones (below `sm`), where it does not fit beside
+   * the other bar controls in every language; the phone tab bar has it.
+   */
+  widerScreensOnly?: true;
 }
 
 /** The home feed's tab for a location, or null elsewhere. */
@@ -57,7 +62,7 @@ const isCommunities = (pathname: string) => pathname === routes.communities() ||
 export const SECTION_ITEMS: readonly NavItem[] = [
   { href: routes.home(), label: "sections.posts", icon: HomeIcon, matches: (pathname) => !isSnaps(pathname) && !isVideos(pathname) },
   { href: routes.snaps(), label: "sections.snaps", icon: SnapsIcon, matches: isSnaps },
-  { href: routes.videos(), label: "sections.videos", icon: VideosIcon, matches: isVideos },
+  { href: routes.videos(), label: "sections.videos", icon: VideosIcon, matches: isVideos, widerScreensOnly: true },
 ];
 
 export const FEED_ITEMS: readonly NavItem[] = [

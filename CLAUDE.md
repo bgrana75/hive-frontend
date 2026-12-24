@@ -4,8 +4,9 @@
 > Open items are in §10.
 > This file is the single source of truth for how this project is built. Keep project facts here, not in memory or chat.
 
-A general Hive blockchain frontend with two sections: **Posts** (Reddit-like: communities, threaded comments) and
-**Snaps** (X-like: short posts merged from all Hive microblog apps). It has its own recommendation feed, a like
+A general Hive blockchain frontend with three sections: **Posts** (Reddit-like: communities, threaded comments),
+**Snaps** (X-like: short posts merged from all Hive microblog apps) and **Videos** (video posts, and 3Speak's
+shorts one at a time). It has its own recommendation feed, a like
 button separate from votes, and a server layer that reads Hive data from HafSQL.
 
 It is a fresh codebase. `../mycommunity` is the predecessor: port logic from it (markdown rendering and
@@ -78,7 +79,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One full ingest pass (HafSQL → our DB; Hive API nodes when HafSQL is down or behind), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
-| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. |
+| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): interest terms, seen factor, exploration, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. `--shorts [n]`: the logged-out Shorts feed (reads 3Speak's list too: 2–3 GETs) with score parts and read timings. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 | `node scripts/perf-cold-load.mjs --log <server log> <path>…` | Times page loads against a running server (first byte, each streamed boundary, end) and lists the reads each one made, from a server started with `PERF_TRACE=true` (one `perf` line per gateway read). Cold once per process. Method and the measured tables: `docs/HAFSQL_NOTES.md` §17. |
 
@@ -145,6 +146,7 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | Raw colours (palette classes, hex, `rgb()`/`oklch()`, `[#…]`) and the `dark:` variant | nowhere in `src`; values live in `src/app/globals.css` |
 | Class merging | `import { cn } from "cn"` only; `@/lib/utils`, `clsx`, `tailwind-merge` are banned |
 | Label providers (CombFlow etc.) | `src/server/labels` |
+| The 3Speak read gateway (`@/server/threespeak`) | `src/domain/video/*.data.ts` |
 
 Gateway entry points (each module starts with `import "server-only"`; only `*.data.ts` files call them):
 
@@ -160,6 +162,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 | Custody | `custody.seal`, `.verify`, `.emailFingerprint` from `@/server/custody` | AES-256-GCM sealing of new accounts' owner keys (`CUSTODY_ENCRYPTION_KEYS`); no exported decrypt; HMAC mailbox fingerprints (`ACCOUNT_CREATION_EMAIL_KEY`). Only the account creator uses it. |
 | Image hoster | `uploadToImageHoster(upload)` from `@/server/image-hoster` | The Hive image hoster (`IMAGE_HOSTER_URL`, default images.hive.blog): one multipart POST, 30 s timeout, zod-checked answer, no cache. Only `src/domain/media/*.data.ts` calls it, and only they use `sharp` (`boundaries/image-hoster`). |
 | Google | `googleProvider()`, `authorizationUrl`, `exchangeCode`, `verifyIdToken` from `@/server/google` | OpenID Connect with PKCE, state and nonce. `jose` only here (`boundaries/google`). Called by `src/domain/session/google-sign-in.data.ts`. |
+| 3Speak (read) | `threeSpeak().latestShorts(page, limit)`, `.userShorts(username, page, limit)` from `@/server/threespeak` | 3Speak's public read API (`THREESPEAK_READ_URL`, no key): zod-checked pages (an item that does not parse is dropped and counted), 8 s timeout, circuit breaker (2 failures, 60 s), a generic User-Agent, no credentials, never a user name for personalisation. Only `src/domain/video/*.data.ts` calls it (`boundaries/threespeak`). Every 3Speak setting (hosts, player origin, app name, read URL; the upload settings join it) is in ONE module, `src/config/threespeak.ts`. |
 | Request facts | `clientIp()`, `isSameOrigin()`, `authDomain()`, `SECURE_COOKIES` from `@/server/request` | Client IP behind Cloudflare and Caddy, the Origin check every Server Action makes. |
 
 Sessions and rate limits (server, `src/domain`): `getSession()` / `verifySession(next?)` for pages,
@@ -343,6 +346,16 @@ Rules:
   the container `SNAP_COMPOSE_CONTAINER` (`peak.snaps`, owner decision 2026-12-23) as the `snap` posting action,
   optionally naming a community (the first metadata tag, as MyCommunity writes it); the viewer's new snaps show in
   the timelines they match by `snapMatchesFilter`, the browser twin of `snapFilterSql`. The post page (`/@author/permlink`) tries a post first, then a snap.
+- **Videos** (`/videos`, `/videos/shorts`; `docs/RECOMMENDER.md` "Videos and Shorts"): the Videos view is the
+  posts feed's `videos` scope (`PostScope` `{ kind: "videos", source: "all" | "3speak" }`, `?source=` read by
+  `scopeWithQuery`; posts whose `video_embed` is set; no per-community cap). Shorts are `src/domain/video/`:
+  `short.ts` (pure: the two identities, asset `owner/permlink` vs Hive post `embed_url`, `shortKeyOf`; the
+  `ShortVideo` DTO), `short.data.ts` (no session: 3Speak's keys cached 3 min with a last-good fallback, the mirror
+  join with Hot's inputs and the public rules, `toShortVideo`, ranked pages, the report), `short-feed.data.ts`
+  (per reader: public cached pages logged out, ranked per request logged in with For you's `viewerFacts`) and
+  `short.actions.ts` (Load more). The ranking is `src/domain/feed/shorts.ts` (For you's formula, 24 h half-life).
+  The UI is `src/components/video` (one short per screen, `FeedFramePlayer`). The 3Speak player is driven by
+  `postMessage` (`FRAME_CONTROLS`: play, pause, mute, unmute).
 - **Wallet** is `src/domain/wallet/`: `wallet.ts` (DTOs, exact bigint money maths over the ONE VESTS ↔ HP
   conversion `vestsToHp` / `hpToVests` in `src/domain/asset/asset.ts`, power-down instalments as hived pays them, mana display, memos, history
   filters, `walletTag`), `wallet-operation.ts` (the ONE builder of each money operation, the form checks,

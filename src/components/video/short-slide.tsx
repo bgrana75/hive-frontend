@@ -52,21 +52,23 @@ export function ShortSlide({ short, reference, active, mounted, muted, onToggleS
   return (
     <article aria-labelledby={titleId} data-slot="short-slide" data-active={active || undefined} className="hc-short">
       <ImpressionMarker author={short.author.name} permlink={short.permlink} />
-      <div className="hc-short-stage">
-        {short.stillUrl ? (
-          <Image src={short.stillUrl} alt="" fill sizes="(max-width: 768px) 100vw, 480px" loading={eager ? "eager" : "lazy"} className="object-contain" />
-        ) : null}
-        {mounted ? (
-          <>
-            <FeedFramePlayer provider="3speak" id={short.video.id} active={active} muted={muted} onPlayingChange={setPlaying} />
-            <WatchTracker author={short.author.name} permlink={short.permlink} playing={active && playing} />
-          </>
-        ) : null}
-        <span className="absolute top-2 right-2 z-10 flex">
-          <Button variant="secondary" size="icon" label={muted ? t("soundOn") : t("soundOff")} aria-pressed={!muted} onClick={onToggleSound}>
-            {muted ? <SoundOffIcon /> : <SoundOnIcon />}
-          </Button>
-        </span>
+      <div className="hc-short-frame">
+        <div className="hc-short-stage">
+          {short.stillUrl ? (
+            <Image src={short.stillUrl} alt="" fill sizes="(max-width: 768px) 100vw, 480px" loading={eager ? "eager" : "lazy"} className="object-contain" />
+          ) : null}
+          {mounted ? (
+            <>
+              <FeedFramePlayer provider="3speak" id={short.video.id} active={active} muted={muted} onPlayingChange={setPlaying} />
+              <WatchTracker author={short.author.name} permlink={short.permlink} playing={active && playing} />
+            </>
+          ) : null}
+          <span className="absolute top-2 right-2 z-10 flex">
+            <Button variant="secondary" size="icon" label={muted ? t("soundOn") : t("soundOff")} aria-pressed={!muted} onClick={onToggleSound}>
+              {muted ? <SoundOffIcon /> : <SoundOnIcon />}
+            </Button>
+          </span>
+        </div>
       </div>
       <div className="hc-short-info">
         <div className="flex gap-2 max-md:hidden">

@@ -37,9 +37,10 @@ export function NavPills({ label, children }: { label: string; children: ReactNo
   );
 }
 
-export function NavPill({ active = false, children, ...props }: NavLinkProps) {
+/** `widerScreensOnly`: left out below `sm` (a section the phone reaches from its tab bar). */
+export function NavPill({ active = false, widerScreensOnly = false, children, ...props }: NavLinkProps & { widerScreensOnly?: boolean }) {
   return (
-    <li className="flex">
+    <li className={widerScreensOnly ? "hidden sm:flex" : "flex"}>
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
