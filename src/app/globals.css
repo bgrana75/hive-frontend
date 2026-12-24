@@ -240,15 +240,16 @@
     & :where(hr) {
       @apply my-6 border-border;
     }
-    & :where(img) {
+    /* A video facade's still is sized by .hc-embed-thumb, not as a picture in the text. */
+    & :where(img:not(.hc-embed-thumb)) {
       @apply inline-block h-auto max-w-full rounded-lg align-middle;
     }
     /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
-    &:is([data-variant="comment"], [data-variant="compact"]) :where(img) {
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(img:not(.hc-embed-thumb)) {
       @apply max-h-96 w-auto object-contain;
     }
     /* A snap's picture: large, as on X, but never taller than a phone screen's worth. */
-    &[data-variant="snap"] :where(img) {
+    &[data-variant="snap"] :where(img:not(.hc-embed-thumb)) {
       @apply max-h-[32rem] w-auto object-contain;
     }
     & :where(mark) {
