@@ -314,7 +314,9 @@ Hooks:
   on the same one) starts from `initial`, at the top. The key gets the
   language, and for `personal` lists the account (never read while the session is unknown). Rules and bounds:
   `src/lib/list-memory.ts` (`LIST_MEMORY`: 30 min, 8 lists, 12 pages, 900 k characters). A new list keeps its
-  pages through one of these, never in a bare `useState`.
+  pages through one of these, never in a bare `useState`. A list paged in the URL (search results) renders
+  `<RememberedPlace listKey />` after its cards, inside their Suspense boundary: the same rule for the place only
+  (the history entry names the URL; no query or result is stored).
 
 ## Pure helpers — `src/lib`
 
