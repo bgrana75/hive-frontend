@@ -834,3 +834,26 @@ The only copy of each owner key is the sealed row in our database, and the only 
 3. Offer a recovery account change at the same time (30-day delay by hived's rule).
 4. The owner-update limit (twice an hour) bounds retries; a crash between broadcast and the database update is
    resolved by comparing the chain's owner key with the stored and the new public key.
+
+### Deploy checklist (owner)
+
+1. Review this section, the allow-list and the migration; decide backups (above) before opening it widely.
+2. Apply `prisma/migrations/20261229090000_account_creation` (additive: three new tables) with `pnpm db:migrate`.
+3. Generate the secrets on a trusted machine, never in a chat or a log:
+   `CUSTODY_ENCRYPTION_KEYS="1:$(openssl rand -base64 32)"`, `ACCOUNT_CREATION_EMAIL_KEY="$(openssl rand -base64 32)"`.
+   Keep an offline copy of both (losing them = losing every unclaimed owner key).
+4. Put `@hivebrapp`'s ACTIVE private key in `HIVEBRAPP_ACTIVE_KEY` (never the owner key; the server refuses it).
+   Keep `@hivebrapp`'s liquid HIVE/HBD near zero.
+5. `SERVER_SIGNING_ENABLED=true` must already work (new accounts act through the posting signer).
+6. Set `ACCOUNT_CREATION_QUEUE_LIMIT=1`, `ACCOUNT_CREATION_TOKENS_PER_DAY=1`, then `ACCOUNT_CREATION_ENABLED=true`;
+   restart the web app and the ingest timer.
+7. Check `/api/health`: `accountCreation.enabled` true and `tokens` ≥ 1.
+8. **First real run, watched:** ask for one account with a test Gmail. Watch the ingest log lines of
+   `account-creation` and the rows of `account_creation_audit` for that request (`requested` → `started` →
+   `keys-sealed` → `broadcast` → `confirmed` → `linked`). Then check on chain (`condenser_api.get_accounts`) that the
+   account exists with posting `account_auths` = `[["hivebrapp",1]]`, `recovery_account` = `hivebrapp`, and that
+   `@hivebrapp`'s `pending_claimed_accounts` went down by exactly one. Log in with that Gmail: the session acts for
+   the account with server signing; like a post; the wallet dialog says "Claim your keys first"; Settings shows the
+   Account keys card and no Unlink.
+9. Only then raise the queue limit.
+10. To stop: `ACCOUNT_CREATION_ENABLED=false` (requests stay queued; a request mid-creation resumes safely later).
