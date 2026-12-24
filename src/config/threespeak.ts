@@ -1,15 +1,43 @@
 /**
- * 3Speak settings: public, safe on server and client. The Videos section (reading and playing) and
- * video uploads (docs/AUTH.md §9 "Video uploads") both read them from here, so a host or the app
- * name is a one-line change. The API key is not here: only the 3Speak gateway reads it
- * (src/config/threespeak-key.ts); the switch is `VIDEO_UPLOAD_ENABLED` in src/config/env.ts.
+ * 3Speak, in one place: its hosts, our app name there, its public read API, and the upload settings
+ * (docs/AUTH.md §9 "Video uploads"). Pure constants, safe on the server and in the browser (no
+ * secrets: the API key is read only by the gateway, src/config/threespeak-key.ts; the upload switch is
+ * `VIDEO_UPLOAD_ENABLED` in src/config/env.ts). The gateway is src/server/threespeak (read API:
+ * `client.ts`; uploads: `upload.ts`); the player's messages are FRAME_CONTROLS
+ * (src/components/content/frame-control.ts); which links are 3Speak videos is `embedOf`
+ * (src/domain/content/embed.ts), over the hosts below.
+ *
+ * Checked against the live services on 2026-12-24 (docs/RECOMMENDER.md "Shorts", docs/AUTH.md §9).
  */
 
-/** The `frontend_app` our uploads carry at 3Speak (owner decision 2026-12-24): their app filter and listing key off it. */
+/** Hosts whose `/watch?v=` and `/embed?v=` links are 3Speak videos (`embedOf`). */
+export const THREESPEAK_HOSTS: readonly string[] = ["3speak.tv", "play.3speak.tv", "3speak.online", "3speak.co"];
+
+/**
+ * 3Speak's player: what every embed URL points at (`/embed?v=<owner>/<asset permlink>`), and the only
+ * origin our pages exchange `postMessage` with.
+ */
+export const THREESPEAK_PLAYER_ORIGIN = "https://play.3speak.tv";
+
+/** The `frontend_app` name our uploads carry at 3Speak (owner, 2026-12-24); it also filters a feed to our own uploads (`app=`). */
 export const THREESPEAK_APP = "hivebr";
 
-/** 3Speak's player: every embed URL is `${THREESPEAK_EMBED_BASE}?v=<owner>/<asset permlink>`. */
-export const THREESPEAK_EMBED_BASE = "https://play.3speak.tv/embed";
+/** The public read API (feeds and shorts): GET only, no key, CORS open. Called from our server only, never the browser. */
+export const THREESPEAK_READ_URL = "https://checker.3speak.tv";
+
+/**
+ * The User-Agent of our server's reads: names the app, nothing about any reader. No request to
+ * 3Speak ever carries a user identifier (`currentuser` is never sent: personalisation is ours).
+ */
+export const THREESPEAK_USER_AGENT = "HiveBR (+https://hivebr.app)";
+
+/** How long one read may take before it counts as unavailable. */
+export const THREESPEAK_READ_TIMEOUT_MS = 8_000;
+
+// Uploads (docs/AUTH.md §9 "Video uploads")
+
+/** 3Speak's player page: every embed URL is `${THREESPEAK_EMBED_BASE}?v=<owner>/<asset permlink>`. */
+export const THREESPEAK_EMBED_BASE = `${THREESPEAK_PLAYER_ORIGIN}/embed`;
 
 /** The ONE place an embed URL is written: the player for `owner`'s asset `asset` (the asset permlink, not the Hive post's). */
 export const threeSpeakEmbedUrl = (owner: string, asset: string) => `${THREESPEAK_EMBED_BASE}?v=${owner}/${asset}`;

@@ -1,0 +1,59 @@
+{
+  "success": true,
+  "page": 1,
+  "limit": 2,
+  "total": 27,
+  "totalPages": 6,
+  "sort": "newest",
+  "shorts": [
+    {
+      "owner": "natureoflive",
+      "permlink": "51wtebp3",
+      "frontend_app": "3speak-tv",
+      "views": 0,
+      "hive_reward": 0,
+      "hive_title": "",
+      "hive_body": "## Bulan purnama bersinar\n\nhttps://play.3speak.tv/embed?v=natureoflive/51wtebp3\n\nBulan purnama \n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/shorts?v=natureoflive/bulan-purnama-bersinar-412)",
+      "hive_tags": [
+        "hive-181335",
+        "bulan"
+      ],
+      "hive_sound": null,
+      "hive_votes": 1,
+      "hive_comments": 2,
+      "hive_author_reputation": 55.4,
+      "hive_followers": 9,
+      "createdAt": "2026-12-24T16:11:31.825Z",
+      "thumbnail_url": "https://images.3speak.tv/images/1798128723248-1ab90e2d3dce0bfe.webp",
+      "embed_url": "@natureoflive/bulan-purnama-bersinar-412",
+      "embed_title": null,
+      "listed_on_3speak": true,
+      "unlisted": false
+    },
+    {
+      "owner": "natureoflive",
+      "permlink": "wq9iewwq",
+      "frontend_app": "3speak-tv",
+      "views": 0,
+      "hive_reward": 0,
+      "hive_title": "",
+      "hive_body": "## Work without having to bring down others\n\nhttps://play.3speak.tv/embed?v=natureoflive/wq9iewwq\n\nRemember, when we destroy someone's good intentions, then be prepared to accept their karma, because God knows everything. \n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/shorts?v=natureoflive/work-without-having-to-brin-58)",
+      "hive_tags": [
+        "hive-181335",
+        "nature",
+        "moon"
+      ],
+      "hive_sound": null,
+      "hive_votes": 0,
+      "hive_comments": 0,
+      "hive_author_reputation": 55.4,
+      "hive_followers": 9,
+      "createdAt": "2026-12-24T11:22:02.332Z",
+      "thumbnail_url": "https://images.3speak.tv/images/1798111478115-9462e9f9ff0d2d5f.webp",
+      "embed_url": "@natureoflive/work-without-having-to-brin-58",
+      "embed_title": null,
+      "listed_on_3speak": true,
+      "unlisted": false
+    }
+  ]
+}

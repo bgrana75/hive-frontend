@@ -13,6 +13,15 @@ describe("routes", () => {
     expect(routes.wallet()).toBe("/wallet");
   });
 
+  it("builds the Videos section's views, defaults left out", () => {
+    expect(routes.videos()).toBe("/videos");
+    expect(routes.videos({ sort: "hot", source: "all" })).toBe("/videos");
+    expect(routes.videos({ sort: "new" })).toBe("/videos?sort=new");
+    expect(routes.videos({ sort: "new", source: "3speak" })).toBe("/videos?sort=new&source=3speak");
+    expect(routes.scopedFeed({ kind: "videos", source: "3speak" }, "hot")).toBe("/videos?source=3speak");
+    expect(routes.shorts()).toBe("/videos/shorts");
+  });
+
   it("encodes unsafe characters in segments", () => {
     expect(routes.post("a.b", "weird permlink?x")).toBe("/@a.b/weird%20permlink%3Fx");
     expect(routes.topic("café")).toBe("/t/caf%C3%A9");

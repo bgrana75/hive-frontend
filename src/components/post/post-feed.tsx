@@ -11,8 +11,13 @@ import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
 
-/** A scope in a list key: "all", "community:hive-123", "topic:photography", "author:name". */
-const scopeKey = (scope: PostScope) => (scope.kind === "all" ? "all" : `${scope.kind}:${scope.kind === "topic" ? scope.tag : scope.name}`);
+/** A scope in a list key: "all", "community:hive-123", "topic:photography", "author:name", "videos:3speak". */
+function scopeKey(scope: PostScope): string {
+  if (scope.kind === "all") return "all";
+  if (scope.kind === "topic") return `topic:${scope.tag}`;
+  if (scope.kind === "videos") return `videos:${scope.source}`;
+  return `${scope.kind}:${scope.name}`;
+}
 
 /** Cards whose image loads at once: what fits above the fold on a desktop. */
 const EAGER_IMAGES = 2;

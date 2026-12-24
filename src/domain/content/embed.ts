@@ -1,3 +1,4 @@
+import { THREESPEAK_HOSTS, THREESPEAK_PLAYER_ORIGIN } from "@/config/threespeak";
 import { videoSourceOf } from "@/domain/media/video";
 
 import { isAccountName, isPermlink } from "./hive-identifiers";
@@ -42,13 +43,12 @@ export interface Embed {
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = new Set(["youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com"]);
-const THREESPEAK_HOSTS = new Set(["3speak.tv", "play.3speak.tv", "3speak.online", "3speak.co"]);
+const THREESPEAK_HOST_SET = new Set(THREESPEAK_HOSTS);
 /** An embed id as the browser receives it in `data-embed-id`; checked again before building a player URL. */
 const YOUTUBE_EMBED_ID = /^([A-Za-z0-9_-]{11})(?:\?start=(\d{1,6}))?$/;
 
 /** 3Speak's player host: embeds and the plain watch page for a video id. */
-const THREESPEAK_PLAYER = "https://play.3speak.tv";
-const threeSpeakWatchUrl = (author: string, id: string) => `${THREESPEAK_PLAYER}/watch?v=${author}/${id}`;
+const threeSpeakWatchUrl = (author: string, id: string) => `${THREESPEAK_PLAYER_ORIGIN}/watch?v=${author}/${id}`;
 
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/^www\./, "");
 
@@ -97,7 +97,7 @@ export function embedOf(href: string, { embedded = false }: { embedded?: boolean
     };
   }
 
-  if (THREESPEAK_HOSTS.has(hostOf(url)) && ["/watch", "/embed"].includes(url.pathname)) {
+  if (THREESPEAK_HOST_SET.has(hostOf(url)) && ["/watch", "/embed"].includes(url.pathname)) {
     const [author, permlink, ...rest] = (url.searchParams.get("v") ?? "").split("/");
     if (rest.length > 0 || !author || !permlink || !isAccountName(author) || !isPermlink(permlink)) return null;
     return {
@@ -120,7 +120,7 @@ export function embedOf(href: string, { embedded = false }: { embedded?: boolean
 export function isVideoLink(href: string): boolean {
   if (embedOf(href) !== null || embedOf(href, { embedded: true }) !== null) return true;
   try {
-    return THREESPEAK_HOSTS.has(hostOf(new URL(href)));
+    return THREESPEAK_HOST_SET.has(hostOf(new URL(href)));
   } catch {
     return false;
   }
@@ -132,28 +132,51 @@ export function embedName(provider: EmbedProvider, id: string): string {
 }
 
 /**
+ * How a player starts. `press` (the default): the reader pressed a facade, so it plays at once with
+ * sound. `feed`: one of a vertical feed's players (Shorts): muted, looping, filling its box, and it
+ * starts by itself only when `autoplay` (the one on screen when it loads); a neighbour loaded ahead
+ * waits for a `play` message. Checked on 3Speak's player 2026-12-24: it reads `mute`, `loop`,
+ * `autoplay` and `layout=fill` from its URL and plays muted on load with `autoplay=1&mute=1`
+ * (`autoplay=1` alone is skipped in Chrome), and it takes `play`, `pause`, `mute` and `unmute` messages.
+ */
+export type PlayerStart = { mode: "press" } | { mode: "feed"; autoplay: boolean };
+
+const PRESSED: PlayerStart = { mode: "press" };
+
+/**
  * The player URL for an embed id from the page (`data-embed-id`), or null when the id is not
  * well-formed: the id is page content, so it is validated here, not trusted. YouTube plays from
  * youtube-nocookie.com (`enablejsapi=1`: it takes our pause, FRAME_CONTROLS); 3Speak from its player (`play.3speak.tv/embed`, the host its app writes
  * into posts since 2026; the old `3speak.tv/embed` now serves the site's home page, checked
  * 2026-12-23), which plays new video ids and old `author/permlink` ids alike, with `mode=iframe`
- * (the bare player, no page chrome) and `autoplay=1` (which it ignores: FramePlayer sends it a `play`
+ * (the bare player, no page chrome) and `autoplay=1` (which Chrome skips with sound: FramePlayer sends it a `play`
  * command once ready, so one press plays it); a video file from
- * its allow-listed host.
+ * its allow-listed host. `start` (PlayerStart) is for 3Speak's player; the others always start as pressed.
  */
-export function embedPlayerUrl(provider: string, id: string): string | null {
+export function embedPlayerUrl(provider: string, id: string, start: PlayerStart = PRESSED): string | null {
   if (provider === "youtube") {
     const match = YOUTUBE_EMBED_ID.exec(id);
     if (!match) return null;
-    const start = match[2] ? `&start=${match[2]}` : "";
-    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&enablejsapi=1${start}`;
+    const startAt = match[2] ? `&start=${match[2]}` : "";
+    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&enablejsapi=1${startAt}`;
   }
   if (provider === "3speak") {
     const [author, permlink, ...rest] = id.split("/");
     if (rest.length > 0 || !author || !permlink || !isAccountName(author) || !isPermlink(permlink)) return null;
-    return `${THREESPEAK_PLAYER}/embed?v=${author}/${permlink}&mode=iframe&autoplay=1`;
+    const base = `${THREESPEAK_PLAYER_ORIGIN}/embed?v=${author}/${permlink}&mode=iframe`;
+    if (start.mode === "press") return `${base}&autoplay=1`;
+    return `${base}&mute=1&loop=1&layout=fill${start.autoplay ? "&autoplay=1" : ""}`;
   }
   // A video file: played by the browser's own player, only from an allow-listed host.
   if (provider === "video") return videoSourceOf(id, { embedded: true })?.url ?? null;
   return null;
+}
+
+/**
+ * A PostgreSQL regular expression matching a stored lead video (`content.video_embed`) on 3Speak:
+ * any of THREESPEAK_HOSTS, with or without "www.". What the Videos view's "3Speak" filter narrows to.
+ */
+export function threeSpeakUrlPattern(): string {
+  const hosts = THREESPEAK_HOSTS.map((host) => host.replace(/\./g, "\\.")).join("|");
+  return `^https?://(www\\.)?(${hosts})/`;
 }

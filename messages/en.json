@@ -10,7 +10,8 @@
     "sections": {
       "label": "Section",
       "posts": "Posts",
-      "snaps": "Snaps"
+      "snaps": "Snaps",
+      "videos": "Videos"
     },
     "createPost": "Create post",
     "logIn": "Log in",
@@ -25,7 +26,8 @@
       "communities": "Communities",
       "snaps": "Snaps",
       "yourCommunities": "Your communities",
-      "allYourCommunities": "See all {count}"
+      "allYourCommunities": "See all {count}",
+      "videos": "Videos"
     },
     "tabs": {
       "label": "Main",
@@ -33,7 +35,8 @@
       "communities": "Communities",
       "create": "Create",
       "alerts": "Alerts",
-      "profile": "Profile"
+      "profile": "Profile",
+      "videos": "Videos"
     },
     "back": "Back"
   },
@@ -2072,7 +2075,8 @@
     "comments": "The Hive database is not responding and this thread is too large to read from a Hive node, so its comments are not shown. Try again in a few minutes.",
     "following": "The Hive database is not responding, so this feed uses the first few thousand accounts you follow. Try again in a few minutes for the full list.",
     "userList": "The Hive database is not responding: this list is read from a Hive node, sorted by name instead of by date, and may be incomplete.",
-    "subscriptions": "The Hive database is not responding: these communities are read from a Hive node, not in the order they were joined."
+    "subscriptions": "The Hive database is not responding: these communities are read from a Hive node, not in the order they were joined.",
+    "shorts": "3Speak is not responding: these are the shorts it listed a few minutes ago."
   },
   "ProfileEdit": {
     "title": "Edit profile",
@@ -2257,6 +2261,57 @@
       "title": "Claim your keys first",
       "body": "{siteName} created this account for you and still holds its keys. Moving money needs your own keys; claiming them is coming soon.",
       "settings": "Account keys"
+    }
+  },
+  "Videos": {
+    "heading": "Videos",
+    "description": "Hive posts that lead with a video, from 3Speak, YouTube and other apps, and 3Speak's shorts.",
+    "viewLabel": "View",
+    "views": {
+      "videos": "Videos",
+      "shorts": "Shorts"
+    },
+    "sourceLabel": "Source",
+    "sources": {
+      "all": "All videos",
+      "3speak": "3Speak"
+    },
+    "about": {
+      "title": "Videos",
+      "text": "Hive posts that lead with a video, from 3Speak, YouTube and other apps, and 3Speak's shorts, one at a time. Ranked by likes and comments, never by payout."
+    },
+    "empty": {
+      "title": "No video posts here yet",
+      "description": "New ones appear within a few minutes of being published."
+    },
+    "shorts": {
+      "heading": "Shorts",
+      "description": "Short vertical videos from 3Speak, one at a time.",
+      "label": "Shorts",
+      "slide": "Short by @{name}",
+      "soundOn": "Turn sound on",
+      "soundOff": "Turn sound off",
+      "previous": "Previous short",
+      "next": "Next short",
+      "keys": "Use the arrow keys or J and K to move between shorts.",
+      "empty": {
+        "title": "No shorts right now",
+        "description": "New shorts from 3Speak appear here within a few minutes of being published."
+      },
+      "caughtUp": {
+        "title": "You're all caught up",
+        "description": "You have watched every recent short. New ones appear here within a few minutes."
+      },
+      "unavailable": {
+        "title": "3Speak is not responding",
+        "description": "Shorts come from 3Speak. Try again in a few minutes."
+      },
+      "error": {
+        "title": "Shorts could not be loaded",
+        "description": "Try again in a moment."
+      },
+      "loadMoreError": "More shorts could not be loaded. Try again.",
+      "end": "That's all the recent shorts."
     }
   }
 }

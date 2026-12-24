@@ -11,7 +11,7 @@
 // Relative, not "@/…": next.config.ts imports this file before path aliases exist.
 import { isAccountName, isCommunityName, isPermlink } from "../domain/content/hive-identifiers";
 import { NEW_USERS_WINDOWS, type NewUsersWindow } from "../domain/feed/new-users";
-import { isPostSort, POST_SORTS, type FeedTab, type PostScope, type PostSort } from "../domain/post/post";
+import { isPostSort, POST_SORTS, VIDEO_SOURCES, type FeedTab, type PostScope, type PostSort, type VideoSource } from "../domain/post/post";
 import { PROFILE_SEGMENTS, type ProfileList, type ProfilePostView, type ProfileTab } from "../domain/user/profile-tabs";
 import { DEFAULT_LOCALE, LOCALES, withoutLocale, type Locale } from "../i18n/locales";
 
@@ -35,6 +35,7 @@ export const routes = {
     if (scope.kind === "all") return routes.postsFeed(tab);
     if (scope.kind === "author") return routes.user(scope.name);
     const sort = isPostSort(tab) ? tab : undefined;
+    if (scope.kind === "videos") return routes.videos({ sort, source: scope.source });
     return scope.kind === "community" ? routes.community(scope.name, sort) : routes.topic(scope.tag, sort);
   },
   /** The Snaps timeline, narrowed to one app (container slug) and/or one community (`snapTimelineUrl` builds these). */
@@ -45,6 +46,19 @@ export const routes = {
     const search = params.toString();
     return search ? `/snaps?${search}` : "/snaps";
   },
+  /**
+   * The Videos section's Videos view: posts that lead with a video, Hot (bare) or New (`?sort=new`),
+   * every source (bare) or 3Speak's only (`?source=3speak`).
+   */
+  videos: ({ sort, source }: { sort?: PostSort; source?: VideoSource } = {}) => {
+    const params = new URLSearchParams();
+    if (sort && sort !== POST_SORTS[0]) params.set("sort", sort);
+    if (source && source !== VIDEO_SOURCES[0]) params.set("source", source);
+    const search = params.toString();
+    return search ? `/videos?${search}` : "/videos";
+  },
+  /** The Videos section's Shorts view: 3Speak's vertical videos, one at a time. */
+  shorts: () => "/videos/shorts",
   post: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,
   /** A snap's own page: Hive's comment URL, as for posts (the page shows the snap view for a snap). */
   snap: (author: string, permlink: string) => `/@${segment(author)}/${segment(permlink)}`,

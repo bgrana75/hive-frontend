@@ -11,6 +11,7 @@ import {
   PopularIcon,
   ProfileIcon,
   SnapsIcon,
+  VideosIcon,
   type IconComponent,
 } from "@/components/ui/icons";
 
@@ -23,14 +24,17 @@ export interface NavItem {
   label:
     | "sections.posts"
     | "sections.snaps"
+    | "sections.videos"
     | "nav.popular"
     | "nav.forYou"
     | "nav.following"
     | "nav.newUsers"
     | "nav.communities"
     | "nav.snaps"
+    | "nav.videos"
     | "tabs.home"
     | "tabs.communities"
+    | "tabs.videos"
     | "tabs.create"
     | "tabs.alerts"
     | "tabs.profile";
@@ -47,11 +51,13 @@ const homeTab = (pathname: string, sort: string | null | undefined) =>
   pathname === routes.home() ? parseFeedTab(ALL_POSTS, sort ?? undefined) : null;
 
 const isSnaps = (pathname: string) => pathname === routes.snaps() || pathname.startsWith(`${routes.snaps()}/`);
+const isVideos = (pathname: string) => pathname === routes.videos() || pathname.startsWith(`${routes.videos()}/`);
 const isCommunities = (pathname: string) => pathname === routes.communities() || pathname.startsWith("/c/");
 
 export const SECTION_ITEMS: readonly NavItem[] = [
-  { href: routes.home(), label: "sections.posts", icon: HomeIcon, matches: (pathname) => !isSnaps(pathname) },
+  { href: routes.home(), label: "sections.posts", icon: HomeIcon, matches: (pathname) => !isSnaps(pathname) && !isVideos(pathname) },
   { href: routes.snaps(), label: "sections.snaps", icon: SnapsIcon, matches: isSnaps },
+  { href: routes.videos(), label: "sections.videos", icon: VideosIcon, matches: isVideos },
 ];
 
 export const FEED_ITEMS: readonly NavItem[] = [
@@ -88,10 +94,12 @@ export const FEED_ITEMS: readonly NavItem[] = [
 export const EXPLORE_ITEMS: readonly NavItem[] = [
   { href: routes.communities(), label: "nav.communities", icon: CommunitiesIcon, matches: isCommunities },
   { href: routes.snaps(), label: "nav.snaps", icon: SnapsIcon, matches: isSnaps },
+  { href: routes.videos(), label: "nav.videos", icon: VideosIcon, matches: isVideos },
 ];
 
 export const TAB_ITEMS: readonly NavItem[] = [
   { href: routes.home(), label: "tabs.home", icon: HomeIcon, matches: (pathname) => pathname === routes.home() },
+  { href: routes.videos(), label: "tabs.videos", icon: VideosIcon, matches: isVideos },
   { href: routes.communities(), label: "tabs.communities", icon: CommunitiesIcon, matches: isCommunities },
   { href: routes.createPost(), label: "tabs.create", icon: PlusIcon, matches: (pathname) => pathname === routes.createPost() },
   { href: routes.alerts(), label: "tabs.alerts", icon: AlertsIcon, matches: (pathname) => pathname === routes.alerts() },

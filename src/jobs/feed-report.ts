@@ -10,8 +10,12 @@
  * that account's stored profile and reading history instead: personal data, only with the
  * account owner's consent.
  *
- * Reads our database only (the public mirror, plus the stored profile in `--account` mode); needs
- * DATABASE_URL. Not part of the app.
+ * `pnpm feed:report --shorts [limit]`: the logged-out Shorts feed (src/domain/feed/shorts.ts): the
+ * shorts 3Speak lists for the window (2–3 GETs of its public read API) joined to our mirror, each
+ * with its score parts, and the time each read took.
+ *
+ * Reads our database only (the public mirror, plus the stored profile in `--account` mode; `--shorts`
+ * also reads 3Speak's list); needs DATABASE_URL. Not part of the app.
  */
 import { readFileSync } from "node:fs";
 
@@ -21,6 +25,7 @@ import { explainForYouFeed, storedReportInput, type ForYouReportInput, type ForY
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
 import { explainHotFeed, type HotReportItem } from "@/domain/post/post.data";
+import { explainShortsFeed, type ShortsReportItem } from "@/domain/video/short.data";
 import { createLogger } from "@/server/logger";
 
 const DEFAULT_LIMIT = 40;
@@ -69,6 +74,32 @@ function describeForYouItem({ rank, candidate, breakdown, exploration, capDeferr
   ].join(" | ");
 }
 
+function describeShortItem({ rank, author, permlink, asset, breakdown, exploration, capDeferred }: ShortsReportItem) {
+  const flags = [
+    ...Object.entries(breakdown.hot.flags).flatMap(([flag, on]) => (on ? [flag] : [])),
+    ...(exploration ? ["explore"] : []),
+    ...(capDeferred ? ["cap-deferred"] : []),
+  ];
+  return [
+    String(rank).padStart(3),
+    cut(author, 16),
+    cut(permlink, 32),
+    cut(asset, 24),
+    `q ${breakdown.hot.quality.toFixed(2)} ×p ${breakdown.hot.penalty.toFixed(2)} ×f ${breakdown.hot.freshness.toFixed(2)} = ${breakdown.hot.score.toFixed(3)}`,
+    `× int ${breakdown.interest.toFixed(2)} × seen ${breakdown.seenFactor.toFixed(2)} = ${breakdown.score.toFixed(3)}`,
+    flags.join(","),
+  ].join(" | ");
+}
+
+async function shortsReport(args: string[]) {
+  const limit = Number.parseInt(args[0] ?? "", 10) || DEFAULT_LIMIT;
+  const { asOf, keys, candidates, items, timings } = await explainShortsFeed(limit);
+  log.info(
+    `Shorts as of ${asOf.toISOString()}: ${keys} listed by 3Speak (${timings.threespeakMs} ms), ${candidates} in our mirror (${timings.mirrorMs} ms), top ${items.length}`,
+  );
+  for (const item of items) process.stdout.write(`${describeShortItem(item)}\n`);
+}
+
 const fixtureSchema = z.object({
   account: z.string().min(1),
   profile: z.object({ authors: z.unknown(), communities: z.unknown(), tags: z.unknown(), signals: z.number().int().nonnegative() }),
@@ -111,7 +142,12 @@ async function hotReport(args: string[]) {
 }
 
 const args = process.argv.slice(2);
-(args.includes("--for-you") ? forYouReport(args.filter((arg) => arg !== "--for-you")) : hotReport(args))
+const report = args.includes("--for-you")
+  ? forYouReport(args.filter((arg) => arg !== "--for-you"))
+  : args.includes("--shorts")
+    ? shortsReport(args.filter((arg) => arg !== "--shorts"))
+    : hotReport(args);
+report
   .catch((error: unknown) => {
     log.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

@@ -2,8 +2,8 @@ import { useTranslations } from "next-intl";
 
 import { StatusNote } from "@/components/ui/status-note";
 
-/** The views that can be degraded by the Hive API fallback (messages `Degraded.<area>`). */
-export type DegradedArea = "comments" | "following" | "userList" | "subscriptions";
+/** The views that can be degraded by the Hive API fallback, or 3Speak being down for Shorts (messages `Degraded.<area>`). */
+export type DegradedArea = "comments" | "following" | "userList" | "subscriptions" | "shorts";
 
 /**
  * The ONE notice for a view whose data the Hive API fallback could give only in part (a DTO with

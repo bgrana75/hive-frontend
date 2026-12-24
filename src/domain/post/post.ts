@@ -29,23 +29,46 @@ export const isPostSort = (value: unknown): value is PostSort =>
 export const parsePostSort = (value: unknown): PostSort => (isPostSort(value) ? value : POST_SORTS[0]);
 
 /**
+ * The Videos view's filter (`/videos?source=3speak`): every post that leads with a video we play
+ * (3Speak, YouTube, a file on an allow-listed host), or only 3Speak's. The first is the default.
+ */
+export const VIDEO_SOURCES = ["all", "3speak"] as const;
+export type VideoSource = (typeof VIDEO_SOURCES)[number];
+
+/** A video filter from an untrusted value (a search param); anything unknown is the default. */
+export const parseVideoSource = (value: unknown): VideoSource =>
+  typeof value === "string" && (VIDEO_SOURCES as readonly string[]).includes(value) ? (value as VideoSource) : VIDEO_SOURCES[0];
+
+/**
  * Which posts a feed shows: every public post (the home feed), one community's, one topic's
- * (posts carrying the tag, in a community or not), or one author's (their profile). Every scope
- * uses the same public-post rule and card; only the community scope drops the per-community cap
- * (it would cap the whole feed). An author's feed is newest first only, and reaches past the
- * mirror's 30 days through HafSQL (`getAuthorPosts`). Plain data, so it can be a cache key and
- * cross to the browser.
+ * (posts carrying the tag, in a community or not), one author's (their profile), or the posts that
+ * lead with a video (the Videos section's Videos view, optionally 3Speak's only). Every scope uses
+ * the same public-post rule and card; the community and videos scopes drop the per-community cap
+ * (inside one community every post shares it; a third of video posts are in 3Speak's community, so
+ * it would bury them). An author's feed is newest first only, and reaches past the mirror's 30 days
+ * through HafSQL (`getAuthorPosts`). Plain data, so it can be a cache key and cross to the browser.
  */
 export type PostScope =
   | { kind: "all" }
   | { kind: "community"; name: string }
   | { kind: "topic"; tag: string }
-  | { kind: "author"; name: string };
+  | { kind: "author"; name: string }
+  | { kind: "videos"; source: VideoSource };
 
 export const ALL_POSTS: PostScope = { kind: "all" };
 
-/** Whether a feed applies the per-community cap: not inside one community, where every post shares it. */
-export const capsCommunities = (scope: PostScope) => scope.kind !== "community";
+/** The Videos view with its default filter (every playable video). */
+export const VIDEO_POSTS: PostScope = { kind: "videos", source: VIDEO_SOURCES[0] };
+
+/** Whether a feed applies the per-community cap: not inside one community, where every post shares it, nor in Videos. */
+export const capsCommunities = (scope: PostScope) => scope.kind !== "community" && scope.kind !== "videos";
+
+/**
+ * A page's scope with the part its query chooses: the Videos view's filter (`?source=`). Other
+ * scopes are named by their path alone.
+ */
+export const scopeWithQuery = (scope: PostScope, query: { source?: unknown }): PostScope =>
+  scope.kind === "videos" ? { kind: "videos", source: parseVideoSource(query.source) } : scope;
 
 /**
  * The tabs above a feed, as they appear in the URL (`?sort=following`): the public sorts on every

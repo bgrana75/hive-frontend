@@ -1,3 +1,4 @@
+import { THREESPEAK_PLAYER_ORIGIN } from "@/config/threespeak";
 import type { FrameProvider } from "@/domain/content/embed";
 
 /**
@@ -23,6 +24,9 @@ export interface FrameControl {
   /** Sent once the player is ready, to start it; null when `autoplay` already does. */
   play: unknown;
   pause: unknown;
+  /** Silence and un-silence the player (a vertical feed's sound switch). */
+  mute: unknown;
+  unmute: unknown;
   stateOf: (data: unknown) => FrameState | null;
 }
 
@@ -55,10 +59,12 @@ const THREESPEAK_STATES: Readonly<Record<string, FrameState>> = {
 
 export const FRAME_CONTROLS: Readonly<Record<FrameProvider, FrameControl>> = {
   "3speak": {
-    origin: "https://play.3speak.tv",
+    origin: THREESPEAK_PLAYER_ORIGIN,
     hello: null,
     play: { type: "play" },
     pause: { type: "pause" },
+    mute: { type: "mute" },
+    unmute: { type: "unmute" },
     stateOf: (data) => (isRecord(data) && typeof data.type === "string" ? (THREESPEAK_STATES[data.type] ?? null) : null),
   },
   youtube: {
@@ -66,6 +72,8 @@ export const FRAME_CONTROLS: Readonly<Record<FrameProvider, FrameControl>> = {
     hello: JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
     play: null,
     pause: JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+    mute: JSON.stringify({ event: "command", func: "mute", args: [] }),
+    unmute: JSON.stringify({ event: "command", func: "unMute", args: [] }),
     stateOf: (data) => {
       const message = parseJson(data);
       if (!isRecord(message)) return null;

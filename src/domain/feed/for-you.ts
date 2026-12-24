@@ -123,6 +123,14 @@ export interface ForYouBreakdown {
   excluded: ForYouExclusion | null;
 }
 
+/**
+ * How a ranked feed built on For you's rules differs: Shorts (src/domain/feed/shorts.ts) passes its own
+ * freshness half-life to Hot. Absent: For you itself, with Hot's.
+ */
+export interface RankingOptions {
+  halfLifeHours?: number;
+}
+
 /** One candidate's For-you score with its parts. */
 export function explainForYou(
   candidate: ForYouCandidate,
@@ -130,8 +138,9 @@ export function explainForYou(
   seen: SeenStats | undefined,
   viewer: ForYouViewer,
   asOf: Date,
+  options: RankingOptions = {},
 ): ForYouBreakdown {
-  const hot = explainHot(candidate, asOf);
+  const hot = explainHot(candidate, asOf, options.halfLifeHours);
   const { profile } = affinity;
   const authorMatch = ratio(profile.authors[candidate.author], affinity.maxAuthor);
   const communityMatch = candidate.community ? ratio(profile.communities[candidate.community], affinity.maxCommunity) : 0;
@@ -176,11 +185,12 @@ export function rankForYou(
   seen: ReadonlyMap<number, SeenStats>,
   viewer: ForYouViewer,
   asOf: Date,
+  options: RankingOptions = {},
 ): ForYouRanking {
   const ranked: Ranked[] = [];
   const explorable = new Set<number>();
   for (const candidate of candidates) {
-    const breakdown = explainForYou(candidate, affinity, seen.get(candidate.id), viewer, asOf);
+    const breakdown = explainForYou(candidate, affinity, seen.get(candidate.id), viewer, asOf, options);
     if (breakdown.excluded) continue;
     ranked.push({ id: candidate.id, score: breakdown.score });
     if (breakdown.explorable) explorable.add(candidate.id);

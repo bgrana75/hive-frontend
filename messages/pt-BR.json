@@ -10,7 +10,8 @@
     "sections": {
       "label": "Seção",
       "posts": "Posts",
-      "snaps": "Snaps"
+      "snaps": "Snaps",
+      "videos": "Vídeos"
     },
     "createPost": "Criar post",
     "logIn": "Entrar",
@@ -25,7 +26,8 @@
       "communities": "Comunidades",
       "snaps": "Snaps",
       "yourCommunities": "Suas comunidades",
-      "allYourCommunities": "Ver todas ({count})"
+      "allYourCommunities": "Ver todas ({count})",
+      "videos": "Vídeos"
     },
     "tabs": {
       "label": "Principal",
@@ -33,7 +35,8 @@
       "communities": "Comunidades",
       "create": "Criar",
       "alerts": "Alertas",
-      "profile": "Perfil"
+      "profile": "Perfil",
+      "videos": "Vídeos"
     },
     "back": "Voltar"
   },
@@ -2072,7 +2075,8 @@
     "comments": "O banco de dados da Hive não está respondendo e esta conversa é grande demais para ler de um nó da Hive, então os comentários não aparecem. Tente de novo daqui a alguns minutos.",
     "following": "O banco de dados da Hive não está respondendo, então este feed usa as primeiras milhares de contas que você segue. Tente de novo daqui a alguns minutos para ter a lista completa.",
     "userList": "O banco de dados da Hive não está respondendo: esta lista é lida de um nó da Hive, em ordem alfabética em vez de por data, e pode estar incompleta.",
-    "subscriptions": "O banco de dados da Hive não está respondendo: estas comunidades são lidas de um nó da Hive, fora da ordem em que você entrou nelas."
+    "subscriptions": "O banco de dados da Hive não está respondendo: estas comunidades são lidas de um nó da Hive, fora da ordem em que você entrou nelas.",
+    "shorts": "O 3Speak não está respondendo: estes são os shorts que ele listou há alguns minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",
@@ -2257,6 +2261,57 @@
       "title": "Resgate suas chaves primeiro",
       "body": "O {siteName} criou esta conta para você e ainda guarda as chaves dela. Movimentar dinheiro exige as suas próprias chaves; o resgate chega em breve.",
       "settings": "Chaves da conta"
+    }
+  },
+  "Videos": {
+    "heading": "Vídeos",
+    "description": "Posts da Hive que começam com um vídeo, do 3Speak, do YouTube e de outros apps, e os shorts do 3Speak.",
+    "viewLabel": "Visualização",
+    "views": {
+      "videos": "Vídeos",
+      "shorts": "Shorts"
+    },
+    "sourceLabel": "Origem",
+    "sources": {
+      "all": "Todos os vídeos",
+      "3speak": "3Speak"
+    },
+    "about": {
+      "title": "Vídeos",
+      "text": "Posts da Hive que começam com um vídeo, do 3Speak, do YouTube e de outros apps, e os shorts do 3Speak, um de cada vez. Ordenados por curtidas e comentários, nunca pelo pagamento."
+    },
+    "empty": {
+      "title": "Nenhum post com vídeo aqui ainda",
+      "description": "Os novos aparecem poucos minutos depois de publicados."
+    },
+    "shorts": {
+      "heading": "Shorts",
+      "description": "Vídeos verticais curtos do 3Speak, um de cada vez.",
+      "label": "Shorts",
+      "slide": "Short de @{name}",
+      "soundOn": "Ativar o som",
+      "soundOff": "Desativar o som",
+      "previous": "Short anterior",
+      "next": "Próximo short",
+      "keys": "Use as setas ou J e K para passar de um short para outro.",
+      "empty": {
+        "title": "Nenhum short no momento",
+        "description": "Os novos shorts do 3Speak aparecem aqui poucos minutos depois de publicados."
+      },
+      "caughtUp": {
+        "title": "Você está em dia",
+        "description": "Você já assistiu a todos os shorts recentes. Os novos aparecem aqui em poucos minutos."
+      },
+      "unavailable": {
+        "title": "O 3Speak não está respondendo",
+        "description": "Os shorts vêm do 3Speak. Tente de novo em alguns minutos."
+      },
+      "error": {
+        "title": "Não foi possível carregar os shorts",
+        "description": "Tente de novo em instantes."
+      },
+      "loadMoreError": "Não foi possível carregar mais shorts. Tente de novo.",
+      "end": "Esses são todos os shorts recentes."
     }
   }
 }

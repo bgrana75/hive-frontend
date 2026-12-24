@@ -230,14 +230,15 @@ export default defineConfig([
     ),
   ),
 
-  // 3Speak (docs/AUTH.md §9 "Video uploads"): only the media DAL calls the gateway; only the
-  // gateway reads the API key (it authenticates our app, and 3Speak trusts the owner we name).
+  // 3Speak: the read API (someone else's servers: light, cached, never from the browser) for the video
+  // DAL, the upload side (docs/AUTH.md §9 "Video uploads") for the media DAL; only the gateway reads
+  // the API key (it authenticates our app, and 3Speak trusts the owner we name).
   boundary(
     "threespeak",
-    ["src/server/threespeak/**", "src/domain/media/*.data.ts", "src/domain/media/*.data.test.ts"],
+    ["src/server/threespeak/**", "src/domain/video/*.data.ts", "src/domain/video/*.data.test.ts", "src/domain/media/*.data.ts", "src/domain/media/*.data.test.ts"],
     restrictImports(
       [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?server/threespeak(/|$)" }],
-      "The 3Speak gateway is only called by src/domain/media/*.data.ts.",
+      "The 3Speak gateway is only called by src/domain/video/*.data.ts and src/domain/media/*.data.ts.",
     ),
   ),
   boundary(
