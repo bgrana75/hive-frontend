@@ -47,7 +47,7 @@ describe("CardVideo", () => {
     const facade = screen.getByRole("link", { name: "Play the 3Speak video" });
     expect(facade.getAttribute("href")).toBe(THREESPEAK.url);
     expect(facade.textContent).toContain("3Speak");
-    expect(facade.querySelector("img")?.getAttribute("data-fit")).toBe("contain");
+    expect(facade.querySelector("img")?.className).toContain("hc-embed-thumb-whole");
     expect(document.querySelector("iframe")).toBeNull();
   });
 

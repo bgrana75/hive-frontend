@@ -3,16 +3,17 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useTransition } from "react";
 
-import { useContentPreferences } from "@/components/content/posting-provider";
+import { useContentPreferences, useMutedAuthors } from "@/components/content/posting-provider";
 import { useRememberedState } from "@/components/list/use-remembered-state";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { contentKey } from "@/domain/content/content";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
-import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
+import { NO_SNAP_FILTER, SNAP_APPS, snapFilterParams, snapMatchesFilter, type SnapFilter, type SnapTimelinePage } from "@/domain/snap/snap";
 import { loadMoreAuthorSnaps, loadMoreSnaps } from "@/domain/snap/snap.actions";
 
+import { FoldedSnap } from "./folded-snap";
 import { SnapCard } from "./snap-card";
 import { useSnapCompose } from "./snap-compose-provider";
 
@@ -43,9 +44,9 @@ export function SnapTimeline({
 }) {
   const t = useTranslations("Snaps");
   const composeContext = useSnapCompose();
-  // A new snap goes to SNAP_COMPOSE_CONTAINER and names no community: show it only where it belongs.
-  const showsOwnSnaps = !author && filter.community === null && (filter.container === null || filter.container === SNAP_COMPOSE_CONTAINER);
-  const compose = showsOwnSnaps ? composeContext : null;
+  // The viewer's new snaps (in SNAP_COMPOSE_CONTAINER, naming their chosen community or none) show
+  // only where they belong: never on a profile, and under a filter only when they match it.
+  const compose = author ? null : composeContext;
   const { preferences, known } = useContentPreferences();
   const hideAutomated = Boolean(author) || !known || preferences.hideAutomated;
   const { container, community } = filter;
@@ -83,8 +84,13 @@ export function SnapTimeline({
       return [{ snap, reference: page.asOf }];
     }),
   );
-  const pending = (compose?.pending ?? []).filter(({ snap }) => !seen.has(contentKey(snap.author.name, snap.permlink)));
+  const pending = (compose?.pending ?? []).filter(
+    ({ snap, community: named }) =>
+      snapMatchesFilter({ container: SNAP_COMPOSE_CONTAINER, community: named }, filter) && !seen.has(contentKey(snap.author.name, snap.permlink)),
+  );
 
+  // Snaps by accounts the viewer mutes fold in place; a profile's own Snaps tab shows its author anyway.
+  const isMuted = useMutedAuthors(author ? [] : items.map(({ snap }) => snap.author.name));
   if (items.length === 0 && pending.length === 0) {
     if (author) return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: author })} />;
     if (filter.community !== null) {
@@ -124,9 +130,13 @@ export function SnapTimeline({
       {pending.map(({ snap, text, status }) => (
         <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
       ))}
-      {items.map(({ snap, reference }) => (
-        <SnapCard key={snap.id} snap={snap} reference={reference} />
-      ))}
+      {items.map(({ snap, reference }) =>
+        !author && isMuted(snap.author.name) ? (
+          <FoldedSnap key={snap.id} snap={snap} reference={reference} />
+        ) : (
+          <SnapCard key={snap.id} snap={snap} reference={reference} />
+        ),
+      )}
       <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
     </div>
   );

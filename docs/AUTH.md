@@ -389,6 +389,11 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      more than twice that and keeps the transaction far under the chain's 64 KiB.
 - **Transaction:** reference block from the node's head, expiry head + 60 s, signed, broadcast with
   `condenser_api.broadcast_transaction`. A duplicate-transaction answer counts as success.
+- **A post's cover** (2026-12-27): `postInputSchema` (the `post` and `editPost` registry input) has an optional
+  `cover`, which must be one of the body's own images (`storableBodyImages`; any other URL makes the input
+  invalid). `commentMetadata` then puts it first in `image` and keeps the rest in body order. Only the order of the
+  already-allowed `image` list changes: the signer's allow-list and metadata shape are untouched (`allow-list.test.ts`
+  builds posts with a cover and checks the gateway accepts them).
 - **Checks before signing,** in order: valid input → a Google session whose account is linked **now** → signer
   ready → app account in the posting authority (cached 30 s) → the action's own limits → per-account (30 / min)
   and global (600 / min) limits. Then the builder builds the operations for the session's account.

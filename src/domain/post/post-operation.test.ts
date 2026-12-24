@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_JSON_METADATA_BYTES, utf8Length } from "@/domain/comment/comment-operation";
 
+import { withCoverFirst } from "@/domain/content/content";
+
 import {
+  coverToSend,
+  currentCover,
   editableTags,
   parsePostTag,
   postCategory,
@@ -133,5 +137,38 @@ describe("postFormProblems", () => {
     expect(postFormProblems({ mode: "create", title: "t".repeat(256), tags: [], community: "hive-1" })).toEqual({ title: "too-long" });
     expect(postFormProblems({ mode: "edit", title: "Hi", tags: [], community: null })).toEqual({});
     expect(postFormProblems({ mode: "create", title: "Hi", tags: Array.from({ length: 10 }, (_, i) => `t${i}`), community: "hive-1" })).toEqual({ tags: "too-many" });
+  });
+});
+
+describe("a post's cover", () => {
+  const one = "https://images.hive.blog/one.jpg";
+  const two = "https://images.hive.blog/two.jpg";
+  const body = `![](${one}) text ![](${two})`;
+
+  it("withCoverFirst puts a listed cover first and ignores anything else", () => {
+    expect(withCoverFirst([one, two], two)).toEqual([two, one]);
+    expect(withCoverFirst([one, two], "https://other.example/x.jpg")).toEqual([one, two]);
+    expect(withCoverFirst([one, two], null)).toEqual([one, two]);
+  });
+
+  it("coverToSend sends only a body picture other than the first", () => {
+    expect(coverToSend(body, two)).toBe(two);
+    expect(coverToSend(body, one)).toBeNull();
+    expect(coverToSend(body, "https://other.example/x.jpg")).toBeNull();
+    expect(coverToSend(body, null)).toBeNull();
+  });
+
+  it("currentCover reads the post's first metadata image back when it is a later body picture", () => {
+    expect(currentCover({ image: [two, one] }, body)).toBe(two);
+    expect(currentCover({ image: [one, two] }, body)).toBeNull();
+    expect(currentCover({ image: ["https://other.example/x.jpg"] }, body)).toBeNull();
+    expect(currentCover({}, body)).toBeNull();
+  });
+
+  it("the input schema refuses a cover that is not in the body", () => {
+    const input = { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "Trip", body, tags: ["travel"], community: null, category: "travel" };
+    expect(postInputSchema.safeParse({ ...input, cover: two }).success).toBe(true);
+    expect(postInputSchema.safeParse({ ...input, cover: "https://other.example/x.jpg" }).success).toBe(false);
+    expect(postInputSchema.safeParse(input).success).toBe(true);
   });
 });

@@ -14,6 +14,7 @@ import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { CommunityPicker } from "@/components/community/community-picker";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { ComposerToolbar } from "@/components/content/composer-toolbar";
+import { FoldRow } from "@/components/content/fold-row";
 import type { ToolSet } from "@/components/content/composer-tools";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { RelationToggleButton } from "@/components/content/relation-button";
@@ -51,6 +52,8 @@ import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Slider } from "@/components/ui/slider";
+import { SuggestionList } from "@/components/ui/suggestion-list";
+import { UserAvatar } from "@/components/user/user-avatar";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
@@ -324,6 +327,13 @@ export function LoadMoreDemo() {
   return <LoadMore onLoadMore={loadMore} loading={loading} done={loads >= 2} />;
 }
 
+/** The shared fold row, as a thread uses it for comments by muted accounts. */
+export function FoldRowDemo() {
+  const t = useTranslations("Comments");
+  const [expanded, setExpanded] = useState(false);
+  return <FoldRow label={t(expanded ? "mutedShown" : "mutedHidden", { count: 2 })} expanded={expanded} onToggle={() => setExpanded(!expanded)} />;
+}
+
 /** A sample voter for the estimate: a full vote is worth about $2.00. */
 const DEMO_POWER: VotePower = { upMana: 8.7e13, upMax: 1e14, downMana: 2.5e13, downMax: 2.5e13, rcPercent: 92, reserveRate: 10, hbdPerRshare: 1.15e-12, asOf: "" };
 
@@ -484,15 +494,45 @@ export function ComposerDemo({
   );
 }
 
+/** The suggestion list as the composer shows it under "@er" (static: the second option highlighted). */
+export function SuggestionListDemo({ names }: { names: string[] }) {
+  const t = useTranslations("Composer.suggest");
+  const [active, setActive] = useState(1);
+  return (
+    <div className="relative h-32">
+      <SuggestionList
+        id="demo-suggestions"
+        label={t("people")}
+        active={active}
+        onPick={setActive}
+        style={{ top: 0, left: 0 }}
+        items={names.map((name) => ({
+          key: name,
+          content: (
+            <>
+              <UserAvatar user={toUserRef(name)} size="xs" decorative />
+              <span className="font-medium">@{name}</span>
+            </>
+          ),
+        }))}
+      />
+    </div>
+  );
+}
+
 /** The composer's formatting bar on its own (a tool press shows a toast instead of editing). */
 export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
   const toasts = useTranslations("DevUi.toasts");
   return <ComposerToolbar set={set} disabled={false} mac={false} onAction={() => toast(toasts("reply"))} />;
 }
 
-/** "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all. */
-export function JoinedCommunitiesPickerDemo({ account, joined }: { account: string; joined: number | undefined }) {
+/**
+ * "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all.
+ * `snap`: the snap composer's picker ("No community" instead of the blog).
+ */
+export function JoinedCommunitiesPickerDemo({ account, joined, snap = false }: { account: string; joined: number | undefined; snap?: boolean }) {
   const s = useTranslations("DevUi.sample");
+  const composer = useTranslations("Snaps.composer");
   const [value, setValue] = useState<CommunityRef | null>(null);
   const topics = s("pickerTopics").split("|");
   // Made-up communities, newest subscription first (as the joined store delivers them), not by title.
@@ -503,7 +543,8 @@ export function JoinedCommunitiesPickerDemo({ account, joined }: { account: stri
           ...toCommunityRef(`hive-${100001 + index}`, s("pickerCommunity", { topic: topics[index % topics.length], n: Math.floor(index / topics.length) + 1 })),
           subscribers: 5000 - index * 100,
         }));
-  return <CommunityPicker account={account} joined={communities} value={value} onChange={setValue} />;
+  const none = snap ? { label: composer("noCommunity"), detail: composer("noCommunityDetail") } : undefined;
+  return <CommunityPicker account={account} joined={communities} none={none} value={value} onChange={setValue} aria-label={snap ? composer("community") : undefined} />;
 }
 
 /** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */

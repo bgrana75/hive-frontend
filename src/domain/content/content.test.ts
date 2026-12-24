@@ -12,6 +12,7 @@ import {
   displayedEditTime,
   EXCERPT_MAX_LENGTH,
   excerptOf,
+  leadStillOf,
   leadVideoOf,
   formatPayout,
   isImageUrl,
@@ -255,6 +256,18 @@ const THREESPEAK_POST = [
   "",
   "[![](https://3speak.tv/banners/vitorinov1deos.png)](https://3speak.tv/user/vitorinov1deos)",
 ].join("\n");
+
+describe("leadStillOf", () => {
+  const THUMB = "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image";
+  it("is the stored image when the body leads with a video and does not show that image itself", () => {
+    expect(leadStillOf(THREESPEAK_POST, THUMB)).toBe(THUMB);
+  });
+  it("is null otherwise: no image, no lead video, or a picture the body shows further down", () => {
+    expect(leadStillOf(THREESPEAK_POST, null)).toBeNull();
+    expect(leadStillOf("Just words", THUMB)).toBeNull();
+    expect(leadStillOf(`https://youtu.be/dQw4w9WgXcQ\n\n![](${THUMB})`, THUMB)).toBeNull();
+  });
+});
 
 describe("leadVideoOf", () => {
   it("finds the video a 3Speak post leads with, before its channel banner", () => {

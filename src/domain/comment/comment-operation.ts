@@ -2,16 +2,16 @@ import { z } from "zod";
 
 import {
   bodyHashtags,
-  bodyImages,
   bodyLinks,
   bodyMentions,
   communityOf,
-  isStorableImageUrl,
   MAX_IMAGES,
   MAX_METADATA_LINKS,
   MAX_METADATA_USERS,
   MAX_TAGS,
   normaliseTags,
+  storableBodyImages,
+  withCoverFirst,
 } from "@/domain/content/content";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
@@ -93,14 +93,17 @@ export interface CommentMetadata {
  * ecency; hivemind reads the community from the category, `parent_permlink`). `normaliseTags`
  * drops community names from topic tags on purpose, so the community is passed on its own and
  * put in front here, never through the tag list. The community itself never cuts.
+ *
+ * A post's `cover` (one of the body's images) goes first in `image`, the rest in body order; it is
+ * never cut (lists lose their last items first). Any other value changes nothing.
  */
-export function commentMetadata(text: string, app: string, tags: readonly string[] = [], community: string | null = null): string {
+export function commentMetadata(text: string, app: string, tags: readonly string[] = [], community: string | null = null, cover: string | null = null): string {
   const lead = community !== null && communityOf(community) !== null ? [community] : [];
   const lists = {
     tags: [...lead, ...normaliseTags([...tags, ...bodyHashtags(text)]).slice(0, MAX_TAGS - lead.length)],
     users: bodyMentions(text).slice(0, MAX_METADATA_USERS),
     links: bodyLinks(text).slice(0, MAX_METADATA_LINKS),
-    image: bodyImages(text).filter(isStorableImageUrl).slice(0, MAX_IMAGES),
+    image: withCoverFirst(storableBodyImages(text), cover).slice(0, MAX_IMAGES),
   };
   const toJson = () => {
     const metadata: CommentMetadata = { app, format: "markdown" };
@@ -128,6 +131,8 @@ export interface CommentDraft {
   tags?: readonly string[];
   /** A community post's community (`hive-NNN`): also its category (`parentPermlink`) and first metadata tag. */
   community?: string | null;
+  /** A post's chosen card picture: one of the body's images, put first in metadata `image`. */
+  cover?: string | null;
 }
 
 /** The `comment` operation (a new comment, or an edit when the author already has this permlink). */
@@ -141,7 +146,7 @@ export function commentOperation(author: string, draft: CommentDraft, app: strin
       permlink: draft.permlink,
       title: draft.title,
       body: draft.body,
-      json_metadata: commentMetadata(draft.body, app, draft.tags, draft.community ?? null),
+      json_metadata: commentMetadata(draft.body, app, draft.tags, draft.community ?? null, draft.cover ?? null),
     },
   ];
 }

@@ -13,6 +13,7 @@ import {
   displayedEditTime,
   encodeAuthorCursor,
   excerptOf,
+  leadStillOf,
   payoutDaysLeft,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
@@ -21,7 +22,7 @@ import {
   type AuthorCursor,
 } from "@/domain/content/content";
 import { authorChainPage, chainContentByKey, chainContentByKeys, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
-import { getContentRenderer } from "@/domain/content/content-render";
+import { getContentRenderer, type BodyRender } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import {
   capPage,
@@ -214,10 +215,10 @@ interface PostDetailRow extends PostRow {
  * The ONE place a post row becomes a PostDetail: `toPostSummary` plus the rendered body and the
  * page's fields. `render` is the content renderer (`getContentRenderer("post")`).
  */
-export function toPostDetail(row: PostDetailRow, asOf: Date, render: (body: string) => string): PostDetail {
+export function toPostDetail(row: PostDetailRow, asOf: Date, render: BodyRender): PostDetail {
   return {
     ...toPostSummary(row, asOf),
-    bodyHtml: render(row.source_body),
+    bodyHtml: render(row.source_body, { leadStill: leadStillOf(row.source_body, row.image) }),
     tags: row.tags.map(toTopicRef),
     editedAt: displayedEditTime(row.created_at, row.edited_at),
     visibility: visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true),

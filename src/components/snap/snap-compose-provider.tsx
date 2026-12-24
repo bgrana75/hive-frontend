@@ -1,14 +1,18 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { ChainResult, SentTransaction } from "@/chain";
+import { useSession } from "@/components/auth/session-provider";
 import { usePostingError } from "@/components/content/use-posting-error";
 import { previewBody } from "@/domain/content/content.actions";
 import { replyPermlink } from "@/domain/content/permlink";
 import type { Session } from "@/domain/session/session";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
+import type { CommunityRef } from "@/domain/community/community";
 import { pendingSnapSummary, type SnapComposeTarget, type SnapSummary } from "@/domain/snap/snap";
+
+import { readSnapCommunity, writeSnapCommunity } from "./snap-community-memory";
 
 /**
  * The timeline's writing state, shared by the composer (top of the timeline, or the phone sheet)
@@ -24,6 +28,8 @@ export interface PendingSnap {
   /** The text as written, shown until the rendered preview arrives. */
   text: string;
   status: "posting" | "posted";
+  /** The community the snap names, or null: where it belongs in a filtered timeline (`snapMatchesFilter`). */
+  community: string | null;
 }
 
 interface SnapCompose {
@@ -31,6 +37,14 @@ interface SnapCompose {
   target: SnapComposeTarget | null | undefined;
   pending: readonly PendingSnap[];
   post: (sender: Sender, body: string) => Promise<ChainResult<SentTransaction>>;
+  /**
+   * The community the next snap names (none by default): the timeline's filtered community while
+   * the page shows one, else the author's last choice on this device, until they pick another.
+   */
+  community: CommunityRef | null;
+  chooseCommunity: (community: CommunityRef | null) => void;
+  /** The community the page is filtered to (or null): set by `SnapComposeCommunity`. */
+  presetCommunity: (community: CommunityRef | null) => void;
 }
 
 const SnapComposeContext = createContext<SnapCompose | null>(null);
@@ -86,6 +100,14 @@ export function SnapComposeProvider({
   const showError = usePostingError();
   const [pending, setPending] = useState<readonly PendingSnap[]>([]);
   const latest = useRef(pending);
+  const account = useSession()?.account ?? null;
+  // undefined: nothing picked on this page yet, so the filter's community, else the remembered one.
+  const [chosen, setChosen] = useState<CommunityRef | null | undefined>(undefined);
+  const [preset, setPreset] = useState<CommunityRef | null>(null);
+  // The session is known only in the browser, after hydration, so reading device storage here never
+  // differs from the server's render (no account there).
+  const remembered = useMemo(() => (account === null || typeof window === "undefined" ? null : readSnapCommunity(account)), [account]);
+  const community = chosen !== undefined ? chosen : (preset ?? remembered);
 
   const update = (change: (current: readonly PendingSnap[]) => readonly PendingSnap[]) => {
     latest.current = change(latest.current);
@@ -97,17 +119,28 @@ export function SnapComposeProvider({
   const value: SnapCompose = {
     target,
     pending,
+    community,
+    chooseCommunity(next) {
+      setChosen(next);
+      if (account !== null) writeSnapCommunity(account, next);
+    },
+    presetCommunity(next) {
+      setPreset(next);
+      // A new filter is a new starting point: it wins over a pick made under the previous one.
+      setChosen(undefined);
+    },
     async post(sender, body) {
       if (!target) return { ok: false, error: "failed" };
       const at = new Date(now());
       const permlink = replyPermlink(target.container, at);
       const snap = pendingSnapSummary({ author: sender.account, permlink, container: target.container, bodyHtml: "" }, at);
-      update((current) => [{ snap, text: body, status: "posting" }, ...current]);
+      const named = community?.name ?? null;
+      update((current) => [{ snap, text: body, status: "posting", community: named }, ...current]);
       void render(body).then((html) => html !== null && patch(snap.id, (entry) => ({ ...entry, snap: { ...entry.snap, bodyHtml: html } })));
       const result = await send(
         { account: sender.account, signing: sender.signing },
         "snap",
-        { container: target.container, containerPermlink: target.permlink, permlink, body },
+        { container: target.container, containerPermlink: target.permlink, permlink, body, community: named },
       );
       if (result.ok) patch(snap.id, (entry) => ({ ...entry, status: "posted" }));
       else {
@@ -122,4 +155,19 @@ export function SnapComposeProvider({
 
 export function useSnapCompose(): SnapCompose | null {
   return useContext(SnapComposeContext);
+}
+
+/**
+ * Tells the composer which community the timeline is filtered to (rendered by the filtered
+ * timeline, inside SnapComposeProvider), so a snap written there names it unless the author picks
+ * another. Renders nothing.
+ */
+export function SnapComposeCommunity({ community }: { community: CommunityRef | null }) {
+  const presetCommunity = useContext(SnapComposeContext)?.presetCommunity;
+  const name = community?.name ?? null;
+  useEffect(() => {
+    presetCommunity?.(community);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by name: a new object for the same community is no change
+  }, [name]);
+  return null;
 }

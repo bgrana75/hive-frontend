@@ -24,6 +24,7 @@ import { MAX_TAG_LENGTH } from "@/domain/content/content";
 import { postPermlink } from "@/domain/content/permlink";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
 import {
+  coverToSend,
   MAX_POST_TITLE_BYTES,
   parsePostTag,
   postCategory,
@@ -35,6 +36,7 @@ import {
 import { postDigest } from "@/domain/post/post-publish";
 
 import { savePendingPost } from "./pending-post-store";
+import { CoverChooser } from "./cover-chooser";
 import { usePostDraft, type PostDraft } from "./use-post-draft";
 
 export type PostComposerProps = {
@@ -68,9 +70,9 @@ const toDraftCommunity = (community: CommunityRef | null | undefined) => (commun
 function initialDraft(props: PostComposerProps): PostDraft {
   if (props.mode === "edit") {
     const { post } = props;
-    return { title: post.title, body: post.body, tags: post.tags, community: toDraftCommunity(post.community) };
+    return { title: post.title, body: post.body, tags: post.tags, community: toDraftCommunity(post.community), cover: post.cover };
   }
-  return { title: "", body: "", tags: [], community: toDraftCommunity(props.community) };
+  return { title: "", body: "", tags: [], community: toDraftCommunity(props.community), cover: null };
 }
 
 function PostComposerForm(props: PostComposerProps) {
@@ -116,7 +118,7 @@ function PostComposerForm(props: PostComposerProps) {
     const target = (permlink.current ??= postPermlink(title));
     const category = props.mode === "edit" ? props.post.category : postCategory(communityName, draft.tags);
     if (category === null) return;
-    const input: PostInput = { mode, permlink: target, title, body: draft.body, tags: draft.tags, community: communityName, category };
+    const input: PostInput = { mode, permlink: target, title, body: draft.body, tags: draft.tags, community: communityName, category, cover: coverToSend(draft.body, draft.cover) };
     setPending(true);
     setError(null);
     const result = await submitPostingAction(session, mode === "create" ? "post" : "editPost", input);
@@ -215,6 +217,7 @@ function PostComposerForm(props: PostComposerProps) {
             error={error}
             beforeActions={
               <>
+                <CoverChooser body={draft.body} cover={draft.cover} onChange={(cover) => change({ cover })} disabled={pending} />
                 <TagsField
                   label={t("tags")}
                   hint={communityName === null ? t("tagsHintBlog", { max: tagLimit }) : t("tagsHintCommunity", { max: tagLimit })}

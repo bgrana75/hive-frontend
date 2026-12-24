@@ -154,8 +154,50 @@ describe("creating a post", () => {
   });
 });
 
+describe("the cover image", () => {
+  const one = "https://images.hive.blog/one.jpg";
+  const two = "https://images.hive.blog/two.jpg";
+
+  it("is hidden with fewer than two pictures; with two, the chosen one is sent as the cover", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    await fill(user, { body: "" });
+    await user.click(screen.getByRole("textbox", { name: "Body" }));
+    await user.paste(`Intro ![](${one})`);
+    expect(screen.queryByRole("radiogroup", { name: "Cover image" })).toBeNull();
+    await user.paste(` and ![](${two})`);
+    const group = screen.getByRole("radiogroup", { name: "Cover image" });
+    expect(screen.getByRole("radio", { name: "Image 1 of 2" }).getAttribute("aria-checked")).toBe("true");
+    // Arrow keys move the choice, as in any radio group.
+    screen.getByRole("radio", { name: "Image 1 of 2" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Image 2 of 2" }).getAttribute("aria-checked")).toBe("true");
+    expect(group).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]).toMatchObject({ cover: two });
+  });
+
+  it("sends no cover when the first picture stays chosen (the default)", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    await fill(user, { body: "" });
+    await user.click(screen.getByRole("textbox", { name: "Body" }));
+    await user.paste(`![](${one}) ![](${two})`);
+    await user.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]).toMatchObject({ cover: null });
+  });
+
+  it("editing keeps the post's current cover chosen", async () => {
+    const post = { permlink: "trip", title: "Trip", body: `![](${one}) ![](${two})`, tags: ["travel"], category: "travel", community: null, cover: two };
+    await renderWithApp(<PostComposer mode="edit" account="alice" post={post} />, { session: testSession() });
+    expect(screen.getByRole("radio", { name: "Image 2 of 2" }).getAttribute("aria-checked")).toBe("true");
+  });
+});
+
 describe("editing a post", () => {
-  const post = { permlink: "old_style.permlink", title: "Old title", body: "Old body", tags: ["travel"], category: "life", community: null };
+  const post = { permlink: "old_style.permlink", title: "Old title", body: "Old body", tags: ["travel"], category: "life", community: null, cover: null };
 
   it("is the same form, prefilled, with its place fixed; it sends an edit with the same permlink and category", async () => {
     const user = userEvent.setup();
@@ -170,7 +212,7 @@ describe("editing a post", () => {
     await waitFor(() => expect(submit).toHaveBeenCalled());
     const [, action, input] = submit.mock.calls[0];
     expect(action).toBe("editPost");
-    expect(input).toEqual({ mode: "edit", permlink: "old_style.permlink", title: "New title", body: "Old body", tags: ["travel"], community: null, category: "life" });
+    expect(input).toEqual({ cover: null, mode: "edit", permlink: "old_style.permlink", title: "New title", body: "Old body", tags: ["travel"], community: null, category: "life" });
     expect(router.push).toHaveBeenCalledWith("/@alice/old_style.permlink");
   });
 });

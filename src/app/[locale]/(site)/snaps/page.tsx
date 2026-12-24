@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
 
 import { PageLayout } from "@/components/shell/page-layout";
-import { SnapComposeProvider } from "@/components/snap/snap-compose-provider";
+import { SnapComposeCommunity, SnapComposeProvider } from "@/components/snap/snap-compose-provider";
 import { NewSnapButton, SnapComposer } from "@/components/snap/snap-composer";
 import { SnapFilters } from "@/components/snap/snap-filters";
 import { SnapTimeline } from "@/components/snap/snap-timeline";
@@ -94,6 +94,7 @@ async function FilteredTimeline({ searchParams }: Pick<Props, "searchParams">) {
       <OrderTabs>
         <SnapFilters filter={filter} community={community} withSnaps={withSnaps} />
       </OrderTabs>
+      <SnapComposeCommunity community={community ? toCommunityRef(community.name, community.title) : null} />
       <SnapTimeline key={snapTimelineUrl(filter)} initialPage={page} filter={filter} communityTitle={community?.title ?? null} />
     </>
   );

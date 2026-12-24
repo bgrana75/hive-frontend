@@ -309,6 +309,17 @@ export function leadVideoOf(body: string): string | null {
 }
 
 /**
+ * The still for the video a body leads with, from the item's stored first image (`images[0]`):
+ * apps that post a video write its thumbnail into json_metadata `image` (3Speak, Skatehive). Only
+ * when the body leads with a video and that image is not one of the body's own pictures (then it
+ * is a picture shown further down, not the video's still). Null otherwise.
+ */
+export function leadStillOf(body: string, image: string | null): string | null {
+  if (image === null || !isStorableImageUrl(image) || leadVideoOf(body) === null) return null;
+  return bodyImages(body).includes(image) ? null : image;
+}
+
+/**
  * A line that is only a link to a video we play or its 3Speak page, maybe behind "▶" or emphasis
  * ("▶ [Watch on 3speak.tv](https://3speak.tv/…)", "*[▶ Watch Video](https://play.3speak.tv/embed?…)*",
  * "[Watch clip](https://media.liketu.social/…mp4)"). Apps add one under their player; in an excerpt
@@ -328,6 +339,18 @@ export function withoutImages(body: string): string {
 
 export const isStorableImageUrl = (value: unknown): value is string =>
   typeof value === "string" && /^https?:\/\//i.test(value) && value.length <= MAX_URL_LENGTH;
+
+/** The body's images that may go into json_metadata `image`, in order: what a post's cover is chosen from. */
+export const storableBodyImages = (body: string): string[] => bodyImages(body).filter(isStorableImageUrl);
+
+/**
+ * A post's metadata images with its chosen cover first (Hive front-ends and our mirror take the
+ * first `image` as the card picture). A cover that is not one of `images` changes nothing.
+ */
+export function withCoverFirst(images: readonly string[], cover: string | null | undefined): string[] {
+  if (!cover || !images.includes(cover)) return [...images];
+  return [cover, ...images.filter((image) => image !== cover)];
+}
 
 /**
  * Images for display: json_metadata `image` (most apps) or `images` (InLeo) when present, else the

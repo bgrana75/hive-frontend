@@ -571,6 +571,7 @@
       "videoFiles": "Video files: Skatehive, Liketu, a failing one, and links that stay links (press play: loads from the host)",
       "hiddenPost": "Hidden post notice",
       "hiddenComment": "Hidden comment notice",
+      "foldRow": "Fold row (muted accounts, automated comments)",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
       "sidebarBoxes": "Sidebar: community and author",
       "postSkeletons": "Loading: post and comments",
@@ -603,6 +604,7 @@
       "pickerManyJoined": "Post to: 36 joined communities (blog first, then all of them A to Z; the list scrolls; type to search any community)",
       "pickerJoinedLoading": "Post to: joined communities still loading",
       "pickerNoneJoined": "Post to: no community joined (hint, then the most subscribed)",
+      "pickerSnapCommunity": "A snap's community: “No community” first, then the joined communities (compact, under the snap composer)",
       "pendingPost": "Just posted: the author's pending view until Hive has the post",
       "communityHeader": "Community header",
       "communityAboutCards": "About community (sidebar)",
@@ -662,7 +664,8 @@
       "installBannerIos": "Banner, iPhone (opens the steps)",
       "installSettingsPrompt": "Settings card, browser with an install prompt",
       "installSettingsIos": "Settings card, iPhone",
-      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title"
+      "backLink": "Back arrow (post, snap and reply pages): goes back in this tab when the page before is ours, else to the parent (community or home, Snaps, the reply’s root). Phones: the arrow alone beside the community and Join; from sm: “Back” above the title",
+      "suggestionList": "Suggestion list (the composer's @mention and #tag suggestions under the caret; the field keeps focus, Up / Down move, Enter or Tab accept, Escape closes)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -842,6 +845,10 @@
       }
     }
   },
+  "Fold": {
+    "show": "Show",
+    "hide": "Hide"
+  },
   "Comments": {
     "heading": "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
     "sortLabel": "Sort comments",
@@ -868,8 +875,8 @@
     "moreReplies": "{count, plural, one {# more reply} other {# more replies}}",
     "automatedHidden": "{count, plural, one {# automated comment hidden} other {# automated comments hidden}}",
     "automatedShown": "{count, plural, one {# automated comment} other {# automated comments}}",
-    "show": "Show",
-    "hide": "Hide",
+    "mutedHidden": "{count, plural, one {# comment from a muted account hidden} other {# comments from muted accounts hidden}}",
+    "mutedShown": "{count, plural, one {# comment from a muted account} other {# comments from muted accounts}}",
     "singleThread": "You are viewing one comment's thread.",
     "viewFullDiscussion": "View the full discussion",
     "parentComment": "Show the parent comment",
@@ -1311,6 +1318,10 @@
       "alignRight": "Right, text beside it",
       "insert": "Insert image",
       "cancel": "Cancel"
+    },
+    "suggest": {
+      "people": "People",
+      "topics": "Topics"
     }
   },
   "PostComposer": {
@@ -1361,7 +1372,13 @@
       "title": "This post cannot be edited here",
       "description": "It is not one of your posts, or it could not be loaded. Try again in a moment."
     },
-    "edit": "Edit post"
+    "edit": "Edit post",
+    "cover": {
+      "label": "Cover image",
+      "hint": "The picture shown on the post's card.",
+      "hintVideo": "Your post starts with a video, so its card plays the video. This picture shows before it starts, and in apps that do not play videos.",
+      "image": "Image {number} of {count}"
+    }
   },
   "PendingPost": {
     "sending": {
@@ -1375,6 +1392,8 @@
     "tabTitle": "{title} (publishing…)"
   },
   "Snaps": {
+    "mutedHidden": "A snap from a muted account is hidden",
+    "mutedShown": "A snap from a muted account",
     "heading": "Snaps",
     "description": "Short posts from every Hive microblog app in one timeline: Snaps, Waves, Threads and Sportsbites.",
     "orderLabel": "Timeline order",
@@ -1415,7 +1434,10 @@
       "destination": "Posts to {app}, so it shows there too.",
       "failed": "Your snap was not posted. The text is still here.",
       "unavailable": "Snaps cannot be posted right now: the Hive database did not answer. Try again in a few minutes.",
-      "open": "New snap"
+      "open": "New snap",
+    "community": "Community",
+    "noCommunity": "No community",
+    "noCommunityDetail": "Shown in every snaps timeline"
     },
     "detail": {
       "title": "Snap by @{name}",

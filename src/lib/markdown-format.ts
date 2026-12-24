@@ -411,3 +411,55 @@ export function shortcutText(shortcut: Shortcut, mac: boolean): string {
 export function shortcutAria(shortcut: Shortcut, mac: boolean): string {
   return [mac ? "Meta" : "Control", shortcut.alt ? "Alt" : null, shortcut.shift ? "Shift" : null, keyName(shortcut.code)].filter(Boolean).join("+");
 }
+
+// ---------------------------------------------------------------------------------------------
+// @mention and #tag suggestions
+
+/** What the caret is typing: an account after `@`, or a tag after `#`. */
+export interface Fragment {
+  kind: "mention" | "tag";
+  /** What follows the sign, lower case. */
+  query: string;
+  /** Where the sign starts and the fragment ends (the caret). */
+  start: number;
+  end: number;
+}
+
+/** Characters suggestions start from, at least. Below this nothing is asked. */
+export const FRAGMENT_MIN_LENGTH = 2;
+const MENTION_FRAGMENT = /(^|[\s([{>"'])@([a-z0-9.-]{1,16})$/i;
+const TAG_FRAGMENT = /(^|[\s([{>"'])#([\p{L}\p{N}-]{1,24})$/u;
+const FRAGMENT_CHAR = /[\p{L}\p{N}._-]/u;
+
+/**
+ * The @mention or #tag being typed at the caret (`caret` = selection start and end), or null: the
+ * sign starts a word (line start, a space or an opening bracket or quote before it; never inside a
+ * URL or an e-mail address), at least FRAGMENT_MIN_LENGTH characters follow it, the caret is at the
+ * fragment's end, and it is not in code (an open code fence above, or an open backtick on its line).
+ */
+export function fragmentAt(text: string, start: number, end: number): Fragment | null {
+  if (start !== end || FRAGMENT_CHAR.test(text[end] ?? "")) return null;
+  const before = text.slice(0, end);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  const line = before.slice(lineStart);
+  const fences = before.split("\n").filter((row) => row.trimStart().startsWith("```")).length;
+  if (fences % 2 === 1 || (line.match(/`/g)?.length ?? 0) % 2 === 1) return null;
+  for (const [kind, pattern] of [["mention", MENTION_FRAGMENT], ["tag", TAG_FRAGMENT]] as const) {
+    const match = line.match(pattern);
+    if (!match || match.index === undefined) continue;
+    const query = match[2].toLowerCase();
+    if (query.length < FRAGMENT_MIN_LENGTH) return null;
+    const signAt = lineStart + match.index + match[1].length;
+    return { kind, query, start: signAt, end };
+  }
+  return null;
+}
+
+/** The fragment replaced by the accepted `@name` or `#tag`, with a space after it unless one follows; the caret after that. */
+export function acceptFragment(text: string, fragment: Fragment, value: string): TextEdit {
+  const sign = fragment.kind === "mention" ? "@" : "#";
+  const space = /^\s/.test(text.slice(fragment.end)) ? "" : " ";
+  const inserted = `${sign}${value}${space}`;
+  const caret = fragment.start + inserted.length + (space === "" ? 1 : 0);
+  return { text: text.slice(0, fragment.start) + inserted + text.slice(fragment.end), selectionStart: caret, selectionEnd: caret };
+}

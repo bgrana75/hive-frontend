@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -204,10 +204,10 @@ describe("a remembered feed", () => {
     view.unmount();
     const fetchState = vi.fn<NonNullable<PostingDeps["fetchState"]>>(async () => null);
     await renderWithApp(<PostFeed sort="hot" initialPage={page([9], "x")} />, { session: testSession("alice"), postingDeps: { fetchState } });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    // The batch is sent after a short debounce: wait for it, not for a fixed time (a loaded machine is slower).
+    await waitFor(() => {
+      const asked = fetchState.mock.calls.flatMap(([request]) => request.votes.map((target) => target.permlink));
+      expect(asked).toEqual(expect.arrayContaining(["p-1", "p-3", "p-6"]));
     });
-    const asked = fetchState.mock.calls.flatMap(([request]) => request.votes.map((target) => target.permlink));
-    expect(asked).toEqual(expect.arrayContaining(["p-1", "p-3", "p-6"]));
   });
 });

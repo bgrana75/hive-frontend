@@ -240,15 +240,16 @@
     & :where(hr) {
       @apply my-6 border-border;
     }
-    & :where(img) {
+    /* A video facade's still is sized by .hc-embed-thumb, not as a picture in the text. */
+    & :where(img:not(.hc-embed-thumb)) {
       @apply inline-block h-auto max-w-full rounded-lg align-middle;
     }
     /* A comment's picture stays a picture in a conversation, not a full-screen poster. */
-    &:is([data-variant="comment"], [data-variant="compact"]) :where(img) {
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(img:not(.hc-embed-thumb)) {
       @apply max-h-96 w-auto object-contain;
     }
     /* A snap's picture: large, as on X, but never taller than a phone screen's worth. */
-    &[data-variant="snap"] :where(img) {
+    &[data-variant="snap"] :where(img:not(.hc-embed-thumb)) {
       @apply max-h-[32rem] w-auto object-contain;
     }
     & :where(mark) {
@@ -314,8 +315,8 @@
   /*
    * Video facade: a 16:9 link with a still and a play mark; pressing it loads the player in place.
    * Outside .hive-content so a post card's video (CardVideo) is the same box as a body's.
-   * A still marked data-fit="contain" is shown whole and never enlarged (cards: a small or
-   * upright still sits on the muted panel instead of being cropped and blown up).
+   * A still marked .hc-embed-thumb-whole is shown whole and never enlarged (a card's still, a body's
+   * stored thumbnail: a small or upright one sits on the muted panel instead of being cropped and blown up).
    */
   .hc-embed,
   .hc-embed-frame {
@@ -345,7 +346,7 @@
   .hc-embed-frame iframe {
     @apply absolute inset-0 size-full border-0;
   }
-  .hc-embed-thumb[data-fit="contain"] {
+  .hc-embed-thumb-whole {
     object-fit: scale-down;
   }
 }

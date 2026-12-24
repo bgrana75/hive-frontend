@@ -8,7 +8,7 @@ import { communityOf } from "@/domain/content/content";
 import { isPermlink } from "@/domain/content/hive-identifiers";
 import { hiveRpc } from "@/server/hive-rpc";
 
-import { editableTags, type EditablePost } from "./post-operation";
+import { currentCover, editableTags, type EditablePost } from "./post-operation";
 
 const contentSchema = z.object({
   author: z.string(),
@@ -48,5 +48,6 @@ export async function getEditablePost(account: string, permlink: string): Promis
     tags: editableTags(rawTags, name),
     category: content.parent_permlink,
     community: community === null ? null : toCommunityRef(community.name, community.title),
+    cover: currentCover(metadata, content.body),
   };
 }

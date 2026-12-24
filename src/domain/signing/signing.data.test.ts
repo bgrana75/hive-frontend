@@ -140,7 +140,7 @@ describe("every posting action, both routes", () => {
     like: { intents },
     vote: { author: "bob", permlink: "post", weight: -2_500 },
     comment: { mode: "create", parentAuthor: "bob", parentPermlink: "post", permlink: "re-bob-abc123", body: "Hello @carol", root },
-    snap: { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Hello #hive" },
+    snap: { container: "peak.snaps", containerPermlink: "snap-container-1797900480", permlink: "re-peak-snaps-abc123", body: "Hello #hive", community: "hive-193552" },
     deleteComment: { permlink: "re-bob-abc123", root },
     follow: { following: "bob", follow: true },
     reblog: { author: "bob", permlink: "post", reblog: true },

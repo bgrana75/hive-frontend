@@ -16,7 +16,7 @@ import { joinedWithPending } from "@/domain/viewer/viewer";
 import { pendingActions, readJoined } from "@/domain/viewer/viewer.data";
 import { createLogger } from "@/server/logger";
 
-import { followedAuthors, type FollowGraph } from "./following";
+import { followedAuthors, mutedAccounts, type FollowGraph } from "./following";
 import { readFollowGraph } from "./following.data";
 import {
   affinityOf,
@@ -71,7 +71,7 @@ async function viewerFacts(account: string, asOf: Date): Promise<ViewerFacts> {
     readJoined(account).catch(() => []),
     pendingActions(account).catch(() => []),
   ]);
-  const viewer = { account, muted: new Set(graph.muted) };
+  const viewer = { account, muted: mutedAccounts(graph) };
   if (!personal) return { personalise: true, profile: EMPTY_PROFILE, seen: new Map(), viewer };
   if (!personal.personalise) return { personalise: false, profile: EMPTY_PROFILE, seen: new Map(), viewer };
   return {

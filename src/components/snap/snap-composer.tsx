@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
+import { CommunityPicker } from "@/components/community/community-picker";
+import { useJoinedCommunities } from "@/components/content/posting-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { useDraft } from "@/components/content/use-draft";
@@ -25,7 +27,8 @@ const CHARACTER_LIMIT = { max: SNAP_MAX_LENGTH, measure: snapLength };
  * The snap composer's form: the writer's avatar beside the shared markdown composer (Write /
  * Preview, image by URL, Ctrl+Enter), counted in characters against SNAP_MAX_LENGTH, with a draft
  * on the device. Posting goes through the timeline's writing state (optimistic, rolled back on
- * failure); logged out, the button opens login first.
+ * failure); logged out, the button opens login first. Logged in, a compact community picker under
+ * it names a community (none by default; `SnapCompose.community` says which is preselected).
  */
 function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => void; autoFocus?: boolean }) {
   const t = useTranslations("Snaps.composer");
@@ -74,8 +77,32 @@ function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => vo
           autoFocus={autoFocus}
           characterLimit={CHARACTER_LIMIT}
         />
+        {session && target ? <SnapCommunityPicker account={session.account} disabled={pending} /> : null}
         {target ? <p className="text-xs text-muted-foreground">{t("destination", { app: target.source.app })}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/** The snap's community: the shared picker, "No community" first, then the author's joined communities. */
+function SnapCommunityPicker({ account, disabled }: { account: string; disabled: boolean }) {
+  const t = useTranslations("Snaps.composer");
+  const compose = useSnapCompose();
+  const joined = useJoinedCommunities();
+  const id = useId();
+  if (!compose) return null;
+  return (
+    <div className="w-full sm:max-w-72">
+      <CommunityPicker
+        account={account}
+        joined={joined}
+        none={{ label: t("noCommunity"), detail: t("noCommunityDetail") }}
+        value={compose.community}
+        onChange={compose.chooseCommunity}
+        id={id}
+        aria-label={t("community")}
+        disabled={disabled}
+      />
     </div>
   );
 }

@@ -23,7 +23,7 @@ export type CardVideoProps = {
  * A feed card's video (PostCard): the same click-to-load facade as in a post's body (`.hc-embed`:
  * the still, the play mark, the source's name), and on a press the shared EmbedPlayer in the same
  * 16:9 box, so nothing below moves. Nothing loads from the video's site before the press. The still
- * is shown whole and never enlarged (`data-fit="contain"`). The facade is a link to the video's page,
+ * is shown whole and never enlarged (`.hc-embed-thumb-whole`). The facade is a link to the video's page,
  * so a modified click or a reader without JavaScript still gets there; the rest of the card is
  * untouched (its title opens the post).
  */
@@ -50,7 +50,7 @@ export function CardVideo({ video, still, sizes = "(max-width: 640px) 100vw, 724
       onClick={play}
     >
       {still ? (
-        <Image src={still} alt="" fill sizes={sizes} loading={eager ? "eager" : "lazy"} className="hc-embed-thumb" data-fit="contain" />
+        <Image src={still} alt="" fill sizes={sizes} loading={eager ? "eager" : "lazy"} className="hc-embed-thumb hc-embed-thumb-whole" />
       ) : null}
       <span className="hc-embed-play" aria-hidden="true" />
       <span className="hc-embed-label" aria-hidden="true">
