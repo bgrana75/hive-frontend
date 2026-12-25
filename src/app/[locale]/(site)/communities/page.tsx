@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/empty";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchBox } from "@/components/ui/search-box";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { routes } from "@/config/routes";
 import { DIRECTORY_QUERY_MAX_LENGTH, directoryPage, directoryQuery } from "@/domain/community/community";
 import { getCommunityDirectory } from "@/domain/community/community.data";
@@ -108,5 +109,5 @@ async function Directory({ searchParams }: Pick<Props, "searchParams">) {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Community");
-  return { title: t("directory.title"), description: t("directory.description"), alternates: { canonical: routes.communities() } };
+  return { title: t("directory.title"), description: t("directory.description"), alternates: await seoAlternates(routes.communities(), "localised") };
 }

@@ -3,9 +3,11 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
 
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
 import { isAccountName } from "@/domain/content/hive-identifiers";
+import { isIndexedProfileSection } from "@/domain/seo/indexing";
 import { getSession } from "@/domain/session/session.data";
 import type { ProfileList, ProfileTab } from "@/domain/user/profile-tabs";
 import { getUserProfile } from "@/domain/user/user.data";
@@ -43,6 +45,8 @@ export async function viewerIs(account: string): Promise<boolean> {
 /**
  * A profile section's title, description (the profile's about line), canonical URL and social
  * card (the avatar). An unknown account gets the not-found title; a failed read a generic one.
+ * User content: one canonical, the unprefixed URL (`?view=blog` included, docs/SEO.md); only the
+ * sections `isIndexedProfileSection` names may be indexed.
  */
 export async function profileMetadata(params: AccountParams, section: ProfileSection): Promise<Metadata> {
   const { account } = await params;
@@ -61,7 +65,8 @@ export async function profileMetadata(params: AccountParams, section: ProfileSec
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: await seoAlternates(url, "content"),
+    robots: isIndexedProfileSection(section) ? undefined : { index: false },
     openGraph: { type: "profile", url, title, description, username: profile.name, images: [profile.avatarUrl] },
     twitter: { card: "summary", title, description },
   };

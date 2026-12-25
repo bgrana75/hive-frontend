@@ -6,7 +6,8 @@ import { AppDocument, AppProviders, siteMetadata, siteViewport } from "@/compone
 import { AppShell } from "@/components/shell/app-shell";
 import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 import { missingKindOfRequest } from "@/domain/existence/missing-request.data";
-import { DEFAULT_LOCALE } from "@/i18n/locales";
+import { InlineScript } from "@/components/theme/inline-script";
+import { DEFAULT_LOCALE, isLocale } from "@/i18n/locales";
 
 import "./globals.css";
 
@@ -25,7 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * There is no locale segment here: the page is in the reader's language from the request (the
  * proxy's locale header, else the cookie or Accept-Language; src/i18n/request.ts), so all of it
- * streams in behind one boundary; `lang` on its wrapper names that language for the document.
+ * streams in behind one boundary; `lang` on its wrapper names that language, and a one-line script
+ * streamed with it sets `<html lang>` (the document's shell is prerendered in English: reading the
+ * request outside the boundary would make the build fail).
  */
 export default function GlobalNotFound() {
   return (
@@ -38,9 +41,11 @@ export default function GlobalNotFound() {
 }
 
 async function RequestedMissingPage() {
-  const [locale, kind] = await Promise.all([getLocale(), missingKindOfRequest()]);
+  const [requested, kind] = await Promise.all([getLocale(), missingKindOfRequest()]);
+  const locale = isLocale(requested) ? requested : DEFAULT_LOCALE;
   return (
     <div lang={locale} className="contents">
+      <InlineScript html={`document.documentElement.lang=${JSON.stringify(locale)}`} />
       <AppProviders>
         <AppShell>
           <MissingPage kind={kind} />

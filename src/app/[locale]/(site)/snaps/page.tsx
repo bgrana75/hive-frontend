@@ -12,6 +12,8 @@ import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
 import { SnapsAbout } from "@/components/snap/snaps-about";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { seoAlternates } from "@/components/seo/seo-metadata";
+import { routes } from "@/config/routes";
 import { toCommunityRef, type CommunityRef } from "@/domain/community/community";
 import { getCommunity } from "@/domain/community/community.data";
 import { parseSnapFilter, snapTimelineUrl, type SnapComposeTarget } from "@/domain/snap/snap";
@@ -117,8 +119,8 @@ const communityOf = cache(async (name: string | null): Promise<CommunityRef | nu
   return detail ?? toCommunityRef(name, null);
 });
 
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+/** Filters (`?app=`, `?community=`) show part of the timeline: every form is canonical to `/snaps` (docs/SEO.md). */
+export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Snaps");
-  const filter = parseSnapFilter(await searchParams);
-  return { title: t("heading"), description: t("description"), alternates: { canonical: snapTimelineUrl(filter) } };
+  return { title: t("heading"), description: t("description"), alternates: await seoAlternates(routes.snaps(), "localised") };
 }

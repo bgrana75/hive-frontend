@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOGIN_REQUIRED_PATHS } from "@/config/routes";
 
-const m = vi.hoisted(() => ({ targetExists: vi.fn(), serverOrigin: undefined as string | undefined }));
+const m = vi.hoisted(() => ({ targetExists: vi.fn(), serverOrigin: undefined as string | undefined, indexing: false }));
+vi.mock("@/config/env", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/env")>();
+  const env = new Proxy(real.env, { get: (target, key) => (key === "SEARCH_INDEXING_ENABLED" ? m.indexing : Reflect.get(target, key)) });
+  return { ...real, env };
+});
 vi.mock("@/domain/existence/existence.data", () => ({ targetExists: m.targetExists }));
 vi.mock("@/config/server-origin", () => ({ nextServerOrigin: () => m.serverOrigin }));
 
@@ -17,6 +22,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.targetExists.mockResolvedValue("exists");
   m.serverOrigin = undefined;
+  m.indexing = false;
 });
 
 describe("proxy: login", () => {
@@ -25,7 +31,7 @@ describe("proxy: login", () => {
     for (const path of [...LOGIN_REQUIRED_PATHS, "/", "/snaps", "/@alice", "/@alice.bob/a-post", "/c/hive-1", "/t/x", "/pt-BR/snaps", "/_missing"]) {
       expect(matches(path), path).toBe(true);
     }
-    for (const path of ["/api/viewer/state", "/api", "/_next/static/chunks/a.js", "/icon", "/apple-icon", "/app-icon/192", "/sw.js"]) {
+    for (const path of ["/api/viewer/state", "/api", "/_next/static/chunks/a.js", "/icon", "/apple-icon", "/app-icon/192", "/sw.js", "/robots.txt", "/sitemap.xml", "/sitemaps/sitemap/posts-0.xml"]) {
       expect(matches(path), path).toBe(false);
     }
     // Language-named PWA files go through it like any page (the URL names the language: no rewrite).
@@ -188,5 +194,29 @@ describe("proxy: behind a reverse proxy", () => {
   it("redirects to login on the same origin: the Location stays relative to the public host", async () => {
     const response = await proxy(new NextRequest("https://localhost:4020/submit", { headers: behindCaddy }));
     expect(new URL(response.headers.get("location") ?? "").pathname).toBe("/login");
+  });
+});
+
+describe("proxy: the search-indexing header (docs/SEO.md)", () => {
+  const robotsOf = (response: Response) => response.headers.get("x-robots-tag");
+
+  it("marks every page noindex, nofollow while the switch is off, in every language form", async () => {
+    for (const path of ["/", "/@alice/a-post", "/pt-BR/snaps", "/es", "/c/hive-123456"]) {
+      expect(robotsOf(await proxy(new NextRequest(`http://localhost:3400${path}`, { headers: PAGE_LOAD }))), path).toBe("noindex, nofollow");
+    }
+  });
+
+  it("leaves pages to their own metadata once the switch is on", async () => {
+    m.indexing = true;
+    for (const path of ["/", "/@alice/a-post", "/pt-BR/snaps"]) {
+      expect(robotsOf(await proxy(new NextRequest(`http://localhost:3400${path}`, { headers: PAGE_LOAD }))), path).toBeNull();
+    }
+  });
+
+  it("always marks its 404s noindex", async () => {
+    m.indexing = true;
+    const response = await proxy(new NextRequest("http://localhost:3400/c/notacommunity", { headers: PAGE_LOAD }));
+    expect(rewriteOf(response)).toBe("http://localhost:3400/en/_missing");
+    expect(robotsOf(response)).toBe("noindex, nofollow");
   });
 });

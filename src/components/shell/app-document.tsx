@@ -34,8 +34,8 @@ const inter = Inter({
 
 /**
  * Site-wide <title> and description, from the messages file and the site name, in the request's
- * language. Pages set only their own title; the template adds the site name. Indexing is left on:
- * the web server sends the not-to-index header until launch (CLAUDE.md §10). `title`: a page that
+ * language. Pages set only their own title; the template adds the site name. Indexing is decided
+ * per page and by the switch `SEARCH_INDEXING_ENABLED` (the proxy's header, docs/SEO.md). `title`: a page that
  * has no layout above it (the global not-found page) passes its own, and gets it in the template.
  */
 export async function siteMetadata(title?: string): Promise<Metadata> {

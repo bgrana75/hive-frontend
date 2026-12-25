@@ -7,6 +7,7 @@ import { ErrorBoundary } from "@/components/ui/error-state";
 import { ShortsView } from "@/components/video/shorts-view";
 import { ShortsFeedSkeleton } from "@/components/video/shorts-feed-skeleton";
 import { ShortsViewHead } from "@/components/video/video-view-tabs";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { routes } from "@/config/routes";
 
 /**
@@ -31,5 +32,5 @@ export default async function ShortsPage() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Videos.shorts");
-  return { title: t("heading"), description: t("description"), alternates: { canonical: routes.shorts() } };
+  return { title: t("heading"), description: t("description"), alternates: await seoAlternates(routes.shorts(), "localised") };
 }

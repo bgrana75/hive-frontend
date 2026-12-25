@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HIVE_PATH_REWRITES, localPathOfHiveUrl, routePathOf, routes, safeNextPath } from "./routes";
+import { absoluteUrl, HIVE_PATH_REWRITES, localisedPath, localPathOfHiveUrl, PATH_REWRITES, prefixedPath, routePathOf, routes, safeNextPath } from "./routes";
 
 describe("routes", () => {
   it("builds Hive-style post and profile URLs", () => {
@@ -58,6 +58,23 @@ describe("routes", () => {
     expect(routes.snaps()).toBe("/snaps");
     expect(routes.search()).toBe("/search");
     expect(routes.login()).toBe("/login");
+  });
+});
+
+describe("language forms of a path (docs/SEO.md)", () => {
+  it("leaves English unprefixed and prefixes the others, query kept", () => {
+    expect(localisedPath("/snaps", "en")).toBe("/snaps");
+    expect(localisedPath("/snaps", "pt-BR")).toBe("/pt-BR/snaps");
+    expect(localisedPath("/", "es")).toBe("/es");
+    expect(localisedPath("/?sort=new", "pt-BR")).toBe("/pt-BR?sort=new");
+    expect(prefixedPath("/saved", "en")).toBe("/en/saved");
+  });
+
+  it("makes absolute URLs on the public origin, and sitemap URLs outside the language rewrite", () => {
+    expect(absoluteUrl(routes.post("alice", "a-post"))).toBe("https://hivebr.app/@alice/a-post");
+    expect(routes.sitemap("posts-0")).toBe("/sitemaps/sitemap/posts-0.xml");
+    // The catch-all English rewrite skips the child sitemaps' segment (a dynamic route would match after it).
+    expect(PATH_REWRITES.at(-1)?.source).toMatch(/\|sitemaps\)/);
   });
 });
 

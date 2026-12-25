@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
@@ -12,9 +11,7 @@ import { getWallet, getWalletHistory } from "@/domain/wallet/wallet.data";
 type Props = PageProps<"/[locale]/user/[account]/wallet">;
 
 /** The profile's title and card for the Wallet section, not indexed (balances change by the minute and are not content). */
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { ...(await profileMetadata(params, "wallet")), robots: { index: false } };
-}
+export const generateMetadata = ({ params }: Props) => profileMetadata(params, "wallet");
 
 /**
  * A profile's Wallet tab (`/@account/wallet`), public: the estimated value, balances, Hive Power,

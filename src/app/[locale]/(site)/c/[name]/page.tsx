@@ -10,6 +10,7 @@ import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { ScopedPostFeed } from "@/components/post/scoped-post-feed";
 import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { routes } from "@/config/routes";
 import type { CommunityProfile } from "@/domain/community/community";
 import { getCommunityExtras, getCommunityProfile } from "@/domain/community/community.data";
@@ -100,11 +101,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const t = await getTranslations("NotBuilt");
     return { title: t("communityNotFound.title") };
   }
-  const description = community.about || undefined;
+  const description = community.about || (await getTranslations("Community"))("metaDescription", { title: community.title });
   return {
     title: community.title,
     description,
-    alternates: { canonical: community.url },
+    alternates: await seoAlternates(community.url, "content"),
     openGraph: { type: "website", url: community.url, title: community.title, description, images: [community.avatarUrl] },
     twitter: { card: "summary", title: community.title, description },
   };

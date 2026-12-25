@@ -174,7 +174,8 @@
         "title": "No se pudieron cargar las comunidades",
         "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
       }
-    }
+    },
+    "metaDescription": "Publicaciones y conversaciones de la comunidad {title} en Hive."
   },
   "Topic": {
     "title": "#{tag}",
@@ -200,7 +201,8 @@
     "newAuthor": "{days, plural, =0 {Nuevo hoy} one {Nuevo · # día} other {Nuevo · # días}}",
     "newAuthorTitle": "{days, plural, =0 {Esta cuenta se creó hoy} one {Esta cuenta se creó hace # día} other {Esta cuenta se creó hace # días}}",
     "rebloggedBy": "Reblogueado por",
-    "rebloggedOthers": "{count, plural, one {y # persona más} other {y # personas más}}"
+    "rebloggedOthers": "{count, plural, one {y # persona más} other {y # personas más}}",
+    "metaDescription": "Una publicación de @{name} en Hive."
   },
   "Sidebar": {
     "label": "Acerca de esta página",
@@ -1498,7 +1500,8 @@
       "error": {
         "title": "No se pudo cargar este snap",
         "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
-      }
+      },
+      "metaDescription": "Un snap de @{name} en Hive."
     },
     "about": {
       "title": "Una línea de tiempo, todas las apps",

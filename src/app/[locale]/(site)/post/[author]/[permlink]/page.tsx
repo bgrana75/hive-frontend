@@ -14,6 +14,8 @@ import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPageHeader } from "@/components/post/post-page-header";
+import { JsonLd } from "@/components/seo/json-ld";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { NavLocation } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
@@ -31,6 +33,7 @@ import { getCommunity } from "@/domain/community/community.data";
 import { contentKey } from "@/domain/content/content";
 import type { PostPage as PostPageDto } from "@/domain/post/post";
 import { getPostPage } from "@/domain/post/post.data";
+import { postJsonLd } from "@/domain/seo/json-ld";
 import type { SnapPage } from "@/domain/snap/snap";
 import { getSnapPage } from "@/domain/snap/snap.data";
 
@@ -108,6 +111,7 @@ async function PostView({ params, searchParams }: Props) {
   const { post, focus } = found.page;
   return (
     <>
+      {focus ? null : <JsonLd data={postJsonLd(post)} />}
       <PostPageHeader community={post.community} rootUrl={focus ? post.url : null} />
       <PendingPostSwitch state="found" url={post.url}>
         <PostDetail post={post} />
@@ -227,7 +231,9 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
 
 /**
  * Title, description, canonical URL and the share image (through the image proxy). A comment's
- * permalink is its own page: canonical to itself, titled after the post it belongs to.
+ * permalink is its own page: canonical to itself, titled after the post it belongs to. User content:
+ * one canonical, the unprefixed URL, from every language form (docs/SEO.md). A post the public rules
+ * hide (muted, grey, NSFW …) is never indexed.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { author, permlink } = await params;
@@ -246,15 +252,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { post, focus } = found.page;
   const url = focus ? routes.post(focus.author, focus.permlink) : post.url;
   const images = post.thumbnailUrl ? [post.thumbnailUrl] : undefined;
+  const description = post.excerpt || (await getTranslations("Post"))("metaDescription", { name: post.author.name });
   return {
     title: post.title,
-    description: post.excerpt || undefined,
-    alternates: { canonical: url },
+    description,
+    alternates: await seoAlternates(url, "content"),
+    robots: post.visibility.hidden ? { index: false } : undefined,
     openGraph: {
       type: "article",
       url,
       title: post.title,
-      description: post.excerpt || undefined,
+      description,
       publishedTime: post.createdAt,
       authors: [post.author.profileUrl],
       images,
@@ -268,11 +276,13 @@ async function snapMetadata({ snap, focus }: SnapPage): Promise<Metadata> {
   const t = await getTranslations("Snaps");
   const title = t("detail.title", { name: snap.author.name });
   const url = focus ? routes.snap(focus.author, focus.permlink) : snap.url;
+  const description = snap.excerpt || t("detail.metaDescription", { name: snap.author.name });
   return {
     title,
-    description: snap.excerpt || undefined,
-    alternates: { canonical: url },
-    openGraph: { type: "article", url, title, description: snap.excerpt || undefined, publishedTime: snap.createdAt, authors: [snap.author.profileUrl] },
+    description,
+    alternates: await seoAlternates(url, "content"),
+    robots: snap.visibility.hidden ? { index: false } : undefined,
+    openGraph: { type: "article", url, title, description, publishedTime: snap.createdAt, authors: [snap.author.profileUrl] },
     twitter: { card: "summary", title },
   };
 }

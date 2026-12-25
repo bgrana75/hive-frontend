@@ -18,6 +18,11 @@ export interface TagCount {
   posts: number;
 }
 
+/** A TagCount with the newest of those posts (ISO 8601): the topic page's last change, for the sitemap. */
+export interface TagActivity extends TagCount {
+  lastPostAt: string;
+}
+
 /**
  * The tags matching a typed text, best first: tags starting with it, then tags containing it, each
  * group most used first (the list arrives in that order). A leading "#" and accents are ignored;

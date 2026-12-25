@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { JsonLd } from "@/components/seo/json-ld";
 import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
+import { profileJsonLd } from "@/domain/seo/json-ld";
 import { getUserProfile } from "@/domain/user/user.data";
 
 type Props = LayoutProps<"/[locale]/user/[account]">;
@@ -46,7 +48,13 @@ async function Header({ params }: Pick<Props, "params">) {
   if (!isAccountName(account)) notFound();
   const profile = await getUserProfile(account);
   if (!profile) notFound();
-  return <ProfileHeader profile={profile} />;
+  // Structured data from the header's own read (docs/SEO.md): every section is the account's profile page.
+  return (
+    <>
+      <JsonLd data={profileJsonLd(profile)} />
+      <ProfileHeader profile={profile} />
+    </>
+  );
 }
 
 async function Tabs({ params }: Pick<Props, "params">) {

@@ -9,6 +9,7 @@ import { ScopedPostFeed } from "@/components/post/scoped-post-feed";
 import { FeedSidebar } from "@/components/shell/feed-sidebar";
 import { PageLayout } from "@/components/shell/page-layout";
 import { TopicHeader } from "@/components/topic/topic-header";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { decodeSegment, routes } from "@/config/routes";
 import { communityOf, topicOf } from "@/domain/content/content";
 
@@ -65,5 +66,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations("Topic");
   const title = t("title", { tag });
   const description = t("description", { tag });
-  return { title, description, alternates: { canonical: routes.topic(tag) }, openGraph: { type: "website", url: routes.topic(tag), title, description } };
+  return { title, description, alternates: await seoAlternates(routes.topic(tag), "content"), openGraph: { type: "website", url: routes.topic(tag), title, description } };
 }

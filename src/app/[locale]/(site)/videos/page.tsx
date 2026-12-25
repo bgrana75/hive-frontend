@@ -5,6 +5,7 @@ import { ScopedPostFeed } from "@/components/post/scoped-post-feed";
 import { PageLayout } from "@/components/shell/page-layout";
 import { VideosAbout } from "@/components/video/videos-about";
 import { VideoViewTabs } from "@/components/video/video-view-tabs";
+import { seoAlternates } from "@/components/seo/seo-metadata";
 import { routes } from "@/config/routes";
 import { VIDEO_POSTS } from "@/domain/post/post";
 
@@ -31,5 +32,5 @@ async function Heading() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Videos");
-  return { title: t("heading"), description: t("description"), alternates: { canonical: routes.videos() } };
+  return { title: t("heading"), description: t("description"), alternates: await seoAlternates(routes.videos(), "localised") };
 }

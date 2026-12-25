@@ -111,6 +111,14 @@ const serverEnvSchema = z.object({
    * the flag off stop registering it.
    */
   SERVICE_WORKER_ENABLED: z.stringbool().default(true),
+
+  /**
+   * Search engine indexing (docs/SEO.md), THE launch switch. Off by default: every page answers
+   * `X-Robots-Tag: noindex, nofollow` and robots.txt advertises no sitemap. On: the header goes,
+   * pages follow their own metadata (per-user and thin pages stay noindex), and robots.txt lists
+   * the sitemap index and the paths not to crawl. Read once at startup: a restart applies it.
+   */
+  SEARCH_INDEXING_ENABLED: z.stringbool().default(false),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

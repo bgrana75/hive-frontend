@@ -37,6 +37,7 @@ describe("parseServerEnv", () => {
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
       VIDEO_UPLOAD_ENABLED: false,
+      SEARCH_INDEXING_ENABLED: false,
     });
   });
 
@@ -57,6 +58,7 @@ describe("parseServerEnv", () => {
       IMAGE_HOSTER_URL: "https://images.hive.blog",
       SERVICE_WORKER_ENABLED: true,
       VIDEO_UPLOAD_ENABLED: false,
+      SEARCH_INDEXING_ENABLED: false,
     });
   });
 
@@ -79,6 +81,11 @@ describe("parseServerEnv", () => {
     ["HIVE_RPC_NODES", " , "],
   ])("rejects %s=%s and names the variable", (name, value) => {
     expect(() => parseServerEnv({ [name]: value })).toThrow(name);
+  });
+
+  it("keeps search indexing off unless its switch is set to true", () => {
+    expect(parseServerEnv({}).SEARCH_INDEXING_ENABLED).toBe(false);
+    expect(parseServerEnv({ SEARCH_INDEXING_ENABLED: "true" }).SEARCH_INDEXING_ENABLED).toBe(true);
   });
 
   it("keeps the service worker on unless its kill switch is set to false", () => {

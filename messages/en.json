@@ -174,7 +174,8 @@
         "title": "Communities could not load",
         "description": "Something went wrong on our side. Try again in a moment."
       }
-    }
+    },
+    "metaDescription": "Posts and discussions from the {title} community on Hive."
   },
   "Topic": {
     "title": "#{tag}",
@@ -200,7 +201,8 @@
     "newAuthor": "{days, plural, =0 {New today} one {New · # day} other {New · # days}}",
     "newAuthorTitle": "{days, plural, =0 {This account was created today} one {This account was created # day ago} other {This account was created # days ago}}",
     "rebloggedBy": "Reblogged by",
-    "rebloggedOthers": "{count, plural, one {and # other} other {and # others}}"
+    "rebloggedOthers": "{count, plural, one {and # other} other {and # others}}",
+    "metaDescription": "A post by @{name} on Hive."
   },
   "Sidebar": {
     "label": "About this page",
@@ -1498,7 +1500,8 @@
       "error": {
         "title": "This snap could not load",
         "description": "Something went wrong on our side. Try again in a moment."
-      }
+      },
+      "metaDescription": "A snap by @{name} on Hive."
     },
     "about": {
       "title": "One timeline, every app",

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { env } from "@/config/env";
 import { LOGIN_REQUIRED_PATHS, routePathOf, routes } from "@/config/routes";
 import { nextServerOrigin } from "@/config/server-origin";
 import {
@@ -13,6 +14,7 @@ import {
   type MissingKind,
 } from "@/domain/existence/existence";
 import { targetExists } from "@/domain/existence/existence.data";
+import { NOINDEX, ROBOTS_HEADER, robotsHeaderOf } from "@/domain/seo/indexing";
 import { SESSION_COOKIE } from "@/domain/session/session";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocaleOf, withoutLocale, type Locale } from "@/i18n/locales";
 
@@ -36,6 +38,9 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocale
  *    Hive-style paths), with its query: the same mapping as next.config.ts's rewrites, which only
  *    serve where a proxy rewrite cannot stay internal, because the client router misreads their
  *    query (it would show `/`'s page for `/?sort=following`).
+ *
+ * Every page it answers also carries the search-indexing header while the switch is off
+ * (`SEARCH_INDEXING_ENABLED`, docs/SEO.md); the 404s always do.
  */
 export async function proxy(request: NextRequest) {
   const { cookies, nextUrl } = request;
@@ -47,7 +52,14 @@ export async function proxy(request: NextRequest) {
   const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
   const missing = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await missingKind(request, pathname);
   if (missing) return notFoundResponse(request, missing, locale);
-  return routeResponse(request, locale, named);
+  return withIndexingHeader(routeResponse(request, locale, named));
+}
+
+/** The response with `X-Robots-Tag: noindex, nofollow` while search indexing is off (docs/SEO.md). */
+function withIndexingHeader(response: NextResponse): NextResponse {
+  const value = robotsHeaderOf(env.SEARCH_INDEXING_ENABLED);
+  if (value) response.headers.set(ROBOTS_HEADER, value);
+  return response;
 }
 
 /** The request's headers plus the chosen language, for the global not-found page (it has no locale segment). */
@@ -105,7 +117,7 @@ async function withinBudget<T>(lookup: Promise<T>, budgetMs: number): Promise<T 
  * not-found (200, noindex) rather than failing.
  */
 function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Locale) {
-  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next();
+  if (!rewritesStayInternal(nextServerOrigin())) return withIndexingHeader(NextResponse.next());
   const headers = withLocale(request, locale);
   headers.set(MISSING_HEADER, kind);
   const target = request.nextUrl.clone();
@@ -113,15 +125,17 @@ function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Local
   target.search = "";
   const response = NextResponse.rewrite(target, { request: { headers } });
   response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set(ROBOTS_HEADER, NOINDEX);
   return response;
 }
 
 /**
  * Where the proxy runs: every page (each needs its language), as the browser names it (before the
  * rewrites in next.config.ts); never API routes, Next.js assets, the app's metadata files and icons,
- * or the service worker (docs/PWA.md: a language rewrite would send `/sw.js` to a page that does not exist). The
+ * the service worker (docs/PWA.md: a language rewrite would send `/sw.js` to a page that does not exist),
+ * robots.txt or the sitemaps (docs/SEO.md). The
  * matcher must be literal for Next.js; a test checks it covers LOGIN_REQUIRED_PATHS and entity pages.
  */
 export const config = {
-  matcher: ["/((?!api(?:/|$)|_next/|app-icon/|icon$|apple-icon$|sw\\.js$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).*)"],
+  matcher: ["/((?!api(?:/|$)|_next/|app-icon/|icon$|apple-icon$|sw\\.js$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|sitemaps/).*)"],
 };

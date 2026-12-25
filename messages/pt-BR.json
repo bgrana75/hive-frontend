@@ -174,7 +174,8 @@
         "title": "Não foi possível carregar as comunidades",
         "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
       }
-    }
+    },
+    "metaDescription": "Posts e conversas da comunidade {title} na Hive."
   },
   "Topic": {
     "title": "#{tag}",
@@ -200,7 +201,8 @@
     "newAuthor": "{days, plural, =0 {Novo hoje} one {Novo · # dia} other {Novo · # dias}}",
     "newAuthorTitle": "{days, plural, =0 {Esta conta foi criada hoje} one {Esta conta foi criada há # dia} other {Esta conta foi criada há # dias}}",
     "rebloggedBy": "Reblogado por",
-    "rebloggedOthers": "{count, plural, one {e mais # pessoa} other {e mais # pessoas}}"
+    "rebloggedOthers": "{count, plural, one {e mais # pessoa} other {e mais # pessoas}}",
+    "metaDescription": "Um post de @{name} na Hive."
   },
   "Sidebar": {
     "label": "Sobre esta página",
@@ -1498,7 +1500,8 @@
       "error": {
         "title": "Não foi possível carregar este snap",
         "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
-      }
+      },
+      "metaDescription": "Um snap de @{name} na Hive."
     },
     "about": {
       "title": "Uma linha do tempo, todos os apps",

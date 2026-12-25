@@ -15,6 +15,8 @@ import { isPostSort, POST_SORTS, VIDEO_SOURCES, type FeedTab, type PostScope, ty
 import { PROFILE_SEGMENTS, type ProfileList, type ProfilePostView, type ProfileTab } from "../domain/user/profile-tabs";
 import { DEFAULT_LOCALE, LOCALES, withoutLocale, type Locale } from "../i18n/locales";
 
+import { SITE } from "./site";
+
 const segment = (value: string) => encodeURIComponent(value);
 
 /** A feed path on a tab: the default sort has the bare path. */
@@ -125,7 +127,44 @@ export const routes = {
   googleCallback: () => "/api/auth/google/callback",
   /** The composer's image upload endpoint (POST, multipart). */
   imageUpload: () => "/api/media/upload",
+  /** The sitemap index (a Route Handler, src/app/sitemap.xml) that lists every child sitemap. */
+  sitemapIndex: () => "/sitemap.xml",
+  /** One child sitemap (src/app/sitemaps/sitemap.ts, `generateSitemaps`), by its id (docs/SEO.md). */
+  sitemap: (id: string) => `/${SITEMAPS_SEGMENT}/sitemap/${segment(id)}.xml`,
+  /** robots.txt (src/app/robots.ts). */
+  robots: () => "/robots.txt",
 } as const;
+
+/** Every API route starts here (Route Handlers under src/app/api): never a page. */
+export const API_PREFIX = "/api/";
+/** The developer pages (`/dev/ui` …): never for readers or crawlers. */
+export const DEV_PREFIX = "/dev/";
+/** First path segment of the child sitemaps (`/sitemaps/sitemap/<id>.xml`), outside the locale segment. */
+export const SITEMAPS_SEGMENT = "sitemaps";
+
+/**
+ * A page path in a given language's URL form (docs/I18N.md §2, docs/SEO.md): English is the
+ * unprefixed path, every other language carries its prefix (`/snaps` → `/pt-BR/snaps`, `/` →
+ * `/es`). A query stays after the path. The one place a language prefix is put on a path.
+ */
+export function localisedPath(path: string, locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? path : prefixedPath(path, locale);
+}
+
+/** A page path with the language prefix, English too (`/snaps` → `/en/snaps`): the explicit forms robots.txt must cover. */
+export function prefixedPath(path: string, locale: Locale): string {
+  const [pathname, query] = splitQuery(path);
+  return `/${locale}${pathname === "/" ? "" : pathname}${query}`;
+}
+
+/** The path and its query (with the "?"), apart. */
+const splitQuery = (path: string): [string, string] => {
+  const at = path.indexOf("?");
+  return at === -1 ? [path, ""] : [path.slice(0, at), path.slice(at)];
+};
+
+/** A site path as an absolute URL on the public origin (`SITE.url`): canonical links, sitemaps, structured data. */
+export const absoluteUrl = (path: string): string => new URL(path, SITE.url).href;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
 export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.newAccount(), routes.saved(), routes.wallet()];
@@ -180,9 +219,9 @@ export function routePathOf(pathname: string, locale: Locale): string {
 /**
  * First path segments outside the `[locale]` segment that are dynamic routes, so the English rewrite
  * below must leave them alone (dynamic routes match after the rewrites): API routes, Next.js files,
- * and the manifest icons (`src/app/app-icon/[variant]`, docs/PWA.md).
+ * the manifest icons (`src/app/app-icon/[variant]`, docs/PWA.md) and the child sitemaps (docs/SEO.md).
  */
-const LOCALE_FREE_SEGMENTS = ["api", "_next", "app-icon"];
+const LOCALE_FREE_SEGMENTS = [API_PREFIX.slice(1, -1), "_next", "app-icon", SITEMAPS_SEGMENT];
 
 /** The first path segment a locale route takes: `:locale(<every LOCALES entry, joined by |>)`. */
 const LOCALE_PARAM = `:locale(${LOCALES.join("|")})`;
