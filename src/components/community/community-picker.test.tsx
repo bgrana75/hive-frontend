@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toCommunityRef, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
@@ -34,6 +35,24 @@ function renderPicker(joined: readonly CommunitySummary[] | null | undefined, va
   const onChange = vi.fn();
   renderWithIntl(<CommunityPicker account="alice" joined={joined} value={value} onChange={onChange} aria-label="Post to" />);
   return { onChange };
+}
+
+/** The picker as forms use it: the chosen community kept in the parent's state. */
+function Controlled({ onChange, none }: { onChange: (community: CommunityRef | null) => void; none?: boolean }) {
+  const [value, setValue] = useState<CommunityRef | null>(null);
+  return (
+    <CommunityPicker
+      account="alice"
+      joined={JOINED.slice(0, 3)}
+      none={none ? { label: "No community", detail: "Shown in every snaps timeline" } : undefined}
+      value={value}
+      onChange={(next) => {
+        setValue(next);
+        onChange(next);
+      }}
+      aria-label="Post to"
+    />
+  );
 }
 
 const optionTitles = async () =>
@@ -117,6 +136,49 @@ describe("CommunityPicker in Post to mode", () => {
     expect(input.value).toBe("gard");
     await waitFor(() => expect(find).toHaveBeenLastCalledWith("gard"));
     expect(input.value).toBe("gard");
+  });
+});
+
+describe("CommunityPicker as a form control (the parent keeps the value)", () => {
+  // Owner's report (2026-12-25): choosing a searched community the author never joined went back to "My blog".
+  it.each([false, true])("a searched community not in the first list stays chosen, by pointer (snap mode: %s)", async (none) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithIntl(<Controlled onChange={onChange} none={none} />);
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Post to" });
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, "writ", { skipClick: true });
+    await user.click(await screen.findByRole("option", { name: /Writers Guild/ }));
+    await waitFor(() => expect(input.value).toBe("Writers Guild"));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(toCommunityRef("hive-200001", "Writers Guild"));
+  });
+
+  it("a searched community stays chosen from the keyboard (arrows and Enter)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithIntl(<Controlled onChange={onChange} />);
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Post to" });
+    await user.click(input);
+    await user.clear(input);
+    await user.type(input, "writ", { skipClick: true });
+    await screen.findByRole("option", { name: /Writers Guild/ });
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(input.value).toBe("Writers Guild"));
+    expect(onChange).toHaveBeenLastCalledWith(toCommunityRef("hive-200001", "Writers Guild"));
+  });
+
+  it("opening the picker and typing starts a fresh query instead of adding to the chosen label", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Controlled onChange={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Post to" });
+    expect(input.value).toBe("My blog");
+    await user.click(input);
+    await user.keyboard("writ");
+    expect(input.value).toBe("writ");
+    await waitFor(() => expect(find).toHaveBeenLastCalledWith("writ"));
+    expect(await screen.findByRole("option", { name: /Writers Guild/ })).toBeTruthy();
   });
 });
 

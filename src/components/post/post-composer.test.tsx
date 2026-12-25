@@ -113,6 +113,23 @@ describe("creating a post", () => {
     expect(fetchJoined).toHaveBeenCalledTimes(1);
   });
 
+  // Owner's report (2026-12-25): on an empty form, choosing a community not joined went back to "My blog".
+  it("on an empty form, a searched community (not joined) stays chosen and is the post's community", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession(), postingDeps: { joined: { fetchJoined: async () => [] } } });
+    const picker = screen.getByRole<HTMLInputElement>("combobox");
+    expect(picker.value).toBe("My blog");
+    await user.click(picker);
+    await user.keyboard("trav");
+    await user.click(await screen.findByRole("option", { name: /Travel Hive/ }));
+    await waitFor(() => expect(picker.value).toBe("Travel Hive"));
+    await fill(user, { tags: [] });
+    expect(picker.value).toBe("Travel Hive");
+    await user.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]).toMatchObject({ community: "hive-193552", category: "hive-193552" });
+  });
+
   it("a server-signing session goes through the same switch (no wallet), and a community post is filed under the community", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, { session: testServerSession() });

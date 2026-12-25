@@ -30,7 +30,8 @@ const isBlank = (draft: PostDraft) => draft.title.trim() === "" && draft.body.tr
  * The post composer's fields as one draft on the device (the shared `useDraft`, one key per new post
  * or per edited post; kept 7 days), restored on return. `restored` says the fields came from a
  * draft, so the composer can offer to discard it. Mount only in the browser (it reads storage on
- * the first render).
+ * the first render). The fields live in memory; storage only mirrors them, and a draft with nothing
+ * written yet (a community chosen on an empty form) is not stored, but is still the form's state.
  */
 export function usePostDraft(key: string, initial: PostDraft): {
   draft: PostDraft;
@@ -40,16 +41,18 @@ export function usePostDraft(key: string, initial: PostDraft): {
 } {
   const stored = useDraft(key, "");
   const [restored, setRestored] = useState(() => parseDraft(stored.value) !== null);
-  const draft = parseDraft(stored.value) ?? initial;
+  const [draft, setDraft] = useState(() => parseDraft(stored.value) ?? initial);
   return {
     draft,
     update: (change) => {
       const next = { ...draft, ...change };
+      setDraft(next);
       if (isBlank(next)) stored.clear();
       else stored.setValue(JSON.stringify(next));
     },
     clear: () => {
       stored.clear();
+      setDraft(initial);
       setRestored(false);
     },
     restored,

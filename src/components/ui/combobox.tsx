@@ -2,7 +2,7 @@
 
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { useRef, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 
 import { CONTROL_SIZE, FIELD_SURFACE } from "@/components/ui/control";
 import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
@@ -20,12 +20,14 @@ import { MENU_ITEM, POPUP_SURFACE } from "@/components/ui/popup";
  */
 export const Combobox = ComboboxPrimitive.Root;
 
-export type ComboboxInputProps = Omit<ComboboxPrimitive.Input.Props, "className" | "size"> & {
+export type ComboboxInputProps = Omit<ComboboxPrimitive.Input.Props, "className" | "size" | "onFocus" | "onMouseUp"> & {
   /** Something shown at the start of the field (the selected item's picture, the search icon). */
   leading?: ReactNode;
   /**
    * Accessible name of the "open the list" chevron button. Leave it out for a field whose list
-   * only follows typing (the header search), which then has no chevron.
+   * only follows typing (the header search), which then has no chevron. A field with a chevron
+   * shows the chosen item's label, so focusing it selects that label: typing then starts a new
+   * query instead of being added to the label ("My bloghivebr").
    */
   triggerLabel?: string;
   /** Placement only (margins, flex, width). */
@@ -33,6 +35,17 @@ export type ComboboxInputProps = Omit<ComboboxPrimitive.Input.Props, "className"
 };
 
 export function ComboboxInput({ leading, triggerLabel, className, ...props }: ComboboxInputProps) {
+  // The mouse-up of the press that focused the field would place the caret and undo the selection.
+  const justFocused = useRef(false);
+  const selectLabel = (event: FocusEvent<HTMLInputElement>) => {
+    if (!triggerLabel) return;
+    event.currentTarget.select();
+    justFocused.current = true;
+  };
+  const keepSelection = (event: MouseEvent<HTMLInputElement>) => {
+    if (justFocused.current) event.preventDefault();
+    justFocused.current = false;
+  };
   return (
     <ComboboxPrimitive.InputGroup data-slot="combobox" className={cn("relative flex w-full min-w-0 items-center", className)}>
       {leading ? <span className="pointer-events-none absolute left-3 flex items-center">{leading}</span> : null}
@@ -44,6 +57,8 @@ export function ComboboxInput({ leading, triggerLabel, className, ...props }: Co
           triggerLabel ? "pr-10" : "pr-4",
           leading ? "pl-10" : "pl-4",
         )}
+        onFocus={selectLabel}
+        onMouseUp={keepSelection}
         {...props}
       />
       {triggerLabel ? (
