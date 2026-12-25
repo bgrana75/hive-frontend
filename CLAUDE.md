@@ -96,7 +96,8 @@ Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them in
 ```
 src/
 ├── proxy.ts        The Next.js request proxy: the reader's language (rewrite to /<locale>/…), optimistic auth
-│                   redirects, and the 404 status for unknown posts, accounts, communities and topics (src/domain/existence).
+│                   redirects, the 404 status for unknown posts, accounts, communities and topics (src/domain/existence),
+│                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 │                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
 ├── i18n/           Locales and their negotiation (locales.ts, pure), message loading with the English fallback,
@@ -439,6 +440,14 @@ Rules:
     followers lists do. Topics: `src/domain/post/topic-directory(.data).ts`.
   - Suggestions are `GET /api/search/suggest`, a Route Handler so the browser can cancel them.
   - The Hot inputs' SQL and mapper are shared by the feed and search in `src/domain/feed/hot-inputs.data.ts`.
+- **Search engines** (`docs/SEO.md`) are `src/domain/seo/`, which owns no table: `indexing.ts` (the switch's header and
+  robots rules, `CRAWL_DISALLOWED` from routes, `isIndexedProfileSection`), `alternates.ts` (THE canonical and hreflang
+  builder: `localised` landing pages, `content` pages with one unprefixed canonical; every query dropped by
+  `canonicalPathOf`), `json-ld.ts` (every structured-data builder and `serializeJsonLd`), `sitemap.ts` /
+  `sitemap.data.ts` (children, chunking, entries; rows from the mirror through `IS_PUBLIC_POST` / `IS_PUBLIC_SNAP`,
+  cached an hour). Pages put `alternates: await seoAlternates(path, kind)` (`src/components/seo`) in their metadata
+  and render structured data only with `JsonLd`. Language forms of a path: `localisedPath` / `prefixedPath`,
+  absolute URLs `absoluteUrl` (`routes.ts`).
 - **Rate limit for whoever is asking** (the account, else the IP): `hitRequesterRateLimit(bucket)` in
   `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview, the
   community picker and the voters list. Search queries are never logged.
@@ -610,6 +619,7 @@ Rules:
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
 | `docs/PWA.md` | The installable app: manifest, icons, the service worker's rules, update and recall, install entry, wallets in standalone mode, the push design. |
 | `docs/I18N.md` | Languages: how the locale is chosen and cached, the saved choice, guards, adding a language, the pt-BR glossary. |
+| `docs/SEO.md` | Search engines: the indexing switch, robots.txt, sitemaps, canonical and hreflang policy, noindex pages, structured data, the launch checklist. |
 
 ---
 
@@ -622,4 +632,4 @@ Rules:
 2. **Hosting:** the owner's shared server. Deployed 2026-12-19 as an experimental, non-public instance: the web
    app as a service and the ingest on a 5-minute timer. Deploying is a push to GitHub followed by the server's
    deploy script; the main session does it, on the owner's word. Server details, paths and commands are kept
-   out of this public repo, in the gitignored `docs/SERVER.local.md`. The domain is `hivebr.app`: public, but marked not-to-index until launch.
+   out of this public repo, in the gitignored `docs/SERVER.local.md`. The domain is `hivebr.app`: public, but marked not-to-index until launch (`SEARCH_INDEXING_ENABLED`, launch checklist in `docs/SEO.md` §8).
