@@ -2298,7 +2298,7 @@
       "soundOff": "Desativar o som",
       "previous": "Short anterior",
       "next": "Próximo short",
-      "keys": "Use as setas ou J e K para passar de um short para outro.",
+      "keys": "Use as setas, Page Up e Page Down, ou J e K para passar de um short para outro, e M para ligar ou desligar o som.",
       "empty": {
         "title": "Nenhum short no momento",
         "description": "Os novos shorts do 3Speak aparecem aqui poucos minutos depois de publicados."

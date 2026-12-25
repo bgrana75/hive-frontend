@@ -442,22 +442,38 @@
     scroll-snap-stop: always;
   }
   /* A short: the stage over its details on phones, side by side from md (stage 9:16, details beside). */
+  /*
+   * A short: on phones the stage over its details; from md the stage and its details side by side,
+   * centred as one group in the column (details 24rem wide, beside the frame: previous / next at the
+   * frame's top, author, caption and actions at its bottom).
+   *
+   * The stage is always 9:16 (3Speak's fill layout crops a box of any other shape off-centre) and is
+   * sized by container units, so it is never taller than the screen nor wider than the column: on
+   * phones from the band the details leave (the frame is the container), from md from the slide
+   * (the slide is the container: its height less py-3, its width less the details and the gap).
+   */
   .hc-short {
-    @apply flex flex-col md:flex-row md:items-end md:justify-center md:gap-5 md:py-3;
+    @apply flex flex-col md:flex-row md:items-stretch md:justify-center md:gap-5 md:py-3;
+    container-type: size;
     height: calc(100dvh - var(--hc-shell-top) - var(--hc-shorts-head) - var(--hc-shell-bottom));
   }
-  /*
-   * The stage is always 9:16 (3Speak's fill layout crops a box of any other shape off-centre): on
-   * phones it takes the height the details leave, centred on a full-width band; from md, the slide's
-   * height.
-   */
   .hc-short-frame {
-    @apply flex min-h-0 w-full flex-1 justify-center bg-muted md:h-full md:w-auto md:flex-none md:bg-transparent;
+    @apply flex min-h-0 w-full flex-1 items-center justify-center bg-muted md:w-auto md:flex-none md:items-start md:bg-transparent;
+    container-type: size;
   }
   .hc-short-stage {
-    @apply relative aspect-[9/16] h-full max-w-full overflow-hidden bg-muted md:rounded-xl;
+    @apply relative aspect-[9/16] overflow-hidden bg-muted md:rounded-xl;
+    height: min(100cqh, 100cqw * 16 / 9);
+  }
+  @media (width >= 48rem) {
+    .hc-short-frame {
+      container-type: normal;
+    }
+    .hc-short-stage {
+      height: min(100cqh - 1.5rem, (100cqw - 24rem - 1.25rem) * 16 / 9);
+    }
   }
   .hc-short-info {
-    @apply flex shrink-0 flex-col gap-2 px-3 pt-2 md:w-[22rem] md:px-0 md:pt-0;
+    @apply flex shrink-0 flex-col gap-2 px-3 pt-2 md:w-[24rem] md:justify-between md:px-0 md:pt-0;
   }
 }

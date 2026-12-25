@@ -17,7 +17,7 @@ import { routes } from "@/config/routes";
 export default async function ShortsPage() {
   const t = await getTranslations("Videos.shorts");
   return (
-    <PageLayout>
+    <PageLayout wide>
       <h1 className="sr-only">{t("heading")}</h1>
       <ShortsViewHead />
       <ErrorBoundary title={t("error.title")} description={t("error.description")}>

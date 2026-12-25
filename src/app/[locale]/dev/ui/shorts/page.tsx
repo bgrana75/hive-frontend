@@ -17,7 +17,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function ShortsDemoPage() {
   return (
     <AppShell>
-      <PageLayout>
+      <PageLayout wide>
         <ShortsViewHead />
         <ShortsFeed initialPage={SHORTS_SAMPLE_PAGE} personal={false} />
       </PageLayout>

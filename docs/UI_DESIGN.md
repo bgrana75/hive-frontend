@@ -304,8 +304,9 @@ Screens: `docs/mockups/built/card-video-1280.png` (the `/dev/ui` demo: 3Speak, Y
 
 ## Videos section (built 2026-12-24, branch `feature/videos-section`)
 
-Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view) and `videos-shorts-1280.png`,
-`videos-shorts-390.png` (the Shorts view), real data from the mirror and 3Speak.
+Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view) and `videos-shorts-<w>x<h>.png`
+for 1280x800, 1366x700, 1440x900, 1920x1080, 390x844 and 360x740 (the Shorts view, real 3Speak frames, from
+`/dev/ui/shorts`, which shows the view with six recorded shorts and needs no database).
 
 **Built, not yet approved** (raise with the owner):
 - A third section beside Posts and Snaps: "Videos" in the top bar's section switch, the left navigation's Explore
@@ -324,12 +325,16 @@ Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view
   files on the allow-listed hosts), Hot and New, the same cards as home (PostCard with CardVideo) in the approved list
   layout. A filter beside the sorts: "All videos" / "3Speak" (`?source=3speak`). A grid of video cards was
   considered and not built: it would be a new pattern; proposal only.
-- **Shorts view:** one short per screen, a vertical scroll that snaps to each, like Reels. Desktop: a 9:16 stage
-  centred in the column, the details beside it at the bottom (previous / next buttons, author, age, caption, the
-  action row). Phone: the stage on a full-width muted band (always 9:16: 3Speak's player crops any other shape
+- **Shorts view:** one short per screen, a vertical scroll that snaps to each, like Reels. Desktop (revised
+  2026-12-25): the page has no right rail, so the column is 1104px; the 9:16 stage and a 24rem details column
+  are centred in it as one group. The stage is sized from the screen's height (whole frame between the view
+  switch and the bottom, 12px clear) and only shrinks for width when the column is narrow; the details column
+  is as tall as the stage: previous / next buttons at its top, author, age, caption and the action row at its
+  bottom. Measured: 1280x800 stage 347x616, 1366x700 290x516, 1440x900 403x716, 1920x1080 504x896
+  (`videos-shorts-<w>x<h>.png`). Phone: the stage on a full-width muted band (always 9:16: 3Speak's player crops any other shape
   off-centre), the details under it, the tab bar stays. The view tabs stay at the top (sticky). The short on screen
-  plays muted at once; a round sound button on the stage turns the sound on for the whole feed. Keys: ↑/↓ or J/K,
-  M for sound. The caption and the age open the short's page (its comments). Like, comments, tip, share and vote
+  plays muted at once; a round sound button on the stage turns the sound on for the whole feed. Keys: ↑/↓, Page Up/Down or J/K
+  move one short, M for sound; a wheel notch or a trackpad swipe moves one short. The caption and the age open the short's page (its comments). Like, comments, tip, share and vote
   for every short; reblog for a short that is a root post (most shorts are snaps).
 - States: skeleton (one slide), "3Speak is not responding" (no earlier list), a degraded note (an earlier list),
   "No shorts right now", "You're all caught up" (logged in, every recent short watched), "That's all the recent

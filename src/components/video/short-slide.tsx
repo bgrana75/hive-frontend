@@ -71,7 +71,7 @@ export function ShortSlide({ short, reference, active, mounted, muted, onToggleS
         </div>
       </div>
       <div className="hc-short-info">
-        <div className="flex gap-2 max-md:hidden">
+        <div className="flex flex-col items-start gap-2 max-md:hidden">
           <Button variant="secondary" size="icon" label={t("previous")} disabled={onPrevious === null} onClick={onPrevious ?? undefined}>
             <ChevronUpIcon />
           </Button>
@@ -79,23 +79,25 @@ export function ShortSlide({ short, reference, active, mounted, muted, onToggleS
             <ChevronDownIcon />
           </Button>
         </div>
-        <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
-          <UserAvatar user={short.author} size="md" decorative />
-          <span id={titleId} className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-            <UserLink user={short.author} variant="strong" />
-            <Link href={short.url} className="focus-ring rounded-sm hover:text-foreground hover:underline">
-              <RelativeTime date={short.createdAt} reference={reference} />
-            </Link>
-          </span>
+        <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
+            <UserAvatar user={short.author} size="md" decorative />
+            <span id={titleId} className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+              <UserLink user={short.author} variant="strong" />
+              <Link href={short.url} className="focus-ring rounded-sm hover:text-foreground hover:underline">
+                <RelativeTime date={short.createdAt} reference={reference} />
+              </Link>
+            </span>
+          </div>
+          {short.caption ? (
+            <p className="line-clamp-3 text-sm leading-relaxed [overflow-wrap:anywhere] md:line-clamp-6">
+              <Link href={short.url} className="focus-ring rounded-sm hover:underline">
+                {short.caption}
+              </Link>
+            </p>
+          ) : null}
+          {short.kind === "post" ? <PostActions post={short} /> : <SnapActions snap={short} />}
         </div>
-        {short.caption ? (
-          <p className="line-clamp-3 text-sm leading-relaxed [overflow-wrap:anywhere] md:line-clamp-6">
-            <Link href={short.url} className="focus-ring rounded-sm hover:underline">
-              {short.caption}
-            </Link>
-          </p>
-        ) : null}
-        {short.kind === "post" ? <PostActions post={short} /> : <SnapActions snap={short} />}
       </div>
     </article>
   );

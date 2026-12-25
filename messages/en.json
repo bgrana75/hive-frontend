@@ -2298,7 +2298,7 @@
       "soundOff": "Turn sound off",
       "previous": "Previous short",
       "next": "Next short",
-      "keys": "Use the arrow keys or J and K to move between shorts.",
+      "keys": "Use the arrow keys, Page Up and Page Down, or J and K to move between shorts, and M to turn the sound on or off.",
       "empty": {
         "title": "No shorts right now",
         "description": "New shorts from 3Speak appear here within a few minutes of being published."

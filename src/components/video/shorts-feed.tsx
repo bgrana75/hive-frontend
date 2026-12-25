@@ -10,6 +10,7 @@ import { VideosIcon } from "@/components/ui/icons";
 import { loadMoreShorts } from "@/domain/video/short.actions";
 import type { ShortsPage, ShortVideo } from "@/domain/video/short";
 
+import { WHEEL_STEP, WHEEL_STEP_START, wheelStep, type WheelStepState } from "./wheel-step";
 import { ShortSlide } from "./short-slide";
 
 /** A slide counts as the one on screen once this share of it is visible. */
@@ -22,6 +23,10 @@ const LOAD_AHEAD = 3;
 const EAGER_STILLS = 2;
 
 const noSubscription = () => () => undefined;
+
+/** Keys that move one short (`KeyboardEvent.key`, lower case); the page's own scrolling would skip or land between shorts. */
+const NEXT_KEYS: ReadonlySet<string> = new Set(["arrowdown", "pagedown", "j"]);
+const PREVIOUS_KEYS: ReadonlySet<string> = new Set(["arrowup", "pageup", "k"]);
 
 export type ShortsFeedProps = {
   initialPage: ShortsPage;
@@ -36,7 +41,8 @@ export type ShortsFeedProps = {
  * reader nears the end. Only the short on screen plays (FeedFramePlayer); the next one's player is
  * mounted ahead, paused; every other short shows its still, so at most two 3Speak frames exist. The
  * sound switch is one for the whole feed (starts muted: browsers only autoplay muted). Keyboard:
- * arrows or J / K move between shorts, M switches the sound (not while typing).
+ * arrows, Page Up / Page Down or J / K move one short, M switches the sound (not while typing); a
+ * wheel notch or a trackpad swipe moves one short too.
  */
 export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
   const t = useTranslations("Videos.shorts");
@@ -99,14 +105,33 @@ export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
       const key = event.key.toLowerCase();
-      if ((key === "arrowdown" || key === "j") && active < count - 1) goTo(active + 1);
-      else if ((key === "arrowup" || key === "k") && active > 0) goTo(active - 1);
+      if (NEXT_KEYS.has(key) && active < count - 1) goTo(active + 1);
+      else if (PREVIOUS_KEYS.has(key) && active > 0) goTo(active - 1);
       else if (key === "m") setMuted((value) => !value);
       else return;
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, [active, count, goTo]);
+
+  // Wheel and trackpad: one short per gesture (wheelStep). Over the player the frame gets the events
+  // and the page's snapping does the same job.
+  const wheel = useRef<WheelStepState>(WHEEL_STEP_START);
+  useEffect(() => {
+    const onWheel = (event: WheelEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("textarea, select, [role=dialog], [role=listbox], [role=menu]")) return;
+      event.preventDefault();
+      const delta = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_STEP.linePx : Math.sign(event.deltaY) * WHEEL_STEP.thresholdPx;
+      const next = wheelStep(wheel.current, delta, event.timeStamp);
+      wheel.current = next.state;
+      const index = active + next.step;
+      if (next.step !== 0 && index >= 0 && index < count) goTo(index);
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
   }, [active, count, goTo]);
 
   return (

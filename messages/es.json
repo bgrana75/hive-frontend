@@ -2298,7 +2298,7 @@
       "soundOff": "Desactivar el sonido",
       "previous": "Short anterior",
       "next": "Siguiente short",
-      "keys": "Usa las flechas o J y K para pasar de un short a otro.",
+      "keys": "Usa las flechas, Re Pág y Av Pág, o J y K para pasar de un short a otro, y M para activar o desactivar el sonido.",
       "empty": {
         "title": "No hay shorts por ahora",
         "description": "Los nuevos shorts de 3Speak aparecen aquí pocos minutos después de publicarse."
