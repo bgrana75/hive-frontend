@@ -19,10 +19,7 @@ export default function VideosPage({ searchParams }: Props) {
   return (
     <PageLayout aside={<VideosAbout />}>
       <Heading />
-      <div className="px-3 pt-2.5 sm:p-0">
-        <VideoViewTabs current="videos" />
-      </div>
-      <ScopedPostFeed scope={VIDEO_POSTS} searchParams={searchParams} />
+      <ScopedPostFeed scope={VIDEO_POSTS} searchParams={searchParams} lead={<VideoViewTabs current="videos" />} />
     </PageLayout>
   );
 }

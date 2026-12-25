@@ -20,3 +20,12 @@ export function VideoViewTabs({ current }: { current: VideoView }) {
   const tabs = VIDEO_VIEWS.map((value) => ({ value, href: VIEW_HREF[value], label: t(`views.${value}`) }));
   return <LinkTabs label={t("viewLabel")} tabs={tabs} current={current} />;
 }
+
+/** The Shorts view's sticky header: the view switch alone, where the Videos view's tab row puts it (`.hc-shorts-head`). */
+export function ShortsViewHead() {
+  return (
+    <div className="hc-shorts-head">
+      <VideoViewTabs current="shorts" />
+    </div>
+  );
+}

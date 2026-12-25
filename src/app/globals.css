@@ -408,6 +408,12 @@
     --hc-shell-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
     --hc-shorts-head: 3.25rem;
   }
+  /* From sm the header carries the shell's own top padding (pt-5), so its pills stay put once it sticks. */
+  @media (width >= 40rem) {
+    :root {
+      --hc-shorts-head: 4.5rem;
+    }
+  }
   @media (width >= 48rem) {
     :root {
       --hc-shell-top: calc(4rem + env(safe-area-inset-top));
@@ -422,8 +428,12 @@
     scroll-snap-type: y mandatory;
     scroll-padding-top: calc(var(--hc-shell-top) + var(--hc-shorts-head));
   }
+  /*
+   * The view switch sits where the Videos view's tab row puts it (the shell's top bar, then pt-2.5 on
+   * phones, pt-5 from sm), at the top and once the header sticks, so switching views never moves it.
+   */
   .hc-shorts-head {
-    @apply sticky z-10 flex items-center bg-background px-3 sm:px-0;
+    @apply sticky z-10 flex items-start bg-background px-3 pt-2.5 sm:-mt-5 sm:px-0 sm:pt-5;
     top: var(--hc-shell-top);
     height: var(--hc-shorts-head);
   }

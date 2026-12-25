@@ -315,6 +315,11 @@ Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view
   takes 73 px, the others 57 px; no truncation). The top bar's section switch does not fit a third pill beside the
   search and theme buttons, so on phones (below `sm`) it shows Posts and Snaps only; Videos is the tab bar's.
   (Spanish "Publicaciones" already overflowed the top bar by about 19 px at 360 px before this change.)
+- **Controls (revised 2026-12-25, owner: "taking too much space"):** one row above the feed on desktop: the view
+  switch Videos | Shorts first (primary, normal pills), a thin divider, Hot | New (small pills), and All videos |
+  3Speak (small pills) at the row's end. On a 360 px phone it wraps to two rows (view switch and sorts, then the
+  source) in English, Portuguese and Spanish. Shorts keeps the switch at the same spot. Screens:
+  `videos-controls-1280-en.png`, `videos-controls-360-{en,pt-BR,es}.png`.
 - **Videos view:** the posts feed's videos scope: every public post that leads with a video we play (3Speak, YouTube,
   files on the allow-listed hosts), Hot and New, the same cards as home (PostCard with CardVideo) in the approved list
   layout. A filter beside the sorts: "All videos" / "3Speak" (`?source=3speak`). A grid of video cards was

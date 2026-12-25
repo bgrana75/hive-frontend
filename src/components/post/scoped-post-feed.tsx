@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { QueryBoundary } from "@/components/shell/query-boundary";
@@ -30,12 +30,13 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * feed starts with its pinned posts; failing to read them never fails the feed. Home's Following and
  * For you tabs are per-user feeds (`getFollowingFeed`, `getForYouFeed`: session read at request
  * time, never a shared cache), with their own empty states. Home's New users tab is public, with its
- * account-age window (`?joined=`) as a second row of pills.
+ * account-age window (`?joined=`) as a second row of pills. `lead`: the page's own view switch,
+ * first in the tab row (the Videos section's Videos / Shorts).
  */
-export function ScopedPostFeed({ scope, searchParams }: { scope: PostScope; searchParams: SearchParams }) {
+export function ScopedPostFeed({ scope, searchParams, lead }: { scope: PostScope; searchParams: SearchParams; lead?: ReactNode }) {
   return (
     <>
-      <FeedTabRows scope={scope} />
+      <FeedTabRows scope={scope} lead={lead} />
       <QueryBoundary params={FEED_QUERY} fallback={<PostFeedSkeleton />}>
         <SortedFeed scope={scope} searchParams={searchParams} />
       </QueryBoundary>

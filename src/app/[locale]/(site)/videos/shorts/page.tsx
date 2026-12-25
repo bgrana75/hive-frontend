@@ -6,7 +6,7 @@ import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { ShortsView } from "@/components/video/shorts-view";
 import { ShortsFeedSkeleton } from "@/components/video/shorts-feed-skeleton";
-import { VideoViewTabs } from "@/components/video/video-view-tabs";
+import { ShortsViewHead } from "@/components/video/video-view-tabs";
 import { routes } from "@/config/routes";
 
 /**
@@ -19,9 +19,7 @@ export default async function ShortsPage() {
   return (
     <PageLayout>
       <h1 className="sr-only">{t("heading")}</h1>
-      <div className="hc-shorts-head">
-        <VideoViewTabs current="shorts" />
-      </div>
+      <ShortsViewHead />
       <ErrorBoundary title={t("error.title")} description={t("error.description")}>
         <Suspense fallback={<ShortsFeedSkeleton />}>
           <ShortsView />

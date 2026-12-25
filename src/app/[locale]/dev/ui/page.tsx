@@ -35,7 +35,7 @@ import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostPageHeader } from "@/components/post/post-page-header";
-import { NewUsersWindowTabs, PostSortTabs, VideoSourceTabs } from "@/components/post/post-sort-tabs";
+import { FeedTabRows, NewUsersWindowTabs, PostSortTabs } from "@/components/post/post-sort-tabs";
 import { InstallDemo } from "@/components/pwa/install-demo";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
@@ -76,7 +76,7 @@ import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/
 import { communityRules, toCommunityRef, type CommunityExtras, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
-import type { PostSummary } from "@/domain/post/post";
+import { VIDEO_POSTS, type PostSummary } from "@/domain/post/post";
 import { postVideoOf } from "@/domain/post/post-video";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
 import type { EditableProfile } from "@/domain/user/profile-edit";
@@ -313,8 +313,7 @@ export default function DevUiPage() {
 
       <Section title={t("sections.videos")} description={t("descriptions.videos")}>
         <Stack label={t("labels.videoTabs")}>
-          <VideoViewTabs current="videos" />
-          <VideoSourceTabs source="3speak" sort="new" />
+          <FeedTabRows scope={VIDEO_POSTS} lead={<VideoViewTabs current="videos" />} />
           <PostCard post={{ ...samplePost, id: 21, video: CARD_VIDEOS.threeSpeak?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.threeSpeakStill) }} reference={SAMPLE_NOW} />
         </Stack>
         <Stack label={t("labels.shortSlide")}>

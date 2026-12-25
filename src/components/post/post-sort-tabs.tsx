@@ -4,7 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Suspense, type ReactNode } from "react";
 
+import type { ControlSize } from "@/components/ui/control";
 import { LinkTabs } from "@/components/ui/nav";
+import { Separator } from "@/components/ui/separator";
 import { routes } from "@/config/routes";
 import { NEW_USERS_WINDOWS, parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
 import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_SOURCES, type FeedTab, type PostScope, type VideoSource } from "@/domain/post/post";
@@ -16,10 +18,11 @@ import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_
  * Following and For you are shown logged out too; their panels then invite the user to log in. The
  * left navigation's "For you" links to the same tab. `sort` null: none selected.
  */
-export function PostSortTabs({ sort, scope = ALL_POSTS }: { sort: FeedTab | null; scope?: PostScope }) {
+/** `size` sm: the sorts as a secondary control, beside a page's primary view switch (the Videos section). */
+export function PostSortTabs({ sort, scope = ALL_POSTS, size = "md" }: { sort: FeedTab | null; scope?: PostScope; size?: ControlSize }) {
   const t = useTranslations("Feed");
   const tabs = feedTabsOf(scope).map((value) => ({ value, href: routes.scopedFeed(scope, value), label: t(`sorts.${value}`) }));
-  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} />;
+  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} size={size} />;
 }
 
 /** The New users tab's account-age choice (month, 3 months, 6 months), in the URL (`routes.newUsersFeed`). */
@@ -43,22 +46,25 @@ export function VideoSourceTabs({ source, sort }: { source: VideoSource; sort: F
  * sit above the list's QueryBoundary, so a press moves the selection when the URL changes while the
  * list below shows its skeleton, instead of waiting for the server to name the tab. Before the URL
  * is known (the prerendered shell) the sorts show with none selected.
+ *
+ * `lead`: a page's primary view switch, put first in the same row (the Videos section's Videos /
+ * Shorts); the sorts then become the secondary, smaller control after a divider.
  */
-export function FeedTabRows({ scope }: { scope: PostScope }) {
+export function FeedTabRows({ scope, lead }: { scope: PostScope; lead?: ReactNode }) {
   return (
-    <Suspense fallback={<SortRow sort={null} scope={scope} />}>
-      <FeedTabRowsFromUrl scope={scope} />
+    <Suspense fallback={<SortRow sort={null} scope={scope} lead={lead} />}>
+      <FeedTabRowsFromUrl scope={scope} lead={lead} />
     </Suspense>
   );
 }
 
-function FeedTabRowsFromUrl({ scope: base }: { scope: PostScope }) {
+function FeedTabRowsFromUrl({ scope: base, lead }: { scope: PostScope; lead?: ReactNode }) {
   const params = useSearchParams();
   const scope = scopeWithQuery(base, { source: params.get("source") });
   const sort = parseFeedTab(scope, params.get("sort"));
   return (
     <>
-      <SortRow sort={sort} scope={scope}>
+      <SortRow sort={sort} scope={scope} lead={lead}>
         {scope.kind === "videos" ? <VideoSourceTabs source={scope.source} sort={sort} /> : null}
       </SortRow>
       {sort === "new-users" ? (
@@ -70,12 +76,24 @@ function FeedTabRowsFromUrl({ scope: base }: { scope: PostScope }) {
   );
 }
 
-/** The sorts, with a filter beside them when the feed has one (the Videos view's source), as the Snaps timeline lays out its order and filters. */
-function SortRow({ sort, scope, children }: { sort: FeedTab | null; scope: PostScope; children?: ReactNode }) {
+/**
+ * ONE row: the page's view switch when it has one (`lead`, primary) and a divider, the sorts, and a
+ * filter at the end when the feed has one (the Videos view's source, as the Snaps timeline lays out
+ * its order and filters). On a phone it wraps to a second line; the divider is left out there.
+ */
+function SortRow({ sort, scope, lead, children }: { sort: FeedTab | null; scope: PostScope; lead?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:p-0">
-      <PostSortTabs sort={sort} scope={scope} />
-      {children}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 pt-2.5 sm:p-0">
+      {lead ? (
+        <>
+          {lead}
+          <span className="hidden self-stretch py-2 sm:flex">
+            <Separator orientation="vertical" />
+          </span>
+        </>
+      ) : null}
+      <PostSortTabs sort={sort} scope={scope} size={lead ? "sm" : "md"} />
+      {children ? <div className="ml-auto">{children}</div> : null}
     </div>
   );
 }

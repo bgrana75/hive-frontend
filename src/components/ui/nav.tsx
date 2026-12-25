@@ -78,17 +78,21 @@ export function NavTabs({ label, overflow = "scroll", children }: { label: strin
   );
 }
 
+/** A tab's side padding per size, as Button's (md 14px, sm 10px): a row of small tabs stays compact. */
+const NAV_TAB_PADDING: Readonly<Record<ControlSize, string>> = { md: "px-3.5", sm: "px-2.5" };
+
 export function NavTab({ active = false, size = "md", children, ...props }: NavLinkProps & { size?: ControlSize }) {
   return (
     <li className="flex">
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring inline-flex items-center rounded-full border border-transparent px-3.5 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
+          "focus-ring inline-flex items-center rounded-full border border-transparent font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
           "has-[[data-pending]]:pending-pulse has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:text-foreground",
           "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
           CONTROL_SIZE[size].height,
           CONTROL_SIZE[size].text,
+          NAV_TAB_PADDING[size],
         )}
         {...props}
       >
