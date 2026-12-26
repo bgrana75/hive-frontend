@@ -5,6 +5,7 @@ import type { Session } from "@/domain/session/session";
 import {
   applyViewerState,
   confirmLike,
+  displayedLike,
   newLikeItem,
   rollBackLike,
   takeBatch,
@@ -44,6 +45,14 @@ export interface LikeStore {
   get(key: string): LikeItemState | undefined;
   subscribe(key: string, listener: () => void): () => void;
   toggle(key: string, sender: LikeSender): void;
+  /** Likes the item unless it is already shown liked (a double tap: it only ever likes). */
+  like(key: string, sender: LikeSender): void;
+  /**
+   * How many times the reader pressed this item's heart (or double-tapped it) on this page: changes
+   * together with the press's optimistic state, so the heart moves at the press (`likeMotion`), and
+   * never for the server's state or a rollback.
+   */
+  taps(key: string): number;
   /** The viewer: another account reloads the hearts; the same account with a new signing mode only updates how they are sent. */
   setSender(sender: LikeSender | null): void;
   /** Sends what is queued now (tests; normally a timer does it). */
@@ -56,6 +65,7 @@ export function createLikeStore({ fetchStates, broadcast, onError, schedule = se
   /** Keys whose viewer state is loaded for the current account. */
   const loaded = new Set<string>();
   const wanted = new Set<string>();
+  const tapCounts = new Map<string, number>();
   let sender: LikeSender | null = null;
   let stateTimer = false;
   let flushTimer = false;
@@ -155,10 +165,17 @@ export function createLikeStore({ fetchStates, broadcast, onError, schedule = se
       const item = items.get(key);
       if (!item) return;
       this.setSender(as);
+      tapCounts.set(key, (tapCounts.get(key) ?? 0) + 1);
       const next = toggleLike(item);
       update(key, next);
       if (next.phase === "queued") scheduleFlush();
     },
+    like(key, as) {
+      const item = items.get(key);
+      if (!item || displayedLike(item).liked) return;
+      this.toggle(key, as);
+    },
+    taps: (key) => tapCounts.get(key) ?? 0,
     setSender(nextSender) {
       const previous = sender?.account ?? null;
       sender = nextSender ? { account: nextSender.account, signing: nextSender.signing } : null;

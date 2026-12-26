@@ -33,6 +33,7 @@ export function useLikeControl(target: LikeTarget, renderedCount: number): Omit<
     liked: like.liked,
     count: like.count,
     pending: like.pending,
+    taps: like.taps,
     onToggle: requireLogin("like", (sender) => like.toggle(sender)),
     likersOpen: open,
     onLikersOpenChange: setOpen,
