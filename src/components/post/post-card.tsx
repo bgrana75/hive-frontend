@@ -51,7 +51,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
   const titleId = `post-${post.id}`;
   const imageAlt = t("imageAlt", { title: post.title });
   // The post page's skeleton takes the shape of the page this card opens (a watch page for a video).
-  const opening = () => notePostOpening(post.url, post.video !== null);
+  const opening = () => notePostOpening(post.video !== null);
 
   return (
     <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card" pressable>

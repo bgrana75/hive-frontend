@@ -91,7 +91,7 @@ const TITLE_SIZE = { md: "text-[15px] sm:text-base", sm: "text-sm" } as const;
 function VideoTitle({ id, href, as: Tag, size, children }: { id: string; href: string; as: "h2" | "h3"; size: keyof typeof TITLE_SIZE; children: ReactNode }) {
   return (
     <Tag id={id} className={`line-clamp-2 font-display leading-snug font-semibold [overflow-wrap:anywhere] ${TITLE_SIZE[size]}`}>
-      <Link href={href} onClick={() => notePostOpening(href, true)} className="focus-ring rounded-sm hover:underline">
+      <Link href={href} onClick={() => notePostOpening(true)} className="focus-ring rounded-sm hover:underline">
         {children}
       </Link>
     </Tag>
@@ -138,7 +138,7 @@ export function VideoThumb({ post, sizes, eager = false, className = "" }: { pos
   return (
     <Link
       href={post.url}
-      onClick={() => notePostOpening(post.url, post.video !== null)}
+      onClick={() => notePostOpening(post.video !== null)}
       tabIndex={-1}
       aria-hidden
       data-slot="video-thumb"

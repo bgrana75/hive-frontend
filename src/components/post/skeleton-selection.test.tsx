@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { act, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { renderWithIntl } from "@/test/render";
 
 import { FeedSkeleton, feedSkeletonOf } from "./post-feed-skeleton";
-import { notePostOpening, postSkeletonLayout } from "./post-layout-hint";
+import { notePostOpening, POST_HINT_MS, postSkeletonLayout } from "./post-layout-hint";
 import { PostPageSkeleton } from "./post-page-skeleton";
 
-const m = vi.hoisted(() => ({ pathname: "/@alice/a-video" }));
-vi.mock("next/navigation", () => ({ usePathname: () => m.pathname }));
 
 /** Each section's loading state in its own layout, and the post page's in the layout it will have. */
 
@@ -38,17 +36,17 @@ describe("feed skeletons", () => {
 });
 
 describe("the post page's skeleton", () => {
-  it("follows the pressed card: a video opens as a watch page, else the article", () => {
-    expect(postSkeletonLayout("/@alice/a-video", { url: "/@alice/a-video", layout: "watch" })).toBe("watch");
-    expect(postSkeletonLayout("/post/alice/a-video", { url: "/@alice/a-video", layout: "watch" })).toBe("watch");
-    expect(postSkeletonLayout("/@bob/other", { url: "/@alice/a-video", layout: "watch" })).toBe("article");
-    expect(postSkeletonLayout("/@alice/a-video", null)).toBe("article");
+  it("follows a card just pressed: a video opens as a watch page, else the article; an old press is forgotten", () => {
+    expect(postSkeletonLayout({ layout: "watch", at: 1_000 }, 2_000)).toBe("watch");
+    expect(postSkeletonLayout({ layout: "article", at: 1_000 }, 2_000)).toBe("article");
+    expect(postSkeletonLayout({ layout: "watch", at: 1_000 }, 1_000 + POST_HINT_MS + 1)).toBe("article");
+    expect(postSkeletonLayout(null, 2_000)).toBe("article");
   });
 
   it("renders the watch skeleton after a video card was pressed", () => {
     renderWithIntl(<PostPageSkeleton />);
     expect(document.querySelector('[data-slot="post-watch-skeleton"]')).toBeNull();
-    act(() => notePostOpening("/@alice/a-video", true));
+    act(() => notePostOpening(true));
     expect(document.querySelector('[data-slot="post-watch-skeleton"]')).not.toBeNull();
     expect(screen.getByRole("status")).toBeTruthy();
   });
