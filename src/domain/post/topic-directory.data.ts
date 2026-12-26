@@ -5,7 +5,7 @@ import { connection } from "next/server";
 
 import { getDb } from "@/server/db";
 
-import { IS_PUBLIC_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY } from "./post.data";
+import { IS_PUBLIC_POST, NOT_CROSS_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY } from "./post.data";
 import { matchTopics, type TagActivity, type TopicResult } from "./topic-directory";
 
 /**
@@ -24,7 +24,7 @@ async function tagCounts(): Promise<TagActivity[]> {
   const rows = await getDb().$queryRaw<{ tag: string; posts: bigint; last_post_at: Date }[]>`
     SELECT t.tag, count(*) AS posts, max(c.created_at) AS last_post_at
     FROM ${POSTS_WITH_COMMUNITY}, unnest(c.tags) AS t(tag)
-    WHERE ${IS_PUBLIC_POST}
+    WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST}
     GROUP BY t.tag
     ORDER BY posts DESC, t.tag`;
   return rows.map((row) => ({ tag: row.tag, posts: Number(row.posts), lastPostAt: row.last_post_at.toISOString() }));

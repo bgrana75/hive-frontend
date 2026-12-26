@@ -3,7 +3,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 
-import { IS_PUBLIC_POST, POSTS_WITH_COMMUNITY, scopeFilter } from "@/domain/post/post.data";
+import { IS_PUBLIC_POST, NOT_CROSS_POST, POSTS_WITH_COMMUNITY, scopeFilter } from "@/domain/post/post.data";
 import { getTagActivity } from "@/domain/post/topic-directory.data";
 import { IS_PUBLIC_SNAP } from "@/domain/snap/snap.data";
 import { getDb } from "@/server/db";
@@ -24,7 +24,8 @@ import {
 /**
  * The sitemaps' rows, from OUR mirror only (never HafSQL): the feeds' public rules decide what is
  * listed (IS_PUBLIC_POST, IS_PUBLIC_SNAP, the videos scope's `scopeFilter`), so nothing muted,
- * hidden, greyed, NSFW or deleted is ever named. Every read is bounded by the mirror's 30-day
+ * hidden, greyed, NSFW or deleted is ever named; cross-posts are left out (NOT_CROSS_POST: their
+ * page is canonical to the original, which is listed itself). Every read is bounded by the mirror's 30-day
  * retention and by a LIMIT, and cached an hour across requests (search engines read sitemaps a few
  * times a day; a post published since then is found through the feeds' links meanwhile). The
  * public functions call `connection()` first, so `next build` never needs the database.
@@ -53,7 +54,7 @@ async function cachedPostCount(): Promise<number> {
   cacheLife(SITEMAP_CACHE_LIFE);
   const cap = MAX_POST_SITEMAPS * POSTS_PER_SITEMAP;
   const [row] = await getDb().$queryRaw<{ posts: bigint }[]>`
-    SELECT count(*) AS posts FROM (SELECT 1 FROM ${POSTS_WITH_COMMUNITY} WHERE ${IS_PUBLIC_POST} LIMIT ${cap}) AS listed`;
+    SELECT count(*) AS posts FROM (SELECT 1 FROM ${POSTS_WITH_COMMUNITY} WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST} LIMIT ${cap}) AS listed`;
   return Number(row?.posts ?? 0);
 }
 
@@ -75,7 +76,7 @@ async function cachedLandingEntries() {
     db.$queryRaw<{ newest: Date | null; newest_video: Date | null }[]>`
       SELECT max(c.created_at) AS newest,
              max(c.created_at) FILTER (WHERE TRUE ${scopeFilter({ kind: "videos", source: "all" })}) AS newest_video
-      FROM ${POSTS_WITH_COMMUNITY} WHERE ${IS_PUBLIC_POST}`,
+      FROM ${POSTS_WITH_COMMUNITY} WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST}`,
     db.$queryRaw<{ newest: Date | null }[]>`SELECT max(c.created_at) AS newest FROM content c WHERE ${IS_PUBLIC_SNAP}`,
   ]);
   return landingEntries({ posts: iso(posts?.newest ?? null), videos: iso(posts?.newest_video ?? null), snaps: iso(snaps?.newest ?? null) });
@@ -113,7 +114,7 @@ async function cachedPostEntries(chunk: number) {
   const rows = await getDb().$queryRaw<{ author: string; permlink: string; created_at: Date; edited_at: Date | null }[]>`
     SELECT c.author, c.permlink, c.created_at, c.edited_at
     FROM ${POSTS_WITH_COMMUNITY}
-    WHERE ${IS_PUBLIC_POST}
+    WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST}
     ORDER BY c.created_at DESC, c.id DESC
     OFFSET ${chunk * POSTS_PER_SITEMAP} LIMIT ${POSTS_PER_SITEMAP}`;
   return rows.map((row) => postEntry({ author: row.author, permlink: row.permlink, createdAt: row.created_at.toISOString(), editedAt: iso(row.edited_at) }));

@@ -4,7 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { POST_PAGE_SIZE, type PostFeedPage } from "@/domain/post/post";
-import { getPostSummariesByIds, IS_PUBLIC_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY } from "@/domain/post/post.data";
+import { getPostSummariesByIds, IS_PUBLIC_POST, NOT_CROSS_POST, POSTS_CACHE_TAG, POSTS_WITH_COMMUNITY } from "@/domain/post/post.data";
 import { accountAgeDays } from "@/domain/user/account-age";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
@@ -54,7 +54,7 @@ async function getNewUsersCandidates(window: NewUsersWindow): Promise<Snapshot> 
   const rows = await getDb().$queryRaw<{ id: number; author: string; created_at: Date; joined: Date }[]>`
     SELECT c.id, c.author, c.created_at, a.created_at AS joined
     FROM ${POSTS_WITH_COMMUNITY} JOIN account_age a ON a.account = c.author
-    WHERE ${IS_PUBLIC_POST} ${newUsersFilter(newUsersSince(window, asOf))}`;
+    WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST} ${newUsersFilter(newUsersSince(window, asOf))}`;
   return {
     asOf: asOf.toISOString(),
     candidates: rows.map((row) => ({ id: row.id, author: row.author, community: null, createdAt: row.created_at.getTime(), joined: row.joined.getTime() })),

@@ -15,6 +15,7 @@ import { SessionProvider } from "@/components/auth/session-provider";
 
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { CommunityPicker } from "@/components/community/community-picker";
+import { CrossPostDialog, type CrossPostTarget } from "@/components/cross-post/cross-post-dialog";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { ComposerToolbar } from "@/components/content/composer-toolbar";
 import { FoldRow } from "@/components/content/fold-row";
@@ -244,10 +245,26 @@ export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes,
       replies={{ count: replies, onReply: () => toast(t("reply")) }}
       vote={{ amount, count, paidOut, vote, onUpvote: () => toggleVote("up"), onDownvote: () => toggleVote("down"), ...voters }}
       reblog={reblogs === undefined ? null : { reblogged, count: reblogs + (reblogged ? 1 : 0), onToggle: () => setReblogged((value) => !value), ...rebloggers }}
+      crossPost={variant === "card" ? { onOpen: () => toast(t("crossPost")), dialog: null } : undefined}
       onTip={() => toast(t("tip"))}
       save={{ saved, onToggle: () => setSaved((value) => !value) }}
       onShare={() => toast(t("share"))}
     />
+  );
+}
+
+/** The cross-post dialog over a sample post; its check refuses ("already cross-posted"), so nothing is ever sent. */
+export function CrossPostDialogDemo({ post }: { post: CrossPostTarget }) {
+  const s = useTranslations("DevUi.sample");
+  const [open, setOpen] = useState(false);
+  const deps = { check: async () => ({ success: true as const, data: { problem: "already-cross-posted" as const } }) };
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {s("openCrossPost")}
+      </Button>
+      {open ? <CrossPostDialog post={post} open onOpenChange={setOpen} deps={deps} /> : null}
+    </>
   );
 }
 
@@ -538,7 +555,7 @@ export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
  * "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all.
  * `snap`: the snap composer's picker ("No community" instead of the blog).
  */
-export function JoinedCommunitiesPickerDemo({ account, joined, snap = false }: { account: string; joined: number | undefined; snap?: boolean }) {
+export function JoinedCommunitiesPickerDemo({ account, joined, snap = false, required = false }: { account: string; joined: number | undefined; snap?: boolean; required?: boolean }) {
   const s = useTranslations("DevUi.sample");
   const composer = useTranslations("Snaps.composer");
   const [value, setValue] = useState<CommunityRef | null>(null);
@@ -552,7 +569,7 @@ export function JoinedCommunitiesPickerDemo({ account, joined, snap = false }: {
           subscribers: 5000 - index * 100,
         }));
   const none = snap ? { label: composer("noCommunity"), detail: composer("noCommunityDetail") } : undefined;
-  return <CommunityPicker account={account} joined={communities} none={none} value={value} onChange={setValue} aria-label={snap ? composer("community") : undefined} />;
+  return <CommunityPicker account={account} joined={communities} none={none} required={required} value={value} onChange={setValue} aria-label={snap ? composer("community") : undefined} />;
 }
 
 /** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */

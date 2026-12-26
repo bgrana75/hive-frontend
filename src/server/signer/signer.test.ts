@@ -7,6 +7,7 @@ import { generateTestKey, recoverFromDigest, referenceImageSignature } from "@/s
 import { snapOperation } from "@/domain/snap/snap";
 import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 
+import { crossPostOperations } from "@/domain/cross-post/cross-post";
 import { postOperations } from "@/domain/post/post-operation";
 import { snapOperations } from "@/domain/snap/snap";
 
@@ -596,7 +597,7 @@ describe("signImageUpload", () => {
   });
 });
 
-describe("the 3Speak reward split (the only comment_options this signer signs)", () => {
+describe("the 3Speak reward split (one of the two comment_options this signer signs)", () => {
   const asset = "abc123xyz";
   const context = { issuedVideoAssets: [asset] };
   const video = { asset, thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
@@ -665,6 +666,107 @@ describe("the 3Speak reward split (the only comment_options this signer signs)",
     await expect(signer.signAndBroadcast(publication(), "alice")).rejects.toMatchObject({ kind: "not-allowed" });
     expect(deps.broadcast).not.toHaveBeenCalled();
     const { txId } = await signer.signAndBroadcast(publication(), "alice", context);
+    expect(sent[0].operations.map(([name]) => name)).toEqual(["comment", "comment_options"]);
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+  });
+});
+
+describe("cross-posts (the declined payout: the other comment_options this signer signs)", () => {
+  const original = { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-111" };
+  const context = { crossPost: { original, community: "hive-222" } };
+  const input = { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-222", message: "Worth a read" };
+  const crossPost = (author = "alice", change: Partial<typeof input> = {}) => crossPostOperations(author, { ...input, ...change }, "hivebr.app/0.1") as HiveOperation[];
+  type Body = Record<string, unknown>;
+  const withComment = (change: (comment: Body) => Body) => {
+    const [[, comment], options] = crossPost();
+    return [["comment", change(comment as Body)], options] as HiveOperation[];
+  };
+  const withOptions = (change: (options: Body) => Body) => {
+    const [comment, [, options]] = crossPost();
+    return [comment, ["comment_options", change(options as Body)]] as HiveOperation[];
+  };
+  const withMetadata = (change: (metadata: Body) => Body) =>
+    withComment((comment) => ({ ...comment, json_metadata: JSON.stringify(change(JSON.parse(comment.json_metadata as string) as Body)) }));
+
+  it("accepts exactly the convention's pair for the checked original, with or without a message, own post or another's", () => {
+    expect(isSignableBatch(crossPost(), context)).toBe(true);
+    expect(isSignableBatch(crossPost("alice", { message: "" }), context)).toBe(true);
+    expect(isSignableBatch(crossPost("bob"), context)).toBe(true);
+  });
+
+  it("writes what Ecency and PeakD write", () => {
+    const [[, comment], [, options]] = crossPost();
+    expect(comment).toEqual({
+      parent_author: "",
+      parent_permlink: "hive-222",
+      author: "alice",
+      permlink: "my-trip-hive-222",
+      title: "My trip",
+      body: "This is a cross post of [@bob/my-trip](/@bob/my-trip) by @alice.<br><br>Worth a read",
+      json_metadata: JSON.stringify({ app: "hivebr.app/0.1", tags: ["cross-post"], original_author: "bob", original_permlink: "my-trip" }),
+    });
+    expect(options).toEqual({ author: "alice", permlink: "my-trip-hive-222", max_accepted_payout: "0.000 HBD", percent_hbd: 10000, allow_votes: true, allow_curation_rewards: false, extensions: [] });
+  });
+
+  it("refuses it without the signing DAL's check, for another original or another community", () => {
+    expect(isSignableBatch(crossPost())).toBe(false);
+    expect(isSignableBatch(crossPost(), { crossPost: { original: { ...original, permlink: "other" }, community: "hive-222" } })).toBe(false);
+    expect(isSignableBatch(crossPost(), { crossPost: { original: { ...original, author: "carol" }, community: "hive-222" } })).toBe(false);
+    expect(isSignableBatch(crossPost(), { crossPost: { original, community: "hive-333" } })).toBe(false);
+    expect(isSignableBatch(crossPost(), { crossPost: { original: { ...original, title: "Edited" }, community: "hive-222" } })).toBe(false);
+    // Into the original's own community, even if a caller said so.
+    expect(isSignableBatch(crossPost(), { crossPost: { original: { ...original, community: "hive-222" }, community: "hive-222" } })).toBe(false);
+  });
+
+  it.each([
+    ["a payout", withOptions((options) => ({ ...options, max_accepted_payout: "1000000.000 HBD" }))],
+    ["a tiny payout", withOptions((options) => ({ ...options, max_accepted_payout: "0.001 HBD" }))],
+    ["another HBD share", withOptions((options) => ({ ...options, percent_hbd: 0 }))],
+    ["votes off", withOptions((options) => ({ ...options, allow_votes: false }))],
+    ["curation on", withOptions((options) => ({ ...options, allow_curation_rewards: true }))],
+    ["a beneficiary", withOptions((options) => ({ ...options, extensions: [[0, { beneficiaries: [{ account: "mallory", weight: 10000 }] }]] }))],
+    ["an extra options key", withOptions((options) => ({ ...options, extra: 1 }))],
+    ["options for another permlink", withOptions((options) => ({ ...options, permlink: "my-trip" }))],
+    ["options for another author", withOptions((options) => ({ ...options, author: "bob" }))],
+    ["the options alone", crossPost().slice(1)],
+    ["the comment alone", crossPost().slice(0, 1)],
+    ["options first", [...crossPost()].reverse()],
+    ["a third operation", [...crossPost(), like()]],
+    ["a reply", withComment((comment) => ({ ...comment, parent_author: "bob", parent_permlink: "my-trip" }))],
+    ["a plain category", withComment((comment) => ({ ...comment, parent_permlink: "travel" }))],
+    ["another permlink", withComment((comment) => ({ ...comment, permlink: "something-else" }))],
+    ["the original's permlink (an edit of a post with it)", withComment((comment) => ({ ...comment, permlink: "my-trip" }))],
+    ["another title", withComment((comment) => ({ ...comment, title: "Buy now" }))],
+    ["a free body", withComment((comment) => ({ ...comment, body: "Buy now" }))],
+    ["a lead for another account", withComment((comment) => ({ ...comment, body: "This is a cross post of [@bob/my-trip](/@bob/my-trip) by @carol." }))],
+    ["a lead naming another post", withComment((comment) => ({ ...comment, body: "This is a cross post of [@bob/other](/@bob/other) by @alice." }))],
+    ["text before the lead", withComment((comment) => ({ ...comment, body: `Hi ${comment.body as string}` }))],
+    ["text glued to the lead", withComment((comment) => ({ ...comment, body: "This is a cross post of [@bob/my-trip](/@bob/my-trip) by @alice.Buy" }))],
+    ["a blank message", withComment((comment) => ({ ...comment, body: "This is a cross post of [@bob/my-trip](/@bob/my-trip) by @alice.<br><br>  " }))],
+    ["a long message", withComment((comment) => ({ ...comment, body: `This is a cross post of [@bob/my-trip](/@bob/my-trip) by @alice.<br><br>${"x".repeat(2001)}` }))],
+    ["an extra metadata key", withMetadata((metadata) => ({ ...metadata, image: ["https://x.example/a.jpg"] }))],
+    ["the community as a tag", withMetadata((metadata) => ({ ...metadata, tags: ["cross-post", "hive-222"] }))],
+    ["no cross-post tag", withMetadata((metadata) => ({ ...metadata, tags: ["travel"] }))],
+    ["another original in the metadata", withMetadata((metadata) => ({ ...metadata, original_permlink: "other" }))],
+    ["no app", withMetadata((metadata) => ({ ...metadata, app: "" }))],
+    ["an extra comment key", withComment((comment) => ({ ...comment, extra: 1 }))],
+  ])("refuses %s", (_, operations) => {
+    expect(isSignableBatch(operations as HiveOperation[], context)).toBe(false);
+  });
+
+  it("does not let the check loosen anything else: no root post with cross-post metadata, no 3Speak split", () => {
+    expect(isSignableOperation(crossPost()[0])).toBe(false);
+    const video = { asset: "abc123xyz", thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
+    const post = postOperations("alice", { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Day one", tags: ["travel"], community: null, category: "travel", video }, "hivebr.app/0.1");
+    expect(isSignableBatch(post, context)).toBe(false);
+  });
+
+  it("signs the pair for the named account only", async () => {
+    const { key, deps, sent, signer } = setup();
+    await expect(signer.signAndBroadcast(crossPost(), "bob", context)).rejects.toMatchObject({ kind: "not-allowed" });
+    await expect(signer.signAndBroadcast(crossPost(), "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+    const { txId } = await signer.signAndBroadcast(crossPost(), "alice", context);
     expect(sent[0].operations.map(([name]) => name)).toEqual(["comment", "comment_options"]);
     expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
   });

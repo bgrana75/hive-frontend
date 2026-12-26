@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { SITE } from "@/config/site";
 import { commentInputSchema, deleteCommentInputSchema, deleteCommentOperation, replyOperation } from "@/domain/comment/comment-operation";
+import { crossPostInputSchema, crossPostOperations } from "@/domain/cross-post/cross-post";
 import { communityMembershipInputSchema, communityMembershipOperation } from "@/domain/community/community";
 import { likeIntentsSchema, likeOperations } from "@/domain/like/like";
 import type { VideoUploadMode } from "@/domain/media/video-upload";
@@ -124,6 +125,19 @@ export const SIGNING_BUILDERS = {
     input: reblogInputSchema,
     build: (account, input) => [reblogOperation(account, input)],
     limits: ["reblogMinute", "reblogDay"],
+    recordLimit: "postingRecord",
+  }),
+  /**
+   * Cross-posting a root post into another community (src/domain/cross-post): a new root post there
+   * plus its declined payout (comment_options), the one convention every Hive front-end writes. The
+   * server signs it only after its own checks (`crossPostContext`, signing.data.ts) and only in the
+   * signer's exact cross-post form. Limits: the chain's root-post interval (shared with new posts)
+   * and its own low caps.
+   */
+  crossPost: builder({
+    input: crossPostInputSchema,
+    build: (account, input) => crossPostOperations(account, input, SITE.hiveApp),
+    limits: ["postFiveMinutes", "crossPostHour", "crossPostDay"],
     recordLimit: "postingRecord",
   }),
   /** Joining or leaving a community (custom_json `community`). */

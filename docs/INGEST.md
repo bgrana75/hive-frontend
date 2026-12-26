@@ -515,3 +515,13 @@ or to a 3Speak page, behind "▶" or emphasis or not ("▶ [Watch on 3speak.tv](
 (one 0.4 s scan); feeds derive a NULL excerpt from the body at read time, and the `derived` stream writes them
 again from the stored body in its next pass (about 1 s). 508 stored excerpts change.
 
+
+## 12. Cross-posts (migration `20261231090000_content_cross_post`, 2026-12-25)
+
+`content.cross_post_author` / `content.cross_post_permlink`: the post a mirrored root post cross-posts, from
+`crossPostOf` in the mapper (`toContentRecord`; both sources, since the block source goes through the same
+mapper): json_metadata `original_author` / `original_permlink` with the `cross-post` tag (ours, Ecency, PeakD),
+else the body's lead line "This is a cross post of [@author/permlink]…" (what Hive.blog reads). NULL for every
+other row and for snaps. The migration fills the rows already mirrored from their stored body (the mirror keeps
+no json_metadata; every sampled cross-post has the lead line): a LIKE prefilter over root posts, about 150 rows.
+No stream: new and edited rows get the columns from the mapper. Readers: docs/RECOMMENDER.md "Cross-posts".

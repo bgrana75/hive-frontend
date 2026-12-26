@@ -45,6 +45,7 @@ describe("toContentRecord", () => {
       appName: "ecency",
       images: ["https://i.ecency.com/a.jpg"],
       videoEmbed: "",
+      crossPost: null,
       imageCount: 1,
       wordCount: 3,
       bodyFingerprint: expect.stringMatching(/^[0-9a-f]{16}$/),

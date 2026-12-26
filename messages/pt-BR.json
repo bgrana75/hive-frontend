@@ -202,6 +202,8 @@
     "newAuthorTitle": "{days, plural, =0 {Esta conta foi criada hoje} one {Esta conta foi criada há # dia} other {Esta conta foi criada há # dias}}",
     "rebloggedBy": "Reblogado por",
     "rebloggedOthers": "{count, plural, one {e mais # pessoa} other {e mais # pessoas}}",
+    "crossPostedTo": "em",
+    "crossPostedBy": "Cross-post de",
     "metaDescription": "Um post de @{name} na Hive."
   },
   "Sidebar": {
@@ -246,7 +248,8 @@
       "uploadImage": "enviar imagens",
       "uploadVideo": "enviar vídeos",
       "editProfile": "editar seu perfil",
-      "reblog": "reblogar posts"
+      "reblog": "reblogar posts",
+      "crossPost": "fazer cross-post"
     },
     "actionNames": {
       "like": "Curtir",
@@ -261,7 +264,8 @@
       "uploadImage": "Enviar imagens",
       "uploadVideo": "Enviar vídeos",
       "editProfile": "Editar seu perfil",
-      "reblog": "Reblogar"
+      "reblog": "Reblogar",
+      "crossPost": "Fazer cross-post"
     }
   },
   "Share": {
@@ -384,6 +388,36 @@
       "confirm": "Reblogar"
     }
   },
+  "CrossPost": {
+    "label": "Cross-post em comunidade",
+    "title": "Cross-post em uma comunidade",
+    "description": "Compartilha este post em outra comunidade como um novo post com link para o original.",
+    "community": "Comunidade",
+    "communityHint": "Qualquer comunidade, menos a que o post já está.",
+    "message": "Mensagem (opcional)",
+    "messageHint": "Uma nota curta para a comunidade, mostrada abaixo do link. Até {max} caracteres.",
+    "review": "@{account} vai publicar “{title}” em {community}, com link para o post de @{author}.",
+    "reviewEmpty": "Escolha uma comunidade para ver o que será publicado.",
+    "rewards": "Um cross-post não ganha nada: o pagamento é recusado, como em todos os apps da Hive, então votos e recompensas ficam com o original.",
+    "cancel": "Cancelar",
+    "confirm": "Fazer cross-post",
+    "done": "Cross-post feito em {community}.",
+    "view": "Ver",
+    "checkFailed": "Não foi possível verificar o cross-post. Tente de novo em instantes.",
+    "problems": {
+      "not-found": "Este post não está mais na Hive.",
+      "not-root": "Só posts podem ter cross-post, não comentários nem snaps.",
+      "hidden": "Este post está oculto aqui (silenciado ou sinalizado), então não pode ter cross-post.",
+      "is-cross-post": "Isto já é um cross-post. Faça o cross-post do original.",
+      "same-community": "O post já está nesta comunidade. Escolha outra.",
+      "already-cross-posted": "Você já fez cross-post deste post nesta comunidade.",
+      "community-not-found": "Esta comunidade não foi encontrada.",
+      "muted": "Você está silenciado nesta comunidade, então não pode publicar nela.",
+      "members-only": "Só membros podem publicar nesta comunidade.",
+      "changed": "O post mudou desde que esta página carregou. Recarregue e tente de novo.",
+      "unavailable": "Não foi possível acessar a Hive para verificar. Tente de novo em instantes."
+    }
+  },
   "Reactions": {
     "loading": "Carregando…",
     "retry": "Tentar de novo",
@@ -464,7 +498,8 @@
     "replies": "{count, plural, =0 {Nenhum comentário ainda} one {# comentário} other {# comentários}}",
     "reply": "Responder",
     "save": "Salvar",
-    "share": "Compartilhar"
+    "share": "Compartilhar",
+    "crossPost": "Cross-post em comunidade"
   },
   "DevUi": {
     "searchDemo": {
@@ -690,7 +725,11 @@
       "accountKeys": "Chaves da conta (conta sob custódia)",
       "videoTabs": "Abas de visualização, filtro de origem, um post com vídeo",
       "shortSlide": "Um short (só a imagem)",
-      "shortsStates": "Estados dos Shorts"
+      "shortsStates": "Estados dos Shorts",
+      "crossPosts": "Cross-posts: o card do original com “Cross-post de” (início, Seguindo, um perfil)",
+      "crossPostOnCommunity": "Um cross-post na página da comunidade de destino (a comunidade do original continua na linha)",
+      "pickerRequired": "O destino de um cross-post: sem opção de blog, nada escolhido ainda",
+      "crossPostDialog": "Diálogo de cross-post (demo: a verificação responde “já fez cross-post”)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -774,7 +813,8 @@
       "tip": "O diálogo de gorjeta abriria aqui.",
       "share": "O menu de compartilhar abriria aqui.",
       "profileSaved": "Perfil salvo (demonstração: nada foi enviado).",
-      "installPrompt": "Aqui abriria o aviso de instalação do navegador."
+      "installPrompt": "Aqui abriria o aviso de instalação do navegador.",
+      "crossPost": "O diálogo de cross-post abriria aqui."
     },
     "sample": {
       "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
@@ -816,7 +856,9 @@
       "profileName": "Erika H.",
       "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
       "profileLocation": "Lisbon",
-      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there."
+      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
+      "crossPostCommunity": "Diários de Viagem",
+      "openCrossPost": "Abrir o diálogo de cross-post"
     },
     "error": {
       "title": "Não foi possível carregar o feed",
@@ -1235,7 +1277,8 @@
       "claim": "o resgate de recompensas",
       "save": "o salvamento",
       "profile": "a atualização do seu perfil",
-      "reblog": "o reblog"
+      "reblog": "o reblog",
+      "crossPost": "o cross-post"
     },
     "errors": {
       "cancelled": "Cancelado na sua carteira: {what} não foi enviado.",

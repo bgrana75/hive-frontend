@@ -24,6 +24,8 @@ const row: Row = {
   like_count: 86,
   pending_payout_hbd: BigInt(14990),
   payout_hbd: BigInt(0),
+  cross_post_author: null,
+  cross_post_permlink: null,
 };
 
 describe("toPostSummary", () => {
@@ -161,14 +163,37 @@ describe("toPostDetail", () => {
 describe("scopeFilter", () => {
   it("keeps the posts that lead with a video we play, or only 3Speak's", () => {
     const all = scopeFilter({ kind: "videos", source: "all" });
-    expect(all.sql).toBe("AND c.video_embed <> ''");
+    expect(all.sql).toBe("AND c.cross_post_author IS NULL AND c.video_embed <> ''");
     const threeSpeak = scopeFilter({ kind: "videos", source: "3speak" });
-    expect(threeSpeak.text).toBe("AND c.video_embed <> '' AND c.video_embed ~ $1");
+    expect(threeSpeak.text).toBe("AND c.cross_post_author IS NULL AND c.video_embed <> '' AND c.video_embed ~ $1");
     expect(threeSpeak.values).toEqual([expect.stringContaining("3speak")]);
   });
 
   it("narrows the other scopes as before", () => {
-    expect(scopeFilter({ kind: "all" }).sql).toBe("");
     expect(scopeFilter({ kind: "community", name: "hive-1" }).values).toEqual(["hive-1"]);
+  });
+
+  it("keeps cross-posts out of every scope but a community's and an author's (docs/RECOMMENDER.md)", () => {
+    expect(scopeFilter({ kind: "all" }).sql).toBe("AND c.cross_post_author IS NULL");
+    expect(scopeFilter({ kind: "topic", tag: "travel" }).sql).toContain("c.cross_post_author IS NULL");
+    expect(scopeFilter({ kind: "community", name: "hive-1" }).sql).not.toContain("cross_post");
+    expect(scopeFilter({ kind: "author", name: "alice" }).sql).not.toContain("cross_post");
+  });
+});
+
+describe("toPostSummary on a cross-post row (its original's content)", () => {
+  it("keeps the original's address and adds the Cross-posted by line", () => {
+    const post = toPostSummary(
+      { ...row, cross_post: { author: "alice", permlink: "almost-winter-hive-222", community: "hive-222", community_title: " Winter ", created_at: asOf } },
+      asOf,
+    );
+    expect(post.url).toBe("/@erikah/almost-winter");
+    expect(post.crossPost).toEqual({
+      by: { name: "alice", avatarUrl: "https://images.hive.blog/u/alice/avatar/small", profileUrl: "/@alice" },
+      community: expect.objectContaining({ name: "hive-222", title: "Winter" }),
+      createdAt: asOf.toISOString(),
+      url: "/@alice/almost-winter-hive-222",
+    });
+    expect(toPostSummary(row, asOf).crossPost).toBeUndefined();
   });
 });

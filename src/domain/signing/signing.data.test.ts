@@ -21,6 +21,10 @@ const state = vi.hoisted(() => ({
     void [account, asset, mode];
     return false;
   }),
+  crossPostCheck: vi.fn(async (account: string, input: { author: string; permlink: string }): Promise<unknown> => {
+    void account;
+    return { ok: true, original: { author: input.author, permlink: input.permlink, title: "My trip", community: "hive-111" } };
+  }),
 }));
 
 vi.mock("@/server/db", () => ({ getDb: () => state.db, isDbConfigured: () => true }));
@@ -43,6 +47,7 @@ vi.mock("@/domain/app-authority/app-authority.data", () => ({
   invalidateAppAuthority: (account: string) => void state.invalidated.push(account),
 }));
 vi.mock("@/domain/media/video-upload.data", () => ({ isPublishableVideo: state.publishable }));
+vi.mock("@/domain/cross-post/cross-post.data", () => ({ checkCrossPostFor: state.crossPostCheck }));
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({
   hitRateLimit: async (bucket: string) => (state.limited.has(bucket) ? { allowed: false, retryAfterSeconds: 60 } : { allowed: true }),
 }));
@@ -151,6 +156,7 @@ describe("every posting action, both routes", () => {
     deleteComment: { permlink: "re-bob-abc123", root },
     follow: { following: "bob", follow: true },
     reblog: { author: "bob", permlink: "post", reblog: true },
+    crossPost: { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-193552", message: "Worth a read" },
     community: { community: "hive-193552", subscribe: false },
     post: { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Photos ![x](https://i.example/a.jpg)", tags: ["travel"], community: "hive-193552", category: "hive-193552" },
     editPost: { mode: "edit", permlink: "my-trip-mjq3k2x1b4zq", title: "My trip (edited)", body: "Fixed", tags: ["travel", "photo"], community: null, category: "travel" },
@@ -234,5 +240,31 @@ describe("signForUser with a 3Speak upload", () => {
     const [operations, , context] = state.signAndBroadcast.mock.calls[0];
     expect((operations as [string][]).map(([name]) => name)).toEqual(["comment"]);
     expect(context).toEqual({});
+  });
+});
+
+describe("signForUser with a cross-post", () => {
+  const input = { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-222", message: "" };
+
+  it("passes the checked original and the community to the signer with the pair", async () => {
+    expect(await signForUser(testServerSession("alice"), "crossPost", input)).toEqual({ ok: true, txId: TX });
+    expect(state.crossPostCheck).toHaveBeenCalledWith("alice", input);
+    const [operations, account, context] = state.signAndBroadcast.mock.calls.at(-1) as [[string][], string, unknown];
+    expect(operations.map(([name]) => name)).toEqual(["comment", "comment_options"]);
+    expect(account).toBe("alice");
+    expect(context).toEqual({ crossPost: { original: { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-111" }, community: "hive-222" } });
+  });
+
+  it("refuses, without signing, what the check refuses", async () => {
+    state.signAndBroadcast.mockClear();
+    state.crossPostCheck.mockResolvedValueOnce({ ok: false, problem: "already-cross-posted" });
+    expect(await signForUser(testServerSession("alice"), "crossPost", input)).toEqual({ ok: false, error: "invalid-input" });
+    expect(state.signAndBroadcast).not.toHaveBeenCalled();
+  });
+
+  it("never asks it for other actions", async () => {
+    state.crossPostCheck.mockClear();
+    await signForUser(testServerSession("alice"), "vote", { author: "bob", permlink: "post", weight: 100 });
+    expect(state.crossPostCheck).not.toHaveBeenCalled();
   });
 });

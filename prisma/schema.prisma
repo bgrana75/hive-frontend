@@ -63,6 +63,10 @@ model Content {
   /// The video the body leads with (leadVideoOf, src/domain/content/content.ts): its source URL, ""
   /// when the body leads with none, null until derived (the `video-embeds` stream fills older rows).
   videoEmbed        String?     @map("video_embed")
+  /// Cross-posts (src/domain/cross-post): the post this root post cross-posts (`crossPostOf`), null
+  /// for every other row. Feeds show the original in its place (post.data.ts).
+  crossPostAuthor   String?     @map("cross_post_author")
+  crossPostPermlink String?     @map("cross_post_permlink")
   /// Images in the body. Reading-time input (RECOMMENDER.md §3: 4 s per image).
   imageCount        Int         @map("image_count")
   /// Words of readable text in the body. Reading-time input (230 wpm).

@@ -3,13 +3,13 @@ import { useTranslations } from "next-intl";
 import { CommunityLink } from "@/components/community/community-link";
 import { TopicLink } from "@/components/topic/topic-link";
 import { Badge } from "@/components/ui/badge";
-import { NewUsersIcon, PinnedIcon, ReblogIcon } from "@/components/ui/icons";
+import { CrossPostIcon, NewUsersIcon, PinnedIcon, ReblogIcon } from "@/components/ui/icons";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
 import type { PostSummary } from "@/domain/post/post";
 
 export type PostMetaProps = {
-  post: Pick<PostSummary, "community" | "topic" | "author" | "createdAt" | "newAuthorDays" | "rebloggedBy">;
+  post: Pick<PostSummary, "community" | "topic" | "author" | "createdAt" | "newAuthorDays" | "rebloggedBy" | "crossPost">;
   /** ISO "now" the data was computed at: the server's reference for the time label. */
   reference: string;
   /** ISO time of the last edit, when the post shows "edited". */
@@ -29,10 +29,13 @@ export type PostMetaProps = {
  * In the New users feed a "New · n days" badge ends the line (`post.newAuthorDays`). In feeds of
  * entries (Following, a profile's Blog view) a reblogged post gets a quiet "Reblogged by @name"
  * line above it (`post.rebloggedBy`, "and n others" when several people the viewer follows did).
+ * A card or page standing for a cross-post gets a quiet "Cross-posted by @name to <community>" line
+ * above it (`post.crossPost`); the rest of the line is the original's, its community included even on
+ * the target community's page (the original is not in that community).
  */
 export function PostMeta({ post, reference, editedAt = null, hideCommunity = false, hideAuthor = false, pinned = false }: PostMetaProps) {
   const t = useTranslations("Post");
-  const place = hideCommunity ? null : post.community ? (
+  const place = hideCommunity && !post.crossPost ? null : post.community ? (
     <CommunityLink community={post.community} variant="quiet" />
   ) : post.topic ? (
     <TopicLink topic={post.topic} />
@@ -40,6 +43,7 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
   return (
     <>
       {post.rebloggedBy ? <RebloggedByLine rebloggedBy={post.rebloggedBy} /> : null}
+      {post.crossPost ? <CrossPostedLine crossPost={post.crossPost} hideCommunity={hideCommunity} /> : null}
       <div className="flex min-w-0 items-center gap-x-2 text-[13px] whitespace-nowrap text-muted-foreground">
         {hideAuthor ? null : <UserLink user={post.author} variant="byline" />}
         {place ? (
@@ -84,6 +88,25 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
 }
 
 /** "↻ Reblogged by @name and n others": who brought the post into this feed. */
+/** "Cross-posted by @name to <community>"; the community is left out on that community's own page. */
+function CrossPostedLine({ crossPost, hideCommunity }: { crossPost: NonNullable<PostSummary["crossPost"]>; hideCommunity: boolean }) {
+  const t = useTranslations("Post");
+  return (
+    <div className="-mb-1 flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground" data-slot="cross-posted-by">
+      <CrossPostIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">
+        {t("crossPostedBy")} <UserLink user={crossPost.by} />
+        {crossPost.community && !hideCommunity ? (
+          <>
+            {" "}
+            {t("crossPostedTo")} <CommunityLink community={crossPost.community} variant="quiet" />
+          </>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
 function RebloggedByLine({ rebloggedBy }: { rebloggedBy: NonNullable<PostSummary["rebloggedBy"]> }) {
   const t = useTranslations("Post");
   return (

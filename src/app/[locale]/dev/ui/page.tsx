@@ -112,6 +112,7 @@ import {
   ProfileEditDemo,
   SnapComposerDemo,
   JoinedCommunitiesPickerDemo,
+  CrossPostDialogDemo,
   DialogDemo,
   DropdownDemo,
   LikeDemo,
@@ -282,6 +283,19 @@ export default function DevUiPage() {
           <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="following-reblogs">
             <PostCard post={{ ...samplePost, id: 8, author: toUserRef(s("snapAuthor")), rebloggedBy: { by: toUserRef(s("postAuthor")), others: 0 }, reblogCount: 3 }} reference={SAMPLE_NOW} />
             <PostCard post={{ ...samplePost, id: 9, author: toUserRef(s("snapAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", rebloggedBy: { by: toUserRef(s("commentAuthor")), others: 2 }, reblogCount: 7 }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.crossPosts")}>
+          <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="cross-posts">
+            <PostCard post={{ ...samplePost, id: 40, crossPost: { by: toUserRef(s("commentAuthor")), community: toCommunityRef("hive-200002", s("crossPostCommunity")), createdAt: SAMPLE_NOW, url: routes.post(s("commentAuthor"), "sample-hive-200002") } }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.crossPostOnCommunity")}>
+          <PostCard post={{ ...samplePost, id: 41, thumbnailUrl: null, mobileMedia: "excerpt", crossPost: { by: toUserRef(s("commentAuthor")), community: toCommunityRef("hive-200002", s("crossPostCommunity")), createdAt: SAMPLE_NOW, url: routes.post(s("commentAuthor"), "sample-hive-200002") } }} reference={SAMPLE_NOW} hideCommunity />
+        </Stack>
+        <Stack label={t("labels.crossPostDialog")}>
+          <div data-demo="cross-post-dialog">
+            <CrossPostDialogDemo post={samplePost} />
           </div>
         </Stack>
         <Stack label={t("labels.followingLoggedOut")}>
@@ -503,6 +517,11 @@ export default function DevUiPage() {
         <Stack label={t("labels.pickerSnapCommunity")}>
           <div data-demo="picker-snap-community" className="max-w-72">
             <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={6} snap />
+          </div>
+        </Stack>
+        <Stack label={t("labels.pickerRequired")}>
+          <div data-demo="picker-required" className="max-w-md">
+            <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={6} required />
           </div>
         </Stack>
         <Stack label={t("labels.postComposerEdit")}>

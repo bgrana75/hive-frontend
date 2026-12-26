@@ -27,6 +27,7 @@ vi.mock("@/domain/post/post.data", async () => {
   const { Prisma } = await import("@/generated/prisma/client");
   return {
     IS_PUBLIC_POST: Prisma.sql`IS_PUBLIC_POST`,
+    NOT_CROSS_POST: Prisma.sql`NOT_CROSS_POST`,
     POSTS_WITH_COMMUNITY: Prisma.sql`content c LEFT JOIN community m ON m.name = c.community`,
     POSTS_CACHE_TAG: "posts",
     getPostSummariesByIds: async (ids: number[]) => {

@@ -371,6 +371,7 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      | `vote` | exactly `voter, author, permlink, weight`, integer weight −10000…10000 | |
      | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
      | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
+     | `comment` + `comment_options`, cross-post (2026-12-25) | only the exact form in "Cross-posts" below, with the signing DAL's check in the context | every other `comment_options`; the cross-post metadata in any other batch (`signableAccount` still refuses it as a root post) |
      | `delete_comment` | exactly `author, permlink` | |
      | `claim_reward_balance` (2026-12-22) | exactly `account, reward_hive, reward_hbd, reward_vests`; `account` = the session's linked account (the signer is told it and refuses any other); amounts as exact asset texts `^\d{1,15}\.\d{3} HIVE$`, `^\d{1,15}\.\d{3} HBD$`, `^\d{1,15}\.\d{6} VESTS$`; at least one non-zero | an all-zero claim, another precision or symbol, negative amounts, any extra key; every money-moving operation (`transfer`, `transfer_to_vesting`, `withdraw_vesting`, `delegate_vesting_shares`, savings operations) |
      | `account_update2` (profile update, 2026-12-23) | exactly `account, json_metadata, posting_json_metadata, extensions`; `account` a valid name and = the session's linked account (the signer is told it and refuses any other); `json_metadata` exactly `""` (the chain leaves it unchanged); `extensions` exactly `[]`; `posting_json_metadata` a string ≤ 16,384 B (`MAX_POSTING_JSON_METADATA_BYTES`) that parses to a JSON object whose `profile` is a JSON object | `owner`, `active`, `posting` or `memo_key` present (so no key or authority change, including the Settings grant, which the wallet signs with the active key), a non-empty or missing `json_metadata`, any extension, any missing or extra key, metadata that is not a JSON object with a `profile` object, metadata over the cap |
@@ -536,7 +537,8 @@ sourceMap }`), the thumbnail first in `image` (the default cover). The asset per
 post's. Our own `app` stays (`SITE.hiveApp`), as other front-ends that post 3Speak videos keep theirs; no
 "watch on 3speak.tv" trailer.
 
-**The signer rule (the only `comment_options` the signer signs).** `isSignableBatch(operations, context)`
+**The signer rule (one of the two `comment_options` forms the signer signs; the other is a cross-post's
+declined payout, "Cross-posts" below).** `isSignableBatch(operations, context)`
 in `src/server/signer/signer.ts` accepts `comment_options` only when ALL of these hold:
 
 - the transaction is exactly two operations: an allowed `comment`, then its `comment_options`;
@@ -621,6 +623,50 @@ Every action goes through ONE browser function, `submitPostingAction(session, ac
 (the server route) and `recordPosting` (after the wallet broadcast). Both run the same effects
 (`after-broadcast.data.ts`): pending state for the viewer (`pending_action`, `like` pending rows), cache
 invalidation of comment trees, and interest signals (never for votes).
+
+### Cross-posts (`src/domain/cross-post`, `src/config/cross-post.ts`, 2026-12-25)
+
+Sharing a root post into another community, the `crossPost` posting action. The convention is what every
+Hive front-end writes (HafSQL, root posts 2026-10-05 to 2026-12-25: 389 cross-posts, Ecency and PeakD all
+but one; Ecency's source `src/common/components/cross-post/index.tsx`; Hive.blog's condenser recognises
+the body's lead line, `src/app/utils/CrossPosts.js`): a NEW root post by the cross-poster in the target
+community, permlink = original permlink + "-" + community, title = the original's, body = "This is a cross
+post of [@author/permlink](/@author/permlink) by @account." plus "<br><br>" and an optional message,
+`json_metadata` exactly `{ app, tags: ["cross-post"], original_author, original_permlink }`, and
+`comment_options` declining the payout (171 of 171 samples).
+
+**The signer rule (`crossPostAuthor` in `src/server/signer/signer.ts`).** A transaction carrying a
+cross-post's `comment_options` is signable only when ALL of these hold:
+
+- `context.crossPost` is present; only `signForUser` fills it, only for the `crossPost` action, and only
+  after `checkCrossPostFor` (`cross-post.data.ts`) confirmed, right then: the original is a live root post
+  (not a reply, not a snap), visible under our public rules (not muted, grey, hidden or NSFW), not itself a
+  cross-post; the target community exists (hivemind), the account is not muted there, and, for journal and
+  council communities, is a member; the target is not the original's community; the derived permlink is not
+  on chain (`chainContentPresence`: so the comment is NEW, never an edit; a deleted one may be written again);
+  and the title is the original's. Any failure refuses before building (`invalid-input`);
+- exactly two operations: a `comment`, then its `comment_options`, both for the same author and permlink;
+- the comment has exactly the 7 keys; `parent_author` `""`; `parent_permlink` = the checked community
+  (`hive-` + 1–10 digits) and not the original's community; `permlink` = `crossPostPermlink(original,
+  community)`; `title` = the checked original's title (non-blank, ≤ 255 B); `body` exactly
+  `crossPostLead(original, author)`, or that lead, "<br><br>" and a message with no surrounding space,
+  not blank, ≤ 2,000 B; `json_metadata` ≤ 8 KB with exactly `app` (1–100 chars), `tags: ["cross-post"]`,
+  `original_author` and `original_permlink` = the checked original;
+- the options are exactly `max_accepted_payout` "0.000 HBD", `percent_hbd` 10000, `allow_votes` true,
+  `allow_curation_rewards` false, `extensions` `[]` (`CROSS_POST_PAYOUT`): no beneficiaries and no amount
+  from the input.
+
+Nothing else changed: the 3Speak rule, root posts (`isRootPostMetadata` still refuses cross-post metadata in
+any other batch), replies and edits are as before. The batch's account comes from one function,
+`signableBatchAccount`, which `signAndBroadcast` compares with the session's account. Limits:
+`postFiveMinutes` (the chain's one root post per 5 minutes, shared with new posts), `crossPostHour` 4,
+`crossPostDay` 10; the dialog's check `crossPostCheck` 30/min.
+
+**Both routes.** The dialog asks `checkCrossPost` (a Server Action over the same `checkCrossPostFor`) before
+sending, so wallet users meet the same rules; the server route checks again before signing. Wallet users sign
+the same two operations in their wallet (`crossPostOperations`, the one builder). The after-broadcast effect
+only forgets the proxy's "missing" answer for the new address; the community feed gets it from the light
+ingest pass.
 
 **Adding an action** is: an input schema and builder in the entity's pure module; one registry entry with its
 limits; its exact shape in the gateway allow-list; an effects entry if the user should see it before the chain;

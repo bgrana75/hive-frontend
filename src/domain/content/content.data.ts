@@ -3,6 +3,7 @@ import "server-only";
 import type { QueryResultRow } from "pg";
 
 import { humanReplyStats } from "@/domain/comment/comment.data";
+import { crossPostOf, type CrossPostOrigin } from "@/domain/cross-post/cross-post";
 import { SERIES, TEMPLATE } from "@/domain/feed/feed";
 import {
   bulkUpdate,
@@ -232,6 +233,8 @@ export interface ContentRecord {
   images: string[];
   /** The video the body leads with (`leadVideoOf`), "" when none. */
   videoEmbed: string;
+  /** Posts: the post this one cross-posts (`crossPostOf`), null for any other post and for snaps. */
+  crossPost: CrossPostOrigin | null;
   imageCount: number;
   wordCount: number;
   bodyFingerprint: string;
@@ -279,6 +282,7 @@ export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
     appName,
     images: contentImages(row.metadata, body),
     videoEmbed: leadVideoOf(body) ?? "",
+    crossPost: kind === "POST" ? crossPostOf({ metadata: row.metadata, body }) : null,
     imageCount: bodyImages(body).length,
     wordCount: wordCount(body),
     bodyFingerprint: bodyFingerprint(body),
@@ -314,6 +318,8 @@ const CONTENT_WRITE: BulkWrite = {
     { name: "app_name", type: "text" },
     { name: "images", type: "text[]" },
     { name: "video_embed", type: "text" },
+    { name: "cross_post_author", type: "text" },
+    { name: "cross_post_permlink", type: "text" },
     { name: "image_count", type: "integer" },
     { name: "word_count", type: "integer" },
     { name: "body_fingerprint", type: "text" },
@@ -345,6 +351,8 @@ const toContentColumns = (record: ContentRecord) => ({
   app_name: record.appName,
   images: record.images,
   video_embed: record.videoEmbed,
+  cross_post_author: record.crossPost?.author ?? null,
+  cross_post_permlink: record.crossPost?.permlink ?? null,
   image_count: record.imageCount,
   word_count: record.wordCount,
   body_fingerprint: record.bodyFingerprint,

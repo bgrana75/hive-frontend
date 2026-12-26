@@ -1,5 +1,6 @@
 import "server-only";
 
+import { crossPostPermlink } from "@/config/cross-post";
 import { invalidateCommentThreads } from "@/domain/comment/comment.data";
 import { contentKey } from "@/domain/content/content";
 import { markOwnContentDeleted } from "@/domain/content/content.data";
@@ -73,6 +74,11 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   reblog: async (account, { author, permlink, reblog }, txId) => {
     await recordPendingAction(account, "reblog", contentKey(author, permlink), reblog ? 1 : 0, txId);
     invalidateRebloggers(author, permlink);
+  },
+  // The cross-post reaches the community's feed through the light ingest pass (≤ 30 s); its address
+  // must not stay remembered as missing by the proxy meanwhile.
+  crossPost: async (account, { permlink, community }) => {
+    forgetExistence({ kind: "post", author: account, permlink: crossPostPermlink(permlink, community) });
   },
   community: async (account, { community, subscribe }, txId) => {
     await recordPendingAction(account, "community", community, subscribe ? 1 : 0, txId);

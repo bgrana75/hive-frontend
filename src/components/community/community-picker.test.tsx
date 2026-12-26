@@ -58,6 +58,17 @@ function Controlled({ onChange, none }: { onChange: (community: CommunityRef | n
 const optionTitles = async () =>
   (await screen.findAllByRole("option")).map((option) => option.querySelector(".font-medium")?.textContent ?? "");
 
+describe("CommunityPicker with a community required (a cross-post's target)", () => {
+  it("offers no blog choice and starts with nothing picked", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<CommunityPicker account="alice" joined={JOINED.slice(0, 2)} required value={null} onChange={vi.fn()} aria-label="Community" />);
+    const field = screen.getByRole("combobox", { name: "Community" });
+    expect((field as HTMLInputElement).value).toBe("");
+    await user.click(field);
+    expect(await optionTitles()).toEqual([JOINED[0].title, JOINED[1].title].sort());
+  });
+});
+
 describe("CommunityPicker in Post to mode", () => {
   it("lists the blog, then every joined community A to Z, without searching", async () => {
     const user = userEvent.setup();

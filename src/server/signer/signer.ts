@@ -5,6 +5,14 @@ import type { HeadBlock } from "@/server/hive-rpc";
 import { chainRuleOf, isDuplicateTransactionError, isMissingAuthorityError, isResourceCreditError, type ChainRule } from "@/lib/hive-errors";
 import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 import { THREESPEAK_ASSET_PATTERN, THREESPEAK_BENEFICIARIES, threeSpeakEmbedUrl } from "@/config/threespeak";
+import {
+  CROSS_POST_MESSAGE_SEPARATOR,
+  CROSS_POST_PAYOUT,
+  CROSS_POST_TAG,
+  crossPostLead,
+  crossPostPermlink,
+  MAX_CROSS_POST_MESSAGE_BYTES,
+} from "@/config/cross-post";
 
 /**
  * The server signer (docs/AUTH.md §4): the only code that holds the app account's posting key.
@@ -44,7 +52,9 @@ const MAX_APP_LENGTH = 100;
  * posting-key custom_json for things of value. `comment_options` is on it in ONE form only: the
  * mandatory 3Speak reward split, right after the `comment` it belongs to, for a post carrying the
  * 3Speak video block of an asset the caller confirms our server issued to that author
- * (`isThreeSpeakPublication`, owner approval 2026-12-24); every other comment_options is refused.
+ * (`isThreeSpeakPublication`, owner approval 2026-12-24); and the declined payout of a cross-post,
+ * right after the new root post that cross-posts an original the caller checked
+ * (`isCrossPostPublication`); every other comment_options is refused.
  * Root posts are, with a stricter shape than replies (a
  * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
  * is the one wallet operation on it: the account's own rewards into its own balances, with exact
@@ -118,6 +128,14 @@ export interface SignerDeps {
  */
 export interface SigningContext {
   issuedVideoAssets?: readonly string[];
+  /**
+   * A cross-post the signing DAL checked right before (src/domain/cross-post/cross-post.data.ts): the
+   * original is a live root post on chain, visible under our public rules, not itself a cross-post, and
+   * in another community than `community`; the account may post in `community`; and the cross-post's
+   * derived permlink is not on chain yet, so its comment is NEW, never an edit. `title` is the
+   * original's. Only with it may a transaction carry a cross-post's declined payout.
+   */
+  crossPost?: { original: { author: string; permlink: string; title: string; community: string | null }; community: string };
 }
 
 export interface Signer {
@@ -193,14 +211,16 @@ function isThreeSpeakVideoBlock(video: unknown, author: string): video is { url:
   return sourceMap.length === 1 && isPlainObject(source) && hasKeys(source, ["url", "type"]) && source.url === thumbnail && source.type === "thumbnail";
 }
 
+/** A comment_options body's keys, exactly (both allowed forms). */
+const COMMENT_OPTIONS_KEYS = ["author", "permlink", "max_accepted_payout", "percent_hbd", "allow_votes", "allow_curation_rewards", "extensions"];
+
 /**
  * The mandatory 3Speak reward split for `author`/`permlink`, exactly: max payout 1,000,000 HBD,
  * 50 % HBD, votes and curation allowed, and one extension listing exactly THREESPEAK_BENEFICIARIES
  * (encoder.pay 100, threespeakfund 1000, sorted by account) and nothing else.
  */
 function isThreeSpeakOptions(body: unknown, author: string, permlink: string): boolean {
-  const keys = ["author", "permlink", "max_accepted_payout", "percent_hbd", "allow_votes", "allow_curation_rewards", "extensions"];
-  if (!isPlainObject(body) || !hasKeys(body, keys) || body.author !== author || body.permlink !== permlink) return false;
+  if (!isPlainObject(body) || !hasKeys(body, COMMENT_OPTIONS_KEYS) || body.author !== author || body.permlink !== permlink) return false;
   if (body.max_accepted_payout !== "1000000.000 HBD" || body.percent_hbd !== 10000 || body.allow_votes !== true || body.allow_curation_rewards !== true) return false;
   const { extensions } = body;
   if (!Array.isArray(extensions) || extensions.length !== 1) return false;
@@ -234,6 +254,65 @@ function isThreeSpeakPublication(operations: readonly HiveOperation[], { issuedV
   const parsed = parseJson(metadata);
   if (!isPlainObject(parsed) || !isThreeSpeakVideoBlock(parsed.video, author) || !body.startsWith(parsed.video.url)) return false;
   return issuedVideoAssets.includes(parsed.video.info.permlink);
+}
+
+/**
+ * A cross-post's payout options for `author`/`permlink`, exactly: CROSS_POST_PAYOUT (max 0.000 HBD,
+ * 100 % HBD, votes allowed, curation off) and no extensions, so no beneficiaries and no other amount.
+ */
+function isCrossPostOptions(body: unknown, author: string, permlink: string): boolean {
+  if (!isPlainObject(body) || !hasKeys(body, COMMENT_OPTIONS_KEYS) || body.author !== author || body.permlink !== permlink) return false;
+  const { max_accepted_payout: max, percent_hbd: hbd, allow_votes: votes, allow_curation_rewards: curation } = CROSS_POST_PAYOUT;
+  if (body.max_accepted_payout !== max || body.percent_hbd !== hbd || body.allow_votes !== votes || body.allow_curation_rewards !== curation) return false;
+  return Array.isArray(body.extensions) && body.extensions.length === 0;
+}
+
+/**
+ * A cross-post's body for `account`: exactly the lead line naming the checked original, or the lead,
+ * the separator and a message that is not blank, has no surrounding space (the builder trims it) and
+ * is at most MAX_CROSS_POST_MESSAGE_BYTES.
+ */
+function isCrossPostBody(body: string, original: { author: string; permlink: string }, account: string): boolean {
+  const lead = crossPostLead(original, account);
+  if (body === lead) return true;
+  const start = lead + CROSS_POST_MESSAGE_SEPARATOR;
+  if (!body.startsWith(start)) return false;
+  const message = body.slice(start.length);
+  return message !== "" && message.trim() === message && bytes(message) <= MAX_CROSS_POST_MESSAGE_BYTES;
+}
+
+/**
+ * A transaction is signable as a cross-post only in this exact form, and only with the caller's check
+ * (`context.crossPost`, filled by the signing DAL alone):
+ * - exactly two operations: a `comment`, then its `comment_options` (same author and permlink);
+ * - the comment is a root post (`parent_author` "") in the checked community, which is a community
+ *   and not the original's; its permlink is the one derived from the original (`crossPostPermlink`);
+ *   its title is the original's (not blank, within the limit); its body is the lead line naming the
+ *   original and the author (`isCrossPostBody`); its json_metadata is exactly `app` (a short string),
+ *   `tags: ["cross-post"]`, `original_author` and `original_permlink` naming the checked original;
+ * - the options are exactly the declined payout (`isCrossPostOptions`).
+ * The comment is NEW: the check confirmed the derived permlink is not on chain. Returns the author.
+ */
+function crossPostAuthor(operations: readonly HiveOperation[], { crossPost }: SigningContext): string | null {
+  if (crossPost === undefined || operations.length !== 2) return null;
+  const { original, community } = crossPost;
+  const [[commentName, comment], [optionsName, options]] = operations;
+  if (commentName !== "comment" || optionsName !== "comment_options" || !isPlainObject(comment)) return null;
+  const keys = ["parent_author", "parent_permlink", "author", "permlink", "title", "body", "json_metadata"];
+  if (!hasKeys(comment, keys)) return null;
+  const { parent_author: parentAuthor, parent_permlink: parentPermlink, author, permlink, title, body, json_metadata: metadata } = comment;
+  if (parentAuthor !== "" || parentPermlink !== community || !/^hive-\d{1,10}$/.test(community) || community === original.community) return null;
+  if (!isName(author) || permlink !== crossPostPermlink(original.permlink, community) || !isLink(permlink)) return null;
+  if (typeof title !== "string" || title !== original.title || title.trim() === "" || bytes(title) > MAX_TITLE_BYTES) return null;
+  if (typeof body !== "string" || !isCrossPostBody(body, original, author)) return null;
+  if (typeof metadata !== "string" || bytes(metadata) > MAX_JSON_METADATA_BYTES) return null;
+  const parsed = parseJson(metadata);
+  if (!isPlainObject(parsed) || !hasKeys(parsed, ["app", "tags", "original_author", "original_permlink"])) return null;
+  const { app, tags } = parsed;
+  if (typeof app !== "string" || app.length === 0 || app.length > MAX_APP_LENGTH) return null;
+  if (!Array.isArray(tags) || tags.length !== 1 || tags[0] !== CROSS_POST_TAG) return null;
+  if (parsed.original_author !== original.author || parsed.original_permlink !== original.permlink) return null;
+  return isCrossPostOptions(options, author, permlink) ? author : null;
 }
 
 /**
@@ -368,15 +447,25 @@ export function isSignableOperation(operation: HiveOperation): boolean {
 }
 
 /**
- * Whether a batch is signable: 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed operations, all
- * acting for the same account; comment_options only as a 3Speak publication (`isThreeSpeakPublication`).
+ * The one account a batch acts for when it is signable, else null: a checked cross-post
+ * (`crossPostAuthor`, its own exact form), or 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed
+ * operations all acting for the same account, with comment_options only as a 3Speak publication
+ * (`isThreeSpeakPublication`).
  */
-export function isSignableBatch(operations: readonly HiveOperation[], context: SigningContext = {}): boolean {
-  if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION) return false;
+export function signableBatchAccount(operations: readonly HiveOperation[], context: SigningContext = {}): string | null {
+  if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION) return null;
+  const crossPoster = crossPostAuthor(operations, context);
+  if (crossPoster !== null) return crossPoster;
   const withoutOptions = operations.filter(([name]) => name !== "comment_options");
-  if (withoutOptions.length !== operations.length && !isThreeSpeakPublication(operations, context)) return false;
+  if (withoutOptions.length !== operations.length && !isThreeSpeakPublication(operations, context)) return null;
   const accounts = new Set(withoutOptions.map(signableAccount));
-  return accounts.size === 1 && !accounts.has(null);
+  const [only] = accounts;
+  return accounts.size === 1 && only !== null && only !== undefined ? only : null;
+}
+
+/** Whether a batch is signable (`signableBatchAccount`). */
+export function isSignableBatch(operations: readonly HiveOperation[], context: SigningContext = {}): boolean {
+  return signableBatchAccount(operations, context) !== null;
 }
 
 const chainTime = (date: Date) => date.toISOString().slice(0, 19);
@@ -405,8 +494,8 @@ export function createSigner(deps: SignerDeps): Signer {
     async signAndBroadcast(operations, account, context = {}) {
       const current = status();
       if (current !== "ready") throw new SignerError(current);
-      if (!isSignableBatch(operations, context)) throw new SignerError("not-allowed");
-      if (account !== undefined && signableAccount(operations[0]) !== account) throw new SignerError("not-allowed");
+      const actingFor = signableBatchAccount(operations, context);
+      if (actingFor === null || (account !== undefined && actingFor !== account)) throw new SignerError("not-allowed");
       const signingKey = loadKey() as SigningKey;
 
       let head: HeadBlock;

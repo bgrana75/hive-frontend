@@ -202,6 +202,8 @@
     "newAuthorTitle": "{days, plural, =0 {Esta cuenta se creó hoy} one {Esta cuenta se creó hace # día} other {Esta cuenta se creó hace # días}}",
     "rebloggedBy": "Reblogueado por",
     "rebloggedOthers": "{count, plural, one {y # persona más} other {y # personas más}}",
+    "crossPostedTo": "en",
+    "crossPostedBy": "Cross-post de",
     "metaDescription": "Una publicación de @{name} en Hive."
   },
   "Sidebar": {
@@ -246,7 +248,8 @@
       "uploadImage": "subir imágenes",
       "uploadVideo": "subir videos",
       "editProfile": "editar tu perfil",
-      "reblog": "rebloguear publicaciones"
+      "reblog": "rebloguear publicaciones",
+      "crossPost": "hacer cross-post"
     },
     "actionNames": {
       "like": "Dar me gusta",
@@ -261,7 +264,8 @@
       "uploadImage": "Subir imágenes",
       "uploadVideo": "Subir videos",
       "editProfile": "Editar tu perfil",
-      "reblog": "Rebloguear"
+      "reblog": "Rebloguear",
+      "crossPost": "Hacer cross-post"
     }
   },
   "Share": {
@@ -384,6 +388,36 @@
       "confirm": "Rebloguear"
     }
   },
+  "CrossPost": {
+    "label": "Cross-post en comunidad",
+    "title": "Cross-post en una comunidad",
+    "description": "Comparte esta publicación en otra comunidad como una publicación nueva con enlace a la original.",
+    "community": "Comunidad",
+    "communityHint": "Cualquier comunidad menos aquella en la que ya está la publicación.",
+    "message": "Mensaje (opcional)",
+    "messageHint": "Una nota corta para la comunidad, que se muestra bajo el enlace. Hasta {max} caracteres.",
+    "review": "@{account} publicará “{title}” en {community}, con enlace a la publicación de @{author}.",
+    "reviewEmpty": "Elige una comunidad para ver qué se publicará.",
+    "rewards": "Un cross-post no gana nada: se rechaza su pago, como en todas las apps de Hive, así que los votos y las recompensas quedan con la original.",
+    "cancel": "Cancelar",
+    "confirm": "Hacer cross-post",
+    "done": "Cross-post hecho en {community}.",
+    "view": "Ver",
+    "checkFailed": "No se pudo comprobar el cross-post. Inténtalo de nuevo en un momento.",
+    "problems": {
+      "not-found": "Esta publicación ya no está en Hive.",
+      "not-root": "Solo las publicaciones admiten cross-post, no los comentarios ni los snaps.",
+      "hidden": "Esta publicación está oculta aquí (silenciada o marcada), así que no admite cross-post.",
+      "is-cross-post": "Esto ya es un cross-post. Haz el cross-post de la original.",
+      "same-community": "La publicación ya está en esta comunidad. Elige otra.",
+      "already-cross-posted": "Ya hiciste cross-post de esta publicación en esta comunidad.",
+      "community-not-found": "No se encontró esta comunidad.",
+      "muted": "Estás silenciado en esta comunidad, así que no puedes publicar en ella.",
+      "members-only": "Solo los miembros pueden publicar en esta comunidad.",
+      "changed": "La publicación cambió desde que se cargó esta página. Recárgala e inténtalo de nuevo.",
+      "unavailable": "No se pudo acceder a Hive para comprobarlo. Inténtalo de nuevo en un momento."
+    }
+  },
   "Reactions": {
     "loading": "Cargando…",
     "retry": "Intentar de nuevo",
@@ -464,7 +498,8 @@
     "replies": "{count, plural, =0 {Todavía no hay comentarios} one {# comentario} other {# comentarios}}",
     "reply": "Responder",
     "save": "Guardar",
-    "share": "Compartir"
+    "share": "Compartir",
+    "crossPost": "Cross-post en comunidad"
   },
   "DevUi": {
     "searchDemo": {
@@ -690,7 +725,11 @@
       "accountKeys": "Claves de la cuenta (cuenta en custodia)",
       "videoTabs": "Pestañas de vista, filtro de origen, una publicación con video",
       "shortSlide": "Un short (solo la imagen)",
-      "shortsStates": "Estados de Shorts"
+      "shortsStates": "Estados de Shorts",
+      "crossPosts": "Cross-posts: la tarjeta de la original con “Cross-post de” (inicio, Siguiendo, un perfil)",
+      "crossPostOnCommunity": "Un cross-post en la página de su comunidad de destino (la comunidad de la original sigue en la línea)",
+      "pickerRequired": "El destino de un cross-post: sin opción de blog, nada elegido todavía",
+      "crossPostDialog": "Diálogo de cross-post (demo: la comprobación responde “ya hiciste cross-post”)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -774,7 +813,8 @@
       "tip": "Aquí se abriría el diálogo de propina.",
       "share": "Aquí se abriría el menú para compartir.",
       "profileSaved": "Perfil guardado (demostración: no se envió nada).",
-      "installPrompt": "Aquí se abriría el aviso de instalación del navegador."
+      "installPrompt": "Aquí se abriría el aviso de instalación del navegador.",
+      "crossPost": "Aquí se abriría el diálogo de cross-post."
     },
     "sample": {
       "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
@@ -816,7 +856,9 @@
       "profileName": "Erika H.",
       "profileAbout": "Photographer and slow traveller. Writing about the light in small towns.",
       "profileLocation": "Lisbon",
-      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there."
+      "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
+      "crossPostCommunity": "Diarios de Viaje",
+      "openCrossPost": "Abrir el diálogo de cross-post"
     },
     "error": {
       "title": "No se pudo cargar el feed",
@@ -1235,7 +1277,8 @@
       "claim": "el reclamo de recompensas",
       "save": "el guardado",
       "profile": "la actualización de tu perfil",
-      "reblog": "el reblog"
+      "reblog": "el reblog",
+      "crossPost": "el cross-post"
     },
     "errors": {
       "cancelled": "Cancelado en tu billetera: no se envió {what}.",

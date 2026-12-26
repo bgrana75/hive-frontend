@@ -406,3 +406,28 @@ comes from our mirror.
 - **Measured** (2026-12-24 21:35 UTC, `pnpm feed:report --shorts`): 194 shorts listed for 7 days (two GETs of
   100 in parallel, 1.4 s and 1.7 s), 193 in our mirror (join 0.6 s over the SSH tunnel); a cold `/videos/shorts`
   took 2.2 s, cached ones under 0.1 s to first byte.
+
+### Cross-posts (built 2026-12-25 on `feature/cross-post`, not yet approved)
+
+A cross-post is a new root post in another community that points at an original (`src/domain/cross-post`,
+the convention in `src/config/cross-post.ts`). Its payout is declined and its body is a one-line stub, so
+counting it as a post would show the same content twice and rank a stub. The rule, conservative:
+
+- **Where it appears:** only where its community or its author is the point: the target community's Hot and
+  New, the author's profile (Posts and Blog), and Following (entries of followed accounts). Everywhere else it
+  is left out by SQL: home Hot and New (so For you, which ranks Hot's candidates, too), New users, topics,
+  Videos, search, the topic directory and the sitemap. The one place this is written is `NOT_CROSS_POST` in
+  `post.data.ts`, ANDed by `scopeFilter` for every scope but `community` and `author`, and by the
+  New users, topic directory and sitemap queries.
+- **What it shows:** the ORIGINAL's card (title, excerpt, image or video, counts, link), with a "Cross-posted
+  by @x to <community>" line (`withCrossPostOriginals`, one mirror query plus one keyed HafSQL read for
+  originals older than the mirror). The card keeps the cross-post's id (list key, feed cursor). A cross-post
+  whose original is missing, deleted, hidden by our public rules or itself a cross-post is left out; so is one
+  whose original is already on the page (one card per post).
+- **What the card's actions act on:** the original. Likes, votes, comments, reblog, save and share all name the
+  original: the cross-post declines its payout, so a vote on it pays nothing, and its thread is not where the
+  discussion is. The cross-post's own page (`/@x/p-hive-NNN`) is the original's page (body, comments,
+  canonical URL) with the same line.
+- **Ranking inputs:** a cross-post is a Hot candidate only in its target community's feed; its score is its
+  own (few votes, a stub body), and the per-author cap counts the cross-poster. The original is never boosted
+  by being cross-posted. No interest signal is recorded for cross-posting (it is not a reading signal).

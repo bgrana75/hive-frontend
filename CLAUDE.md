@@ -335,7 +335,16 @@ Rules:
   rebloggers cursor), `reblog.data.ts` (the `reblog` table: the `reblogs` ingest stream, the block source's
   writer, retention, and the SQL feeds join: `REBLOG_COUNT_COLUMN`, `reblogEntries`), `rebloggers(.data|.actions).ts`
   (who reblogged); the UI is `src/components/reblog` (`useReblogControl` over the flag store's `reblog` kind;
-  posts only, never on one's own). `docs/INGEST.md` §7c. A `*.data.ts` that a job imports must not import `session.data.ts`
+  posts only, never on one's own). `docs/INGEST.md` §7c. Cross-posts are `src/domain/cross-post/`, over the
+  convention in ONE module, `src/config/cross-post.ts` (permlink, lead line, body, the declined payout; the
+  builder and the signer both read it): `cross-post.ts` (pure: the input, `crossPostOperations`, the parser
+  `crossPostOf` for every app's cross-posts, the rule `crossPostProblem`, the "Cross-posted by" DTO),
+  `cross-post.data.ts` (`checkCrossPostFor`: the original, the target community and the derived permlink, which
+  alone fills the signer's `crossPost` context), `cross-post.actions.ts` (`checkCrossPost`, asked by the dialog
+  on both routes); the mirror stores `content.cross_post_author/permlink`; feeds show the original's card
+  (`withCrossPostOriginals`, `post.data.ts`) and leave cross-posts out of every scope but a community's and an
+  author's (`NOT_CROSS_POST`, docs/RECOMMENDER.md "Cross-posts"); a cross-post's page is its original's. The UI is
+  `src/components/cross-post` (`useCrossPost`, `CrossPostDialog`). docs/AUTH.md §9 "Cross-posts". A `*.data.ts` that a job imports must not import `session.data.ts`
   (it pulls in `next/navigation`, which fails outside Next.js).
 - **Snaps** are `src/domain/snap/`: `snap.ts` (the containers' apps and tags `SNAP_APPS`, auto threads left out,
   DTOs, `displayedSnapBody`, `SNAP_MAX_LENGTH` 280 over `snapLength`, `snapOperation`, the keyset cursor) and
@@ -597,7 +606,8 @@ Rules:
   mints for the session's account (`THREESPEAK_API_KEY`, only `src/server/threespeak`, kill switch
   `VIDEO_UPLOAD_ENABLED`). The signer signs `comment_options` only as the mandatory 3Speak split (exactly
   `encoder.pay` 100 and `threespeakfund` 1000) next to a new post or snap carrying an asset our record issued to
-  that account; never on an edit, never otherwise. `docs/AUTH.md` §9 "Video uploads".
+  that account, or as a cross-post's declined payout (max 0.000 HBD, curation off, no beneficiaries) next to the
+  new root post that cross-posts an original `checkCrossPostFor` confirmed; never on an edit, never otherwise. `docs/AUTH.md` §9 "Video uploads".
 - A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,

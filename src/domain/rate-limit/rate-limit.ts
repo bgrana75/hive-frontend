@@ -54,6 +54,15 @@ export const RATE_LIMITS = {
    */
   reblogMinute: { limit: 10, windowMs: 60_000 },
   reblogDay: { limit: 100, windowMs: 86_400_000 },
+  /**
+   * Cross-posts the server signs per account, on top of the root-post limit they share with new
+   * posts (postFiveMinutes: the chain's own one per 5 minutes). Each lands in a community's feed, so
+   * the caps are low: a few an hour, 10 a day (spam into many communities is the risk).
+   */
+  crossPostHour: { limit: 4, windowMs: 3_600_000 },
+  crossPostDay: { limit: 10, windowMs: 86_400_000 },
+  /** Cross-post checks from the dialog (one per submit, before the wallet or the server signs), per account. */
+  crossPostCheck: { limit: 30, windowMs: 60_000 },
   /** Pages of a post's rebloggers list (public; per account, or per IP when logged out). */
   rebloggers: { limit: 120, windowMs: 60_000 },
   /** Records of what a user's own wallet broadcast (pending state, signals), per account. */

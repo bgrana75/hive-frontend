@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import { routes } from "@/config/routes";
 import { toCommunityRef } from "@/domain/community/community";
+import type { CrossPostHeader } from "@/domain/cross-post/cross-post";
 import { getCommunityExtras } from "@/domain/community/community.data";
 import {
   authorPage,
@@ -122,15 +123,24 @@ const IS_OWN_POST = Prisma.sql`c.kind = 'POST' AND NOT c.deleted`;
  */
 export function scopeFilter(scope: PostScope): Prisma.Sql {
   if (scope.kind === "community") return Prisma.sql`AND c.community = ${scope.name}`;
-  if (scope.kind === "topic") return Prisma.sql`AND c.tags @> ARRAY[${scope.tag}]::text[]`;
   if (scope.kind === "author") return Prisma.sql`AND c.author = ${scope.name}`;
+  if (scope.kind === "topic") return Prisma.sql`AND ${NOT_CROSS_POST} AND c.tags @> ARRAY[${scope.tag}]::text[]`;
   if (scope.kind === "videos") {
     return scope.source === "3speak"
-      ? Prisma.sql`AND c.video_embed <> '' AND c.video_embed ~ ${threeSpeakUrlPattern()}`
-      : Prisma.sql`AND c.video_embed <> ''`;
+      ? Prisma.sql`AND ${NOT_CROSS_POST} AND c.video_embed <> '' AND c.video_embed ~ ${threeSpeakUrlPattern()}`
+      : Prisma.sql`AND ${NOT_CROSS_POST} AND c.video_embed <> ''`;
   }
-  return Prisma.empty;
+  return Prisma.sql`AND ${NOT_CROSS_POST}`;
 }
+
+/**
+ * The feed rule for cross-posts (docs/RECOMMENDER.md "Cross-posts"): a cross-post is shown, as its
+ * original, only where its community or its author is the point (a community's feeds, the author's
+ * profile, Following and the Blog view, which are entries of followed accounts). Everywhere else
+ * (home Hot and New, For you, New users, topics, Videos, search, the sitemap) it is left out, so a
+ * post is never counted, ranked or listed twice. ANDed over POSTS_WITH_COMMUNITY's `c`.
+ */
+export const NOT_CROSS_POST = Prisma.sql`c.cross_post_author IS NULL`;
 
 /** A feed row: the columns the card needs, already joined. */
 interface PostRow {
@@ -158,13 +168,27 @@ interface PostRow {
   /** Feeds of entries only (`entriesPage`): whether the post is there on its own, and who reblogged it, oldest first. */
   authored?: boolean;
   rebloggers?: string[] | null;
+  /** The post this one cross-posts (`content.cross_post_*`), null for an ordinary post. */
+  cross_post_author: string | null;
+  cross_post_permlink: string | null;
+  /** Set by `withCrossPostOriginals` on a row now carrying its original's content: the cross-post itself. */
+  cross_post?: CrossPostRow;
+}
+
+/** The cross-post a row stands for once its original's content replaced its own. */
+interface CrossPostRow {
+  author: string;
+  permlink: string;
+  community: string | null;
+  community_title: string | null;
+  created_at: Date;
 }
 
 const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
   CASE WHEN c.excerpt IS NULL THEN c.body END AS body,
   c.images[1] AS image, c.video_embed, c.community, m.title AS community_title, c.tags[1] AS topic, c.created_at,
   c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd,
-  ${REBLOG_COUNT_COLUMN} AS reblog_count`;
+  ${REBLOG_COUNT_COLUMN} AS reblog_count, c.cross_post_author, c.cross_post_permlink`;
 
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
 
@@ -200,7 +224,84 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
     mobileMedia: mobileMediaOf(thumbnailUrl, excerpt, video),
     ...(row.reblog_count === null || row.reblog_count === undefined ? {} : { reblogCount: Number(row.reblog_count) }),
     ...withRebloggedBy(row),
+    ...(row.cross_post ? { crossPost: toCrossPostHeader(row.cross_post) } : {}),
   };
+}
+
+/** The "Cross-posted by" line of a card or page (src/domain/cross-post). */
+function toCrossPostHeader(crossPost: CrossPostRow): CrossPostHeader {
+  return {
+    by: toUserRef(crossPost.author),
+    community: crossPost.community === null ? null : toCommunityRef(crossPost.community, crossPost.community_title),
+    createdAt: crossPost.created_at.toISOString(),
+    url: routes.post(crossPost.author, crossPost.permlink),
+  };
+}
+
+/** What a cross-post row says about itself, before its original's content replaces it. */
+const crossPostRowOf = (row: PostRow): CrossPostRow => ({
+  author: row.author,
+  permlink: row.permlink,
+  community: row.community,
+  community_title: row.community_title,
+  created_at: row.created_at,
+});
+
+/**
+ * Cross-posts in a page of feed rows, replaced by their originals (src/domain/cross-post): each row
+ * that cross-posts a post keeps its id and feed fields (the list key, "Reblogged by") and takes the
+ * original's content and counts, with the cross-post as `cross_post`. Originals come from the mirror
+ * (the public rule, and not themselves cross-posts) in one query, the rest from HafSQL by key in one
+ * read (the pure form of the same rule). A cross-post whose original is missing, hidden or
+ * unreadable is left out, and so is one whose original is already on the page (the original, or an
+ * earlier cross-post of it): one card per post. Run after the page's cursor is taken.
+ */
+async function withCrossPostOriginals<Row extends PostRow>(rows: readonly Row[]): Promise<Row[]> {
+  const wanted = [
+    ...new Map(
+      rows.flatMap((row) =>
+        row.cross_post_author && row.cross_post_permlink
+          ? [[contentKey(row.cross_post_author, row.cross_post_permlink), { author: row.cross_post_author, permlink: row.cross_post_permlink }] as const]
+          : [],
+      ),
+    ).values(),
+  ];
+  if (wanted.length === 0) return [...rows];
+  const originals = await originalRows(wanted);
+  const shown = new Set(rows.flatMap((row) => (row.cross_post_author ? [] : [contentKey(row.author, row.permlink)])));
+  return rows.flatMap((row) => {
+    if (!row.cross_post_author || !row.cross_post_permlink) return [row];
+    const key = contentKey(row.cross_post_author, row.cross_post_permlink);
+    const original = originals.get(key);
+    if (!original || shown.has(key)) return [];
+    shown.add(key);
+    return [{ ...row, ...original, id: row.id, cross_post: crossPostRowOf(row) }];
+  });
+}
+
+/** The visible, non-cross-post root posts among `keys`, mirror first, else HafSQL; keyed with `contentKey`. */
+async function originalRows(keys: readonly { author: string; permlink: string }[]): Promise<Map<string, PostRow>> {
+  const mirrored = await getDb().$queryRaw<PostRow[]>`
+    SELECT ${POST_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+    JOIN unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+      ON c.author = k.author AND c.permlink = k.permlink
+    WHERE ${IS_PUBLIC_POST} AND ${NOT_CROSS_POST}`;
+  const found = new Map(mirrored.map((row) => [contentKey(row.author, row.permlink), row]));
+  // The mirror holds every recent post: a key it lacks is older (or not a post); ask HafSQL once.
+  const missing = keys.filter(({ author, permlink }) => !found.has(contentKey(author, permlink)));
+  if (missing.length === 0) return found;
+  try {
+    const chains = await chainContentByKeys(missing);
+    shortenOnFallback(...[...chains.values()].map((chain) => chain.source));
+    const rows = await chainPostRows(
+      [...chains.values()].flatMap((chain) => (chain.parentAuthor === "" && chain.record?.kind === "POST" && !chain.deleted ? [{ chain, record: chain.record }] : [])),
+    );
+    for (const row of rows) if (!isHiddenPost(row) && !row.cross_post_author) found.set(contentKey(row.author, row.permlink), row);
+  } catch {
+    // HafSQL and the Hive API both failed: those cross-posts are left out of this page.
+  }
+  return found;
 }
 
 /** The card's "Reblogged by" line, for rows of a feed of entries. */
@@ -279,7 +380,7 @@ async function cachedPostPage(author: string, permlink: string): Promise<PostPag
   const asOf = new Date();
   const render = await getContentRenderer("post");
   const mirrored = await mirroredPostRow(author, permlink);
-  if (mirrored) return mirrored.deleted ? null : { post: toPostDetail(mirrored, asOf, render), focus: null };
+  if (mirrored) return mirrored.deleted ? null : ((await crossPostPage(mirrored)) ?? { post: toPostDetail(mirrored, asOf, render), focus: null });
 
   const chain = await chainContentByKey(author, permlink);
   shortenOnFallback(chain?.source);
@@ -287,12 +388,26 @@ async function cachedPostPage(author: string, permlink: string): Promise<PostPag
   // A snap, or a reply in a snap's thread (its root is a container): the snap page serves it (snap.data.ts).
   if (SNAP_CONTAINERS.includes(chain.rootAuthor) && chain.parentAuthor !== "") return null;
   if (chain.parentAuthor === "" && chain.record) {
-    return { post: toPostDetail(await chainPostRow(chain, chain.record), asOf, render), focus: null };
+    const row = await chainPostRow(chain, chain.record);
+    return (await crossPostPage(row)) ?? { post: toPostDetail(row, asOf, render), focus: null };
   }
   // A reply: the page is its root post, focused on it.
   const root = await rootPostRow(chain.rootAuthor, chain.rootPermlink);
   if (!root || root.deleted) return null;
   return { post: toPostDetail(root, asOf, render), focus: { author, permlink } };
+}
+
+/**
+ * A cross-post's page (src/domain/cross-post): its original's page (body, comments, canonical URL)
+ * with the "Cross-posted by" line. Null for an ordinary post, and when the original is gone or is
+ * not a plain root post: the cross-post's own page (its lead line links to the original) is shown.
+ */
+async function crossPostPage(row: PostDetailRow): Promise<PostPage | null> {
+  if (!row.cross_post_author || !row.cross_post_permlink) return null;
+  if (!isAccountName(row.cross_post_author) || !isPermlink(row.cross_post_permlink)) return null;
+  const original = await cachedPostPage(row.cross_post_author, row.cross_post_permlink);
+  if (!original || original.focus !== null || original.post.crossPost) return null;
+  return { post: { ...original.post, crossPost: toCrossPostHeader(crossPostRowOf(row)) }, focus: null };
 }
 
 const DETAIL_COLUMNS = Prisma.sql`${POST_COLUMNS}, c.body AS source_body, c.tags, c.edited_at, c.moderation,
@@ -391,6 +506,8 @@ function toChainPostRow(
     pending_payout_hbd: record.pendingPayoutHbd,
     payout_hbd: record.payoutHbd,
     reblog_count: null,
+    cross_post_author: record.crossPost?.author ?? null,
+    cross_post_permlink: record.crossPost?.permlink ?? null,
     source_body: record.body,
     tags: record.tags,
     edited_at: record.editedAt,
@@ -456,7 +573,7 @@ async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, o
     },
   });
   return {
-    posts: [...page.mirror, ...page.chain].map((row) => toPostSummary(row, asOf)),
+    posts: (await withCrossPostOriginals([...page.mirror, ...page.chain])).map((row) => toPostSummary(row, asOf)),
     nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
     asOf: asOf.toISOString(),
   };
@@ -559,7 +676,7 @@ export async function newPage(
   const page = rows.slice(0, POST_PAGE_SIZE);
   const last = page.at(-1);
   return {
-    posts: page.map((row) => toPostSummary(row, asOf)),
+    posts: (await withCrossPostOriginals(page)).map((row) => toPostSummary(row, asOf)),
     nextCursor:
       rows.length > POST_PAGE_SIZE && last
         ? encodeCursor({ sort: "new", createdAt: last.created_at.toISOString(), id: last.id })
@@ -609,7 +726,7 @@ export async function entriesPage(cursor: Extract<FeedCursor, { sort: "new" }> |
   const page = rows.slice(0, POST_PAGE_SIZE);
   const last = page.at(-1);
   return {
-    posts: page.map((row) => toPostSummary(row, asOf)),
+    posts: (await withCrossPostOriginals(page)).map((row) => toPostSummary(row, asOf)),
     nextCursor:
       rows.length > POST_PAGE_SIZE && last ? encodeCursor({ sort: "new", createdAt: last.feed_at.toISOString(), id: last.id }) : null,
     asOf: asOf.toISOString(),
@@ -724,7 +841,7 @@ export async function getPostSummariesByIds(ids: readonly number[], asOf: Date):
     SELECT ${POST_COLUMNS}
     FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
     WHERE ${IS_PUBLIC_POST} AND c.id IN (${Prisma.join(ids)})`;
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const byId = new Map((await withCrossPostOriginals(rows)).map((row) => [row.id, row]));
   return ids.flatMap((id) => {
     const row = byId.get(id);
     return row ? [toPostSummary(row, asOf)] : [];

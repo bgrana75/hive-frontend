@@ -101,7 +101,9 @@ snap has no text).
 **Query variants**: every canonical drops the query (`canonicalPathOf`): `?sort=`, `?source=`, `?app=`,
 `?community=`, `?joined=`, `?view=blog`, `?q=`, `?page=`. A parameter that one day makes a page of its
 own goes in `OWN_PAGE_PARAMS`. A reply's permalink stays canonical to itself (it shows the thread from
-that reply) and gets no structured data.
+that reply) and gets no structured data. A cross-post's URL (`/@x/original-permlink-hive-NNN`) renders its
+original's page, so its canonical is the original's URL (the page's `post.url`, through `seoAlternates`), and
+cross-posts are never in the sitemap (`NOT_CROSS_POST` in `sitemap.data.ts`).
 
 **Always noindex** (metadata, whatever the switch): settings, saved, notifications, search, login, the
 composer, `/wallet`, `/dev/*`, not-found pages, posts and snaps the public rules hide (muted, grey,

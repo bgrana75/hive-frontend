@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
+import type { CrossPostInput } from "@/domain/cross-post/cross-post";
+import { checkCrossPostFor } from "@/domain/cross-post/cross-post.data";
 import { getAppAuthorityStatus, invalidateAppAuthority } from "@/domain/app-authority/app-authority.data";
 import type { VideoUploadMode } from "@/domain/media/video-upload";
 import { isPublishableVideo } from "@/domain/media/video-upload.data";
@@ -25,7 +27,9 @@ import { finishAudit, writeAudit as audit } from "./signing-audit.data";
  * 6. a new post or snap carrying a 3Speak upload: the asset must be one our server issued a token
  *    of that kind for to this account, uploaded and not yet published (video_upload); only then does
  *    the gateway accept its reward split (SigningContext);
- * 7. the operations are built here, for the session's account, and the gateway signs and sends them.
+ * 7. a cross-post: the original, the target community and the derived permlink are checked again
+ *    right now (`checkCrossPostFor`); only then does the gateway accept its declined payout;
+ * 8. the operations are built here, for the session's account, and the gateway signs and sends them.
  *
  * The acting account is always `session.account`, which the caller took from the session.
  */
@@ -63,6 +67,17 @@ async function videoContext(account: string, mode: VideoUploadMode | undefined, 
   const video = videoOf(input);
   if (mode === undefined || video === null) return {};
   return (await isPublishableVideo(account, video.asset, mode)) ? { issuedVideoAssets: [video.asset] } : null;
+}
+
+/**
+ * What the gateway may accept beyond plain operations for `action`: a cross-post's checked original
+ * (`crossPostContext`), else a 3Speak upload's asset (`videoContext`); null when the check refuses.
+ */
+async function signingContext(account: string, action: SigningAction, mode: VideoUploadMode | undefined, input: unknown): Promise<SigningContext | null> {
+  if (action !== "crossPost") return videoContext(account, mode, input);
+  const crossPost = input as CrossPostInput;
+  const check = await checkCrossPostFor(account, crossPost);
+  return check.ok ? { crossPost: { original: check.original, community: crossPost.community } } : null;
 }
 
 /**
@@ -106,7 +121,7 @@ export async function signForUser(session: Session, action: SigningAction, rawIn
     if (!(await hitRateLimit(bucket, subject)).allowed) return refuse("rate-limited");
   }
 
-  const context = await videoContext(account, builder.video, parsed.data);
+  const context = await signingContext(account, action, builder.video, parsed.data);
   if (context === null) return refuse("invalid-input");
 
   const operations = builder.build(account, parsed.data);

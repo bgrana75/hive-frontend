@@ -6,6 +6,7 @@ import type { EmbedProvider } from "@/domain/content/embed";
 // Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
+import type { CrossPostHeader } from "@/domain/cross-post/cross-post";
 import type { RebloggedBy } from "@/domain/reblog/reblog";
 import type { UserRef } from "@/domain/user/user";
 // Relative for the same reason as CAPS above.
@@ -139,6 +140,13 @@ export interface PostSummary {
   reblogCount?: number;
   /** Set only in feeds of entries (Following, a profile's Blog view): the account whose reblog brought the post here. */
   rebloggedBy?: RebloggedBy;
+  /**
+   * Set when this card stands for a cross-post (src/domain/cross-post): every other field is the
+   * ORIGINAL post's (its content, counts and address, so likes, votes and comments act on it), and
+   * this is the "Cross-posted by" line; `id` stays the cross-post's (the list key). On a post page
+   * (the URL of a cross-post), the page is the original's: its body, comments and canonical URL.
+   */
+  crossPost?: CrossPostHeader;
 }
 
 /**
