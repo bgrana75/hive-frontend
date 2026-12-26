@@ -34,7 +34,16 @@ import {
   type CapCursor,
   type HotBreakdown,
 } from "@/domain/feed/feed";
-import { HOT_INPUT_COLUMNS, toHotCandidate, type HotCandidate, type HotInputRow } from "@/domain/feed/hot-inputs.data";
+import {
+  DISCOVERY_COLUMNS,
+  DISCOVERY_JOINS,
+  HOT_INPUT_COLUMNS,
+  toDiscoveryFacts,
+  toHotCandidate,
+  type DiscoveryRow,
+  type HotCandidate,
+  type HotInputRow,
+} from "@/domain/feed/hot-inputs.data";
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { rebloggedByOf } from "@/domain/reblog/reblog";
@@ -771,11 +780,11 @@ export interface HotCandidates {
  */
 export async function loadHotCandidates(asOf: Date, scope: PostScope): Promise<HotCandidate[]> {
   const since = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
-  const rows = await getDb().$queryRaw<HotInputRow[]>`
-    SELECT ${HOT_INPUT_COLUMNS}
-    FROM ${POSTS_WITH_COMMUNITY}
+  const rows = await getDb().$queryRaw<(HotInputRow & DiscoveryRow)[]>`
+    SELECT ${HOT_INPUT_COLUMNS}, ${DISCOVERY_COLUMNS}
+    FROM ${POSTS_WITH_COMMUNITY} ${DISCOVERY_JOINS}
     WHERE ${IS_PUBLIC_POST} ${scopeFilter(scope)} AND c.created_at > ${since}`;
-  return rows.map(toHotCandidate);
+  return rows.map((row) => ({ ...toHotCandidate(row), ...toDiscoveryFacts(row) }));
 }
 
 /**

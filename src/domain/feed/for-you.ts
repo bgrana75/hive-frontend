@@ -1,36 +1,52 @@
 import { z } from "zod";
 
-import type { InterestProfile } from "@/domain/interest-profile/interest-profile";
+import { authorFade, type InterestProfile } from "@/domain/interest-profile/interest-profile";
 import { FEED_CURSOR_MAX_LENGTH, type PostFeedPage } from "@/domain/post/post";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 
 import {
   CAPS,
   capPage,
+  CONTENT_FLOOR,
   explainHot,
+  isEmptyShell,
   rankedAfter,
   type CapKey,
   type HotBreakdown,
   type HotInputs,
   type Ranked,
 } from "./feed";
+import { readPriors, readQuality, type ReadPriors } from "./read-quality";
 
 /**
- * "For you" (docs/RECOMMENDER.md §6–§7, §12): the logged-in user's posts feed, ranked by what they
- * are interested in. Pure and deterministic for given inputs; the DAL is `for-you.data.ts`.
+ * "For you" (docs/RECOMMENDER.md §6–§7, §12, "Discovery"): the logged-in user's posts feed, ranked by
+ * what they are interested in, built to DISCOVER good posts that got no attention yet. Pure and
+ * deterministic for given inputs; the DAL is `for-you.data.ts`.
  *
- *   score = interest × hot × seen
- *   hot      = the public Hot score (quality × penalty × freshness, src/domain/feed/feed.ts):
- *              interest-free, never payout or votes
- *   interest = 1 + confidence × (FOR_YOU.topicWeight × topic_match + FOR_YOU.authorWeight × author_match)
- *   seen     = FOR_YOU.seen.demotion ^ (times shown without being opened)
+ *   score      = interest × popularity × penalty × freshness × read × discovery × author fade × seen
+ *   interest   = 1 + confidence × (topic·topic_match + term·term_match + author·author_match + follow·followed)
+ *   popularity = Hot's quality ^ α, α = 1 − confidence × (1 − FOR_YOU.popularity.minExponent)
+ *   penalty, freshness: Hot's (src/domain/feed/feed.ts): interest-free, never payout or votes
+ *   read       = read quality (read-quality.ts) ^ confidence: what readers shown it did (anonymous counts)
+ *   discovery  = 1 + confidence × boost × (1 − readers ÷ budget) for a quiet, on-profile post that
+ *                clears the quality floor and has been shown to few readers so far; 1 otherwise
+ *   author fade = the reader's response measure for the author (interest-profile.ts RESPONSE)
+ *   seen       = FOR_YOU.seen.demotion ^ (times shown without being opened)
  *
  * Matches are 0–1: the post's affinity divided by the profile's strongest one (topic = the best of
- * its community and its tags). Confidence grows with the number of signals, so a thin profile bends
- * Hot only a little. Every FOR_YOU.exploration.every-th slot shows the best well-received post that
- * matches nothing in the profile, so the feed does not narrow into a bubble. The public caps apply
- * (`capPage`, unchanged). Left out: the viewer's own posts, muted authors, posts they opened, posts
- * shown FOR_YOU.seen.dropAfter times without being opened.
+ * its community and its tags; term = its stored words' affinities summed, capped). Confidence grows
+ * with the number of signals, so a thin profile bends Hot only a little, and an empty one (cold, off)
+ * IS Hot: α = 1 and every other factor 1. With a full profile popularity counts with α = 0.5, so a
+ * strongly matching post nobody reacted to yet (quality 1) can beat a weakly matching popular one
+ * (quality 4.4 → 2.1).
+ *
+ * The pager gives slots to three kinds of pick, each the best waiting post of its pool (or the
+ * natural next post when that already is one): every 4th slot from position 2 a followed author's
+ * post (1 in 4); every 8th from position 4 a discovery post (on-profile, undiscovered); every 8th an
+ * exploration post (well received, matching nothing). The public caps apply after (`capPage`).
+ * Left out: the viewer's own posts, muted authors, posts they opened, posts shown
+ * FOR_YOU.seen.dropAfter times without being opened, and authors under the reputation floor
+ * (CONTENT_FLOOR.minReputation: a spam exclusion, never a ranking term) unless followed.
  *
  * EVERY weight and threshold of the feed is a named constant here or in feed.ts / interest-profile.ts.
  */
@@ -39,19 +55,65 @@ import {
 // Tuning
 
 export const FOR_YOU = {
-  /** RECOMMENDER §6: topic affinity weighs 1.0, author affinity 0.6. */
+  /**
+   * Topic affinity weighs 1.0, terms (finer topics) as much. Author affinity was 0.6 (RECOMMENDER §6);
+   * raised to 1.0 (2026-12-25) so an author the reader keeps opening, reading and liking reaches the
+   * first screen with a quiet post: at 0.6 a favourite's unreacted post (interest 1.6, popularity 1)
+   * lost to a post matching nothing with a few reactions (two likes and two repliers: quality 3.5,
+   * popularity 1.87); at 1.0 it wins (2.0). The per-author cap still bounds a favourite to 2 posts in
+   * any 20.
+   */
   topicWeight: 1,
-  authorWeight: 0.6,
+  termWeight: 1,
+  authorWeight: 1,
+  /** A followed author's post: on top of the follow's author affinity (PROFILE.weights.follow). */
+  followWeight: 0.5,
   /** With this many signals or more the profile counts fully; below, linearly less (RECOMMENDER §5: about five). */
   fullConfidenceSignals: 5,
+  terms: {
+    /** The sum of a post's matched word ratios that counts as a full term match (one strong word and a weak one). */
+    fullMatch: 1.5,
+  },
+  popularity: {
+    /** Hot's quality counts with this exponent for a full profile (1 = Hot's weight, 0 = ignored). */
+    minExponent: 0.5,
+  },
   exploration: {
     /** One slot in this many is exploration (RECOMMENDER §7: 1 in 8). */
     every: 8,
     /** "Well received": a Hot quality of at least this (1 + ln(1 + 6): two engaged repliers or two likes). */
     minQuality: 1 + Math.log1p(6),
-    /** Explored posts the cursor remembers until the main order passes them. */
-    maxRemembered: 30,
   },
+  discovery: {
+    /** One slot in this many is discovery, at `at` within each run (4: halfway between exploration slots). */
+    every: 8,
+    at: 4,
+    /** The post matches the profile at least this much (topic or term). */
+    minMatch: 0.3,
+    /**
+     * The first-impressions boost when nobody was shown it yet; it shrinks as readers are shown it.
+     * Modest on purpose: the discovery slots do most of the work. At 0.6 discovery posts took 31 of
+     * the fixture's top 40 (2026-12-25); at 0.25 the ranked order stays led by interest.
+     */
+    boost: 0.25,
+    /** Distinct readers shown it before the boost is gone (then read quality decides). */
+    readerBudget: 30,
+    /** For an author whose account is under `newAuthorDays` days old (or unknown): a smaller budget. */
+    newAuthorBudget: 10,
+    newAuthorDays: 30,
+    /** Substance: at least this many words, or this many images (and never an empty shell). */
+    minWords: 50,
+    minImages: 2,
+  },
+  followed: {
+    /** One slot in this many goes to a followed author's post, at `at` within each run. */
+    every: 4,
+    at: 2,
+    /** Only fresh posts take followed slots (older ones still rank on their score); Following has them all. */
+    maxAgeHours: 72,
+  },
+  /** Posts picked into slots that the cursor remembers until the main order passes them. */
+  maxPulled: 40,
   seen: {
     /** Each time a post was shown and not opened, its score is multiplied by this. */
     demotion: 0.7,
@@ -63,8 +125,27 @@ export const FOR_YOU = {
 // ---------------------------------------------------------------------------------------------
 // Inputs
 
-/** A candidate: Hot's ranking inputs, what the caps count it against, and its tags. */
-export type ForYouCandidate = HotInputs & CapKey & { id: number; tags: readonly string[] };
+/**
+ * What the discovery path knows about a candidate beyond Hot's inputs (`DISCOVERY_COLUMNS`,
+ * hot-inputs.data.ts). Absent for feeds that do not read them (Shorts): then no discovery, read
+ * quality 1, no term match, no reputation floor.
+ */
+export interface DiscoveryFacts {
+  wordCount: number | null;
+  imageCount: number | null;
+  /** The author's display reputation; null when not read yet. */
+  authorReputation: number | null;
+  authorCreatedAt: Date | null;
+  /** The post's stored distinctive words (`content_term`). */
+  terms: readonly string[];
+  /** Anonymous counts (`post_read_stats`). */
+  readers: number;
+  opens: number;
+  completionSum: number;
+}
+
+/** A candidate: Hot's ranking inputs, what the caps count it against, its tags and (when read) its discovery facts. */
+export type ForYouCandidate = HotInputs & CapKey & { id: number; tags: readonly string[] } & Partial<DiscoveryFacts>;
 
 /** What the viewer's reading events say about one candidate, before the feed's `asOf`. */
 export interface SeenStats {
@@ -72,10 +153,11 @@ export interface SeenStats {
   opened: boolean;
 }
 
-/** Who is asking: their account and the authors they mute. */
+/** Who is asking: their account, the authors they mute and the authors they follow. */
 export interface ForYouViewer {
   account: string;
   muted: ReadonlySet<string>;
+  followed?: ReadonlySet<string>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -87,6 +169,7 @@ export interface Affinity {
   maxAuthor: number;
   maxCommunity: number;
   maxTag: number;
+  maxTerm: number;
   /** 0–1: how much the profile bends Hot (signals ÷ FOR_YOU.fullConfidenceSignals, capped). */
   confidence: number;
 }
@@ -99,36 +182,78 @@ export function affinityOf(profile: InterestProfile): Affinity {
     maxAuthor: maxOf(profile.authors),
     maxCommunity: maxOf(profile.communities),
     maxTag: maxOf(profile.tags),
+    maxTerm: maxOf(profile.terms),
     confidence: Math.min(1, Math.max(0, profile.signals) / FOR_YOU.fullConfidenceSignals),
   };
 }
 
 const ratio = (value: number | undefined, max: number) => (max > 0 && value !== undefined ? Math.min(1, Math.max(0, value / max)) : 0);
 
-export type ForYouExclusion = "own" | "muted" | "opened" | "shown-too-often";
+export type ForYouExclusion = "own" | "muted" | "opened" | "shown-too-often" | "below-reputation-floor";
+
+/** Why a post is in the feed, for the report: the strongest reason it ranks where it does. */
+export type ForYouSource = "followed" | "discovery" | "term" | "topic" | "hot";
 
 export interface ForYouBreakdown {
   hot: HotBreakdown;
   topicMatch: number;
+  termMatch: number;
+  /** The post's words the profile knows, strongest first. */
+  matchedTerms: string[];
   authorMatch: number;
+  followed: boolean;
   confidence: number;
   interest: number;
+  /** Hot's quality ^ α. */
+  popularity: number;
+  readQuality: number;
+  discovery: number;
+  /** The reader's response measure for the author (1 = not faded). */
+  authorFade: number;
   /** Times shown and not opened before `asOf`. */
   impressions: number;
   seenFactor: number;
   score: number;
   /** Matches nothing in the profile and is well received: may fill an exploration slot. */
   explorable: boolean;
+  /** On-profile, quiet, substantive, under its reader budget: may fill a discovery slot (boosted). */
+  discoverable: boolean;
+  source: ForYouSource;
   /** Why the post is left out, or null. */
   excluded: ForYouExclusion | null;
 }
 
 /**
  * How a ranked feed built on For you's rules differs: Shorts (src/domain/feed/shorts.ts) passes its own
- * freshness half-life to Hot. Absent: For you itself, with Hot's.
+ * freshness half-life to Hot. `priors` are the site's reading averages (`readPriors` over the
+ * candidates; `rankForYou` computes them).
  */
 export interface RankingOptions {
   halfLifeHours?: number;
+  priors?: ReadPriors | null;
+}
+
+/** Whether a post has the substance discovery asks for: not an empty shell, and enough words or images. */
+export const isSubstantive = (candidate: ForYouCandidate): boolean =>
+  candidate.wordCount !== undefined &&
+  !isEmptyShell(candidate.wordCount, candidate.imageCount ?? null) &&
+  ((candidate.wordCount ?? 0) >= FOR_YOU.discovery.minWords || (candidate.imageCount ?? 0) >= FOR_YOU.discovery.minImages);
+
+/** Distinct readers a quiet post may be shown to with the discovery boost: smaller for new (or unknown-age) accounts. */
+export function readerBudget(candidate: ForYouCandidate, asOf: Date): number {
+  const created = candidate.authorCreatedAt;
+  const young = !created || asOf.getTime() - created.getTime() < FOR_YOU.discovery.newAuthorDays * 86_400_000;
+  return young ? FOR_YOU.discovery.newAuthorBudget : FOR_YOU.discovery.readerBudget;
+}
+
+/** The term match: the candidate's words the profile knows, ratios summed and capped at 1 (FOR_YOU.terms.fullMatch). */
+function termMatchOf(candidate: ForYouCandidate, affinity: Affinity): { match: number; terms: string[] } {
+  const known = (candidate.terms ?? [])
+    .map((word) => ({ word, value: ratio(affinity.profile.terms[word], affinity.maxTerm) }))
+    .filter(({ value }) => value > 0)
+    .sort((a, b) => b.value - a.value);
+  const sum = known.reduce((total, { value }) => total + value, 0);
+  return { match: Math.min(1, sum / FOR_YOU.terms.fullMatch), terms: known.map(({ word }) => word) };
 }
 
 /** One candidate's For-you score with its parts. */
@@ -141,14 +266,39 @@ export function explainForYou(
   options: RankingOptions = {},
 ): ForYouBreakdown {
   const hot = explainHot(candidate, asOf, options.halfLifeHours);
-  const { profile } = affinity;
+  const { profile, confidence } = affinity;
+  const followed = viewer.followed?.has(candidate.author) ?? false;
   const authorMatch = ratio(profile.authors[candidate.author], affinity.maxAuthor);
   const communityMatch = candidate.community ? ratio(profile.communities[candidate.community], affinity.maxCommunity) : 0;
   const tagMatch = Math.max(0, ...candidate.tags.map((tag) => ratio(profile.tags[tag], affinity.maxTag)));
   const topicMatch = Math.max(communityMatch, tagMatch);
-  const interest = 1 + affinity.confidence * (FOR_YOU.topicWeight * topicMatch + FOR_YOU.authorWeight * authorMatch);
+  const term = termMatchOf(candidate, affinity);
+  const interest =
+    1 +
+    confidence *
+      (FOR_YOU.topicWeight * topicMatch +
+        FOR_YOU.termWeight * term.match +
+        FOR_YOU.authorWeight * authorMatch +
+        (followed ? FOR_YOU.followWeight : 0));
+  const popularity = hot.quality ** (1 - confidence * (1 - FOR_YOU.popularity.minExponent));
+  const read = readQuality(candidate, options.priors ?? null) ** confidence;
+  const fade = authorFade(profile, candidate.author, followed);
   const impressions = seen && !seen.opened ? Math.max(0, seen.impressions) : 0;
   const seenFactor = FOR_YOU.seen.demotion ** impressions;
+  const readers = Math.max(0, candidate.readers ?? 0);
+  const budget = readerBudget(candidate, asOf);
+  const discoverable =
+    confidence > 0 &&
+    !followed &&
+    Math.max(topicMatch, term.match) >= FOR_YOU.discovery.minMatch &&
+    hot.quality < FOR_YOU.exploration.minQuality &&
+    hot.penalty === 1 &&
+    readers < budget &&
+    isSubstantive(candidate) &&
+    candidate.authorReputation != null &&
+    candidate.authorReputation >= CONTENT_FLOOR.minReputation;
+  const discovery = discoverable ? 1 + confidence * FOR_YOU.discovery.boost * (1 - readers / budget) : 1;
+  const belowFloor = candidate.authorReputation != null && candidate.authorReputation < CONTENT_FLOOR.minReputation && !followed;
   const excluded: ForYouExclusion | null =
     candidate.author === viewer.account
       ? "own"
@@ -158,26 +308,96 @@ export function explainForYou(
           ? "opened"
           : impressions >= FOR_YOU.seen.dropAfter
             ? "shown-too-often"
-            : null;
+            : belowFloor
+              ? "below-reputation-floor"
+              : null;
+  const source: ForYouSource = followed
+    ? "followed"
+    : discoverable
+      ? "discovery"
+      : term.match > 0 && FOR_YOU.termWeight * term.match >= FOR_YOU.topicWeight * topicMatch
+        ? "term"
+        : topicMatch > 0 || authorMatch > 0
+          ? "topic"
+          : "hot";
   return {
     hot,
     topicMatch,
+    termMatch: term.match,
+    matchedTerms: term.terms,
     authorMatch,
-    confidence: affinity.confidence,
+    followed,
+    confidence,
     interest,
+    popularity,
+    readQuality: read,
+    discovery,
+    authorFade: fade,
     impressions,
     seenFactor,
-    score: interest * hot.score * seenFactor,
-    explorable: topicMatch === 0 && authorMatch === 0 && hot.quality >= FOR_YOU.exploration.minQuality,
+    score: interest * popularity * hot.penalty * hot.freshness * read * discovery * fade * seenFactor,
+    explorable: topicMatch === 0 && authorMatch === 0 && term.match === 0 && !followed && hot.quality >= FOR_YOU.exploration.minQuality,
+    discoverable,
+    source,
     excluded,
   };
 }
 
-/** The ranked candidates (exclusions removed), best first, newer id first on ties, and which may explore. */
+/** The ranked candidates (exclusions removed), best first, newer id first on ties, and the pools the pager's slots pick from. */
 export interface ForYouRanking {
   ranked: Ranked[];
   explorable: ReadonlySet<number>;
+  discoverable?: ReadonlySet<number>;
+  followed?: ReadonlySet<number>;
 }
+
+/** The UTC day of a post, for the one-discovery-post-per-author-per-day rule. */
+const dayOf = (date: Date) => Math.floor(date.getTime() / 86_400_000);
+
+/**
+ * Every candidate's breakdown, with the discovery rule applied across candidates: an author gets the
+ * discovery boost (and a discovery slot) for at most ONE post per day, their best; a farm of posts or
+ * of accounts cannot buy more first impressions than one each.
+ */
+export function explainAll(
+  candidates: readonly ForYouCandidate[],
+  affinity: Affinity,
+  seen: ReadonlyMap<number, SeenStats>,
+  viewer: ForYouViewer,
+  asOf: Date,
+  options: RankingOptions = {},
+): Map<number, ForYouBreakdown> {
+  const priors = options.priors === undefined ? readPriors(candidates) : options.priors;
+  const all = new Map<number, ForYouBreakdown>();
+  for (const candidate of candidates) all.set(candidate.id, explainForYou(candidate, affinity, seen.get(candidate.id), viewer, asOf, { ...options, priors }));
+  const boosted = candidates
+    .filter(({ id }) => {
+      const breakdown = all.get(id);
+      return breakdown?.discoverable && !breakdown.excluded;
+    })
+    .sort((a, b) => (all.get(b.id)?.score ?? 0) - (all.get(a.id)?.score ?? 0) || b.id - a.id);
+  const taken = new Set<string>();
+  for (const candidate of boosted) {
+    const key = `${candidate.author}:${dayOf(candidate.createdAt)}`;
+    if (!taken.has(key)) {
+      taken.add(key);
+      continue;
+    }
+    const breakdown = all.get(candidate.id);
+    if (!breakdown) continue;
+    all.set(candidate.id, {
+      ...breakdown,
+      score: breakdown.score / breakdown.discovery,
+      discovery: 1,
+      discoverable: false,
+      source: breakdown.termMatch > 0 ? "term" : "topic",
+    });
+  }
+  return all;
+}
+
+const isFresh = (createdAt: Date | undefined, asOf: Date) =>
+  createdAt !== undefined && asOf.getTime() - createdAt.getTime() < FOR_YOU.followed.maxAgeHours * 3_600_000;
 
 export function rankForYou(
   candidates: readonly ForYouCandidate[],
@@ -189,40 +409,49 @@ export function rankForYou(
 ): ForYouRanking {
   const ranked: Ranked[] = [];
   const explorable = new Set<number>();
-  for (const candidate of candidates) {
-    const breakdown = explainForYou(candidate, affinity, seen.get(candidate.id), viewer, asOf, options);
+  const discoverable = new Set<number>();
+  const followed = new Set<number>();
+  const createdAt = new Map(candidates.map((candidate) => [candidate.id, candidate.createdAt]));
+  for (const [id, breakdown] of explainAll(candidates, affinity, seen, viewer, asOf, options)) {
     if (breakdown.excluded) continue;
-    ranked.push({ id: candidate.id, score: breakdown.score });
-    if (breakdown.explorable) explorable.add(candidate.id);
+    ranked.push({ id, score: breakdown.score });
+    if (breakdown.explorable) explorable.add(id);
+    if (breakdown.discoverable) discoverable.add(id);
+    // Off or cold (no profile): Hot order, no followed slots either.
+    if (breakdown.followed && affinity.confidence > 0 && isFresh(createdAt.get(id), asOf)) followed.add(id);
   }
   ranked.sort((a, b) => b.score - a.score || b.id - a.id);
-  return { ranked, explorable };
+  return { ranked, explorable, discoverable, followed };
 }
 
 // ---------------------------------------------------------------------------------------------
-// Paging: the ranked order with exploration slots, then the public caps.
+// Paging: the ranked order with pick slots, then the public caps.
 
 /**
  * Where a For-you scroll stands, carried in the cursor. Keysets, not offsets, so a profile rebuilt
  * between pages (a like, a save) moves a few posts without repeating or skipping the rest.
  * - `after`: the last post of the ranked order consumed;
- * - `explored`: posts shown in exploration slots that the ranked order has not reached yet (skipped
- *   when it does);
- * - `position`: slots consumed so far (decides which slot is exploration);
+ * - `pulled`: posts shown in pick slots that the ranked order has not reached yet (skipped when it does);
+ * - `position`: slots consumed so far (decides each slot's kind);
  * - `deferred`, `recent`: the caps' state (`CapCursor`).
  */
 export interface ForYouCursorState {
   after: Ranked | null;
-  explored: number[];
+  pulled: number[];
   position: number;
   deferred: number[];
   recent: number[];
 }
 
-export const START_FOR_YOU: ForYouCursorState = { after: null, explored: [], position: 0, deferred: [], recent: [] };
+export const START_FOR_YOU: ForYouCursorState = { after: null, pulled: [], position: 0, deferred: [], recent: [] };
+
+/** The kinds of pick slot. */
+export type ForYouSlot = "exploration" | "discovery" | "followed";
 
 export interface ForYouPageItem {
   id: number;
+  /** The pick slot it was shown in, or null for the ranked order. */
+  slot: ForYouSlot | null;
   /** Shown in an exploration slot. */
   exploration: boolean;
   /** Held back or forced by a cap (`capPage`). */
@@ -236,14 +465,21 @@ export interface ForYouPagerPage {
   hasMore: boolean;
 }
 
-const isExplorationSlot = (position: number) => (position + 1) % FOR_YOU.exploration.every === 0;
+/** The kind of pick slot at a position (0-based), or null. Exploration first, then discovery, then followed. */
+export function slotAt(position: number): ForYouSlot | null {
+  const slot = position + 1;
+  if (slot % FOR_YOU.exploration.every === 0) return "exploration";
+  if (slot % FOR_YOU.discovery.every === FOR_YOU.discovery.at) return "discovery";
+  if (slot % FOR_YOU.followed.every === FOR_YOU.followed.at) return "followed";
+  return null;
+}
 
 /**
  * The next `count` posts. First the remaining order is laid out: the ranked posts after
- * `cursor.after` (minus those already explored), with every FOR_YOU.exploration.every-th slot
- * taken by the best explorable post still waiting; then `capPage` (unchanged) applies the caps
- * to that sequence. What the caps consumed is mapped back onto the ranked keyset, so the whole
- * state is in the cursor and pages of any size give one sequence.
+ * `cursor.after` (minus those already pulled), each pick slot (`slotAt`) taken by the best post of
+ * its pool still waiting; then `capPage` (unchanged) applies the caps to that sequence. What the caps
+ * consumed is mapped back onto the ranked keyset, so the whole state is in the cursor and pages of
+ * any size give one sequence.
  */
 export function forYouPage(
   ranking: ForYouRanking,
@@ -251,28 +487,33 @@ export function forYouPage(
   cursor: ForYouCursorState,
   count: number,
 ): ForYouPagerPage {
-  const { ranked, explorable } = ranking;
+  const { ranked } = ranking;
   const byId = new Map(ranked.map((item) => [item.id, item]));
-  const explored = new Set(cursor.explored.filter((id) => byId.has(id)));
+  const pulled = new Set(cursor.pulled.filter((id) => byId.has(id)));
   const deferredIds = cursor.deferred.filter((id) => byId.has(id));
-  const remaining = rankedAfter(ranked, cursor.after).filter((item) => !explored.has(item.id) && !deferredIds.includes(item.id));
+  const remaining = rankedAfter(ranked, cursor.after).filter((item) => !pulled.has(item.id) && !deferredIds.includes(item.id));
 
-  // Lay out the remaining order with exploration slots.
-  const sequence: { item: Ranked; exploration: boolean }[] = [];
+  // Lay out the remaining order with pick slots.
+  const pools: Record<ForYouSlot, { items: Ranked[]; next: number }> = {
+    exploration: { items: remaining.filter((item) => ranking.explorable.has(item.id)), next: 0 },
+    discovery: { items: remaining.filter((item) => ranking.discoverable?.has(item.id)), next: 0 },
+    followed: { items: remaining.filter((item) => ranking.followed?.has(item.id)), next: 0 },
+  };
+  const sequence: { item: Ranked; slot: ForYouSlot | null }[] = [];
   const used = new Set<number>();
   let next = 0;
   let position = cursor.position;
-  const explorePool = remaining.filter((item) => explorable.has(item.id));
-  let exploreNext = 0;
   while (sequence.length < remaining.length) {
     while (next < remaining.length && used.has(remaining[next].id)) next += 1;
-    while (exploreNext < explorePool.length && used.has(explorePool[exploreNext].id)) exploreNext += 1;
-    const explore = isExplorationSlot(position) && exploreNext < explorePool.length;
-    const item = explore ? explorePool[exploreNext] : remaining[next];
+    const kind = slotAt(position);
+    const pool = kind ? pools[kind] : null;
+    if (pool) while (pool.next < pool.items.length && used.has(pool.items[pool.next].id)) pool.next += 1;
+    const pick = pool && pool.next < pool.items.length ? pool.items[pool.next] : null;
+    const item = pick ?? remaining[next];
     if (!item) break;
     used.add(item.id);
-    // A post that comes up in its own place is not an exploration pick.
-    sequence.push({ item, exploration: explore && item.id !== remaining[next]?.id });
+    // A post that comes up in its own place is not a pick.
+    sequence.push({ item, slot: pick && item.id !== remaining[next]?.id ? kind : null });
     position += 1;
   }
 
@@ -289,22 +530,25 @@ export function forYouPage(
   const consumedUpTo = capped.cursor.after ? synthetic.findIndex(({ id }) => id === capped.cursor.after?.id) - deferredIds.length : -1;
   const consumed = sequence.slice(0, Math.max(0, consumedUpTo + 1));
   let after = cursor.after;
-  const nextExplored = new Set(explored);
-  for (const { item, exploration } of consumed) {
-    if (exploration) nextExplored.add(item.id);
+  const nextPulled = new Set(pulled);
+  for (const { item, slot } of consumed) {
+    if (slot) nextPulled.add(item.id);
     else after = item;
   }
-  const exploredIds = new Set(sequence.filter(({ exploration }) => exploration).map(({ item }) => item.id));
-  const stillAhead = [...nextExplored].filter((id) => {
+  const slotOf = new Map(sequence.flatMap(({ item, slot }) => (slot ? [[item.id, slot] as const] : [])));
+  const stillAhead = [...nextPulled].filter((id) => {
     const item = byId.get(id);
     return item !== undefined && (after === null || rankedAfter([item], after).length > 0);
   });
 
   return {
-    items: capped.items.map(({ id, deferred, forced }) => ({ id, exploration: exploredIds.has(id), capDeferred: deferred, capForced: forced })),
+    items: capped.items.map(({ id, deferred, forced }) => {
+      const slot = slotOf.get(id) ?? null;
+      return { id, slot, exploration: slot === "exploration", capDeferred: deferred, capForced: forced };
+    }),
     cursor: {
       after,
-      explored: stillAhead.slice(-FOR_YOU.exploration.maxRemembered),
+      pulled: stillAhead.slice(-FOR_YOU.maxPulled),
       position: cursor.position + consumed.length,
       deferred: capped.cursor.deferred,
       recent: capped.cursor.recent,
@@ -339,7 +583,7 @@ export const forYouCursorSchema = z.object({
   /** Every page of one scroll ranks with the first page's clock and reading history. */
   asOf: z.iso.datetime(),
   after: rankedSchema.nullable(),
-  explored: idList(FOR_YOU.exploration.maxRemembered),
+  pulled: idList(FOR_YOU.maxPulled),
   position: z.number().int().nonnegative(),
   deferred: idList(CAPS.maxDeferred),
   recent: idList(CAPS.window - 1),
@@ -363,9 +607,9 @@ export function decodeForYouCursor(value: string | null | undefined): ForYouCurs
   }
 }
 
-export const cursorState = ({ after, explored, position, deferred, recent }: ForYouCursor): ForYouCursorState => ({
+export const cursorState = ({ after, pulled, position, deferred, recent }: ForYouCursor): ForYouCursorState => ({
   after,
-  explored,
+  pulled,
   position,
   deferred,
   recent,

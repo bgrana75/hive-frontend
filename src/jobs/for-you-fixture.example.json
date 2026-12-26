@@ -4,7 +4,10 @@
     "authors": { "erikah": 9, "photo-lover": 4.5, "foodie": 2 },
     "communities": { "hive-194913": 12, "hive-120586": 3 },
     "tags": { "photography": 8, "travel": 4, "food": 2.5, "nature": 2 },
+    "terms": { "japan": 6, "kyoto": 3, "tokyo": 3, "temple": 2, "ramen": 2, "linux": 4, "selfhosting": 2, "python": 2 },
+    "fatigue": { "foodie": 14 },
     "signals": 14
   },
-  "muted": []
+  "muted": [],
+  "following": ["erikah"]
 }

@@ -38,7 +38,10 @@ import {
  *
  * One request reads:
  * - the candidates: the public Hot snapshot of the home feed (`getHotCandidates`, cached 30 s and
- *   shared by everyone, public data only);
+ *   shared by everyone, public data only): every public post of the last HOT_WINDOW_DAYS, with the
+ *   discovery facts (length, author reputation and age, stored words, anonymous reading counts), so
+ *   quiet posts, followed authors' posts and posts matching the reader's terms are all candidates
+ *   without a per-user query;
  * - from our database, per user: the stored interest profile (primary key), the personalisation
  *   preference (primary key) and the reading history of the candidate window (`seenStats`, by the
  *   (account, created_at) index), in parallel; then the page's cards by id;
@@ -75,12 +78,13 @@ export async function viewerFacts(account: string, asOf: Date): Promise<ViewerFa
     readJoined(account).catch(() => []),
     pendingActions(account).catch(() => []),
   ]);
-  const viewer = { account, muted: mutedAccounts(graph) };
+  const following = followedAuthors(graph, pending);
+  const viewer = { account, muted: mutedAccounts(graph), followed: new Set(following) };
   if (!personal) return { personalise: true, profile: EMPTY_PROFILE, seen: new Map(), viewer };
   if (!personal.personalise) return { personalise: false, profile: EMPTY_PROFILE, seen: new Map(), viewer };
   return {
     personalise: true,
-    profile: withRelations(personal.profile, { following: followedAuthors(graph, pending), joined: joinedWithPending(joined, pending) }),
+    profile: withRelations(personal.profile, { following, joined: joinedWithPending(joined, pending) }),
     seen: personal.seen,
     viewer,
   };

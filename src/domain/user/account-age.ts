@@ -36,3 +36,28 @@ export function toAccountAgeRows(asked: readonly string[], answered: ReadonlyMap
 export function accountAgeDays(createdAt: Date, asOf: Date): number {
   return Math.max(0, Math.floor((asOf.getTime() - createdAt.getTime()) / 86_400_000));
 }
+
+/** The `reputations` stream (author-reputation.data.ts): For you's spam floor, never a ranking term. */
+export const AUTHOR_REPUTATION_INGEST = {
+  /** A stored reputation is read again after this long (it moves slowly; a flag shows within a day). */
+  maxAgeHours: 24,
+  /** Authors per pass. */
+  maxPerPass: 2_000,
+  hafsqlBatch: 1_000,
+  rpcBatch: 100,
+} as const;
+
+/** One author's reputation as written to `account_age`. */
+export interface ReputationRow {
+  account: string;
+  reputation: string;
+  reputation_at: Date;
+}
+
+/** The rows for the names asked about: integral raw values only; names the source did not know are left out. */
+export function toReputationRows(asked: readonly string[], answered: ReadonlyMap<string, string>, at: Date): ReputationRow[] {
+  return asked.flatMap((account) => {
+    const raw = answered.get(account)?.trim();
+    return raw !== undefined && /^-?\d+$/.test(raw) ? [{ account, reputation: raw, reputation_at: at }] : [];
+  });
+}

@@ -28,7 +28,7 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 | Tip | chain | +4 | Deliberate, unlike a vote trail. |
 | Follow author | chain | author affinity +5 | Feeds the author term, not topics. |
 | Subscribe to community | chain | community affinity +5 | |
-| Shown but not opened | our events | −0.2 | Capped, so scrolling past is a weak signal only. |
+| Shown but not opened | our events | (fade) | Since 2026-12-25 the response measure: ignored impressions fade an author, community, tag or word gradually; responses cancel them (§12 "Discovery"). |
 | "Not interested" | our DB | −5, and hides the post | |
 | Mute author / community | chain + our DB | removed from candidates | A filter, not a score. |
 
@@ -288,30 +288,43 @@ redirects there and the left navigation's "For you" links there and is highlight
 invites to log in. It is per user and never enters a shared cache (like Following); the public pages stay ◐.
 
 **Score** (`src/domain/feed/for-you.ts`, every weight in `FOR_YOU`; the profile in
-`src/domain/interest-profile/interest-profile.ts`, weights in `PROFILE` and `READING`):
+`src/domain/interest-profile/interest-profile.ts`, weights in `PROFILE`, `READING` and `RESPONSE`). Revised
+2026-12-25 on `feature/for-you-discovery` (see "Discovery" below):
 
 ```
-score        = interest × hot × seen
-hot          = Hot's quality × penalty × freshness, unchanged (above), so quality never uses payout or votes
-interest     = 1 + confidence × (1.0 × topic_match + 0.6 × author_match)
+score        = interest × popularity × penalty × freshness × read × discovery × author_fade × seen
+interest     = 1 + confidence × (1.0 × topic_match + 1.0 × term_match + 1.0 × author_match + 0.5 × followed)
+popularity   = Hot's quality ^ α,   α = 1 − confidence × (1 − 0.5)      (Hot's quality counts half as much, in log terms)
+penalty, freshness = Hot's, unchanged (no payout, no votes)
+read         = read quality ^ confidence                                (anonymous counts, read-quality.ts)
+discovery    = 1 + confidence × 0.25 × (1 − readers ÷ budget) for a discoverable post, else 1
+author_fade  = the reader's response measure for the author (RESPONSE)
 topic_match  = max(community affinity ÷ strongest community, best tag affinity ÷ strongest tag)   0–1
+term_match   = min(1, Σ matched word affinity ÷ strongest word ÷ 1.5)                            0–1
 author_match = author affinity ÷ strongest author                                                 0–1
 confidence   = min(1, signals ÷ 5)       a thin profile bends Hot only a little (§5 "about five signals")
 seen         = 0.7 ^ (times shown and not opened)
 ```
 
+With an empty profile (cold, off) confidence is 0: α = 1 and every new factor is 1, so the order IS Hot. Author
+weight was 0.6 (§6); it is 1.0 since 2026-12-25 so an author the reader keeps responding to reaches the first screen
+with a quiet post (at 0.6 such a post lost to an unrelated post with two likes and two replies).
+
 Left out: the viewer's own posts, authors they mute on Hive, posts they opened, posts shown 3 times without being
-opened, and everything `IS_PUBLIC_POST` already removes. Candidates are Hot's (the last 7 days, the same snapshot).
+opened, authors under the reputation floor (below, unless followed), and everything `IS_PUBLIC_POST` already
+removes. Candidates are Hot's snapshot, which is already EVERY public post of the last 7 days (about 7,100), with
+the discovery facts joined (length, author reputation and account age, stored words, reading counts).
 
-**Exploration:** every 8th slot (positions 8, 16, 24 … before the caps) takes the best waiting post that matches
-nothing in the profile (no topic, no author) and is well received (Hot quality ≥ 1 + ln 7: two engaged repliers or
-two likes). **Caps:** the same `capPage` as Hot (2 per author, 3 per community in any 20) runs over that
-interleaved order, so a capped post can move an exploration post by a slot or two. The cursor carries the first
-page's clock, the keyset position in the ranked order, the cap state and up to 30 explored ids, so Load more
-continues one sequence with no repeats, even if the profile changes in between (tested for page sizes 1–100).
+**Slots:** before the caps, the pager gives pick slots, each the best waiting post of its pool (or the natural
+next post when it already is one): position 2, 6, 10 … (1 in 4) a **followed** author's post younger than 72 h;
+position 4, 12, 20 … (1 in 8) a **discovery** post; position 8, 16, 24 … (1 in 8) an **exploration** post, the
+best waiting post that matches nothing (no topic, term, author, follow) and is well received (Hot quality ≥ 1 + ln 7).
+None of them with an empty profile but exploration. **Caps:** the same `capPage` as Hot (2 per author, 3 per
+community in any 20) runs over that interleaved order. The cursor carries the first page's clock, the keyset
+position, the cap state and up to 40 picked ids (`pulled`; a cursor of the old shape decodes as a first page).
 
-**Profile:** one row per account in `interest_profile` (authors, communities, tags as JSON maps; signal count),
-built by `buildInterestProfile` from:
+**Profile:** one row per account in `interest_profile` (authors, communities, tags, terms as JSON maps; the
+faded authors; signal count), built by `buildInterestProfile` from:
 
 | Signal | Points | Source |
 |---|---|---|
@@ -320,12 +333,13 @@ built by `buildInterestProfile` from:
 | Reblog | 5 | the reblog index (`reblog`; made here or on any front-end) |
 | Comment on a post | 3, once per post | `interest_signal` kind `comment` |
 | Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
-| Shown, never opened | −0.2, once per post | `reading_event` impressions |
+| Shown, never opened | no points: the response measure's (below) | `reading_event` impressions |
 | Follow an author | author +5 | HafSQL follow list + pending follows, added at request time |
 | Join a community | community +5 | HafSQL subscriptions + pending joins, added at request time |
 
-Each signal goes to the post's author and community and is split evenly over its first 5 tags, decays with a
-30-day half-life, and is read back 180 days at most. The viewer's own posts count for nothing. Only positive
+Each signal goes to the post's author and community, is split evenly over its first 5 tags and over the post's
+stored words (`content_term`, best first, summing to one post), decays with a 30-day half-life, and is read back
+180 days at most. The viewer's own posts count for nothing. Only positive
 affinities are kept, at most 200 per map. Follows and joins are not stored, so an unfollow is reflected at once.
 
 **When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a comment, a report with opens or dwell, or
@@ -361,6 +375,97 @@ records are deleted after 90 days; the summary of your interests is kept until y
 recorded. You can turn personalisation off (nothing more is recorded, For you becomes the same for everyone) and
 clear your reading history (every record and the summary are deleted; likes and saves stay, they are yours).
 
+
+### Discovery (built 2026-12-25 on `feature/for-you-discovery`, not yet approved)
+
+The owner's goal: For you should **discover good posts that got no attention**, not reorder what is popular.
+
+**The pool was never the problem.** Hot's candidates are already every public post of 7 days; quiet posts lost on
+score (Hot quality 1 against 4–5 for popular posts, while interest was at most 2.6). So the change is in scoring
+and slots, plus three new facts per candidate, all read by primary key in the shared, cached snapshot (no per-user
+query, no HafSQL at request time).
+
+**Terms ("what kind of tech or travel"):** `src/domain/interest-profile/terms.ts`. The ingest's `terms` stream
+recounts, daily, how many root posts of 30 days contain each word of `content.search_vector` (`term_frequency`,
+`ts_stat`, about 1 s; 63,576 words in 3+ of 14,485 posts on 2026-12-25) and stores each recent post's 10 best words
+by tf-idf ((1 + ln count) × 2 in the title × ln(N ÷ docs)) in `content_term`. Guards: stop words in English,
+Portuguese and Spanish (folded as the vector stores them), greetings and season words, Hive boilerplate and app
+footers ("posted using", front-end names), non-words; generic words in more than 6 % of posts ("hive" 33 %, "using"
+17 %, "photography" 15 %); noise in fewer than 3; a post's words share one post's points; a word enters a profile
+only from posts by 2+ authors (signatures, one long post); 60 words per profile. Matching is in memory against the
+candidate's stored words: no request-time full-text query (a GIN query per request measured 160 ms for 30 words,
+mostly re-reading vectors, so it was dropped). No stemming: the vector uses the `simple` config; "japan" and
+"japanese" are different words. Stemming per language would need a second vector (or re-indexing) and a language
+we trust per post; not worth it before the tf-idf words prove themselves.
+
+**Read quality** (`src/domain/feed/read-quality.ts`): from `post_read_stats` (the `read-stats` stream: per post,
+distinct logged-in readers shown or opening it, readers who opened it, the sum of their completion, from
+`reading_event` of 7 days; the author's own events left out; rebuilt whole every full pass). Open rate and
+completion are smoothed toward the site's averages with 10 pseudo-readers and combined as
+√(open rate ÷ p₀ × completion ÷ c₀), clamped to [0.5, 2]; exactly 1 without data. Aggregate only: no account in the
+table, nothing shown to anyone. **Hot does not use it yet** (proposal: later, as a separate change, once enough
+readers make the counts meaningful; Hot is public and the same for everyone, so a small sample would be easy to game).
+
+**The discovery loop:** a post is *discoverable* when it matches the profile (topic or term ≥ 0.3), is quiet (Hot
+quality under the exploration bar), has no Hot penalty (automated, series, templated, chat), has substance (not an
+empty shell, and 50+ words or 2+ images), its author's reputation is known and at least 25, it is not by a followed
+author (they have their own slot), and fewer distinct readers than its budget were shown it: 30, or 10 for an
+account under 30 days old or of unknown age. It gets a boost shrinking from ×1.25 to ×1 as readers are shown it, and
+it may fill a discovery slot. Each author gets that for **one post per day** (their best). After the budget the
+boost is gone and read quality decides: a post readers skip sinks to ×0.5, one they read rises to ×2.
+
+**Spam and junk safeguards for quiet posts** (owner, 2026-12-25: "give new users a chance … maybe a minimum
+reputation"):
+
+- **Reputation floor, never a ranking term.** `CONTENT_FLOOR.minReputation` = 25 in feed.ts: accounts start at 25 and
+  only downvotes push one below it, so honest newcomers pass and community-flagged accounts do not. Reputation is
+  built from votes and votes are not an interest or quality signal here; it is used ONLY to exclude (For you leaves
+  such authors out unless followed; discovery also needs it known). Measured 2026-12-25 over the 2,030 authors of
+  public posts in 7 days: 146 at exactly 25 (132 of the 276 accounts under 30 days old), 34 below 25 (72 posts, 1 %),
+  none below 0 (hivemind's grey line already hides those, `MODERATION.lowReputation`). Stored as
+  `account_age.reputation`, refreshed daily for authors of the window by the `reputations` stream.
+- What already applies: `IS_PUBLIC_POST` (community mutes, muted role, hidden, hivemind's grey line, the shared mute
+  lists `hive.blog` and `plentyofphish`, NSFW), the automated-author, series and templated penalties (near-duplicate
+  titles and bodies by fingerprint), the per-author cap. Discovery adds: no penalised post, the empty-shell rule
+  shared with New users (`CONTENT_FLOOR.minWordsWithoutImage`, `isEmptyShell`), a substance floor, one boosted post per
+  author per day (a burst of posts buys one), smaller budgets for new accounts (a farm of new accounts buys 10 readers
+  each per day). Other blacklists (hivemind exposes only the mute lists followed above) were not added.
+- **Worst case for a spam post that passes every guard:** at most its budget of distinct readers with the boost (10
+  for a new account, 30 otherwise), plus the overshoot of one `read-stats` interval (5 minutes of traffic); each
+  reader sees it at most 3 times before it is dropped for them (`seen`), and only once a day per author is boosted.
+  So at most 30 × 3 = 90 boosted impressions (30 for a new account) per post, one post per author per day. After
+  that, with no opens or reading, read quality takes it to ×0.5 and it competes on interest × popularity like any
+  quiet post, which fades with freshness (36 h half-life).
+
+**Response and fatigue: one per-author measure** (owner: "if we show a certain user … and I never stop … slowly
+stop showing that user"; "same way that authors I like and read should show more"). `RESPONSE` in
+interest-profile.ts: per author, community, tag and word, impressions of posts never opened (at most 3 per post)
+against responses (opening, like, save, comment, reblog), all decayed with the profile's 30-day half-life. Responses
+build the positive affinities and each cancels 5 ignored impressions; beyond that and a grace of 5, the key fades:
+factor = floor + (1 − floor) × e^(−excess ÷ scale). Authors: scale 8, floor 0.05 (13 ignored impressions → ×0.40, 21 →
+×0.18, 29 → ×0.09), never below 0.6 for a followed author; communities, tags and words: scale 25, floor 0.4, applied
+to their stored affinity. It replaces the old −0.2 "shown, never opened" points (one mechanism, not two). A Hive vote
+is **not** counted as a response: it is read from HafSQL per vote, which the profile rebuild does not do, and votes
+stay out of every signal; a reader who only votes will see that author fade slowly, and any open or like lifts it.
+There is no viewport-dwell signal on feed cards ("stopped on a card without opening"): the `ImpressionMarker` fires
+once when a card is first seen. Adding it would mean a second marker measuring visible time per card, batched like
+impressions, and a weak response weight; not built.
+
+**Followed authors:** a fresh post (under 72 h) by an author the reader follows takes every 4th slot when one is
+waiting (subject to the per-author cap, opened posts left out), with the follow weight 0.5 on top of the follow's
+author affinity. Reblogs by followed accounts are NOT in For you (they are in Following, which stays complete and
+unranked). A "From someone you follow" label on those cards is a proposal only.
+
+**Measured 2026-12-25** (read-only, live mirror, laptop over an SSH tunnel; the migration not applied, so the new
+facts were computed in memory by a scratch harness exactly as the streams would): 7,129 candidates; the candidate
+query on the server 55–74 ms (the account_age join adds about 1 ms; content_term and post_read_stats are joined
+the same way by primary key); ranking and the first page 45–55 ms in memory (was 14–22 ms: three more factors and
+the cross-candidate rule). Words for one post: about 6 ms (unnest of its vector), so the `terms` stream's backlog of
+30 days (~14,500 posts) is about 90 s of database time spread over 37 passes of 400, then a few posts a pass. The
+fixture's top 40: 27 discovery, 6 topic, 2 followed, 5 exploration; 30 "hidden before" (Hot rank over 100, at most 2
+likes plus repliers, or under 1 HBD); 19 not in the previous formula's top 40. The owner's own profile (`mengao`,
+consented, read-only): 25 discovery, 10 followed, 5 exploration; 32 hidden before; 22 new to the top 40. Dials if
+that is too much discovery: `FOR_YOU.popularity.minExponent` (0.5) and `FOR_YOU.discovery.boost` (0.25).
 
 ### Videos and Shorts (built 2026-12-24 on `feature/videos-section`, not yet approved)
 

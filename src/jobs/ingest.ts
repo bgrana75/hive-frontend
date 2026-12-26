@@ -41,11 +41,14 @@ import { describeResult, emptyQueryStats, type IngestStream, type StreamResult }
 import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
 import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource } from "@/domain/ingest/ingest-source.data";
 import { pruneRetention } from "@/domain/ingest/retention.data";
+import { rebuildReadStats } from "@/domain/feed/read-stats.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
+import { computeTerms } from "@/domain/interest-profile/terms.data";
 import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
 import { ingestReblogs } from "@/domain/reblog/reblog.data";
 import { linkPublishedVideos } from "@/domain/media/video-upload.data";
 import { ingestAccountAges, ingestAccountAgesFromChain } from "@/domain/user/account-age.data";
+import { ingestAuthorReputations, ingestAuthorReputationsFromChain } from "@/domain/user/author-reputation.data";
 import { createLogger } from "@/server/logger";
 
 type Run = () => Promise<StreamResult>;
@@ -86,6 +89,9 @@ const STREAMS: readonly Stream[] = [
   { name: "video-embeds", run: backfillVideoEmbeds, light: false, onChain: "same" },
   { name: "series", run: computeSeries, light: true, onChain: "same" },
   // After likes: a like, save or reading report reaches the viewer's For-you profile within one light pass.
+  { name: "reputations", run: () => ingestAuthorReputations(), light: false, onChain: () => ingestAuthorReputationsFromChain() },
+  { name: "terms", run: () => computeTerms(), light: false, onChain: "same" },
+  { name: "read-stats", run: () => rebuildReadStats(), light: false, onChain: "same" },
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },
   { name: "retention", run: () => pruneRetention(), light: false, onChain: "same" },
   // One requested Hive account at a time, when the app account has a token (docs/AUTH.md §10). Off by default.

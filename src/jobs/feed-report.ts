@@ -4,9 +4,13 @@
  * change to the feed rules (src/domain/feed/feed.ts) can be judged on real data.
  *
  * `pnpm feed:report --for-you <fixture.json> [limit]`: the same for the For-you feed of the
- * interest profile in a fixture file (`{ account, profile: { authors, communities, tags, signals },
- * muted? }`, e.g. src/jobs/for-you-fixture.example.json), with the interest terms, the reading
- * demotion, exploration slots and the time the ranking took. `--for-you --account <name>` reads
+ * interest profile in a fixture file (`{ account, profile: { authors, communities, tags, terms?,
+ * fatigue?, signals }, muted?, following? }`, e.g. src/jobs/for-you-fixture.example.json): per row
+ * its source, slot, author reputation and account age, reactions, Hot rank and rank under the
+ * previous formula, matched terms and every score factor (author fade included), a "hidden" marker;
+ * then the share by source and slot, how many rows are new to the top, the hidden summary (payout is
+ * a diagnostic there only), what each guard removed, the reader's most lifted and most faded authors
+ * and top terms, and the time the ranking took. `--for-you --account <name>` reads
  * that account's stored profile and reading history instead: personal data, only with the
  * account owner's consent.
  *
@@ -21,7 +25,14 @@ import { readFileSync } from "node:fs";
 
 import { z } from "zod";
 
-import { explainForYouFeed, storedReportInput, type ForYouReportInput, type ForYouReportItem } from "@/domain/feed/for-you-report.data";
+import {
+  explainForYouFeed,
+  HIDDEN,
+  storedReportInput,
+  type ForYouReportInput,
+  type ForYouReportItem,
+  type ForYouReportSummary,
+} from "@/domain/feed/for-you-report.data";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
 import { explainHotFeed, type HotReportItem } from "@/domain/post/post.data";
@@ -59,19 +70,43 @@ function describeItem({ rank, title, author, community, replyCount, inputs, brea
   ].join(" | ");
 }
 
-function describeForYouItem({ rank, candidate, breakdown, exploration, capDeferred, capForced }: ForYouReportItem) {
-  const flags = [...(exploration ? ["explore"] : []), ...(capDeferred ? ["cap-deferred"] : []), ...(capForced ? ["cap-forced"] : [])];
+function describeForYouItem({ rank, candidate, title, breakdown, slot, capDeferred, capForced, hotRank, oldRank, payoutMilliHbd, hidden }: ForYouReportItem, asOf: Date) {
+  const flags = [...(slot ? [slot] : []), ...(hidden ? ["hidden"] : []), ...(capDeferred ? ["cap-deferred"] : []), ...(capForced ? ["cap-forced"] : [])];
+  const ageDays = candidate.authorCreatedAt ? Math.floor((asOf.getTime() - candidate.authorCreatedAt.getTime()) / 86_400_000) : null;
   return [
     String(rank).padStart(3),
-    cut(String(candidate.id), 7),
+    cut(breakdown.source, 9),
+    cut(title, TITLE_WIDTH),
     cut(candidate.author, 16),
+    `rep ${candidate.authorReputation ?? "?"} age ${ageDays ?? "?"}d`,
     cut(candidate.community ?? "-", 12),
-    cut(candidate.tags.slice(0, 3).join(",") || "-", 24),
-    `hot ${breakdown.hot.score.toFixed(3)}`,
-    `topic ${breakdown.topicMatch.toFixed(2)} author ${breakdown.authorMatch.toFixed(2)} conf ${breakdown.confidence.toFixed(2)}`,
-    `× int ${breakdown.interest.toFixed(2)} × seen ${breakdown.seenFactor.toFixed(2)} = ${breakdown.score.toFixed(3)}`,
+    `likes ${candidate.likes} hum ${candidate.humanRepliers} pay ${(payoutMilliHbd / 1000).toFixed(2)} hot#${hotRank} old#${oldRank}`,
+    `words ${candidate.wordCount ?? "?"} read ${candidate.opens ?? 0}/${candidate.readers ?? 0}`,
+    `topic ${breakdown.topicMatch.toFixed(2)} term ${breakdown.termMatch.toFixed(2)}${breakdown.matchedTerms.length ? ` [${breakdown.matchedTerms.slice(0, 4).join(",")}]` : ""} author ${breakdown.authorMatch.toFixed(2)}${breakdown.followed ? " followed" : ""}`,
+    `int ${breakdown.interest.toFixed(2)} × pop ${breakdown.popularity.toFixed(2)} × p ${breakdown.hot.penalty.toFixed(2)} × f ${breakdown.hot.freshness.toFixed(2)} × rq ${breakdown.readQuality.toFixed(2)} × disc ${breakdown.discovery.toFixed(2)} × fade ${breakdown.authorFade.toFixed(2)} × seen ${breakdown.seenFactor.toFixed(2)} = ${breakdown.score.toFixed(3)}`,
     flags.join(","),
   ].join(" | ");
+}
+
+const counts = (map: Record<string, number>) =>
+  Object.entries(map)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, value]) => `${key} ${value}`)
+    .join(", ") || "-";
+
+function describeSummary(summary: ForYouReportSummary, shown: number) {
+  const lines = [
+    `sources: ${counts(summary.bySource)}`,
+    `slots: ${counts(summary.bySlot)}`,
+    `new to the top ${shown} (not in the previous formula's top ${shown}): ${summary.newToTop}`,
+    `hidden before: ${summary.hidden} (below Hot's quality bar ${summary.belowHotQuality}, ≤${HIDDEN.maxReactions} likes+repliers ${summary.fewReactions}, payout < ${HIDDEN.maxPayoutMilliHbd / 1000} HBD ${summary.lowPayout}; payout is a diagnostic only)`,
+    `excluded candidates: ${counts(summary.excluded)}`,
+    `discoverable: ${summary.discoverable}; on-profile quiet posts not discoverable: ${counts(summary.discoveryBlocked)}`,
+    `most lifted authors: ${summary.liftedAuthors.map(({ author, affinity }) => `${author} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
+    `most faded authors: ${summary.fadedAuthors.map(({ author, excess, factor }) => `${author} ${excess.toFixed(1)} → ×${factor.toFixed(2)}`).join(", ") || "-"}`,
+    `top terms: ${summary.topTerms.map(({ term, affinity }) => `${term} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
+  ];
+  for (const line of lines) process.stdout.write(`${line}\n`);
 }
 
 function describeShortItem({ rank, author, permlink, asset, breakdown, exploration, capDeferred }: ShortsReportItem) {
@@ -102,8 +137,16 @@ async function shortsReport(args: string[]) {
 
 const fixtureSchema = z.object({
   account: z.string().min(1),
-  profile: z.object({ authors: z.unknown(), communities: z.unknown(), tags: z.unknown(), signals: z.number().int().nonnegative() }),
+  profile: z.object({
+    authors: z.unknown(),
+    communities: z.unknown(),
+    tags: z.unknown(),
+    terms: z.unknown().optional(),
+    fatigue: z.unknown().optional(),
+    signals: z.number().int().nonnegative(),
+  }),
   muted: z.array(z.string()).optional(),
+  following: z.array(z.string()).optional(),
 });
 
 function fixtureInput(path: string): ForYouReportInput {
@@ -114,9 +157,12 @@ function fixtureInput(path: string): ForYouReportInput {
       authors: parseAffinityMap(fixture.profile.authors),
       communities: parseAffinityMap(fixture.profile.communities),
       tags: parseAffinityMap(fixture.profile.tags),
+      terms: parseAffinityMap(fixture.profile.terms),
+      fatigue: parseAffinityMap(fixture.profile.fatigue),
       signals: fixture.profile.signals,
     },
     muted: fixture.muted,
+    following: fixture.following,
   };
 }
 
@@ -126,12 +172,13 @@ async function forYouReport(args: string[]) {
   const limit = Number.parseInt(args.find((arg) => /^\d+$/.test(arg)) ?? "", 10) || DEFAULT_LIMIT;
   const input = accountAt >= 0 ? await storedReportInput(args[accountAt + 1] ?? "") : fixture ? fixtureInput(fixture) : null;
   if (!input) throw new Error("usage: feed:report --for-you <fixture.json> [limit] | --for-you --account <name> [limit]");
-  const { asOf, candidates, loadMs, rankMs, items } = await explainForYouFeed(input, limit);
+  const { asOf, candidates, loadMs, rankMs, items, summary } = await explainForYouFeed(input, limit);
   log.info(
     `For you (${input.account}, ${input.profile.signals} signals) as of ${asOf.toISOString()}: ${candidates} candidates, ` +
       `loaded in ${Math.round(loadMs)} ms, ranked and paged in ${rankMs.toFixed(1)} ms, top ${items.length}`,
   );
-  for (const item of items) process.stdout.write(`${describeForYouItem(item)}\n`);
+  for (const item of items) process.stdout.write(`${describeForYouItem(item, asOf)}\n`);
+  describeSummary(summary, items.length);
 }
 
 async function hotReport(args: string[]) {

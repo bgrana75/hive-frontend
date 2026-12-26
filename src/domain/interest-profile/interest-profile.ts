@@ -1,6 +1,7 @@
 /**
  * The interest profile (docs/RECOMMENDER.md §2–§4): what an account is interested in, as affinities
- * per author, community and tag, built from behaviour that costs nothing and earns nothing: likes,
+ * per author, community, tag and term (distinctive words, src/domain/interest-profile/terms.ts),
+ * plus the fading end of the per-author response measure (RESPONSE below), built from behaviour that costs nothing and earns nothing: likes,
  * saves, comments, reblogs and reading, plus (at request time) follows and joined communities. Pure; runs
  * anywhere. The DAL is `interest-profile.data.ts`; the feed that reads it is
  * src/domain/feed/for-you.ts.
@@ -8,6 +9,8 @@
  * EVERY weight and threshold of the profile is a named constant in this file. Never Hive votes,
  * payout, reputation or stake (CLAUDE.md §6).
  */
+
+import { termAffinities, TERMS } from "./terms";
 
 // ---------------------------------------------------------------------------------------------
 // Tuning
@@ -26,8 +29,6 @@ export const PROFILE = {
     reblog: 5,
     follow: 5,
     join: 5,
-    /** A post shown at least once and never opened, once per post however often it was shown (capped). */
-    shownNotOpened: -0.2,
   },
   /** Every signal halves in weight every this many days (RECOMMENDER §4). */
   halfLifeDays: 30,
@@ -38,6 +39,41 @@ export const PROFILE = {
   /** Entries kept per map (authors, communities, tags), the strongest first: bounds the stored row. */
   maxEntries: 200,
 } as const;
+
+/**
+ * The response measure (docs/RECOMMENDER.md "Response and fatigue"): ONE per-reader balance per
+ * author, community, tag and term between being shown and being responded to. Responses (opening a
+ * post, a like, save, comment or reblog; never a Hive vote) build the positive affinities above and
+ * each cancels `responseCredit` ignored impressions; impressions of posts never opened beyond that,
+ * past a `grace` allowance, fade the key: factor = floor + (1 − floor) × e^(−excess ÷ scale).
+ * Everything decays with PROFILE.halfLifeDays, so a faded author comes back by itself, and any new
+ * response lifts them at once.
+ */
+export const RESPONSE = {
+  /** Ignored impressions (net of credit) allowed before anything fades. */
+  grace: 5,
+  /** One response cancels this many ignored impressions. */
+  responseCredit: 5,
+  /** Impressions counted per post at most (For you drops a post after 3 unopened ones). */
+  impressionsPerPost: 3,
+  /** Authors: e.g. 13 ignored impressions with no response → ×0.40, 21 → ×0.18, 29 → ×0.09; floor ×0.05. */
+  author: { scale: 8, floor: 0.05 },
+  /** A followed author never fades below this: the follow is an explicit choice. */
+  followedFloor: 0.6,
+  /** Communities, tags and terms fade more gently (a wrong guess is forgotten, a broad topic is not buried). */
+  topic: { scale: 25, floor: 0.4 },
+  /** Faded authors kept in the stored row, the most faded first. */
+  maxFaded: 200,
+} as const;
+
+/** How far a key has faded: 1 at no excess, sliding to the curve's floor. */
+export function fadeFactor(excess: number, curve: { scale: number; floor: number }): number {
+  return curve.floor + (1 - curve.floor) * Math.exp(-Math.max(0, excess) / curve.scale);
+}
+
+/** Ignored impressions beyond the allowance and the responses' credit (0 when responses keep up). */
+export const fadeExcess = (ignored: number, responded: number): number =>
+  Math.max(0, ignored - RESPONSE.responseCredit * responded - RESPONSE.grace);
 
 /** Reading time → points (RECOMMENDER §3). */
 export const READING = {
@@ -67,17 +103,23 @@ export interface InterestProfile {
   authors: AffinityMap;
   communities: AffinityMap;
   tags: AffinityMap;
+  /** Distinctive words of the posts responded to (terms.ts). */
+  terms: AffinityMap;
+  /** Author → ignored impressions beyond the credit (`fadeExcess`); the feed turns it into a factor. */
+  fatigue: AffinityMap;
   /** Positive signals it was built from. */
   signals: number;
 }
 
-export const EMPTY_PROFILE: InterestProfile = { authors: {}, communities: {}, tags: {}, signals: 0 };
+export const EMPTY_PROFILE: InterestProfile = { authors: {}, communities: {}, tags: {}, terms: {}, fatigue: {}, signals: 0 };
 
-/** What a signal is about: the post's author, community and tags (null / empty when the post is not in our mirror). */
+/** What a signal is about: the post's author, community, tags and stored words (null / empty when the post is not in our mirror). */
 export interface SignalTarget {
   author: string;
   community: string | null;
   tags: readonly string[];
+  /** The post's distinctive words (`content_term`); absent or empty when not computed. */
+  terms?: readonly string[];
 }
 
 /**
@@ -123,11 +165,18 @@ export function readingPoints(dwellMs: number, wordCount: number | null, imageCo
   return READING.steps.find((step) => completion >= step.completion)?.points ?? 0;
 }
 
-/** The points one piece of evidence is worth before decay (negative for shown-not-opened). */
+/** The points one piece of evidence is worth before decay (0 for a post shown and not opened: that is the response measure's). */
 export function evidencePoints(evidence: ProfileEvidence): number {
   if (evidence.kind !== "reading") return PROFILE.weights[evidence.kind];
-  if (!evidence.opened) return evidence.impressions > 0 ? PROFILE.weights.shownNotOpened : 0;
+  if (!evidence.opened) return 0;
   return readingPoints(evidence.dwellMs, evidence.wordCount, evidence.imageCount);
+}
+
+/** Whether the evidence is a response (opened, liked, saved, commented, reblogged), and how many impressions it ignored. */
+export function responseOf(evidence: ProfileEvidence): { responded: boolean; ignored: number } {
+  if (evidence.kind !== "reading") return { responded: true, ignored: 0 };
+  if (evidence.opened) return { responded: true, ignored: 0 };
+  return { responded: false, ignored: Math.min(Math.max(0, evidence.impressions), RESPONSE.impressionsPerPost) };
 }
 
 /** 0.5 ^ (age ÷ half-life); 1 for anything in the future. */
@@ -141,39 +190,91 @@ export function decay(at: Date, now: Date): number {
 
 const add = (map: Map<string, number>, key: string, value: number) => map.set(key, (map.get(key) ?? 0) + value);
 
-/** The strongest `PROFILE.maxEntries` positive entries, rounded to 4 decimals, as a plain object. */
-function topPositive(map: Map<string, number>): AffinityMap {
+/** The strongest `limit` positive entries, rounded to 4 decimals, as a plain object. */
+function topPositive(map: Map<string, number>, limit: number = PROFILE.maxEntries): AffinityMap {
   return Object.fromEntries(
     [...map.entries()]
       .filter(([, value]) => value > 0)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, PROFILE.maxEntries)
+      .slice(0, limit)
       .map(([key, value]) => [key, Math.round(value * 10_000) / 10_000]),
   );
 }
 
+/** Shown-versus-responded tallies per key of one kind (decayed). */
+class Tally {
+  private readonly ignored = new Map<string, number>();
+  private readonly responded = new Map<string, number>();
+  note(key: string, ignored: number, responded: number) {
+    if (ignored > 0) add(this.ignored, key, ignored);
+    if (responded > 0) add(this.responded, key, responded);
+  }
+  excess(key: string): number {
+    return fadeExcess(this.ignored.get(key) ?? 0, this.responded.get(key) ?? 0);
+  }
+  excesses(): Map<string, number> {
+    return new Map([...this.ignored.keys()].map((key) => [key, this.excess(key)]));
+  }
+}
+
+/** Topic affinities faded by their response measure (RESPONSE.topic). */
+const faded = (map: Map<string, number>, tally: Tally) =>
+  new Map([...map.entries()].map(([key, value]) => [key, value * fadeFactor(tally.excess(key), RESPONSE.topic)]));
+
 /**
  * The profile from the evidence, decayed to `now`. Each signal's points go to the post's author,
- * its community, and are split evenly across its first PROFILE.maxTagsPerPost tags. Evidence about
- * the account's own posts is ignored (liking yourself says nothing new). Deterministic.
+ * its community, are split evenly across its first PROFILE.maxTagsPerPost tags, and across its
+ * stored words (`termAffinities`). The response measure (RESPONSE) counts, per author, community,
+ * tag and word, the impressions ignored against the responses: topics fade here, authors' excess is
+ * stored for the feed (which knows who is followed). Evidence about the account's own posts is
+ * ignored (liking yourself says nothing new). Deterministic.
  */
 export function buildInterestProfile(account: string, evidence: readonly ProfileEvidence[], now: Date): InterestProfile {
   const authors = new Map<string, number>();
   const communities = new Map<string, number>();
   const tags = new Map<string, number>();
+  const termPosts: { author: string; value: number; terms: readonly string[] }[] = [];
+  const tallies = { authors: new Tally(), communities: new Tally(), tags: new Tally(), terms: new Tally() };
   let signals = 0;
   for (const item of evidence) {
     if (item.author === account) continue;
+    const weight = decay(item.at, now);
+    const { responded, ignored } = responseOf(item);
+    const postTags = item.tags.slice(0, PROFILE.maxTagsPerPost);
+    const postTerms = item.terms ?? [];
+    const shown = ignored * weight;
+    const answered = responded ? weight : 0;
+    tallies.authors.note(item.author, shown, answered);
+    if (item.community) tallies.communities.note(item.community, shown, answered);
+    for (const tag of postTags) tallies.tags.note(tag, shown, answered);
+    for (const word of postTerms) tallies.terms.note(word, shown, answered);
     const points = evidencePoints(item);
-    if (points === 0) continue;
-    if (points > 0) signals += 1;
-    const value = points * decay(item.at, now);
+    if (points <= 0) continue;
+    signals += 1;
+    const value = points * weight;
     add(authors, item.author, value);
     if (item.community) add(communities, item.community, value);
-    const postTags = item.tags.slice(0, PROFILE.maxTagsPerPost);
     for (const tag of postTags) add(tags, tag, value / postTags.length);
+    if (postTerms.length > 0) termPosts.push({ author: item.author, value, terms: postTerms });
   }
-  return { authors: topPositive(authors), communities: topPositive(communities), tags: topPositive(tags), signals };
+  return {
+    authors: topPositive(authors),
+    communities: topPositive(faded(communities, tallies.communities)),
+    tags: topPositive(faded(tags, tallies.tags)),
+    terms: topPositive(faded(termAffinities(termPosts), tallies.terms), TERMS.maxTerms),
+    fatigue: topPositive(tallies.authors.excesses(), RESPONSE.maxFaded),
+    signals,
+  };
+}
+
+/**
+ * How much one author's posts count for this reader, from the response measure's author end: 1
+ * until the ignored impressions pass the allowance, then sliding to RESPONSE.author.floor (or
+ * RESPONSE.followedFloor for an author the reader follows).
+ */
+export function authorFade(profile: InterestProfile, author: string, followed: boolean): number {
+  const factor = fadeFactor(profile.fatigue[author] ?? 0, RESPONSE.author);
+  return followed ? Math.max(RESPONSE.followedFloor, factor) : factor;
 }
 
 /** Accounts and communities the viewer chose on chain: added at request time, never decayed. */
@@ -189,9 +290,9 @@ export function withRelations(profile: InterestProfile, relations: ProfileRelati
   for (const name of relations.following) authors[name] = (authors[name] ?? 0) + PROFILE.weights.follow;
   for (const name of relations.joined) communities[name] = (communities[name] ?? 0) + PROFILE.weights.join;
   return {
+    ...profile,
     authors,
     communities,
-    tags: profile.tags,
     signals: profile.signals + relations.following.length + relations.joined.length,
   };
 }

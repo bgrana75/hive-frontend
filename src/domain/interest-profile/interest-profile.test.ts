@@ -7,8 +7,12 @@ import {
   evidencePoints,
   expectedReadingMs,
   parseAffinityMap,
+  authorFade,
+  fadeExcess,
+  fadeFactor,
   PROFILE,
   readingCompletion,
+  RESPONSE,
   readingPoints,
   withRelations,
   type ProfileEvidence,
@@ -48,8 +52,8 @@ describe("reading time", () => {
     expect(readingCompletion(10_000_000, 460, 0)).toBe(1);
   });
 
-  it("counts a post shown and never opened as a small negative, once", () => {
-    expect(evidencePoints(reading({ opened: false, impressions: 5 }))).toBe(PROFILE.weights.shownNotOpened);
+  it("gives a post shown and never opened no points: it is the response measure's (RESPONSE)", () => {
+    expect(evidencePoints(reading({ opened: false, impressions: 5 }))).toBe(0);
     expect(evidencePoints(reading({ opened: true, dwellMs: 1_000 }))).toBe(0);
   });
 });
@@ -62,7 +66,7 @@ describe("signal weights", () => {
 
   it("a reblog's points go to the post's author, community and tags", () => {
     const profile = buildInterestProfile("me", [like({ kind: "reblog" } as Partial<ProfileEvidence>)], now);
-    expect(profile).toEqual({ authors: { alice: 5 }, communities: { "hive-1": 5 }, tags: { photo: 2.5, travel: 2.5 }, signals: 1 });
+    expect(profile).toEqual({ ...EMPTY_PROFILE, authors: { alice: 5 }, communities: { "hive-1": 5 }, tags: { photo: 2.5, travel: 2.5 }, signals: 1 });
   });
 });
 
@@ -77,7 +81,7 @@ describe("decay", () => {
 describe("buildInterestProfile", () => {
   it("gives a like's points to its author and community, split across its tags", () => {
     const profile = buildInterestProfile("me", [like()], now);
-    expect(profile).toEqual({ authors: { alice: 3 }, communities: { "hive-1": 3 }, tags: { photo: 1.5, travel: 1.5 }, signals: 1 });
+    expect(profile).toEqual({ ...EMPTY_PROFILE, authors: { alice: 3 }, communities: { "hive-1": 3 }, tags: { photo: 1.5, travel: 1.5 }, signals: 1 });
   });
 
   it("weighs a save 4, a comment 3 and reading by completion, decayed by age", () => {
@@ -129,5 +133,69 @@ describe("parseAffinityMap", () => {
     expect(parseAffinityMap({ a: 1, b: -1, c: "2", d: Number.NaN })).toEqual({ a: 1 });
     expect(parseAffinityMap(null)).toEqual({});
     expect(parseAffinityMap([1])).toEqual({});
+  });
+});
+
+describe("the response measure (shown versus responded)", () => {
+  /** `posts` posts by `author`, each shown `impressions` times and never opened. */
+  const ignored = (author: string, posts: number, impressions = 1, at = now) =>
+    Array.from({ length: posts }, () => reading({ author, opened: false, impressions, at }));
+
+  it("leaves an author alone until the ignored impressions pass the allowance, then slides toward the floor", () => {
+    expect(fadeFactor(0, RESPONSE.author)).toBe(1);
+    const fade = (posts: number) => authorFade(buildInterestProfile("me", ignored("carol", posts), now), "carol", false);
+    expect(fade(RESPONSE.grace)).toBe(1);
+    const curve = [6, 9, 13, 21, 29, 60].map(fade);
+    for (let index = 1; index < curve.length; index += 1) expect(curve[index]).toBeLessThan(curve[index - 1]);
+    expect(fade(13)).toBeCloseTo(RESPONSE.author.floor + (1 - RESPONSE.author.floor) * Math.exp(-8 / RESPONSE.author.scale), 3);
+    expect(fade(200)).toBeCloseTo(RESPONSE.author.floor, 3);
+  });
+
+  it("counts at most three impressions per post (For you drops it after that)", () => {
+    const profile = buildInterestProfile("me", ignored("carol", 4, 10), now);
+    expect(profile.fatigue.carol).toBeCloseTo(4 * RESPONSE.impressionsPerPost - RESPONSE.grace, 6);
+  });
+
+  it("lifts the fade with any real response: one like cancels RESPONSE.responseCredit ignored impressions", () => {
+    const faded = buildInterestProfile("me", ignored("carol", 12), now);
+    const answered = buildInterestProfile("me", [...ignored("carol", 12), like({ author: "carol" })], now);
+    expect(faded.fatigue.carol).toBeCloseTo(12 - RESPONSE.grace, 6);
+    expect(answered.fatigue.carol).toBeCloseTo(fadeExcess(12, 1), 6);
+    expect(authorFade(answered, "carol", false)).toBeGreaterThan(authorFade(faded, "carol", false));
+    // Opening a post is a response too, and the author gains affinity from the like: the two ends of one measure.
+    expect(answered.authors.carol).toBeGreaterThan(0);
+    const opened = buildInterestProfile("me", [...ignored("carol", 8), reading({ author: "carol", opened: true, dwellMs: 1_000 })], now);
+    expect(opened.fatigue.carol ?? 0).toBe(0);
+  });
+
+  it("recovers with time: old ignored impressions decay with the profile's half-life", () => {
+    const recent = buildInterestProfile("me", ignored("carol", 20), now);
+    const old = buildInterestProfile("me", ignored("carol", 20, 1, daysAgo(60)), now);
+    expect(old.fatigue.carol ?? 0).toBeLessThan(recent.fatigue.carol);
+    expect(authorFade(old, "carol", false)).toBeGreaterThan(authorFade(recent, "carol", false));
+  });
+
+  it("never fades a followed author below RESPONSE.followedFloor", () => {
+    const profile = buildInterestProfile("me", ignored("carol", 100), now);
+    expect(authorFade(profile, "carol", false)).toBeLessThan(0.1);
+    expect(authorFade(profile, "carol", true)).toBe(RESPONSE.followedFloor);
+  });
+
+  it("fades topics more gently, never below RESPONSE.topic.floor, so wrong guesses are forgotten", () => {
+    const evidence = [
+      like({ community: "hive-9", tags: ["cars"] }),
+      ...Array.from({ length: 40 }, (_, index) => reading({ author: `a${index}`, community: "hive-9", tags: ["cars"], opened: false, impressions: 3 })),
+    ];
+    const profile = buildInterestProfile("me", evidence, now);
+    const unfaded = buildInterestProfile("me", [like({ community: "hive-9", tags: ["cars"] })], now);
+    expect(profile.communities["hive-9"]).toBeLessThan(unfaded.communities["hive-9"]);
+    expect(profile.communities["hive-9"]).toBeGreaterThanOrEqual(unfaded.communities["hive-9"] * RESPONSE.topic.floor - 1e-4);
+  });
+
+  it("learns terms from responded posts by at least two authors, never one author alone", () => {
+    const one = buildInterestProfile("me", [like({ author: "x", terms: ["japan", "kyoto"] }), like({ author: "x", terms: ["japan"] })], now);
+    expect(one.terms).toEqual({});
+    const two = buildInterestProfile("me", [like({ author: "x", terms: ["japan", "kyoto"] }), like({ author: "y", terms: ["japan"] })], now);
+    expect(Object.keys(two.terms)).toEqual(["japan"]);
   });
 });

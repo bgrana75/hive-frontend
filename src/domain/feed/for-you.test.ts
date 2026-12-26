@@ -49,14 +49,15 @@ const keysOf = (candidates: readonly ForYouCandidate[]) =>
   new Map<number, CapKey>(candidates.map(({ id, author, community }) => [id, { author, community }]));
 
 describe("explainForYou", () => {
-  it("is the Hot score times 1 + topic match + 0.6 author match, matches relative to the strongest affinity", () => {
+  it("is interest × Hot with popularity damped (quality ^ 0.4 at full confidence), matches relative to the strongest affinity", () => {
     const post = candidate({ author: "bob", community: "hive-1", tags: ["food"], humanRepliers: 2, createdAt: hoursAgo(10) });
     const result = explainForYou(post, affinityOf(strong), undefined, viewer, asOf);
     const hot = explainHot(post, asOf);
     expect(result.authorMatch).toBe(0.5);
     expect(result.topicMatch).toBe(1);
-    expect(result.interest).toBeCloseTo(1 + 1 * 1 + 0.6 * 0.5, 10);
-    expect(result.score).toBeCloseTo(hot.score * result.interest, 10);
+    expect(result.interest).toBeCloseTo(1 + FOR_YOU.topicWeight * 1 + FOR_YOU.authorWeight * 0.5, 10);
+    expect(result.popularity).toBeCloseTo(hot.quality ** FOR_YOU.popularity.minExponent, 10);
+    expect(result.score).toBeCloseTo(result.interest * result.popularity * hot.penalty * hot.freshness, 10);
     expect(result.excluded).toBeNull();
   });
 
@@ -72,7 +73,7 @@ describe("explainForYou", () => {
     const thin = affinityOf(profile({ authors: { alice: 3 }, signals: 1 }));
     const result = explainForYou(candidate({ author: "alice" }), thin, undefined, viewer, asOf);
     expect(thin.confidence).toBeCloseTo(1 / FOR_YOU.fullConfidenceSignals, 10);
-    expect(result.interest).toBeCloseTo(1 + 0.2 * 0.6, 10);
+    expect(result.interest).toBeCloseTo(1 + 0.2 * FOR_YOU.authorWeight, 10);
   });
 
   it("is exactly Hot for an empty profile", () => {

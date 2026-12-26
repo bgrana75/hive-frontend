@@ -85,6 +85,9 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `languages` | | our `content` table (stored titles and bodies) | none (rows with a NULL `language`; at most 10,000 a pass) | `content.data.ts` `backfillLanguages` |
 | `video-embeds` | | our `content` table (stored bodies) | none (rows with a NULL `video_embed`; at most 10,000 a pass) | `content.data.ts` `backfillVideoEmbeds` |
 | `series` | ✓ | our `content` table | none (one UPDATE) | `content.data.ts` `computeSeries` |
+| `reputations` | | `hivemind_app.hive_accounts_view` by name (`reputation`); chain passes: `condenser_api.get_accounts` (`reputation`) | none (authors of the last 7 days' posts whose `account_age.reputation_at` is missing or over 24 h old, at most 2,000) | `user/author-reputation.data.ts` `ingestAuthorReputations` / `…FromChain` |
+| `terms` | | our `content.search_vector` | time of the last word recount (daily) | `interest-profile/terms.data.ts` `computeTerms` (§13) |
+| `read-stats` | | our `reading_event` (7 days), aggregated | none (rebuilt whole) | `feed/read-stats.data.ts` `rebuildReadStats` (§13) |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 | `account-creation` | ✓ | our `account_creation_request`, `custody_key`; Hive API (`get_accounts`, broadcast via the creator gateway) | none (the queue itself) | `account-creation/account-creation.data.ts` `processCreationQueue`: one requested account at a time, only when `ACCOUNT_CREATION_ENABLED` and the creator are ready, else skipped (docs/AUTH.md §10) |
@@ -525,3 +528,25 @@ else the body's lead line "This is a cross post of [@author/permlink]…" (what 
 other row and for snaps. The migration fills the rows already mirrored from their stored body (the mirror keeps
 no json_metadata; every sampled cross-post has the lead line): a LIKE prefilter over root posts, about 150 rows.
 No stream: new and edited rows get the columns from the mapper. Readers: docs/RECOMMENDER.md "Cross-posts".
+
+## 13. For you discovery (migration `20261231100000_for_you_discovery`, 2026-12-25)
+
+Additive: `account_age.reputation` / `reputation_at`, `interest_profile.terms` / `fatigue`, and three tables:
+`term_frequency`, `content_term`, `post_read_stats`. Not applied by the agent; until it is, the Hot snapshot query
+(which now joins the new tables) fails, so the migration must run with the deploy that ships this code.
+
+- **`reputations`** (full passes): keeps `account_age.reputation` fresh for authors of the candidate window, for For
+  you's spam floor only (docs/RECOMMENDER.md "Discovery"). About 2,000 authors a week, so one or two passes a day do
+  any work: 2 HafSQL queries of 1,000 names (0.4–0.7 s each, measured 2026-12-25 on the public node), or 20
+  `get_accounts` calls of 100 on chain passes.
+- **`terms`** (full passes, our database only): (1) at most daily, recounts `term_frequency` from `ts_stat` over 30
+  days of root posts (about 1 s, ~64,000 words kept); (2) the best 10 words of up to 400 posts of 30 days without
+  words (or edited since) into `content_term` (about 6 ms a post: 2.4 s for a full batch; the initial backlog of
+  ~14,500 posts clears in about 37 passes, three hours; then a few posts a pass); (3) drops rows of posts older than
+  30 days.
+- **`read-stats`** (full passes, our database only): deletes and rewrites `post_read_stats` from `reading_event` of
+  7 days in one transaction: per root post, distinct readers shown it or opening it, readers who opened it, and the
+  sum of their completion (dwell ÷ expected reading time, capped at 1; the READING constants). Author's own events
+  left out. Aggregates only: cleared histories and accounts with personalisation off contribute nothing after the
+  next pass. Not measured (`reading_event` is a user table the agent may not read); it reads the 7-day slice by
+  the `created_at` index and groups it once.

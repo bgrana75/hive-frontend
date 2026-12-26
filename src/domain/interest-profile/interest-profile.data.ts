@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Prisma } from "@/generated/prisma/client";
 import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
 import { getDb } from "@/server/db";
@@ -74,13 +75,15 @@ export async function deleteInterestProfile(account: string): Promise<void> {
 export async function readInterestProfile(account: string): Promise<InterestProfile | null> {
   const row = await getDb().interestProfile.findUnique({
     where: { account },
-    select: { authors: true, communities: true, tags: true, signals: true, computedAt: true },
+    select: { authors: true, communities: true, tags: true, terms: true, fatigue: true, signals: true, computedAt: true },
   });
   if (!row || row.computedAt === null) return null;
   return {
     authors: parseAffinityMap(row.authors),
     communities: parseAffinityMap(row.communities),
     tags: parseAffinityMap(row.tags),
+    terms: parseAffinityMap(row.terms),
+    fatigue: parseAffinityMap(row.fatigue),
     signals: row.signals,
   };
 }
@@ -96,6 +99,7 @@ interface SignalRow {
   at: Date;
   community: string | null;
   tags: string[] | null;
+  terms: string[] | null;
 }
 
 interface ReadingRow {
@@ -108,38 +112,43 @@ interface ReadingRow {
   image_count: number | null;
   community: string | null;
   tags: string[] | null;
+  terms: string[] | null;
 }
+
+/** The post's stored words (`content_term`, the `terms` stream), for a row joined to `content c`. */
+const TERMS_COLUMN = Prisma.sql`(SELECT t.terms FROM content_term t WHERE t.content_id = c.id) AS terms`;
 
 /**
  * Everything the profile is built from, for one account, newer than PROFILE.lookbackDays: likes
  * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`),
  * reblogs (our reblog index, by (account, reblogged_at): made here or on any front-end), and
  * reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
- * community, tags and length; a post the mirror no longer holds still gives its author.
+ * community, tags, length and stored words (`content_term`, by primary key); a post the mirror no
+ * longer holds still gives its author.
  */
 async function readEvidence(account: string, now: Date): Promise<ProfileEvidence[]> {
   const since = new Date(now.getTime() - PROFILE.lookbackDays * 86_400_000);
   const db = getDb();
   const [signals, reading] = await Promise.all([
     db.$queryRaw<SignalRow[]>`
-      SELECT 'like' AS kind, l.author, l.liked_at AS at, c.community, c.tags[1:5] AS tags
+      SELECT 'like' AS kind, l.author, l.liked_at AS at, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM "like" l LEFT JOIN content c ON c.author = l.author AND c.permlink = l.permlink
       WHERE l.account = ${account} AND l.liked_at > ${since}
       UNION ALL
-      SELECT 'save', b.author, b.created_at, c.community, c.tags[1:5]
+      SELECT 'save', b.author, b.created_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
       FROM bookmark b LEFT JOIN content c ON c.author = b.author AND c.permlink = b.permlink
       WHERE b.account = ${account} AND b.created_at > ${since}
       UNION ALL
-      SELECT 'comment', split_part(s.target, '/', 1), s.last_at, c.community, c.tags[1:5]
+      SELECT 'comment', split_part(s.target, '/', 1), s.last_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
       FROM interest_signal s
       LEFT JOIN content c ON c.author = split_part(s.target, '/', 1) AND c.permlink = split_part(s.target, '/', 2)
       WHERE s.account = ${account} AND s.kind = 'comment' AND s.last_at > ${since}
       UNION ALL
-      SELECT 'reblog', r.author, r.reblogged_at, c.community, c.tags[1:5]
+      SELECT 'reblog', r.author, r.reblogged_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
       FROM reblog r LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink
       WHERE r.account = ${account} AND r.reblogged_at > ${since}`,
     db.$queryRaw<ReadingRow[]>`
-      SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags
+      SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM (
         SELECT author, permlink, max(created_at) AS at,
           (count(*) FILTER (WHERE kind = 'impression'))::int AS impressions,
@@ -152,7 +161,7 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       LEFT JOIN content c ON c.author = e.author AND c.permlink = e.permlink`,
   ]);
   return [
-    ...signals.map((row): ProfileEvidence => ({ kind: row.kind, author: row.author, at: row.at, community: row.community, tags: row.tags ?? [] })),
+    ...signals.map((row): ProfileEvidence => ({ kind: row.kind, author: row.author, at: row.at, community: row.community, tags: row.tags ?? [], terms: row.terms ?? [] })),
     ...reading.map(
       (row): ProfileEvidence => ({
         kind: "reading",
@@ -160,6 +169,7 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
         at: row.at,
         community: row.community,
         tags: row.tags ?? [],
+        terms: row.terms ?? [],
         impressions: row.impressions,
         opened: row.opened,
         dwellMs: row.dwell_ms,
@@ -176,7 +186,15 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
  */
 export async function rebuildInterestProfile(account: string, now: Date = new Date()): Promise<InterestProfile> {
   const profile = buildInterestProfile(account, await readEvidence(account, now), now);
-  const data = { authors: profile.authors, communities: profile.communities, tags: profile.tags, signals: profile.signals, computedAt: now };
+  const data = {
+    authors: profile.authors,
+    communities: profile.communities,
+    tags: profile.tags,
+    terms: profile.terms,
+    fatigue: profile.fatigue,
+    signals: profile.signals,
+    computedAt: now,
+  };
   await getDb().interestProfile.upsert({ where: { account }, create: { account, dirtyAt: now, ...data }, update: data });
   return profile;
 }

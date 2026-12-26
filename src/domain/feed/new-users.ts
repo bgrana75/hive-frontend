@@ -3,7 +3,7 @@ import { z } from "zod";
 // Relative imports only: src/config/routes.ts imports this module, and next.config loads routes.ts
 // without the "@/" alias.
 import { fromBase64Url, toBase64Url } from "../../lib/base64url";
-import { CAPS, capPage, type CapCursor, type CapKey, type CappedPage, type Ranked } from "./feed";
+import { CAPS, capPage, CONTENT_FLOOR, type CapCursor, type CapKey, type CappedPage, type Ranked } from "./feed";
 
 /**
  * "New users" (docs/RECOMMENDER.md §12): the home feed's tab of posts by accounts created within the
@@ -43,12 +43,8 @@ export const isInNewUsersWindow = (window: NewUsersWindow, createdAt: Date, asOf
   createdAt.getTime() >= newUsersSince(window, asOf).getTime();
 
 export const NEW_USERS = {
-  /**
-   * A post with fewer words than this AND no image is left out: an empty shell says nothing about
-   * its author (measured 2026-12-23: 3.8 % of the 1-month window). Image posts and short
-   * introductions stay.
-   */
-  minWordsWithoutImage: 10,
+  /** Empty shells are left out (CONTENT_FLOOR in feed.ts, shared with For you's discovery). */
+  minWordsWithoutImage: CONTENT_FLOOR.minWordsWithoutImage,
 } as const;
 
 // ---------------------------------------------------------------------------------------------

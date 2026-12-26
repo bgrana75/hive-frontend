@@ -183,9 +183,50 @@ model AccountAge {
   account   String   @id
   createdAt DateTime @map("created_at") @db.Timestamptz(3)
   fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(3)
+  /// hivemind's raw reputation (display score by `reputationScore`, src/domain/user/user.ts), refreshed by the
+  /// same stream for authors of recent posts at most once a day. Read ONLY as For you's spam floor
+  /// (docs/RECOMMENDER.md "Discovery"), never as a ranking term. Null = not read yet.
+  reputation   BigInt?   @map("reputation")
+  reputationAt DateTime? @map("reputation_at") @db.Timestamptz(3)
 
   @@index([createdAt(sort: Desc)])
   @@map("account_age")
+}
+
+/// How many recent public posts contain each word (lexeme of `content.search_vector`), for tf-idf
+/// (src/domain/interest-profile/terms.ts). Rebuilt daily by the ingest's `terms` stream; the row with
+/// term `*` (never a lexeme) holds the number of documents counted. Public data.
+model TermFrequency {
+  term String @id
+  docs Int
+
+  @@map("term_frequency")
+}
+
+/// A recent post's most distinctive words (tf-idf against `term_frequency`, stop words, app footers and
+/// generic words removed), written by the ingest's `terms` stream for posts of the mirror's window.
+/// For you matches them against the reader's term affinities in memory. Public data.
+model ContentTerm {
+  contentId  Int      @id @map("content_id")
+  terms      String[]
+  computedAt DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  @@map("content_term")
+}
+
+/// Anonymous reading counts per recent post (docs/RECOMMENDER.md "Read quality"): how many distinct
+/// logged-in readers were shown it, how many opened it, and the sum of their reading completion (0–1
+/// each). Recomputed from scratch from `reading_event` over the last 7 days by the ingest's
+/// `read-stats` stream, so cleared histories drop out at the next pass. Aggregates only: no account
+/// is stored, and nothing here is shown to anyone.
+model PostReadStats {
+  contentId     Int      @id @map("content_id")
+  readers       Int
+  opens         Int
+  completionSum Float    @map("completion_sum") @db.Real
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("post_read_stats")
 }
 
 /// Mirror of hivemind_app.hive_communities. Fully re-synced every COMMUNITY_SYNC_INTERVAL.
@@ -546,6 +587,11 @@ model InterestProfile {
   authors     Json      @default("{}")
   communities Json      @default("{}")
   tags        Json      @default("{}")
+  /// { word: affinity }: distinctive words of the posts the account responded to (`content_term`).
+  terms       Json      @default("{}")
+  /// { author: ignored impressions beyond the response credit }: the author end of the per-author
+  /// response measure (docs/RECOMMENDER.md "Response and fatigue"). Personal data like the rest.
+  fatigue     Json      @default("{}")
   /// Positive signals the profile was built from (decides how personal the feed is).
   signals     Int       @default(0)
   /// When the maps were last built; null = never (the row only marks the account for a build).

@@ -42,6 +42,12 @@ export type IngestStream =
   /** Authors' account creation times (the New users feed). */
   | "account-ages"
   | "series"
+  /** Authors' reputation for For you's spam floor (src/domain/user/author-reputation.data.ts). */
+  | "reputations"
+  /** Word frequencies and each recent post's distinctive words (src/domain/interest-profile/terms.data.ts). */
+  | "terms"
+  /** Anonymous per-post reading counts (src/domain/feed/read-stats.data.ts). */
+  | "read-stats"
   | "profiles"
   | "retention"
   /** Account creation's queue (docs/AUTH.md §10): one account at a time. */

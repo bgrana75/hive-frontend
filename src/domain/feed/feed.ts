@@ -66,6 +66,32 @@ export const CHAT = {
   minOneLinerShare: 0.6,
 } as const;
 
+/**
+ * The popularity-independent floors a quiet post must clear before a feed gives it attention it has
+ * not earned from readers yet (New users, For you's discovery). Shared so both feeds agree.
+ */
+export const CONTENT_FLOOR = {
+  /**
+   * A post with fewer words than this AND no image is an empty shell: it says nothing about its
+   * author (measured 2026-12-23: 3.8 % of the New users 1-month window; 38 of 7,159 public posts of 7
+   * days on 2026-12-25). Image posts and short introductions stay.
+   */
+  minWordsWithoutImage: 10,
+  /**
+   * Hive accounts start at display reputation 25 and only downvotes push one below it. An author
+   * under this floor has been flagged by the community: a spam EXCLUSION only, never a ranking term
+   * (reputation is built from votes, which are not an interest or quality signal here). Measured
+   * 2026-12-25: of 2,030 authors of public posts in 7 days, 146 sit at exactly 25 (most of them
+   * newcomers: 132 of the 276 accounts under 30 days old), 34 are below 25 (73 posts, 1 %), none
+   * below 0 (hivemind's grey line already hides those, MODERATION.lowReputation).
+   */
+  minReputation: 25,
+} as const;
+
+/** An empty shell: under CONTENT_FLOOR.minWordsWithoutImage words and no image. */
+export const isEmptyShell = (wordCount: number | null, imageCount: number | null): boolean =>
+  (wordCount ?? 0) < CONTENT_FLOOR.minWordsWithoutImage && (imageCount ?? 0) === 0;
+
 /** RECOMMENDER §7: at most `perAuthor` posts per author and `perCommunity` per community in any `window`. */
 export const CAPS = {
   window: 20,
