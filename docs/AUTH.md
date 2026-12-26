@@ -366,12 +366,13 @@ unlink, grant, revoke, and whenever the chain refuses a server signature for mis
      |---|---|---|
      | `custom_json` id `like` | `["like"\|"unlike", {account, author, permlink, app?}]`, `account` = the posting account | any other id, active auths, more than one posting account, JSON > 8 KB |
      | `custom_json` id `follow` | `["follow", {follower, following, what: ["blog"] \| []}]`, follower = poster, following ≠ poster | mute (`ignore`), blacklists, any other key |
-     | `custom_json` id `follow`, reblog (2026-12-27) | exactly `["reblog", {account, author, permlink}]` (reblog) or `["reblog", {account, author, permlink, delete: "delete"}]` (undo): a two-element array, the body exactly those keys; `account` = the single posting account (the poster, which the signer is told and checks against the session's linked account); `author` a valid account name ≠ `account` (no reblog of one's own post); `permlink` a valid link (1–256 of `a-z0-9-.`) | the `reblog` custom_json id, any other or missing key, `delete` with any value but `"delete"`, another account's name, a reblog of one's own post, a bare object or another array length, active auths, more than one posting account |
+     | `custom_json` id `follow`, reblog (2026-12-27) | exactly `["reblog", {account, author, permlink}]` (reblog) or `["reblog", {account, author, permlink, delete: "delete"}]` (undo): a two-element array, the body exactly those keys; `account` = the single posting account (the poster, which the signer is told and checks against the session's linked account); `author` a valid account name ≠ `account` (no reblog of one's own post, except after a new community post: "Also show on my blog"); `permlink` a valid link (1–256 of `a-z0-9-.`) | the `reblog` custom_json id, any other or missing key, `delete` with any value but `"delete"`, another account's name, a reblog of one's own post, a bare object or another array length, active auths, more than one posting account |
      | `custom_json` id `community` | `["subscribe"\|"unsubscribe", {community: "hive-NNN"}]` | roles, pins, mutes, flair, any other key |
      | `vote` | exactly `voter, author, permlink, weight`, integer weight −10000…10000 | |
      | `comment` (reply) | replies and their edits (parent author set), body 1 B–50 KB, `json_metadata` a JSON object ≤ 8 KB, title ≤ 255 B, exactly the 7 keys | `comment_options` (beneficiaries, payout limits: reward-moving) |
      | `comment` (root post, 2026-12-22) | `parent_author` `""`; `parent_permlink` (the category) lower-case letters, digits and hyphens, 1–255 chars; `author` = the session's linked account (the signer is told it and refuses any other); `permlink` a valid link; a non-blank `title` ≤ 255 B; body 1 B–50 KB; `json_metadata` ≤ 8 KB holding only `app` (1–100 chars), `format` (`"markdown"`, required), `tags` (≤ 10, each ≤ 24 chars of letters, digits, hyphens), `users` (≤ 10 names ≤ 16 chars), `links` and `image` (≤ 10 strings ≤ 1000 chars); a community category (`hive-NNN`) must also be `tags[0]`; exactly the 7 keys | any other metadata key (`beneficiaries`, `description`, …), another format, a blank title, `comment_options` in the same or any batch |
      | `comment` + `comment_options`, cross-post (2026-12-25) | only the exact form in "Cross-posts" below, with the signing DAL's check in the context | every other `comment_options`; the cross-post metadata in any other batch (`signableAccount` still refuses it as a root post) |
+     | new community post + the author's own reblog of it (2026-12-25) | only the exact form in "Also show on my blog" below, with the `post` action's `newRootPost` in the context | a reblog of one's own post in any other batch or alone, an undo, the `reblog` id, after an edit, a reply, a blog post or a cross-post |
      | `delete_comment` | exactly `author, permlink` | |
      | `claim_reward_balance` (2026-12-22) | exactly `account, reward_hive, reward_hbd, reward_vests`; `account` = the session's linked account (the signer is told it and refuses any other); amounts as exact asset texts `^\d{1,15}\.\d{3} HIVE$`, `^\d{1,15}\.\d{3} HBD$`, `^\d{1,15}\.\d{6} VESTS$`; at least one non-zero | an all-zero claim, another precision or symbol, negative amounts, any extra key; every money-moving operation (`transfer`, `transfer_to_vesting`, `withdraw_vesting`, `delegate_vesting_shares`, savings operations) |
      | `account_update2` (profile update, 2026-12-23) | exactly `account, json_metadata, posting_json_metadata, extensions`; `account` a valid name and = the session's linked account (the signer is told it and refuses any other); `json_metadata` exactly `""` (the chain leaves it unchanged); `extensions` exactly `[]`; `posting_json_metadata` a string ≤ 16,384 B (`MAX_POSTING_JSON_METADATA_BYTES`) that parses to a JSON object whose `profile` is a JSON object | `owner`, `active`, `posting` or `memo_key` present (so no key or authority change, including the Settings grant, which the wallet signs with the active key), a non-empty or missing `json_metadata`, any extension, any missing or extra key, metadata that is not a JSON object with a `profile` object, metadata over the cap |
@@ -667,6 +668,51 @@ sending, so wallet users meet the same rules; the server route checks again befo
 the same two operations in their wallet (`crossPostOperations`, the one builder). The after-broadcast effect
 only forgets the proxy's "missing" answer for the new address; the community feed gets it from the light
 ingest pass.
+
+### Also show on my blog (`showOnBlog` in `src/domain/post/post-operation.ts`, 2026-12-25)
+
+Create post has the community (optional: "No community" is a post on the author's blog) and, apart from it,
+the checkbox "Also show on my blog" (checked by default, kept in the draft; on and disabled with no
+community). Why: hivemind's blog (`bridge.get_account_posts` sort `blog`, `get_account_blog_page` in
+hivemind's SQL, read 2026-12-25) is `hive_feed_cache` minus the community posts the account did not reblog,
+so a community post reaches its author's blog only through the author's own reblog; a post outside
+communities always is. Measured on HafSQL (3 hours to 2026-12-26 02:30 UTC): 35 own reblogs of community
+posts, every one stored by hivemind (`hive_reblogs`) with one feed row; PeakD writes it as a separate
+transaction (same or a later block, custom_json id `reblog`), Ecency also in ONE transaction:
+`comment`, `comment_options`, then `custom_json` id `follow` `["reblog", {account, author, permlink}]`
+(@deeanndmathews, block 112,847,758, transaction 0, operations 0–2), which hivemind indexed like any other.
+We write that one-transaction form, with our usual id `follow`: atomic (no "post landed, reblog failed"
+case to handle) and one wallet approval.
+
+**The operations.** `postOperations` (the one builder, both routes): the `comment`, the 3Speak split when
+the new post carries an upload, then, only for a NEW post with a community and `showOnBlog: true`
+(`addsToOwnBlog`), `reblogOperation(author, { author, permlink, reblog: true })`, the one reblog builder.
+`postInputSchema` refuses `showOnBlog: true` on an edit or a post with no community.
+
+**The signer rule (`withoutOwnReblog` in `src/server/signer/signer.ts`).** A reblog of one's own post is
+still refused everywhere (`isReblogBody`) except as the LAST operation of a transaction that publishes a new
+community post, when ALL of these hold:
+
+- `context.newRootPost` is true; only `signForUser` sets it, only for the registry's `post` action (its
+  `newRootPost` flag; `editPost`, `crossPost` and every other action never have it);
+- two or three operations: a `comment`, optionally a `comment_options`, then one `custom_json`;
+- the comment has `parent_author` `""` and a community category (`hive-` + 1–10 digits);
+- the custom_json has exactly the 4 keys, id `follow`, `required_auths` `[]`, `required_posting_auths`
+  exactly `[the comment's author]`, and its json exactly `["reblog", {account, author, permlink}]` with
+  `account` = `author` = the comment's author and `permlink` = the comment's permlink: no `delete`, no other key.
+
+Then the reblog is set aside and the rest is checked by the unchanged rules: the comment's own shape, any
+`comment_options` only as a 3Speak publication (its own asset check), one account for the whole batch. A
+cross-post is matched before (`crossPostAuthor`, exactly two operations), so it can never carry it. Tests:
+every refusal in `signer.test.ts`, the registry agreement in `allow-list.test.ts`.
+
+**After publishing.** The pending view's check (`syncPublishedPost`) mirrors the post and, for a new
+community post, indexes the author's own reblog from HafSQL at once (`indexOwnReblog`: the author's newest
+custom_json operations by the account-operations index, through the ingest's own parser), so the Blog view
+has it with the Posts view; the light pass would otherwise add it within 30 s. A published post's blog
+presence is changed with a normal reblog or undo on another front-end: the Reblog control stays off one's own
+posts here, and the signer does not sign a lone reblog of one's own post (an "On my blog" toggle on one's own
+community posts is an open owner decision).
 
 **Adding an action** is: an input schema and builder in the entity's pure module; one registry entry with its
 limits; its exact shape in the gateway allow-list; an effects entry if the user should see it before the chain;

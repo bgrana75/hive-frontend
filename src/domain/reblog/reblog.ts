@@ -72,9 +72,11 @@ const isText = (value: unknown): value is string => typeof value === "string" &&
  * 1. `json` is a two-element array whose first element is `reblog` and second an object;
  * 2. `account`, `author` and `permlink` are non-empty strings, and `account` is the single posting
  *    account that signed it (hivemind refuses a reblog in someone else's name);
- * 3. `delete: "delete"` makes it an undo; any other extra field is ignored;
- * 4. a reblog of one's own post is left out (Hive front-ends do not offer it, and the post is
- *    already on the author's blog and in their followers' feeds).
+ * 3. `delete: "delete"` makes it an undo; any other extra field is ignored.
+ * A reblog of one's own post is kept: it is what puts a community post on its author's blog
+ * (hivemind's blog leaves out community posts the account did not reblog; Ecency and PeakD write it
+ * when posting into a community, and so do we, `showOnBlog` in post-operation.ts). Readers that mean
+ * "shared by others" (the count, who reblogged, the interest profile) leave it out (`isOwnReblog`).
  * Whether the target exists is not checked: readers join the mirror, so a reblog of nothing never shows.
  */
 export function parseReblogOperation(raw: RawCustomJsonOperation): ReblogOperation | null {
@@ -86,11 +88,14 @@ export function parseReblogOperation(raw: RawCustomJsonOperation): ReblogOperati
   }
   if (!Array.isArray(payload) || payload.length !== 2 || payload[0] !== "reblog" || !isRecord(payload[1])) return null;
   const { account, author, permlink } = payload[1];
-  if (!isText(account) || !isText(author) || !isText(permlink) || account === author) return null;
+  if (!isText(account) || !isText(author) || !isText(permlink)) return null;
   const auths = raw.requiredPostingAuths;
   if (!Array.isArray(auths) || auths.length !== 1 || auths[0] !== account) return null;
   return { opId: raw.id, timestamp: raw.timestamp, account, author, permlink, undo: payload[1].delete === "delete" };
 }
+
+/** Whether a reblog is its author's own (a post put on its author's blog), not a share by someone else. */
+export const isOwnReblog = ({ account, author }: { account: string; author: string }): boolean => account === author;
 
 /** Key of a reblog (account, author, permlink). */
 export const reblogKey = (account: string, author: string, permlink: string) => `${account} ${contentKey(author, permlink)}`;

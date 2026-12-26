@@ -6,6 +6,7 @@ import { communityOf, contentImages, coverCandidates, MAX_TAG_LENGTH, MAX_TAGS, 
 import { isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
 import { threeSpeakVideoBlock, VIDEO_BODY_ALLOWANCE, videoBody, videoInputSchema, withVideoOptions, type VideoInput } from "@/domain/media/video-upload";
+import { reblogOperation } from "@/domain/reblog/reblog";
 import type { CommentOperation, PostingOperation } from "@/lib/hive-operations";
 
 /**
@@ -15,6 +16,11 @@ import type { CommentOperation, PostingOperation } from "@/lib/hive-operations";
  * `parent_permlink` is its category: the community (`hive-NNN`) when posted into one, else its
  * first tag. Default rewards, no `comment_options`, except for a new post carrying a 3Speak upload:
  * its mandatory reward split (`postOperations`, src/domain/media/video-upload.ts; docs/AUTH.md §9).
+ *
+ * The author's blog: a post outside communities is on it by definition. A post into a community is
+ * not (hivemind's blog, `bridge.get_account_posts` sort `blog`, leaves out community posts the account
+ * did not reblog), unless the author reblogs it: `showOnBlog` adds the author's own reblog to the same
+ * transaction, after the comment (and its 3Speak split), as Ecency writes it (docs/AUTH.md §9).
  *
  * Tags: typed text goes through the ONE tag normaliser (`topicOf`, over `normaliseTags`: the same
  * rule as topic pages), then must also be a tag every Hive front-end accepts and a valid category:
@@ -63,6 +69,9 @@ export const postTitleSchema = z
  * or the video's thumbnail (`coverCandidates`), never any other URL; it only reorders metadata `image`.
  * `video` (optional) is a 3Speak upload: the body is then its description (it may be empty) and the
  * builder puts the player's line in front.
+ * `showOnBlog` (optional): a new post into a community also goes on the author's blog (their own
+ * reblog in the same transaction). Only for a new community post; a blog post is always on the blog,
+ * and an edit never changes it (the blog presence of a published post is a normal reblog or undo).
  */
 export const postInputSchema = z
   .object({
@@ -78,6 +87,7 @@ export const postInputSchema = z
     category: z.string().refine(isPermlink),
     cover: z.string().nullable().optional(),
     video: videoInputSchema.nullable().optional(),
+    showOnBlog: z.boolean().optional(),
   })
   .superRefine((input, context) => {
     const issue = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -88,6 +98,7 @@ export const postInputSchema = z
     if (input.video == null && input.body.trim() === "") issue("body", "empty");
     if (utf8Length(input.body) > MAX_COMMENT_BODY_BYTES - (input.video ? VIDEO_BODY_ALLOWANCE : 0)) issue("body", "too-long");
     if (input.cover != null && !coverCandidates(input.body, input.video?.thumbnail).includes(input.cover)) issue("cover", "not-in-body");
+    if (input.showOnBlog === true && (input.mode !== "create" || input.community === null)) issue("showOnBlog", "not-new-community-post");
     if (input.mode === "create" && input.community === null) {
       if (input.tags.length === 0) issue("tags", "required");
       else if (input.category !== input.tags[0]) issue("category", "not-first-tag");
@@ -116,9 +127,18 @@ export function postOperation(author: string, input: PostInput, app: string): Co
   );
 }
 
-/** A post's operations: its comment, plus the reward split when it is new and carries a 3Speak upload (never on an edit). */
+/** Whether a post's transaction also puts it on the author's blog: a new community post with `showOnBlog`. */
+export const addsToOwnBlog = (input: Pick<PostInput, "mode" | "community" | "showOnBlog">): boolean =>
+  input.mode === "create" && input.community !== null && input.showOnBlog === true;
+
+/**
+ * A post's operations, one transaction: its comment; the reward split when it is new and carries a
+ * 3Speak upload (never on an edit); then, for a new community post shown on the blog, the author's
+ * own reblog of it (`reblogOperation`, the one reblog builder).
+ */
 export function postOperations(author: string, input: PostInput, app: string): PostingOperation[] {
-  return withVideoOptions(postOperation(author, input, app), input.video, input.mode === "create");
+  const operations = withVideoOptions(postOperation(author, input, app), input.video, input.mode === "create");
+  return addsToOwnBlog(input) ? [...operations, reblogOperation(author, { author, permlink: input.permlink, reblog: true })] : operations;
 }
 
 /** One of the viewer's posts as the composer edits it: its current text, tags and fixed place. */

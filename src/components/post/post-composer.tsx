@@ -7,11 +7,12 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import type { Session } from "@/domain/session/session";
 import { CommunityLink } from "@/components/community/community-link";
-import { CommunityPicker, type CommunityPickerProps } from "@/components/community/community-picker";
+import { CommunityPicker } from "@/components/community/community-picker";
 import { useJoinedCommunities } from "@/components/content/posting-provider";
 import { MarkdownComposer } from "@/components/content/markdown-composer";
 import { usePostingErrorMessage } from "@/components/content/use-posting-error";
 import { useVideoUpload } from "@/components/content/use-video-upload";
+import { CheckboxField } from "@/components/form/choice-field";
 import { StackedField } from "@/components/form/field-parts";
 import { TagsField } from "@/components/form/tags-field";
 import { TextField } from "@/components/form/text-field";
@@ -39,7 +40,7 @@ import { videoBody } from "@/domain/media/video-upload";
 
 import { savePendingPost } from "./pending-post-store";
 import { CoverChooser } from "./cover-chooser";
-import { usePostDraft, type PostDraft } from "./use-post-draft";
+import { SHOW_ON_BLOG_DEFAULT, usePostDraft, type PostDraft } from "./use-post-draft";
 
 export type PostComposerProps = {
   /** The session's account (the author). */
@@ -49,9 +50,11 @@ export type PostComposerProps = {
 const noSubscription = () => () => {};
 
 /**
- * The post composer (`/submit`): where to post (own blog or a community), title, body (the shared
- * markdown composer with the preview from THE content renderer), tags, a draft on the device, and
- * Post. Editing a post is the same form, prefilled, with its place fixed. Both signing routes go
+ * The post composer (`/submit`): the community (optional: none is a post on the author's blog) and,
+ * apart from it, whether a community post also shows on the author's blog (checked by default; a post
+ * outside communities always does), title, body (the shared markdown composer with the preview from
+ * THE content renderer), tags, a draft on the device, and Post. Editing a post is the same form,
+ * prefilled, with its place fixed and no blog choice (a published post's blog presence is a reblog). Both signing routes go
  * through `submitPostingAction` (the wallet signs, or the server for a server-signing session).
  * After sending, the post's page shows it as pending until HafSQL has it (pending-post.tsx).
  *
@@ -72,9 +75,9 @@ const toDraftCommunity = (community: CommunityRef | null | undefined) => (commun
 function initialDraft(props: PostComposerProps): PostDraft {
   if (props.mode === "edit") {
     const { post } = props;
-    return { title: post.title, body: post.body, tags: post.tags, community: toDraftCommunity(post.community), cover: post.cover };
+    return { title: post.title, body: post.body, tags: post.tags, community: toDraftCommunity(post.community), cover: post.cover, showOnBlog: SHOW_ON_BLOG_DEFAULT };
   }
-  return { title: "", body: "", tags: [], community: toDraftCommunity(props.community), cover: null };
+  return { title: "", body: "", tags: [], community: toDraftCommunity(props.community), cover: null, showOnBlog: SHOW_ON_BLOG_DEFAULT };
 }
 
 function PostComposerForm(props: PostComposerProps) {
@@ -135,6 +138,7 @@ function PostComposerForm(props: PostComposerProps) {
       category,
       cover: coverToSend(draft.body, draft.cover, thumbnail),
       ...(video ? { video } : {}),
+      ...(mode === "create" ? { showOnBlog: communityName !== null && draft.showOnBlog } : {}),
     };
     // What the chain will hold (a video post's body leads with its player): the pending view matches it.
     const sentBody = video ? videoBody(session.account, video.asset, input.body) : input.body;
@@ -193,24 +197,33 @@ function PostComposerForm(props: PostComposerProps) {
       <div className="flex flex-col gap-4 pt-1">
         {props.mode === "edit" ? (
           <div className="flex flex-col gap-2">
-            <Label>{t("postTo")}</Label>
+            <Label>{t("community")}</Label>
             <p className="flex flex-wrap items-center gap-2 text-sm">
-              {community ? <CommunityLink community={community} /> : <span className="font-medium">{t("myBlog")}</span>}
+              {community ? <CommunityLink community={community} /> : <span className="font-medium">{t("noCommunity")}</span>}
               <span className="text-[13px] text-muted-foreground">{t("communityLocked")}</span>
             </p>
           </div>
         ) : (
-          <StackedField label={t("postTo")}>
-            {(field) => (
-              <PostToPicker
-                id={field.controlId}
-                account={account}
-                value={community}
-                disabled={pending}
-                onChange={(next) => change({ community: toDraftCommunity(next) })}
-              />
-            )}
-          </StackedField>
+          <div className="flex flex-col gap-1">
+            <StackedField label={t("community")}>
+              {(field) => (
+                <PostCommunityPicker
+                  id={field.controlId}
+                  account={account}
+                  value={community}
+                  disabled={pending}
+                  onChange={(next) => change({ community: toDraftCommunity(next) })}
+                />
+              )}
+            </StackedField>
+            <CheckboxField
+              label={t("showOnBlog")}
+              hint={communityName === null ? t("showOnBlogAlways") : t("showOnBlogHint")}
+              checked={communityName === null || draft.showOnBlog}
+              disabled={pending || communityName === null}
+              onCheckedChange={(showOnBlog) => change({ showOnBlog })}
+            />
+          </div>
         )}
         <TextField
           label={t("title")}
@@ -281,8 +294,9 @@ export function PostComposerSkeleton() {
   );
 }
 
-/** "Post to": the community picker over the author's joined communities (loaded only while it is shown). */
-function PostToPicker(props: Omit<Extract<CommunityPickerProps, { account: string }>, "joined">) {
+/** The post's community: the picker over the author's joined communities (loaded only while it is shown), "No community" first. */
+function PostCommunityPicker(props: { id: string; account: string; value: CommunityRef | null; disabled: boolean; onChange: (community: CommunityRef | null) => void }) {
+  const t = useTranslations("PostComposer");
   const joined = useJoinedCommunities();
-  return <CommunityPicker {...props} joined={joined} />;
+  return <CommunityPicker {...props} joined={joined} none={{ label: t("noCommunity"), detail: t("noCommunityDetail") }} />;
 }

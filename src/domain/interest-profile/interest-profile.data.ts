@@ -2,6 +2,7 @@ import "server-only";
 
 import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
+import { SHARED_BY_OTHERS } from "@/domain/reblog/reblog.data";
 import { getDb } from "@/server/db";
 import { createLogger } from "@/server/logger";
 
@@ -137,7 +138,7 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       UNION ALL
       SELECT 'reblog', r.author, r.reblogged_at, c.community, c.tags[1:5]
       FROM reblog r LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink
-      WHERE r.account = ${account} AND r.reblogged_at > ${since}`,
+      WHERE r.account = ${account} AND r.reblogged_at > ${since} AND ${SHARED_BY_OTHERS}`,
     db.$queryRaw<ReadingRow[]>`
       SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags
       FROM (

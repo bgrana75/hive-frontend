@@ -55,6 +55,8 @@ const MAX_APP_LENGTH = 100;
  * (`isThreeSpeakPublication`, owner approval 2026-12-24); and the declined payout of a cross-post,
  * right after the new root post that cross-posts an original the caller checked
  * (`isCrossPostPublication`); every other comment_options is refused.
+ * A reblog of one's own post is refused, with one exception: the author's own reblog of the NEW
+ * community post it follows in the same transaction (`withoutOwnReblog`, owner approval 2026-12-25).
  * Root posts are, with a stricter shape than replies (a
  * title, a plain category, and only the json_metadata keys this app writes). `claim_reward_balance`
  * is the one wallet operation on it: the account's own rewards into its own balances, with exact
@@ -136,6 +138,11 @@ export interface SigningContext {
    * original's. Only with it may a transaction carry a cross-post's declined payout.
    */
   crossPost?: { original: { author: string; permlink: string; title: string; community: string | null }; community: string };
+  /**
+   * The transaction publishes a NEW root post (the registry's `post` action, never an edit or any
+   * other action). Only with it may the post be followed by its author's own reblog (`withoutOwnReblog`).
+   */
+  newRootPost?: boolean;
 }
 
 export interface Signer {
@@ -337,7 +344,7 @@ function isRootPostMetadata(metadata: unknown, category: string, author: string)
 /**
  * A reblog's body under the `follow` id: exactly `{ account, author, permlink }` (reblog) or
  * `{ account, author, permlink, delete: "delete" }` (undo), `account` = the posting account,
- * `author` another valid account (reblogging one's own post is not offered), `permlink` a valid link.
+ * `author` another valid account (one's own post only through `withoutOwnReblog`), `permlink` a valid link.
  */
 function isReblogBody(body: unknown, account: string): boolean {
   if (!isPlainObject(body)) return false;
@@ -376,6 +383,39 @@ const CUSTOM_JSON_SHAPES: Readonly<Record<string, (payload: unknown, account: st
     return isPlainObject(body) && hasKeys(body, ["community"]) && typeof body.community === "string" && /^hive-\d{1,10}$/.test(body.community);
   },
 };
+
+/** The custom_json id reblogs are signed under (condenser's, shared with follows). */
+const REBLOG_ID = "follow";
+
+/**
+ * The batch without its last operation when that operation is the author's own reblog of the new
+ * community post the batch publishes, else the batch unchanged (and a reblog of one's own post is then
+ * refused by `isReblogBody`). Exactly, and only with `context.newRootPost`:
+ * - two or three operations: a `comment`, optionally a `comment_options`, then one `custom_json`;
+ * - the comment is a root post (`parent_author` "") whose category is a community (`hive-NNN`);
+ * - the custom_json is id `follow`, no active auths, posting auths exactly [the comment's author],
+ *   and its json exactly `["reblog", { account, author, permlink }]` with `account` and `author` the
+ *   comment's author and `permlink` the comment's permlink: no `delete`, no other key.
+ * What remains must still pass every other rule (`signableBatchAccount`): the comment its own shape,
+ * the options only as a 3Speak publication.
+ */
+function withoutOwnReblog(operations: readonly HiveOperation[], { newRootPost = false }: SigningContext): readonly HiveOperation[] {
+  if (!newRootPost || (operations.length !== 2 && operations.length !== 3)) return operations;
+  const [commentName, comment] = operations[0];
+  const [reblogName, reblog] = operations[operations.length - 1];
+  if (commentName !== "comment" || reblogName !== "custom_json" || !isPlainObject(comment) || !isPlainObject(reblog)) return operations;
+  if (operations.length === 3 && operations[1][0] !== "comment_options") return operations;
+  const { parent_author: parentAuthor, parent_permlink: category, author, permlink } = comment;
+  if (parentAuthor !== "" || typeof category !== "string" || !/^hive-\d{1,10}$/.test(category) || !isName(author) || !isLink(permlink)) return operations;
+  if (!hasKeys(reblog, ["required_auths", "required_posting_auths", "id", "json"]) || reblog.id !== REBLOG_ID) return operations;
+  const { required_auths: active, required_posting_auths: posting, json } = reblog;
+  if (!Array.isArray(active) || active.length !== 0 || !Array.isArray(posting) || posting.length !== 1 || posting[0] !== author) return operations;
+  const payload = typeof json === "string" && json.length <= MAX_CUSTOM_JSON_LENGTH ? parseJson(json) : undefined;
+  if (!Array.isArray(payload) || payload.length !== 2 || payload[0] !== "reblog" || !isPlainObject(payload[1])) return operations;
+  const body = payload[1];
+  const own = hasKeys(body, ["account", "author", "permlink"]) && body.account === author && body.author === author && body.permlink === permlink;
+  return own ? operations.slice(0, -1) : operations;
+}
 
 /** The account an allow-listed operation acts for, or null when its shape is not allowed. */
 export function signableAccount(operation: HiveOperation): string | null {
@@ -450,14 +490,16 @@ export function isSignableOperation(operation: HiveOperation): boolean {
  * The one account a batch acts for when it is signable, else null: a checked cross-post
  * (`crossPostAuthor`, its own exact form), or 1 to MAX_OPERATIONS_PER_TRANSACTION allow-listed
  * operations all acting for the same account, with comment_options only as a 3Speak publication
- * (`isThreeSpeakPublication`).
+ * (`isThreeSpeakPublication`); a new community post may end with its author's own reblog of it
+ * (`withoutOwnReblog`), the rest being checked as if it were not there.
  */
 export function signableBatchAccount(operations: readonly HiveOperation[], context: SigningContext = {}): string | null {
   if (operations.length === 0 || operations.length > MAX_OPERATIONS_PER_TRANSACTION) return null;
   const crossPoster = crossPostAuthor(operations, context);
   if (crossPoster !== null) return crossPoster;
-  const withoutOptions = operations.filter(([name]) => name !== "comment_options");
-  if (withoutOptions.length !== operations.length && !isThreeSpeakPublication(operations, context)) return null;
+  const publication = withoutOwnReblog(operations, context);
+  const withoutOptions = publication.filter(([name]) => name !== "comment_options");
+  if (withoutOptions.length !== publication.length && !isThreeSpeakPublication(publication, context)) return null;
   const accounts = new Set(withoutOptions.map(signableAccount));
   const [only] = accounts;
   return accounts.size === 1 && only !== null && only !== undefined ? only : null;

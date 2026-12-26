@@ -44,6 +44,11 @@ interface SigningBuilder<Schema extends z.ZodType> {
    * with the mandatory reward split (signing.data.ts, docs/AUTH.md §9 "Video uploads").
    */
   video?: VideoUploadMode;
+  /**
+   * The action publishes a NEW root post: the gateway may then accept, after it, the author's own
+   * reblog of it (a community post shown on the author's blog; `SigningContext.newRootPost`).
+   */
+  newRootPost?: true;
 }
 
 const builder = <Schema extends z.ZodType>(definition: SigningBuilder<Schema>) => definition;
@@ -82,8 +87,9 @@ export const SIGNING_BUILDERS = {
     video: "short",
   }),
   /**
-   * A new root post (default rewards; with a 3Speak upload, also its reward split). Its own limits
-   * mirror the chain's one root post per 5 minutes, plus a daily cap.
+   * A new root post (default rewards; with a 3Speak upload, also its reward split; into a community
+   * with `showOnBlog`, also the author's own reblog of it). Its own limits mirror the chain's one root
+   * post per 5 minutes, plus a daily cap.
    */
   post: builder({
     input: postInputSchema.refine(({ mode }) => mode === "create"),
@@ -91,6 +97,7 @@ export const SIGNING_BUILDERS = {
     limits: ["postFiveMinutes", "postDay"],
     recordLimit: "postingRecord",
     video: "long",
+    newRootPost: true,
   }),
   /**
    * An edit of the user's own root post (same permlink and category); counted with comments and

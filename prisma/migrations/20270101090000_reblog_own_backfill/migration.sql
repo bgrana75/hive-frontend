@@ -1,0 +1,11 @@
+-- Own reblogs (feature/post-to-blog-toggle): the reblog index now keeps an author's reblog of their
+-- own post (`parseReblogOperation`, src/domain/reblog/reblog.ts), because that is what puts a
+-- community post on its author's blog (hivemind's blog rule; the profile's Blog view follows it,
+-- `ON_AUTHORS_BLOG`). Until now those operations were skipped, so the `reblogs` stream starts again
+-- from the beginning of its window: with no cursor, its next run backfills from RETENTION_DAYS (30)
+-- ago, as on its first run (~90 pages of 500, 40 per run: three runs of the 30-second light pass).
+-- Re-reading is safe: inserts skip rows already stored, and the latest operation per reblog wins
+-- (a reblog undone later is briefly stored again until the page with its undo is read).
+-- Until it has caught up, community posts reblogged by their own author in the last 30 days are
+-- missing from the Blog view (they stay in the Posts view). No schema change. Idempotent.
+UPDATE "ingest_state" SET "cursor" = NULL WHERE "stream" = 'reblogs';

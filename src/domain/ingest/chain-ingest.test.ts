@@ -196,7 +196,7 @@ describe("deletes and likes", () => {
 });
 
 describe("reblogs", () => {
-  it("reblogs and undos under either id go to the reblog index in the same commit; other follow ops and own-post reblogs are dropped", async () => {
+  it("reblogs and undos under either id (own-post reblogs too) go to the reblog index in the same commit; other follow ops are dropped", async () => {
     m.cursors.set("chain", String(LIB - 10));
     const reblog = (position: number, id: string, account: string, body: Record<string, string>) => ({
       type: "custom_json" as const,
@@ -225,9 +225,10 @@ describe("reblogs", () => {
         reblogs: [
           { account: "bob", undo: false },
           { account: "carol", undo: true },
+          { account: "alice", undo: false },
         ],
       },
     ]);
-    expect(result.details).toMatchObject({ reblogs: 2 });
+    expect(result.details).toMatchObject({ reblogs: 3 });
   });
 });

@@ -4,6 +4,7 @@ import { FOLLOW_CUSTOM_ID } from "@/domain/user/follow";
 
 import {
   parseRebloggersCursor,
+  isOwnReblog,
   parseReblogOperation,
   planReblogChanges,
   REBLOG_CUSTOM_ID,
@@ -61,10 +62,15 @@ describe("parseReblogOperation", () => {
     ["a non-object body", ["reblog", "alice"]],
     ["a missing permlink", ["reblog", { account: "alice", author: "bob" }]],
     ["an empty author", ["reblog", { account: "alice", author: "", permlink: "p" }]],
-    ["a reblog of one's own post", ["reblog", { account: "alice", author: "alice", permlink: "p" }]],
     ["someone else's name", ["reblog", { account: "carol", author: "bob", permlink: "p" }]],
   ])("drops %s", (_name, json) => {
     expect(parseReblogOperation(raw(json))).toBeNull();
+  });
+
+  it("keeps a reblog of one's own post (a community post put on its author's blog)", () => {
+    expect(parseReblogOperation(raw(["reblog", { account: "alice", author: "alice", permlink: "p" }]))).toMatchObject({ account: "alice", author: "alice", undo: false });
+    expect(isOwnReblog({ account: "alice", author: "alice" })).toBe(true);
+    expect(isOwnReblog({ account: "alice", author: "bob" })).toBe(false);
   });
 
   it("drops an operation not signed by exactly the reblogging account", () => {

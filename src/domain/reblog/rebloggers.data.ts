@@ -7,11 +7,13 @@ import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 
 import { parseRebloggersCursor, REBLOGGERS_PAGE_SIZE, rebloggersCursor, type RebloggersPage } from "./reblog";
+import { SHARED_BY_OTHERS } from "./reblog.data";
 
 /**
  * Who reblogged a post (the list behind the Reblog control's count), from our reblog index: the
  * `reblog` table by its (author, permlink) index, newest first, keyset on (reblogged_at, account).
- * Reblogs are public on chain. Read-only. Its own module because reblog.data.ts is loaded by the
+ * Others only: the author's own reblog (a post put on their blog) is not listed. Reblogs are public
+ * on chain. Read-only. Its own module because reblog.data.ts is loaded by the
  * ingest job, outside Next.js's cache. Cached 30 s per post and page (the ingest indexes reblogs
  * every 30 seconds), and expired after the viewer's own reblog here.
  */
@@ -34,10 +36,10 @@ export async function getRebloggers(author: string, permlink: string, cursor: st
   const after = cursor ? parseRebloggersCursor(cursor) : null;
   if (cursor && !after) return { rebloggers: [], next: null };
   const rows = await getDb().$queryRaw<{ account: string; reblogged_at: Date }[]>`
-    SELECT account, reblogged_at FROM reblog
-    WHERE author = ${author} AND permlink = ${permlink}
-    ${after ? Prisma.sql`AND (reblogged_at, account) < (${new Date(after.rebloggedAt)}::timestamptz, ${after.account})` : Prisma.empty}
-    ORDER BY reblogged_at DESC, account DESC
+    SELECT r.account, r.reblogged_at FROM reblog r
+    WHERE r.author = ${author} AND r.permlink = ${permlink} AND ${SHARED_BY_OTHERS}
+    ${after ? Prisma.sql`AND (r.reblogged_at, r.account) < (${new Date(after.rebloggedAt)}::timestamptz, ${after.account})` : Prisma.empty}
+    ORDER BY r.reblogged_at DESC, r.account DESC
     LIMIT ${REBLOGGERS_PAGE_SIZE + 1}`;
   const rebloggers = rows.slice(0, REBLOGGERS_PAGE_SIZE).map((row) => ({ reblogger: toUserRef(row.account), rebloggedAt: row.reblogged_at.toISOString() }));
   return { rebloggers, next: rows.length > REBLOGGERS_PAGE_SIZE ? rebloggersCursor(rebloggers[rebloggers.length - 1]) : null };

@@ -38,7 +38,7 @@ import { HOT_INPUT_COLUMNS, toHotCandidate, type HotCandidate, type HotInputRow 
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { rebloggedByOf } from "@/domain/reblog/reblog";
-import { REBLOG_COUNT_COLUMN, reblogEntries } from "@/domain/reblog/reblog.data";
+import { ON_AUTHORS_BLOG, REBLOG_COUNT_COLUMN, reblogEntries } from "@/domain/reblog/reblog.data";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
@@ -580,11 +580,14 @@ async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, o
 }
 
 /**
- * One page of `account`'s blog as Hive front-ends show it (the profile's Blog view): its posts and
- * the posts it reblogged, each once, newest first by when it reached the blog (`entriesPage`), from
- * the mirror and our reblog index (30 days; older pages are the Posts view's, which reaches HafSQL).
- * Reblogged posts carry the "Reblogged by" line. Public and cached like the author's recent pages;
- * what others see (IS_PUBLIC_POST), for the owner too.
+ * One page of `account`'s blog as Hive front-ends show it (the profile's Blog view), as hivemind's
+ * blog has it: its posts that are on its blog (`ON_AUTHORS_BLOG`: every post outside communities, and
+ * the community posts it reblogged itself, e.g. with "Also show on my blog") and the posts it
+ * reblogged, each once, newest first by when it reached the blog (`entriesPage`; its own post at its
+ * creation, never labelled "Reblogged by" itself), from the mirror and our reblog index (30 days; older
+ * pages are the Posts view's, which reaches HafSQL and lists every post). Others' posts carry the
+ * "Reblogged by" line. Public and cached like the author's recent pages; what others see
+ * (IS_PUBLIC_POST), for the owner too.
  */
 export async function getAuthorBlog(account: string, cursor: string | null): Promise<PostFeedPage> {
   await connection();
@@ -597,7 +600,7 @@ async function cachedAuthorBlog(account: string, cursor: Extract<FeedCursor, { s
   "use cache";
   cacheLife(AUTHOR_RECENT_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
-  return entriesPage(cursor, Prisma.sql`${authoredEntries([account])} UNION ALL ${reblogEntries([account], [account])}`);
+  return entriesPage(cursor, Prisma.sql`${authoredEntries([account], ON_AUTHORS_BLOG)} UNION ALL ${reblogEntries([account], [account])}`);
 }
 
 /**
@@ -686,13 +689,14 @@ export async function newPage(
 }
 
 /**
- * Feed entries `(id, at, by)` for the root posts of `authors` in the mirror: each post at its
- * creation time, with no reblogger. With `reblogEntries` (src/domain/reblog/reblog.data.ts), what
+ * Feed entries `(id, at, by)` for the root posts of `authors` in the mirror (only those that also
+ * match `only`, a condition over `c`: the Blog view's `ON_AUTHORS_BLOG`): each post at its creation
+ * time, with no reblogger. With `reblogEntries` (src/domain/reblog/reblog.data.ts), what
  * `entriesPage` reads.
  */
-export function authoredEntries(authors: readonly string[]): Prisma.Sql {
+export function authoredEntries(authors: readonly string[], only: Prisma.Sql = Prisma.sql`TRUE`): Prisma.Sql {
   return Prisma.sql`SELECT c.id, c.created_at AS at, NULL::text AS by
-    FROM content c WHERE c.kind = 'POST' AND c.author = ANY(${[...authors]}::text[])`;
+    FROM content c WHERE c.kind = 'POST' AND c.author = ANY(${[...authors]}::text[]) AND ${only}`;
 }
 
 /**

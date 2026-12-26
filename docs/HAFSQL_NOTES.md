@@ -254,6 +254,18 @@ only 3 target a post older than 30 days. The last 30 days (864,000 blocks): 37,4
 **The operation:** `["reblog",{"account","author","permlink"}]`, undo with `"delete":"delete"`, signed with
 `required_posting_auths: [account]`; hivemind ignores one in another account's name.
 
+**One's own reblog and the blog** (probed 2026-12-25). Hivemind's blog (`hivemind_postgrest_utilities.
+get_account_blog_page`, called by `bridge.get_account_posts` sort `blog`) reads `hive_feed_cache` for the
+account and leaves out every community post (`community_id IS NOT NULL`) the account has no `hive_reblogs` row
+for; an own reblog conflicts with the post's own feed row, so the post shows once, at its creation time. In
+the 3 hours to 2026-12-26 02:30 UTC, 35 own reblogs of community posts (both ids), all in `hive_reblogs` with
+one feed row: PeakD (`reblog` id) in a separate transaction of the same or a later block; Ecency, 3Speak,
+hive.blog and others (`follow` id) mostly the same way, and once in the post's own transaction
+(@deeanndmathews, block 112,847,758, transaction 0: `comment`, `comment_options`, `custom_json`), which
+hivemind stored like the others. Reading an account's newest custom_json by `hafd.account_operations`
+(`op_type_id = 18`, `ORDER BY account_op_seq_no DESC LIMIT 20` in a MATERIALIZED CTE) took 0.5–1.2 s cold
+(`indexOwnReblog`).
+
 **Ingest page** (the `reblogs` stream): `SELECT id, timestamp, required_posting_auths, json FROM
 hafsql.operation_custom_json_view WHERE custom_id = ANY('{follow,reblog}') AND json LIKE '%"reblog"%' AND id > $2
 ORDER BY id LIMIT 500`: 14.8 ms on the node (index `hafsql_id_opid_idx`), 185–240 ms round trip.

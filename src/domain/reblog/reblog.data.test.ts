@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   deleted: [] as unknown[],
   dirty: [] as unknown[],
   finished: vi.fn(),
+  ownQuery: vi.fn(async (): Promise<unknown[]> => []),
 }));
 
 const tx = {
@@ -34,7 +35,8 @@ const tx = {
   interestProfile: { updateMany: async ({ where }: { where: unknown }) => m.dirty.push(where) },
 };
 
-vi.mock("@/server/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/server/db", () => ({ getDb: () => ({ $transaction: (write: (t: unknown) => Promise<number>) => write(tx) }) }));
+vi.mock("@/server/hafsql", () => ({ hafsql: { query: m.ownQuery } }));
 vi.mock("@/domain/ingest/ingest.data", () => ({
   readStreamState: async () => ({ cursor: m.cursor, completedAt: null }),
   meteredHafsql: () => async (sql: string, params: unknown[]) => {
@@ -50,7 +52,7 @@ vi.mock("@/domain/ingest/ingest.data", () => ({
   finishRun: m.finished,
 }));
 
-const { ingestReblogs } = await import("./reblog.data");
+const { indexOwnReblog, ingestReblogs } = await import("./reblog.data");
 
 const at = new Date("2026-12-23T10:00:00Z");
 const row = (id: number, account: string, body: Record<string, string>, auths: string[] = [account]) => ({
@@ -90,10 +92,14 @@ describe("ingestReblogs", () => {
     expect(page.sql).toContain("ORDER BY id LIMIT $3");
     expect(page.params).toEqual([["follow", "reblog"], "1000", 500]);
     expect(m.commits).toEqual([{ expected: null, next: "1003" }]);
-    expect(m.created).toEqual([{ account: "bob", author: "alice", permlink: "x", opId: BigInt(1001), rebloggedAt: at }]);
+    // alice's reblog of her own post is stored (it puts the post on her blog), but marks no profile.
+    expect(m.created).toEqual([
+      { account: "bob", author: "alice", permlink: "x", opId: BigInt(1001), rebloggedAt: at },
+      { account: "alice", author: "alice", permlink: "x", opId: BigInt(1003), rebloggedAt: at },
+    ]);
     expect(m.dirty).toEqual([{ account: { in: ["bob"] } }]);
-    expect(result).toMatchObject({ stream: "reblogs", read: 3, written: 1, details: { ignored: 2 } });
-    expect(m.finished).toHaveBeenCalledWith("reblogs", expect.objectContaining({ completed: true, count: 1 }));
+    expect(result).toMatchObject({ stream: "reblogs", read: 3, written: 2, details: { ignored: 1 } });
+    expect(m.finished).toHaveBeenCalledWith("reblogs", expect.objectContaining({ completed: true, count: 2 }));
   });
 
   it("later runs continue from the cursor; an undo deletes the stored reblog; a reblog then undo in one page stores nothing", async () => {
@@ -126,5 +132,30 @@ describe("ingestReblogs", () => {
     m.pages = [Array.from({ length: 500 }, (_, index) => row(index + 1, "bob", { author: "alice", permlink: `p${index}` })), []];
     await ingestReblogs();
     expect(m.queries.map(({ params }) => params[1])).toEqual(["0", "500"]);
+  });
+});
+
+describe("indexOwnReblog (a new community post shown on its author's blog)", () => {
+  it("reads the author's newest custom_json by the account index and stores their own reblog of that post", async () => {
+    m.ownQuery.mockResolvedValueOnce([
+      row(2001, "alice", { author: "bob", permlink: "x" }),
+      row(2002, "alice", { author: "alice", permlink: "other" }),
+      row(2003, "alice", { author: "alice", permlink: "my-trip" }),
+    ]);
+    expect(await indexOwnReblog("alice", "my-trip")).toBe(true);
+    const [sql, params] = m.ownQuery.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql).toContain("hafd.account_operations");
+    expect(sql).toContain("ao.op_type_id = 18");
+    expect(params).toEqual(["alice", ["follow", "reblog"], 20]);
+    expect(m.created).toEqual([{ account: "alice", author: "alice", permlink: "my-trip", opId: BigInt(2003), rebloggedAt: at }]);
+    expect(m.dirty).toEqual([]);
+  });
+
+  it("stores nothing when there is no own reblog of that post, or it was undone", async () => {
+    m.ownQuery.mockResolvedValueOnce([row(2001, "alice", { author: "bob", permlink: "my-trip" })]);
+    expect(await indexOwnReblog("alice", "my-trip")).toBe(false);
+    m.ownQuery.mockResolvedValueOnce([row(2001, "alice", { author: "alice", permlink: "my-trip" }), row(2002, "alice", { author: "alice", permlink: "my-trip", delete: "delete" })]);
+    expect(await indexOwnReblog("alice", "my-trip")).toBe(false);
+    expect(m.created).toEqual([]);
   });
 });

@@ -231,7 +231,7 @@ describe("signForUser with a 3Speak upload", () => {
     const [operations, account, context] = state.signAndBroadcast.mock.calls[0];
     expect((operations as [string][]).map(([name]) => name)).toEqual(["comment", "comment_options"]);
     expect(account).toBe("alice");
-    expect(context).toEqual({ issuedVideoAssets: ["abc123"] });
+    expect(context).toEqual({ issuedVideoAssets: ["abc123"], newRootPost: true });
   });
 
   it("never asks for the record on an edit, and sends no reward split", async () => {
@@ -266,5 +266,24 @@ describe("signForUser with a cross-post", () => {
     state.crossPostCheck.mockClear();
     await signForUser(testServerSession("alice"), "vote", { author: "bob", permlink: "post", weight: 100 });
     expect(state.crossPostCheck).not.toHaveBeenCalled();
+  });
+});
+
+describe("signForUser with a community post shown on the author's blog", () => {
+  const post = { mode: "create", permlink: "my-trip-mjq3k2x1b4zq", title: "T", body: "B", tags: ["travel"], community: "hive-193552", category: "hive-193552", showOnBlog: true } as const;
+
+  it("sends the comment and the author's own reblog in one transaction, telling the signer it is a new post", async () => {
+    expect(await signForUser(testServerSession("alice"), "post", post)).toEqual({ ok: true, txId: TX });
+    const [operations, account, context] = state.signAndBroadcast.mock.calls[0] as [[string, Record<string, unknown>][], string, unknown];
+    expect(operations.map(([name]) => name)).toEqual(["comment", "custom_json"]);
+    expect(JSON.parse(operations[1][1].json as string)).toEqual(["reblog", { account: "alice", author: "alice", permlink: post.permlink }]);
+    expect(account).toBe("alice");
+    expect(context).toEqual({ newRootPost: true });
+  });
+
+  it("never tells the signer so for an edit, and an edit cannot ask for the blog", async () => {
+    expect(await signForUser(testServerSession("alice"), "editPost", { ...post, mode: "edit", showOnBlog: false })).toEqual({ ok: true, txId: TX });
+    expect(state.signAndBroadcast.mock.calls[0][2]).toEqual({});
+    expect(await signForUser(testServerSession("alice"), "editPost", { ...post, mode: "edit" })).toEqual({ ok: false, error: "invalid-input" });
   });
 });

@@ -12,8 +12,10 @@ import {
 import { emptyQueryStats, RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
+import { hafsql } from "@/server/hafsql";
 
 import {
+  isOwnReblog,
   parseReblogOperation,
   planReblogChanges,
   REBLOG_INDEXED_IDS,
@@ -60,7 +62,8 @@ export async function writeReblogPage(tx: Tx, operations: readonly ReblogOperati
   if (inserts.length > 0) {
     written += (await tx.reblog.createMany({ data: inserts.map(({ opId, ...reblog }) => ({ ...reblog, opId: BigInt(opId) })), skipDuplicates: true })).count;
   }
-  const accounts = [...new Set([...inserts, ...deletes].map(({ account }) => account))];
+  // One's own reblog (a post put on one's blog) is no interest signal (interest-profile.data.ts).
+  const accounts = [...new Set([...inserts, ...deletes].filter((reblog) => !isOwnReblog(reblog)).map(({ account }) => account))];
   if (accounts.length > 0) await tx.interestProfile.updateMany({ where: { account: { in: accounts } }, data: { dirtyAt: new Date() } });
   return written;
 }
@@ -132,11 +135,26 @@ export async function pruneReblogs(now: Date = new Date()): Promise<number> {
 // SQL other DALs join (feeds, cards, the interest profile)
 
 /**
- * A post's reblog count as a column over `c` (a mirrored post): by the (author, permlink) index.
- * Complete for mirrored posts: the index keeps every reblog of the mirror's 30 days (backfilled that
- * far), and a reblog never predates its post.
+ * Over a reblog row `r`: it is a share by someone else, not the author's own reblog (which only puts
+ * the post on the author's blog, `isOwnReblog`). The count, who reblogged and the interest profile
+ * read only these.
  */
-export const REBLOG_COUNT_COLUMN = Prisma.sql`(SELECT count(*) FROM reblog r WHERE r.author = c.author AND r.permlink = c.permlink)::int`;
+export const SHARED_BY_OTHERS = Prisma.sql`r.account <> r.author`;
+
+/**
+ * A post's reblog count as a column over `c` (a mirrored post): by the (author, permlink) index; the
+ * author's own reblog is not counted. Complete for mirrored posts: the index keeps every reblog of the
+ * mirror's 30 days (backfilled that far), and a reblog never predates its post.
+ */
+export const REBLOG_COUNT_COLUMN = Prisma.sql`(SELECT count(*) FROM reblog r WHERE r.author = c.author AND r.permlink = c.permlink AND ${SHARED_BY_OTHERS})::int`;
+
+/**
+ * Over a mirrored post `c`: it is on its author's blog, as hivemind's blog has it
+ * (`bridge.get_account_posts` sort `blog`): a post outside communities always; a community post only
+ * when its author reblogged it (`showOnBlog` when posting here, or a reblog on any front-end).
+ */
+export const ON_AUTHORS_BLOG = Prisma.sql`(c.community IS NULL OR EXISTS (
+  SELECT 1 FROM reblog o WHERE o.account = c.author AND o.author = c.author AND o.permlink = c.permlink))`;
 
 /**
  * Feed entries `(id, at, by)` for posts reblogged by `accounts`: the mirrored post's id, when it was
@@ -147,4 +165,38 @@ export function reblogEntries(accounts: readonly string[], excludedAuthors: read
   return Prisma.sql`SELECT c.id, r.reblogged_at AS at, r.account AS by
     FROM reblog r JOIN content c ON c.author = r.author AND c.permlink = r.permlink
     WHERE r.account = ANY(${[...accounts]}::text[]) AND c.kind = 'POST' AND NOT (c.author = ANY(${[...excludedAuthors]}::text[]))`;
+}
+
+/** The author's newest custom_json operations read to find the own reblog of a post just published. */
+const OWN_REBLOG_LOOKBACK = 20;
+
+/**
+ * Indexes `author`'s own reblog of `permlink` right after the post is on HafSQL (`syncPublishedPost`),
+ * so the author's Blog view has the community post at once rather than after the next light pass. A
+ * post shown on the blog carries the reblog in its own transaction, so HafSQL has both together. One
+ * keyed read (the author's newest custom_json operations, by the account-operations index); the
+ * operations go through the ingest's own parser and writer (`writeReblogPage`), never the browser's
+ * word, and the stream's cursor is left alone (it reads the same operation again later; a no-op).
+ * Returns whether the reblog was found.
+ */
+export async function indexOwnReblog(author: string, permlink: string): Promise<boolean> {
+  const rows = await hafsql.query<HafsqlCustomJsonRow>(
+    `WITH page AS MATERIALIZED (
+       SELECT ao.operation_id FROM hafd.account_operations ao
+       WHERE ao.account_id = (SELECT id FROM hafd.accounts WHERE name = $1) AND ao.op_type_id = 18
+       ORDER BY ao.account_op_seq_no DESC LIMIT $3)
+     SELECT v.id::text AS id, v.timestamp, v.required_posting_auths, v.json
+     FROM page p JOIN hafsql.operation_custom_json_view v ON v.id = p.operation_id
+     WHERE v.custom_id = ANY($2::text[]) AND v.json LIKE '%"reblog"%'
+     ORDER BY v.id`,
+    [author, REBLOG_INDEXED_IDS, OWN_REBLOG_LOOKBACK],
+    { timeoutMs: HAFSQL_TIMEOUT_MS },
+  );
+  const operations = rows
+    .map((row) => parseReblogOperation({ id: row.id, timestamp: row.timestamp, requiredPostingAuths: row.required_posting_auths, json: row.json }))
+    .filter((operation): operation is ReblogOperation => operation !== null && operation.account === author && isOwnReblog(operation) && operation.permlink === permlink);
+  const latest = operations.at(-1);
+  if (latest === undefined || latest.undo) return false;
+  await getDb().$transaction((tx) => writeReblogPage(tx, [latest]));
+  return true;
 }

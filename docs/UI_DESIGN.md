@@ -152,8 +152,11 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   removes it and keeps the text in the composer.
 - Follow / Join toggle: secondary "Follow" / "Join"; once on, a quiet "Following" / "Joined" (pressed state).
   Never shown on your own profile.
-- Post composer (`/submit`, 2026-12-22): one card, "Create a post" / "Edit your post"; "Post to" as a searchable
-  pill (community picture, "My blog" first, then communities by members, a check on the chosen one); title;
+- Post composer (`/submit`, 2026-12-22): one card, "Create a post" / "Edit your post"; "Community" as a searchable
+  pill (community picture, "No community" first, then communities by members, a check on the chosen one), and
+  under it the checkbox "Also show on my blog" (owner request 2026-12-25, as PeakD offers it: checked by default
+  with a community; on and disabled with none, with the hint that such a post is always on the blog; not shown
+  when editing); title;
   the comment composer's Write / Preview body at post size (a 320px field, the post page's 17px preview); tags as
   chips under the body (Enter, comma or space adds; a refused tag stays in the entry with the reason); Cancel and
   Post bottom right. Checks show only after the first Post press, each under its field, plus "Check the
@@ -218,8 +221,8 @@ Screens: `docs/mockups/built/reblogs-*.jpg` (Night and Light, 1280 and 390; from
   opens who reblogged, in the same list as the likers (newest first, avatar, @name, when, 20 per page, "Show
   more", the note "A reblog shares the post with the reblogger's followers. It pays nothing."). A post read from
   the chain (outside our index) shows the icon alone, without a count.
-- Not on your own posts (the chain allows it, Hive front-ends do not offer it, and it does nothing for your
-  followers). Not on snaps or comments: Hive front-ends reblog posts only (3 of 1,270 reblogs in a day were of
+- Not on your own posts (it does nothing for your followers). The one use of reblogging your own post, putting a
+  community post on your blog, is the composer's "Also show on my blog". Not on snaps or comments: Hive front-ends reblog posts only (3 of 1,270 reblogs in a day were of
   replies), and a snap's audience is the timeline, not followers.
 - The first reblog on a device opens a short dialog first: "Reblog this post?", that it shares the post with
   everyone who follows you, that it shows in their feeds and on your blog on every Hive app, that it is public
@@ -230,7 +233,8 @@ Screens: `docs/mockups/built/reblogs-*.jpg` (Night and Light, 1280 and 390; from
 - **"Reblogged by"**: in the Following feed and a profile's Blog view, a quiet line above the card's meta line,
   "↻ Reblogged by @name" ("and 2 others" when several people you follow did). None when you follow the author.
 - **Profile → Posts**: a pill filter under the tab bar, "Posts" / "Posts and reblogs" (`?view=blog`, Hive's
-  `/@name/blog` maps to it). Blog lists the last 30 days (the mirror); empty: "Nothing in the last 30 days",
+  `/@name/blog` maps to it). Blog is hivemind's blog: posts outside communities, community posts the author put
+  on their blog (their own reblog), and others' posts they reblogged; Posts lists every post. Blog lists the last 30 days (the mirror); empty: "Nothing in the last 30 days",
   "Older posts are under Posts."
 
 ## Settings → Content: automated comments and snaps (built 2026-12-23, branch `feature/automated-filter-setting`)

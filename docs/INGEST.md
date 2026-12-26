@@ -292,16 +292,23 @@ changes. Not applied by the coding agent; `pnpm db:migrate` applies it.
   accounts into one ordered, keyset-paged list with their own posts. That needs a join in our database;
   per-request HafSQL reads of `hive_reblogs` for hundreds of followed accounts would break §6 of CLAUDE.md.
 - **Volume** (HafSQL, 24 h to 2026-12-24, `docs/HAFSQL_NOTES.md` §8b): ~1,430 reblog operations a day under
-  both ids, ~1,270 stored after hivemind's rules (469 accounts, 731 posts). Our parser also drops reblogs of
-  one's own post (289 of those 1,270), so ~1,000 rows a day; 180 days ≈ 180,000 short rows (≈ 30 MB with
-  indexes). Each light pass adds one HafSQL query (~15 ms on the node, ~0.24 s round trip).
+  both ids, ~1,270 stored after hivemind's rules (469 accounts, 731 posts), 289 of them reblogs of one's own
+  post, which we keep too since 2026-12-25 (they put a community post on its author's blog); 180 days ≈
+  230,000 short rows (≈ 35 MB with indexes). Each light pass adds one HafSQL query (~15 ms on the node, ~0.24 s round trip).
 - **First run** starts `RETENTION_DAYS` (30) back, so every mirrored post's count is complete: ~37,500 rows, ~90
   pages, capped at 40 pages a run (three light passes).
 - **Rules** (`parseReblogOperation`, `planReblogChanges` in `src/domain/reblog/reblog.ts`): a two-element array
   `["reblog", {account, author, permlink}]`, `account` = the single posting signer; `delete: "delete"` undoes;
   the latest operation per (account, post) wins, a repeat changes nothing; targets are not checked (readers join
   the mirror). Each page's writes and cursor are one transaction; the rebloggers' interest profiles are
-  marked dirty in it.
+  marked dirty in it (not for one's own reblog).
+- **One's own reblog** (migration `20270101090000_reblog_own_backfill`, 2026-12-25): kept, because hivemind's
+  blog leaves out community posts their author did not reblog, and the Blog view follows it
+  (`ON_AUTHORS_BLOG` in `reblog.data.ts`). Readers that mean "shared by others" leave it out
+  (`SHARED_BY_OTHERS`: the count, who reblogged, the interest profile); "Reblogged by" never shows it (the
+  author's own post is there on its own). The migration clears the stream's cursor, so it backfills its 30 days
+  again (three light passes); until then such community posts are missing from the Blog view only. Right after
+  "Also show on my blog", `indexOwnReblog` writes that one reblog at once (docs/AUTH.md §9).
 - **Retention:** 180 days by reblog time (the interest profile's lookback).
 
 ## 8. Snap communities (migration `20261225090000_content_snap_community`, 2026-12-23)

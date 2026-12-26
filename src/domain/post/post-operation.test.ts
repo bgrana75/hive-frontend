@@ -13,6 +13,8 @@ import {
   postFormProblems,
   postInputSchema,
   postOperation,
+  postOperations,
+  addsToOwnBlog,
   postTagLimit,
   type PostInput,
 } from "./post-operation";
@@ -170,5 +172,38 @@ describe("a post's cover", () => {
     expect(postInputSchema.safeParse({ ...input, cover: two }).success).toBe(true);
     expect(postInputSchema.safeParse({ ...input, cover: "https://other.example/x.jpg" }).success).toBe(false);
     expect(postInputSchema.safeParse(input).success).toBe(true);
+  });
+});
+
+describe("a post's operations and the author's blog", () => {
+  const video = { asset: "abc123xyz", thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
+  const names = (input: PostInput) => postOperations("alice", postInputSchema.parse(input), APP).map(([name]) => name);
+  const ownReblog = ["custom_json", { required_auths: [], required_posting_auths: ["alice"], id: "follow", json: JSON.stringify(["reblog", { account: "alice", author: "alice", permlink: blogPost.permlink }]) }];
+
+  it.each([
+    ["no community (always on the blog)", blogPost, ["comment"]],
+    ["no community, with a video", { ...blogPost, video }, ["comment", "comment_options"]],
+    ["a community, shown on the blog", { ...communityPost, showOnBlog: true }, ["comment", "custom_json"]],
+    ["a community, shown on the blog, with a video", { ...communityPost, showOnBlog: true, video }, ["comment", "comment_options", "custom_json"]],
+    ["a community only", { ...communityPost, showOnBlog: false }, ["comment"]],
+    ["a community only (no choice sent)", communityPost, ["comment"]],
+    ["a community only, with a video", { ...communityPost, showOnBlog: false, video }, ["comment", "comment_options"]],
+  ] as const)("%s", (_, input, expected) => {
+    expect(names(input as PostInput)).toEqual(expected);
+  });
+
+  it("the blog's operation is the author's own reblog of the new post, last, built by the one reblog builder", () => {
+    const operations = postOperations("alice", postInputSchema.parse({ ...communityPost, showOnBlog: true, video }), APP);
+    expect(operations.at(-1)).toEqual(ownReblog);
+    expect(addsToOwnBlog({ mode: "create", community: "hive-193552", showOnBlog: true })).toBe(true);
+    expect(addsToOwnBlog({ mode: "create", community: null, showOnBlog: true })).toBe(false);
+    expect(addsToOwnBlog({ mode: "edit", community: "hive-193552", showOnBlog: true })).toBe(false);
+  });
+
+  it("refuses the choice where it means nothing: a blog post, or an edit", () => {
+    expect(postInputSchema.safeParse({ ...blogPost, showOnBlog: true }).success).toBe(false);
+    expect(postInputSchema.safeParse({ ...communityPost, mode: "edit", showOnBlog: true }).success).toBe(false);
+    expect(postInputSchema.safeParse({ ...blogPost, showOnBlog: false }).success).toBe(true);
+    expect(postInputSchema.safeParse({ ...communityPost, mode: "edit", showOnBlog: false }).success).toBe(true);
   });
 });
