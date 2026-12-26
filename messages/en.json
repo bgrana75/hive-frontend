@@ -757,7 +757,8 @@
       "navPillsSnaps": "Section switch on Snaps",
       "navPillsVideos": "Section switch on Videos",
       "videos": "Videos",
-      "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact"
+      "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact",
+      "shellLoggedIn": "The shell, logged in (a sample viewer)"
     },
     "fields": {
       "searchLabel": "Search",

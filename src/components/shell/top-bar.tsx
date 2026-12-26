@@ -15,38 +15,40 @@ import { SITE } from "@/config/site";
 import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 
 /**
- * The top bar. From `md` up: the logo (mark and wordmark; the mark alone on phones), Posts / Snaps switch, search with suggestions
- * (SearchCombobox), Create post, theme, and the account corner (Log in, or the user's avatar menu);
- * from `lg`, for a logged-in user, the notifications bell with the unread count.
- * On phones (approved mobile layout): site name, the switch, a search button (opening the search
- * sheet) and the theme toggle; creating and the account live in the bottom tab bar.
+ * The top bar. On phones (approved mobile layout): the mark, the section switch, a search button
+ * (opening the search sheet) and the theme toggle; creating and the account live in the bottom tab
+ * bar. From `md`: Create post and the account corner (Log in, or the user's avatar menu) join it.
+ * From `lg`: the wordmark beside the mark, the search field with suggestions (SearchCombobox) in
+ * place of the button and, for a logged-in user, the notifications bell with the unread count.
+ * From `xl`: Create post's label beside its plus. That order of yielding keeps the bar on one line,
+ * without overflow, in every language at every width (measured 360–1440, docs/UI_DESIGN.md).
  */
 export function TopBar() {
   const t = useTranslations("Shell");
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-2 px-3 md:h-16 md:gap-4 md:px-6">
+      <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-2 px-3 md:h-16 md:px-6 lg:gap-4">
         <Link
           href={routes.home()}
           aria-label={t("home", { siteName: SITE.name })}
           className="focus-ring shrink-0 rounded-md whitespace-nowrap"
         >
-          <Logo markOnlyOnPhone />
+          <Logo wordmarkFromLg />
         </Link>
         <div className="flex flex-1 justify-center md:flex-none">
           <Suspense fallback={<SectionSwitchView pathname={null} />}>
             <SectionSwitch />
           </Suspense>
         </div>
-        <div className="hidden max-w-140 flex-1 md:block">
+        <div className="hidden max-w-140 flex-1 lg:block">
           <SearchCombobox />
         </div>
         <div className="flex shrink-0 items-center gap-1 md:ml-auto md:gap-2">
-          <span className="md:hidden">
+          <span className="lg:hidden">
             <SearchSheetButton />
           </span>
           <span className="max-md:hidden">
-            <CreatePostButton />
+            <CreatePostButton labelFromXl />
           </span>
           {/* From lg, where the phone tab bar (with its Alerts tab) is hidden. */}
           <AlertsButton className="max-lg:hidden" />

@@ -6,7 +6,7 @@
  * real (server-side) renderer.
  */
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import type { CreationStatus } from "@/domain/account-creation/account-creation";
 
@@ -664,6 +664,15 @@ export function ContentSettingsDemo({ hideAutomated }: { hideAutomated: boolean 
 /** Settings → Privacy with demo actions: the switch and "Clear" answer at once, nothing is stored. */
 export function ReadingPrivacyDemo({ initial }: { initial: boolean }) {
   return <ReadingPrivacySettings initial={initial} actions={{ save: async () => ({ success: true }), clear: async () => ({ success: true }) }} />;
+}
+
+/**
+ * Its children as a sample logged-in viewer sees them, for this demo only (no session exists): the
+ * top bar's logged-in corner (Alerts, the avatar menu).
+ */
+export function LoggedInDemo({ account, children }: { account: string; children: ReactNode }) {
+  const viewer = useDemoViewer(account);
+  return <SessionProvider viewerPromise={viewer}>{children}</SessionProvider>;
 }
 
 /**
