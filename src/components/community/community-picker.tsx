@@ -3,12 +3,10 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { UserAvatar } from "@/components/user/user-avatar";
 import { Combobox, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
 import { CommunitiesIcon, SpinnerIcon } from "@/components/ui/icons";
 import { sortCommunitiesByTitle, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
 import { findCommunities } from "@/domain/community/community.actions";
-import { toUserRef } from "@/domain/user/user";
 
 import { CommunityAvatar } from "./community-avatar";
 
@@ -21,13 +19,13 @@ const TYPED_REASONS = new Set<string>(["input-change", "input-clear", "clear-pre
 /** A community the picker offers before typing, with its second line ("12 snaps", "Joined"). */
 export type CommunitySuggestion = CommunityRef & { detail: string };
 
-/** The null choice: the author's own blog (where a post goes), or everything (a filter). */
+/** The null choice: no community (a post or snap outside communities), or everything (a filter). */
 type Choice =
-  | { kind: "blog" }
+  | { kind: "none" }
   | { kind: "all" }
   | ({ kind: "community" } & CommunityRef & { subscribers?: number; detail?: string });
 
-const BLOG_CHOICE: Choice = { kind: "blog" };
+const NONE_CHOICE: Choice = { kind: "none" };
 const ALL_CHOICE: Choice = { kind: "all" };
 
 const choiceKey = (choice: Choice) => (choice.kind === "community" ? choice.name : choice.kind);
@@ -36,7 +34,7 @@ const choiceKey = (choice: Choice) => (choice.kind === "community" ? choice.name
 type ChoiceGroup = { value: "top" | "joined" | "popular" | "found" | "selected"; items: Choice[] };
 
 type CommonProps = {
-  /** The chosen community, or null for the null choice (the blog, or all). */
+  /** The chosen community, or null for the null choice (no community, or all). */
   value: CommunityRef | null;
   onChange: (community: CommunityRef | null) => void;
   /** id for the label's `htmlFor`. */
@@ -48,24 +46,31 @@ type CommonProps = {
 
 export type CommunityPickerProps = CommonProps &
   (
-    | {
-        /** "Post to": null is the author's blog, shown with their name and picture. */
+    | ({
+        /** Where to post: the author's account (the joined list is theirs). */
         account: string;
         /**
          * The communities the author joined (`useJoinedCommunities()`): undefined while loading,
          * null when unavailable. All of them are listed before typing, by title.
          */
         joined: readonly CommunitySummary[] | null | undefined;
-        /** The null choice is no community at all (a snap), with this label and second line, not the author's blog. */
-        none?: { label: string; detail: string };
-        /**
-         * No null choice at all: a community must be picked (a cross-post's target). `value` null is
-         * "none picked yet": the field shows its placeholder.
-         */
-        required?: boolean;
         all?: undefined;
         suggestions?: undefined;
-      }
+      } & (
+        | {
+            /** The null choice: no community (a post on the author's blog, a snap in no community), with this label and second line. */
+            none: { label: string; detail: string };
+            required?: false;
+          }
+        | {
+            /**
+             * No null choice at all: a community must be picked (a cross-post's target). `value` null
+             * is "none picked yet": the field shows its placeholder.
+             */
+            required: true;
+            none?: undefined;
+          }
+      ))
     | {
         /** A filter: null is "all", with this label and second line. */
         all: { label: string; detail: string };
@@ -82,10 +87,10 @@ export type CommunityPickerProps = CommonProps &
  * One community from a searchable list, built on the shared Combobox (keyboard, pointer and touch
  * alike; the list scrolls past about nine rows). Typing searches every community by name or title
  * (our community mirror, `findCommunities`).
- * - "Post to" (`account`): the author's own blog first, then every community they joined, A to Z
- *   (`sortCommunitiesByTitle`); with none joined, a hint and the most subscribed communities.
- *   With `none` (a snap's community), the first choice is "No community" instead of the blog; with
- *   `required` (a cross-post's target) there is no first choice: only communities.
+ * - Where to post (`account`): `none` first ("No community": Create post, the snap composer), then
+ *   every community the author joined, A to Z (`sortCommunitiesByTitle`); with none joined, a hint
+ *   and the most subscribed communities. With `required` (a cross-post's target) there is no first
+ *   choice: only communities.
  * - A filter (`all`): "All communities" first; before typing, `suggestions` (or the most subscribed).
  */
 export function CommunityPicker({ account, joined, all, none, required = false, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
@@ -106,7 +111,7 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
 
   // Stable objects: Base UI treats a new selected value as a new choice and writes its label back
   // into the input, which would wipe what the author is typing on every render.
-  const nullChoice = all ? ALL_CHOICE : BLOG_CHOICE;
+  const nullChoice = all ? ALL_CHOICE : NONE_CHOICE;
   const selected = useMemo<Choice | null>(() => (value === null ? (required ? null : nullChoice) : { kind: "community", ...value }), [nullChoice, required, value?.name, value?.title, value?.avatarUrl]); // eslint-disable-line react-hooks/exhaustive-deps -- by content, not identity
   const search = (text: string) => {
     const ticket = ++request.current;
@@ -184,7 +189,7 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
       value={selected}
       filter={null}
       disabled={disabled}
-      itemToStringLabel={(choice) => (choice.kind === "blog" ? (none?.label ?? t("myBlog")) : choice.kind === "all" ? (all?.label ?? "") : choice.title)}
+      itemToStringLabel={(choice) => (choice.kind === "none" ? (none?.label ?? "") : choice.kind === "all" ? (all?.label ?? "") : choice.title)}
       isItemEqualToValue={(item, current) => choiceKey(item) === choiceKey(current)}
       onOpenChange={(open) => {
         if (open && !opened.current) {
@@ -207,7 +212,7 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
         id={id}
         placeholder={t("pickerPlaceholder")}
         triggerLabel={t("pickerOpen")}
-        leading={selected ? <ChoicePicture choice={selected} account={none ? undefined : account} size="xs" /> : <ChoicePicture choice={ALL_CHOICE} account={undefined} size="xs" />}
+        leading={<ChoicePicture choice={selected ?? ALL_CHOICE} size="xs" />}
         {...aria}
       />
       <ComboboxContent<ChoiceGroup> busy={searching || joinedLoading} status={status} empty={typing && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}>
@@ -215,12 +220,12 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
           <ComboboxGroup key={group.value} label={groupLabel(group.value)} items={group.items}>
             {(choice: Choice) => (
               <ComboboxItem key={choiceKey(choice)} value={choice}>
-                <ChoicePicture choice={choice} account={none ? undefined : account} size="sm" />
+                <ChoicePicture choice={choice} size="sm" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-medium">{choice.kind === "blog" ? (none?.label ?? t("myBlog")) : choice.kind === "all" ? all?.label : choice.title}</span>
+                  <span className="truncate font-medium">{choice.kind === "none" ? none?.label : choice.kind === "all" ? all?.label : choice.title}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {choice.kind === "blog"
-                      ? (none?.detail ?? t("myBlogDetail", { account: account ?? "" }))
+                    {choice.kind === "none"
+                      ? none?.detail
                       : choice.kind === "all"
                         ? all?.detail
                         : (choice.detail ?? (choice.subscribers === undefined ? choice.name : t("members", { count: choice.subscribers })))}
@@ -235,10 +240,9 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
   );
 }
 
-/** A choice's picture: the author's avatar (blog), the communities icon (all, none), the community's. */
-function ChoicePicture({ choice, account, size }: { choice: Choice; account: string | undefined; size: "xs" | "sm" }) {
+/** A choice's picture: the communities icon (all, none), the community's. */
+function ChoicePicture({ choice, size }: { choice: Choice; size: "xs" | "sm" }) {
   if (choice.kind === "community") return <CommunityAvatar community={choice} size={size} decorative />;
-  if (choice.kind === "blog" && account) return <UserAvatar user={toUserRef(account)} size={size} decorative />;
   return (
     <span aria-hidden className={size === "xs" ? "grid size-[22px] shrink-0 place-items-center text-muted-foreground" : "grid size-8 shrink-0 place-items-center text-muted-foreground"}>
       <CommunitiesIcon className={size === "xs" ? "size-4" : "size-5"} />

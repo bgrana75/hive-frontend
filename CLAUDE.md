@@ -187,7 +187,8 @@ rebuilds the operations itself) does. Results are `{ ok: true, value } | { ok: f
 each entity's pure module (`likeOperations` in `like.ts`, `voteOperation` in `vote.ts`, `commentOperation` /
 `deleteCommentOperation` in `comment-operation.ts`, `snapOperation` in `snap.ts`, root posts `postOperation` / `postInputSchema` in
 `src/domain/post/post-operation.ts` (over `commentOperation`; the community, when there is one, is the first
-metadata tag, by `commentMetadata`), `followOperation` / `communityOperation` in `follow.ts`, `reblogOperation` in `src/domain/reblog/reblog.ts`;
+metadata tag, by `commentMetadata`; `showOnBlog` adds the author's own `reblogOperation` to a new community post's
+transaction, the composer's "Also show on my blog", docs/AUTH.md §9), `followOperation` / `communityOperation` in `follow.ts`, `reblogOperation` in `src/domain/reblog/reblog.ts`;
 `postingCustomJson` helper in `src/lib/hive-operations.ts`). **Every posting action is one entry in the registry
 `SIGNING_BUILDERS`** (`src/domain/signing/signing.ts`: input schema, builder, limits) plus its exact shape in the
 signer's allow-list; the UI sends it with `submitPostingAction(session, action, input)` (`posting.chain.ts`),
@@ -341,7 +342,10 @@ Rules:
   rebloggers cursor), `reblog.data.ts` (the `reblog` table: the `reblogs` ingest stream, the block source's
   writer, retention, and the SQL feeds join: `REBLOG_COUNT_COLUMN`, `reblogEntries`), `rebloggers(.data|.actions).ts`
   (who reblogged); the UI is `src/components/reblog` (`useReblogControl` over the flag store's `reblog` kind;
-  posts only, never on one's own). `docs/INGEST.md` §7c. Cross-posts are `src/domain/cross-post/`, over the
+  posts only, never on one's own). One's own reblog is indexed too (it puts a community post on its author's
+  blog, hivemind's rule): `SHARED_BY_OTHERS` keeps it out of the count, who reblogged and the interest profile,
+  `ON_AUTHORS_BLOG` is the Blog view's rule, `indexOwnReblog` writes it right after "Also show on my blog".
+  `docs/INGEST.md` §7c. Cross-posts are `src/domain/cross-post/`, over the
   convention in ONE module, `src/config/cross-post.ts` (permlink, lead line, body, the declined payout; the
   builder and the signer both read it): `cross-post.ts` (pure: the input, `crossPostOperations`, the parser
   `crossPostOf` for every app's cross-posts, the rule `crossPostProblem`, the "Cross-posted by" DTO),
@@ -390,7 +394,8 @@ Rules:
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
   `getUserProfile` (hivemind, cached 10 min; metadata rules `profileMetadata`, `profileWebsite`, `reputationScore`
-  in `user.ts`). The Posts tab has a Blog view (`?view=blog`, `routes.userPosts`: posts and reblogs, `getAuthorBlog` over
+  in `user.ts`). The Posts tab has a Blog view (`?view=blog`, `routes.userPosts`: hivemind's blog, i.e. posts outside
+  communities, community posts the author reblogged (`ON_AUTHORS_BLOG`) and others' posts they reblogged, `getAuthorBlog` over
   `entriesPage`, the mirror's 30 days). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
   of the snap DAL: recent pages from the mirror, older ones from HafSQL by key, joined by the one pagination
   `authorPage` (`content.ts`) over `authorChainPage` (`content.data.ts`). Comments: `getAuthorComments`
@@ -616,6 +621,8 @@ Rules:
   `encoder.pay` 100 and `threespeakfund` 1000) next to a new post or snap carrying an asset our record issued to
   that account, or as a cross-post's declined payout (max 0.000 HBD, curation off, no beneficiaries) next to the
   new root post that cross-posts an original `checkCrossPostFor` confirmed; never on an edit, never otherwise. `docs/AUTH.md` §9 "Video uploads".
+  A reblog of one's own post is signed only as the last operation of the `post` action's new community post
+  (`withoutOwnReblog`, `SigningContext.newRootPost`; docs/AUTH.md §9 "Also show on my blog").
 - A user's Google email and their Google ↔ Hive link are personal data: shown only to them, never logged.
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,

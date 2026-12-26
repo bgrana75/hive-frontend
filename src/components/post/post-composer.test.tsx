@@ -65,7 +65,7 @@ describe("creating a post", () => {
     expect(screen.getByText("street")).toBeTruthy();
     expect(screen.getByText("photography")).toBeTruthy();
     await user.type(tags, "hive-193552{Enter}");
-    expect(screen.getByText("That is a community: choose it under “Post to”.")).toBeTruthy();
+    expect(screen.getByText("That is a community: choose it under “Community”.")).toBeTruthy();
     await user.clear(tags);
     await user.type(tags, "café{Enter}");
     expect(screen.getByText("Tags use lower-case letters, digits and hyphens.")).toBeTruthy();
@@ -82,7 +82,7 @@ describe("creating a post", () => {
     const [session, action, input] = submit.mock.calls[0];
     expect(session).toMatchObject({ account: "alice", signing: "wallet" });
     expect(action).toBe("post");
-    expect(input).toMatchObject({ mode: "create", title: "My trip", body: "Day one", tags: ["travel", "photo"], community: null, category: "travel" });
+    expect(input).toMatchObject({ mode: "create", title: "My trip", body: "Day one", tags: ["travel", "photo"], community: null, category: "travel", showOnBlog: false });
     expect(input.permlink).toMatch(/^my-trip-[a-z0-9]+$/);
     const url = `/@alice/${input.permlink}`;
     expect(router.push).toHaveBeenCalledWith(url);
@@ -90,7 +90,7 @@ describe("creating a post", () => {
     expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
   });
 
-  it("Post to lists the author's joined communities (from the joined store) after the blog, and keeps a preselected one", async () => {
+  it("Community lists the author's joined communities (from the joined store) after No community, and keeps a preselected one", async () => {
     const user = userEvent.setup();
     const fetchJoined = vi.fn(async () => [
       { ...toCommunityRef("hive-100002", "Zoo Keepers"), subscribers: 10 },
@@ -104,7 +104,7 @@ describe("creating a post", () => {
     await user.click(screen.getByRole("button", { name: "Show communities" }));
     await waitFor(async () =>
       expect((await screen.findAllByRole("option")).map((option) => option.querySelector(".font-medium")?.textContent)).toEqual([
-        "My blog",
+        "No community",
         "Travel Hive",
         "Bird Watchers",
         "Zoo Keepers",
@@ -113,12 +113,12 @@ describe("creating a post", () => {
     expect(fetchJoined).toHaveBeenCalledTimes(1);
   });
 
-  // Owner's report (2026-12-25): on an empty form, choosing a community not joined went back to "My blog".
+  // Owner's report (2026-12-25): on an empty form, choosing a community not joined went back to the null choice.
   it("on an empty form, a searched community (not joined) stays chosen and is the post's community", async () => {
     const user = userEvent.setup();
     await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession(), postingDeps: { joined: { fetchJoined: async () => [] } } });
     const picker = screen.getByRole<HTMLInputElement>("combobox");
-    expect(picker.value).toBe("My blog");
+    expect(picker.value).toBe("No community");
     await user.click(picker);
     await user.keyboard("trav");
     await user.click(await screen.findByRole("option", { name: /Travel Hive/ }));
@@ -140,7 +140,7 @@ describe("creating a post", () => {
     const [session, action, input] = submit.mock.calls[0];
     expect(session).toMatchObject({ signing: "server" });
     expect(action).toBe("post");
-    expect(input).toMatchObject({ community: "hive-193552", category: "hive-193552", tags: [] });
+    expect(input).toMatchObject({ community: "hive-193552", category: "hive-193552", tags: [], showOnBlog: true });
   });
 
   it("shows the chain's refusal in plain words, keeps the text, and retries with the same permlink", async () => {
@@ -168,6 +168,80 @@ describe("creating a post", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("Half done");
     await user.click(screen.getByRole("button", { name: "Discard draft" }));
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("");
+  });
+});
+
+describe("Also show on my blog", () => {
+  const checkbox = () => screen.getByRole("checkbox", { name: "Also show on my blog" });
+  const checked = () => checkbox().getAttribute("aria-checked") === "true";
+  const disabled = () => checkbox().getAttribute("aria-disabled") === "true" || checkbox().hasAttribute("data-disabled");
+
+  it("with no community it is on and cannot be changed (a blog post is always on the blog), with a hint", async () => {
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    expect(checked()).toBe(true);
+    expect(disabled()).toBe(true);
+    expect(screen.getByText("A post outside communities is always on your blog.")).toBeTruthy();
+  });
+
+  it("with a community it is on by default and the author's choice; off sends a community post only", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, { session: testSession() });
+    expect(checked()).toBe(true);
+    expect(disabled()).toBe(false);
+    expect(screen.getByText("The post goes to the community and also appears on your blog, as on other Hive apps.")).toBeTruthy();
+    await user.click(checkbox());
+    expect(checked()).toBe(false);
+    await fill(user, { tags: [] });
+    await user.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(submit).toHaveBeenCalled());
+    expect(submit.mock.calls[0][2]).toMatchObject({ community: "hive-193552", showOnBlog: false });
+  });
+
+  it("choosing No community again puts it back on, and the community's own choice comes back with it", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, {
+      session: testSession(),
+      postingDeps: { joined: { fetchJoined: async () => [] } },
+    });
+    await user.click(checkbox());
+    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await user.click(await screen.findByRole("option", { name: /No community/ }));
+    await waitFor(() => expect(checked()).toBe(true));
+    expect(disabled()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await user.click(await screen.findByRole("option", { name: /Travel Hive/ }));
+    await waitFor(() => expect(checked()).toBe(false));
+  });
+
+  it("the draft keeps the choice, even on a form with nothing written yet", async () => {
+    const user = userEvent.setup();
+    const { unmount } = await renderWithApp(<PostComposer mode="create" account="alice" community={toCommunityRef("hive-193552", "Travel Hive")} />, { session: testSession() });
+    await user.click(checkbox());
+    expect(checked()).toBe(false);
+    // Nothing written: nothing stored, but the form keeps the choice.
+    expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: /Title/ }), "Half");
+    const stored = JSON.parse(JSON.parse(window.localStorage.getItem("draft:post:new:alice") ?? "{}").body);
+    expect(stored).toMatchObject({ title: "Half", community: { name: "hive-193552" }, showOnBlog: false });
+    unmount();
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    expect(screen.getByText("Your draft was restored.")).toBeTruthy();
+    expect(checked()).toBe(false);
+  });
+
+  it("an older draft without the choice gets the default (on)", async () => {
+    window.localStorage.setItem(
+      "draft:post:new:alice",
+      JSON.stringify({ body: JSON.stringify({ title: "Old", body: "Text", tags: [], community: { name: "hive-193552", title: "Travel Hive" } }), at: Date.now() }),
+    );
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    expect(checked()).toBe(true);
+  });
+
+  it("is not offered when editing (a published post's blog presence is a reblog)", async () => {
+    const post = { permlink: "trip", title: "Trip", body: "Text", tags: [], category: "hive-193552", community: toCommunityRef("hive-193552", "Travel Hive"), cover: null };
+    await renderWithApp(<PostComposer mode="edit" account="alice" post={post} />, { session: testSession() });
+    expect(screen.queryByRole("checkbox", { name: "Also show on my blog" })).toBeNull();
   });
 });
 

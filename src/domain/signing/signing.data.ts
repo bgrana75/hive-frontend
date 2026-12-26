@@ -28,7 +28,9 @@ import { finishAudit, writeAudit as audit } from "./signing-audit.data";
  *    of that kind for to this account, uploaded and not yet published (video_upload); only then does
  *    the gateway accept its reward split (SigningContext);
  * 7. a cross-post: the original, the target community and the derived permlink are checked again
- *    right now (`checkCrossPostFor`); only then does the gateway accept its declined payout;
+ *    right now (`checkCrossPostFor`); only then does the gateway accept its declined payout; a new
+ *    root post (the registry's `newRootPost`) tells the gateway so: only then may the author's own
+ *    reblog of that community post follow it in the transaction;
  * 8. the operations are built here, for the session's account, and the gateway signs and sends them.
  *
  * The acting account is always `session.account`, which the caller took from the session.
@@ -71,10 +73,16 @@ async function videoContext(account: string, mode: VideoUploadMode | undefined, 
 
 /**
  * What the gateway may accept beyond plain operations for `action`: a cross-post's checked original
- * (`crossPostContext`), else a 3Speak upload's asset (`videoContext`); null when the check refuses.
+ * (`crossPostContext`), else a 3Speak upload's asset (`videoContext`), plus, for the action that
+ * publishes a new root post (the registry's `newRootPost`), that fact (its author's own reblog may
+ * follow it); null when the check refuses.
  */
-async function signingContext(account: string, action: SigningAction, mode: VideoUploadMode | undefined, input: unknown): Promise<SigningContext | null> {
-  if (action !== "crossPost") return videoContext(account, mode, input);
+async function signingContext(account: string, action: SigningAction, input: unknown): Promise<SigningContext | null> {
+  const { video: mode, newRootPost } = signingBuilder(action);
+  if (action !== "crossPost") {
+    const context = await videoContext(account, mode, input);
+    return context !== null && newRootPost ? { ...context, newRootPost } : context;
+  }
   const crossPost = input as CrossPostInput;
   const check = await checkCrossPostFor(account, crossPost);
   return check.ok ? { crossPost: { original: check.original, community: crossPost.community } } : null;
@@ -121,7 +129,7 @@ export async function signForUser(session: Session, action: SigningAction, rawIn
     if (!(await hitRateLimit(bucket, subject)).allowed) return refuse("rate-limited");
   }
 
-  const context = await signingContext(account, action, builder.video, parsed.data);
+  const context = await signingContext(account, action, parsed.data);
   if (context === null) return refuse("invalid-input");
 
   const operations = builder.build(account, parsed.data);

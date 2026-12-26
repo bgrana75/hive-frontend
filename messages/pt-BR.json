@@ -652,9 +652,9 @@
       "snapComposerTooLong": "Editor de snap acima de 280 caracteres: Snap fica desativado",
       "postComposer": "Editor de post: post novo (comunidade pré-selecionada; experimente o seletor, as tags e Visualizar)",
       "postComposerEdit": "Editor de post: editando um post (o lugar dele é fixo)",
-      "pickerManyJoined": "Publicar em: 36 comunidades (blog primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
-      "pickerJoinedLoading": "Publicar em: comunidades ainda carregando",
-      "pickerNoneJoined": "Publicar em: nenhuma comunidade (dica, depois as com mais inscritos)",
+      "pickerManyJoined": "Comunidade: 36 comunidades (“Nenhuma comunidade” primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
+      "pickerJoinedLoading": "Comunidade: comunidades ainda carregando",
+      "pickerNoneJoined": "Comunidade: nenhuma comunidade (dica, depois as com mais inscritos)",
       "pickerSnapCommunity": "Comunidade de um snap: “Sem comunidade” primeiro, depois as comunidades que segue (compacto, sob o editor de snap)",
       "pendingPost": "Recém-publicado: a visão pendente do autor até a Hive ter o post",
       "communityHeader": "Cabeçalho da comunidade",
@@ -698,10 +698,9 @@
       "videoComposerShort": "Envio de vídeo, Short (simulado: escolha um vídeo; ele só é lido neste aparelho e depois é “enviado” em 6 s, com uma queda de conexão)",
       "videoComposerLong": "Envio de vídeo, vídeo longo (a mesma simulação, na barra do editor de post)",
       "videoUploadStates": "Linha de envio de vídeo: verificando, enviando, reconectando, enviado, miniatura com falha e cada erro",
-      "profileHeader": "Cabeçalho do perfil",
+      "profileHeader": "Cartão do perfil (cabeçalho, abas na última linha)",
       "profileHeaderQuiet": "Cabeçalho do perfil, conta nova",
       "profileActions": "Editar perfil / Seguir / Seguindo",
-      "profileTabs": "Abas do perfil",
       "profileBlog": "Aba Posts do perfil, visão Blog (posts e reblogs)",
       "profileBlogEmpty": "Visão Blog do perfil, nada em 30 dias",
       "userRows": "Linhas de usuário",
@@ -1427,9 +1426,12 @@
   "PostComposer": {
     "titleCreate": "Criar um post",
     "titleEdit": "Editar seu post",
-    "postTo": "Publicar em",
-    "myBlog": "Meu blog",
-    "myBlogDetail": "@{account}",
+    "community": "Comunidade",
+    "noCommunity": "Nenhuma comunidade",
+    "noCommunityDetail": "Um post só no seu blog",
+    "showOnBlog": "Mostrar também no meu blog",
+    "showOnBlogHint": "O post vai para a comunidade e também aparece no seu blog, como em outros apps da Hive.",
+    "showOnBlogAlways": "Um post fora de comunidades está sempre no seu blog.",
     "members": "{count, plural, one {# membro} other {# membros}}",
     "pickerPlaceholder": "Buscar comunidades",
     "pickerOpen": "Mostrar comunidades",
@@ -1451,7 +1453,7 @@
     "tagsPlaceholder": "Adicione uma tag e aperte Enter",
     "removeTag": "Remover {tag}",
     "tagProblems": {
-      "community": "Isso é uma comunidade: escolha-a em “Publicar em”.",
+      "community": "Isso é uma comunidade: escolha em “Comunidade”.",
       "too-long": "Uma tag tem no máximo {max} caracteres.",
       "format": "Tags usam letras minúsculas, números e hifens."
     },
@@ -2113,8 +2115,8 @@
     },
     "postViews": {
       "label": "Mostrar",
-      "posts": "Posts",
-      "blog": "Posts e reblogs"
+      "posts": "Próprios",
+      "blog": "Com reblogs"
     },
     "blog": {
       "empty": {

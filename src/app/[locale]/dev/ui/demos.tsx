@@ -552,12 +552,13 @@ export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
 }
 
 /**
- * "Post to" with a given number of joined communities (A to Z, the list scrolls), still loading (undefined), or none (0); typing searches all.
- * `snap`: the snap composer's picker ("No community" instead of the blog).
+ * Create post's community picker ("No community" first) with a given number of joined communities (A to Z, the list scrolls),
+ * still loading (undefined), or none (0); typing searches all. `snap`: the snap composer's picker (its own "No community" line).
  */
 export function JoinedCommunitiesPickerDemo({ account, joined, snap = false, required = false }: { account: string; joined: number | undefined; snap?: boolean; required?: boolean }) {
   const s = useTranslations("DevUi.sample");
   const composer = useTranslations("Snaps.composer");
+  const post = useTranslations("PostComposer");
   const [value, setValue] = useState<CommunityRef | null>(null);
   const topics = s("pickerTopics").split("|");
   // Made-up communities, newest subscription first (as the joined store delivers them), not by title.
@@ -568,8 +569,13 @@ export function JoinedCommunitiesPickerDemo({ account, joined, snap = false, req
           ...toCommunityRef(`hive-${100001 + index}`, s("pickerCommunity", { topic: topics[index % topics.length], n: Math.floor(index / topics.length) + 1 })),
           subscribers: 5000 - index * 100,
         }));
-  const none = snap ? { label: composer("noCommunity"), detail: composer("noCommunityDetail") } : undefined;
-  return <CommunityPicker account={account} joined={communities} none={none} required={required} value={value} onChange={setValue} aria-label={snap ? composer("community") : undefined} />;
+  const none = snap ? { label: composer("noCommunity"), detail: composer("noCommunityDetail") } : { label: post("noCommunity"), detail: post("noCommunityDetail") };
+  const label = snap ? composer("community") : post("community");
+  return required ? (
+    <CommunityPicker account={account} joined={communities} required value={value} onChange={setValue} aria-label={label} />
+  ) : (
+    <CommunityPicker account={account} joined={communities} none={none} value={value} onChange={setValue} aria-label={label} />
+  );
 }
 
 /** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */

@@ -652,9 +652,9 @@
       "snapComposerTooLong": "Snap composer over 280 characters: Snap is disabled",
       "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
       "postComposerEdit": "Post composer: editing a post (its place is fixed)",
-      "pickerManyJoined": "Post to: 36 joined communities (blog first, then all of them A to Z; the list scrolls; type to search any community)",
-      "pickerJoinedLoading": "Post to: joined communities still loading",
-      "pickerNoneJoined": "Post to: no community joined (hint, then the most subscribed)",
+      "pickerManyJoined": "Community: 36 joined communities (“No community” first, then all of them A to Z; the list scrolls; type to search any community)",
+      "pickerJoinedLoading": "Community: joined communities still loading",
+      "pickerNoneJoined": "Community: no community joined (hint, then the most subscribed)",
       "pickerSnapCommunity": "A snap's community: “No community” first, then the joined communities (compact, under the snap composer)",
       "pendingPost": "Just posted: the author's pending view until Hive has the post",
       "communityHeader": "Community header",
@@ -698,10 +698,9 @@
       "videoComposerShort": "Video upload, Short (a stand-in: pick a video; it is read on this device only, then “uploads” in 6 s with one dropped connection)",
       "videoComposerLong": "Video upload, long video (the same stand-in, in the post composer's toolbar)",
       "videoUploadStates": "Video upload row: checking, uploading, reconnecting, uploaded, thumbnail failed, and each error",
-      "profileHeader": "Profile header",
+      "profileHeader": "Profile card (header, tabs as its bottom row)",
       "profileHeaderQuiet": "Profile header, new account",
       "profileActions": "Edit profile / Follow / Following",
-      "profileTabs": "Profile tabs",
       "profileBlog": "Profile Posts tab, Blog view (posts and reblogs)",
       "profileBlogEmpty": "Profile Blog view, nothing in 30 days",
       "userRows": "User rows",
@@ -1427,9 +1426,12 @@
   "PostComposer": {
     "titleCreate": "Create a post",
     "titleEdit": "Edit your post",
-    "postTo": "Post to",
-    "myBlog": "My blog",
-    "myBlogDetail": "@{account}",
+    "community": "Community",
+    "noCommunity": "No community",
+    "noCommunityDetail": "A post on your blog only",
+    "showOnBlog": "Also show on my blog",
+    "showOnBlogHint": "The post goes to the community and also appears on your blog, as on other Hive apps.",
+    "showOnBlogAlways": "A post outside communities is always on your blog.",
     "members": "{count, plural, one {# member} other {# members}}",
     "pickerPlaceholder": "Search communities",
     "pickerOpen": "Show communities",
@@ -1451,7 +1453,7 @@
     "tagsPlaceholder": "Add a tag and press Enter",
     "removeTag": "Remove {tag}",
     "tagProblems": {
-      "community": "That is a community: choose it under “Post to”.",
+      "community": "That is a community: choose it under “Community”.",
       "too-long": "A tag has at most {max} characters.",
       "format": "Tags use lower-case letters, digits and hyphens."
     },
@@ -2113,8 +2115,8 @@
     },
     "postViews": {
       "label": "Show",
-      "posts": "Posts",
-      "blog": "Posts and reblogs"
+      "posts": "Own posts",
+      "blog": "With reblogs"
     },
     "blog": {
       "empty": {

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageLayout } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
-import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
+import { ProfileCard, ProfileHeaderContent, ProfileHeaderContentSkeleton } from "@/components/user/profile-header";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { profileJsonLd } from "@/domain/seo/json-ld";
@@ -15,8 +15,8 @@ type Props = LayoutProps<"/[locale]/user/[account]">;
 
 /**
  * Every profile page (`/@account`, its tabs, its followers and following lists, and the wallet):
- * the header, then the tab bar, then the section. The frame paints at once; the tab bar and the
- * header stream in. An unknown account is a 404 (`../not-found.tsx`); when the profile cannot be
+ * the profile's card (the header, with the tab bar as its bottom row), then the section. The card
+ * paints at once; the header and the tab bar stream into it, each on its own. An unknown account is a 404 (`../not-found.tsx`); when the profile cannot be
  * read the header says so and the section still shows. A name in another case shows nothing here:
  * its page redirects to the lower-case address.
  */
@@ -24,14 +24,22 @@ export default async function ProfileLayout({ params, children }: Props) {
   const t = await getTranslations("Profile");
   return (
     <PageLayout>
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense fallback={<ProfileHeaderSkeleton />}>
-          <Header params={params} />
-        </Suspense>
-      </ErrorBoundary>
-      <Suspense fallback={<ProfileTabsSkeleton />}>
-        <Tabs params={params} />
-      </Suspense>
+      <ProfileCard
+        tabs={
+          <Suspense fallback={<ProfileTabsSkeleton />}>
+            <Tabs params={params} />
+          </Suspense>
+        }
+      >
+        {/* A failed read shows its notice inside the card, inset from the card's edges. */}
+        <div className="contents [&>[role=alert]]:m-3 sm:[&>[role=alert]]:m-4">
+          <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+            <Suspense fallback={<ProfileHeaderContentSkeleton />}>
+              <Header params={params} />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      </ProfileCard>
       {children}
     </PageLayout>
   );
@@ -52,7 +60,7 @@ async function Header({ params }: Pick<Props, "params">) {
   return (
     <>
       <JsonLd data={profileJsonLd(profile)} />
-      <ProfileHeader profile={profile} />
+      <ProfileHeaderContent profile={profile} />
     </>
   );
 }

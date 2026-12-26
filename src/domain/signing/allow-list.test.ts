@@ -4,7 +4,7 @@ import { isSignableBatch } from "@/server/signer/signer";
 
 import { EMPTY_PROFILE_FIELDS } from "@/domain/user/profile-edit";
 
-import { buildPostingOperations } from "./signing";
+import { buildPostingOperations, SIGNING_BUILDERS } from "./signing";
 
 /**
  * The two allow-lists agree: what each registry builder makes from a valid input passes the signer
@@ -44,6 +44,24 @@ describe("registry builders against the gateway allow-list", () => {
     const operations = buildPostingOperations("alice", action, input);
     expect(operations).not.toBeNull();
     expect(isSignableBatch(operations ?? [])).toBe(true);
+  });
+});
+
+describe("a community post shown on the author's blog", () => {
+  const input = { ...post, community: "hive-193552", category: "hive-193552", showOnBlog: true };
+
+  it("builds the post and its author's own reblog, which the signer accepts only with the post action's new-post context", () => {
+    const operations = buildPostingOperations("alice", "post", input) ?? [];
+    expect(operations.map(([name]) => name)).toEqual(["comment", "custom_json"]);
+    expect(isSignableBatch(operations, { newRootPost: SIGNING_BUILDERS.post.newRootPost })).toBe(true);
+    expect(isSignableBatch(operations)).toBe(false);
+  });
+
+  it("no other action carries that context; an edit or a blog post cannot ask for it", () => {
+    expect(Object.entries(SIGNING_BUILDERS).filter(([, builder]) => "newRootPost" in builder).map(([action]) => action)).toEqual(["post"]);
+    expect(buildPostingOperations("alice", "editPost", { ...input, mode: "edit" })).toBeNull();
+    expect(buildPostingOperations("alice", "post", { ...post, showOnBlog: true })).toBeNull();
+    expect(buildPostingOperations("alice", "post", { ...input, showOnBlog: false })?.map(([name]) => name)).toEqual(["comment"]);
   });
 });
 

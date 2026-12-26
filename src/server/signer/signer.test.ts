@@ -771,3 +771,78 @@ describe("cross-posts (the declined payout: the other comment_options this signe
     expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
   });
 });
+
+describe("the author's own reblog after a new community post (the one reblog of one's own post this signer signs)", () => {
+  const APP = "hivebr.app/0.1";
+  const asset = "abc123xyz";
+  const video = { asset, thumbnail: "https://images.hive.blog/p/thumb.jpg", duration: 42 };
+  const input = { mode: "create" as const, permlink: "my-trip-mjq3k2x1b4zq", title: "My trip", body: "Day one", tags: ["travel"], community: "hive-193552", category: "hive-193552", showOnBlog: true };
+  const context = { newRootPost: true };
+  const post = (author = "alice", change: Record<string, unknown> = {}) => postOperations(author, { ...input, ...change }, APP) as HiveOperation[];
+  const reblogOf = (account: string, body: unknown, id = "follow", posting: unknown = [account]): HiveOperation => [
+    "custom_json",
+    { required_auths: [], required_posting_auths: posting, id, json: JSON.stringify(body) },
+  ];
+  const own = (change: Record<string, unknown> = {}) => reblogOf("alice", ["reblog", { account: "alice", author: "alice", permlink: input.permlink, ...change }]);
+  /** The post's comment (and options) followed by `last` instead of its own reblog. */
+  const ending = (last: HiveOperation, operations = post()) => [...operations.slice(0, -1), last];
+
+  it("accepts a new community post followed by exactly its author's own reblog, with or without the 3Speak split", () => {
+    expect(post().map(([name]) => name)).toEqual(["comment", "custom_json"]);
+    expect(isSignableBatch(post(), context)).toBe(true);
+    const withVideo = post("alice", { video });
+    expect(withVideo.map(([name]) => name)).toEqual(["comment", "comment_options", "custom_json"]);
+    expect(isSignableBatch(withVideo, { ...context, issuedVideoAssets: [asset] })).toBe(true);
+  });
+
+  it("refuses it without the new-post check: an edit, any other action, or no context", () => {
+    expect(isSignableBatch(post())).toBe(false);
+    expect(isSignableBatch(post(), { issuedVideoAssets: [asset] })).toBe(false);
+    expect(isSignableBatch(post(), { newRootPost: false })).toBe(false);
+    // The 3Speak split still needs its own asset check.
+    expect(isSignableBatch(post("alice", { video }), context)).toBe(false);
+  });
+
+  it.each([
+    ["a blog post (no community)", () => [postOperations("alice", { ...input, community: null, category: "travel", showOnBlog: false }, APP)[0], own()]],
+    ["a reply", () => [["comment", { ...(post()[0][1] as Record<string, unknown>), parent_author: "bob", parent_permlink: "hive-193552" }], own()] as HiveOperation[]],
+    ["another permlink", () => ending(own({ permlink: "another-post" }))],
+    ["in another account's name", () => ending(reblogOf("alice", ["reblog", { account: "bob", author: "alice", permlink: input.permlink }]))],
+    ["signed by another account", () => ending(reblogOf("bob", ["reblog", { account: "alice", author: "alice", permlink: input.permlink }]))],
+    ["two posting auths", () => ending(reblogOf("alice", ["reblog", { account: "alice", author: "alice", permlink: input.permlink }], "follow", ["alice", "bob"]))],
+    ["an active auth", () => ending(["custom_json", { ...(own()[1] as Record<string, unknown>), required_auths: ["alice"] }])],
+    ["an undo", () => ending(own({ delete: "delete" }))],
+    ["an extra key", () => ending(own({ app: "x" }))],
+    ["the id reblog", () => ending(reblogOf("alice", ["reblog", { account: "alice", author: "alice", permlink: input.permlink }], "reblog"))],
+    ["a follow instead", () => ending(reblogOf("alice", ["follow", { follower: "alice", following: "alice", what: ["blog"] }]))],
+    ["before the comment", () => [...post()].reverse()],
+    ["alone", () => post().slice(1)],
+    ["twice", () => [...post(), own()]],
+    ["with a third operation", () => [post()[0], like(), own()]],
+    ["after a cross-post's options", () => [...crossPostOperations("alice", { author: "bob", permlink: "my-trip", title: "My trip", community: "hive-222", message: "" }, APP), reblogOf("alice", ["reblog", { account: "alice", author: "alice", permlink: "my-trip-hive-222" }])] as HiveOperation[]],
+  ])("refuses the own reblog %s", (_, operations) => {
+    expect(isSignableBatch(operations(), { ...context, issuedVideoAssets: [asset] })).toBe(false);
+  });
+
+  it("leaves a reblog of someone else's post to the general rules, with or without the check (unchanged)", () => {
+    const others = ending(own({ author: "bob" }));
+    expect(isSignableBatch(others)).toBe(true);
+    expect(isSignableBatch(others, context)).toBe(true);
+  });
+
+  it("does not loosen anything else: a reblog of one's own post alone or with a vote stays refused", () => {
+    expect(isSignableOperation(own())).toBe(false);
+    expect(isSignableBatch([own()], context)).toBe(false);
+    expect(isSignableBatch([["vote", { voter: "alice", author: "alice", permlink: input.permlink, weight: 10000 }], own()], context)).toBe(false);
+  });
+
+  it("signs the post and its own reblog in one transaction, for the named account only", async () => {
+    const { key, deps, sent, signer } = setup();
+    await expect(signer.signAndBroadcast(post(), "bob", context)).rejects.toMatchObject({ kind: "not-allowed" });
+    await expect(signer.signAndBroadcast(post(), "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    expect(deps.broadcast).not.toHaveBeenCalled();
+    const { txId } = await signer.signAndBroadcast(post(), "alice", context);
+    expect(sent[0].operations.map(([name]) => name)).toEqual(["comment", "custom_json"]);
+    expect(transactionSigners(sent[0])).toEqual({ signers: [key.publicKey], txId });
+  });
+});
