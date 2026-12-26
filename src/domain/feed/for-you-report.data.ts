@@ -2,6 +2,7 @@ import "server-only";
 
 import { authorFade, EMPTY_PROFILE, withRelations, type InterestProfile } from "@/domain/interest-profile/interest-profile";
 import { readInterestProfile } from "@/domain/interest-profile/interest-profile.data";
+import { liveNetwork, readStoredNetwork } from "@/domain/interest-profile/network.data";
 import { ALL_POSTS, HOT_WINDOW_DAYS } from "@/domain/post/post";
 import { loadHotCandidates } from "@/domain/post/post.data";
 import { seenStats } from "@/domain/reading/reading.data";
@@ -65,6 +66,8 @@ export interface ForYouReportInput {
   seen?: Map<number, SeenStats>;
   muted?: readonly string[];
   following?: readonly string[];
+  /** Follows in common per network author (the stored network's `overlap`), for the report only. */
+  networkOverlap?: Record<string, number>;
 }
 
 export interface ForYouReportSummary {
@@ -84,6 +87,13 @@ export interface ForYouReportSummary {
   liftedAuthors: { author: string; affinity: number }[];
   fadedAuthors: { author: string; excess: number; factor: number }[];
   topTerms: { term: string; affinity: number }[];
+  /** The reader's strongest network authors: strength (0–1) and follows in common. */
+  networkAuthors: { author: string; strength: number; overlap: number | null }[];
+  /** Candidates whose author is in the network (not followed), and how many of those are discoverable. */
+  networkCandidates: number;
+  networkDiscoverable: number;
+  /** Rows of the top N by network authors (whatever their source tag). */
+  networkInTop: number;
 }
 
 /** The previous formula, for the "new to the top" comparison: 1 + confidence × (topic + 0.6 author), × Hot × seen. */
@@ -93,7 +103,7 @@ const oldScore = (breakdown: ForYouBreakdown) =>
 /** Why an on-profile quiet post is not discoverable (the first reason that applies). */
 function discoveryBlock(candidate: ForYouCandidate, breakdown: ForYouBreakdown, asOf: Date): string | null {
   if (breakdown.discoverable || breakdown.excluded || breakdown.followed) return null;
-  if (Math.max(breakdown.topicMatch, breakdown.termMatch) < FOR_YOU.discovery.minMatch) return null;
+  if (Math.max(breakdown.topicMatch, breakdown.termMatch, breakdown.networkMatch) < FOR_YOU.discovery.minMatch) return null;
   if (breakdown.hot.quality >= FOR_YOU.exploration.minQuality) return null;
   if (breakdown.hot.penalty < 1) return "penalised (automated, series, templated, chat)";
   if (!isSubstantive(candidate)) return "thin (shell or under the words/images floor)";
@@ -189,6 +199,13 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 15)
       .map(([term, value]) => ({ term, affinity: value })),
+    networkAuthors: Object.entries(profile.network ?? {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([author, strength]) => ({ author, strength, overlap: input.networkOverlap?.[author] ?? null })),
+    networkCandidates: 0,
+    networkDiscoverable: 0,
+    networkInTop: items.filter(({ breakdown }) => breakdown.networkMatch > 0).length,
   };
   for (const { breakdown, slot } of items) {
     count(summary.bySource, slot === "exploration" ? "exploration" : breakdown.source);
@@ -199,18 +216,27 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
     if (!breakdown) continue;
     if (breakdown.excluded) count(summary.excluded, breakdown.excluded);
     if (breakdown.discoverable) summary.discoverable += 1;
+    if (breakdown.networkMatch > 0) {
+      summary.networkCandidates += 1;
+      if (breakdown.discoverable && !breakdown.excluded) summary.networkDiscoverable += 1;
+    }
     const block = discoveryBlock(candidate, breakdown, asOf);
     if (block) count(summary.discoveryBlocked, block);
   }
   return { asOf, candidates: candidates.length, loadMs, rankMs, items, summary };
 }
 
-/** The stored profile and reading history of an account, for the report's `--account` mode. Never run on real users' rows without their consent. */
-export async function storedReportInput(account: string): Promise<ForYouReportInput> {
+/**
+ * The stored profile and reading history of an account, for the report's `--account` mode. Never run
+ * on real users' rows without their consent. `live` reads the network from HafSQL now (public follow
+ * data) instead of the stored one, to see a network before the stream first refreshed it.
+ */
+export async function storedReportInput(account: string, { live = false }: { live?: boolean } = {}): Promise<ForYouReportInput> {
   const asOf = new Date();
-  const [profile, seen] = await Promise.all([
+  const [profile, seen, network] = await Promise.all([
     readInterestProfile(account),
     seenStats(account, new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000), asOf),
+    live ? liveNetwork(account, asOf) : readStoredNetwork(account),
   ]);
-  return { account, profile: profile ?? EMPTY_PROFILE, seen };
+  return { account, profile: { ...(profile ?? EMPTY_PROFILE), network: network.authors }, seen, networkOverlap: network.overlap };
 }

@@ -43,6 +43,7 @@ import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource
 import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildReadStats } from "@/domain/feed/read-stats.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
+import { refreshNetworks } from "@/domain/interest-profile/network.data";
 import { computeTerms } from "@/domain/interest-profile/terms.data";
 import { expirePendingLikesOnly, ingestLikes } from "@/domain/like/like.data";
 import { ingestReblogs } from "@/domain/reblog/reblog.data";
@@ -92,6 +93,8 @@ const STREAMS: readonly Stream[] = [
   { name: "reputations", run: () => ingestAuthorReputations(), light: false, onChain: () => ingestAuthorReputationsFromChain() },
   { name: "terms", run: () => computeTerms(), light: false, onChain: "same" },
   { name: "read-stats", run: () => rebuildReadStats(), light: false, onChain: "same" },
+  // Up to NETWORK.readersPerPass readers' networks a pass, each at most daily (about 1–2 s of HafSQL per reader).
+  { name: "network", run: () => refreshNetworks(), light: false, onChain: { skip: "HafSQL only; a reader's network waits a pass" } },
   { name: "profiles", run: () => rebuildInterestProfiles(), light: true, onChain: "same" },
   { name: "retention", run: () => pruneRetention(), light: false, onChain: "same" },
   // One requested Hive account at a time, when the app account has a token (docs/AUTH.md §10). Off by default.

@@ -88,6 +88,7 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 | `reputations` | | `hivemind_app.hive_accounts_view` by name (`reputation`); chain passes: `condenser_api.get_accounts` (`reputation`) | none (authors of the last 7 days' posts whose `account_age.reputation_at` is missing or over 24 h old, at most 2,000) | `user/author-reputation.data.ts` `ingestAuthorReputations` / `…FromChain` |
 | `terms` | | our `content.search_vector` | time of the last word recount (daily) | `interest-profile/terms.data.ts` `computeTerms` (§13) |
 | `read-stats` | | our `reading_event` (7 days), aggregated | none (rebuilt whole) | `feed/read-stats.data.ts` `rebuildReadStats` (§13) |
+| `network` | | `hafsql.follows`, `hafsql.mutes`, `hivemind_app.hive_accounts_info_view` per reader (4 indexed queries); our `interest_profile`, `content`, `automated_account` | `interest_profile.network_at` per reader (daily) | `interest-profile/network.data.ts` `refreshNetworks` (§14); skipped on chain passes |
 | `profiles` | ✓ | our `like` (new since the cursor), `bookmark`, `interest_signal`, `reading_event` | the likes stream's cursor it last saw | `interest-profile.data.ts` `rebuildInterestProfiles` |
 | `retention` | | our `content` (older than `RETENTION_DAYS`), `signing_audit` (older than 90 days, `SIGNING_AUDIT_RETENTION_DAYS`), `image_upload_audit` (older than 90 days, `IMAGE_UPLOAD_AUDIT_RETENTION_DAYS`), `pending_action` (expired), `reading_event` (older than 90 days, `READING_EVENT_RETENTION_DAYS`), `reblog` (older than 180 days, `REBLOG_RETENTION_DAYS`) | none | `ingest/retention.data.ts` `pruneRetention` |
 | `account-creation` | ✓ | our `account_creation_request`, `custody_key`; Hive API (`get_accounts`, broadcast via the creator gateway) | none (the queue itself) | `account-creation/account-creation.data.ts` `processCreationQueue`: one requested account at a time, only when `ACCOUNT_CREATION_ENABLED` and the creator are ready, else skipped (docs/AUTH.md §10) |
@@ -557,3 +558,20 @@ Additive: `account_age.reputation` / `reputation_at`, `interest_profile.terms` /
   and those of accounts with personalisation off are left out. Aggregates only: a cleared history (its events are
   deleted) or personalisation switched off stops counting at the next full pass (within 5 minutes). Not measured (`reading_event` is a user table the agent may not read); it reads the 7-day slice by
   the `created_at` index and groups it once.
+
+## 14. For you network (migration `20270103090000_for_you_network`, 2026-12-25)
+
+Additive: `interest_profile.network` (JSONB, default `{}`) and `network_at`. Not applied by the agent; until it is,
+reading a stored profile fails (it selects `network`), so the migration must run with the deploy that ships this code.
+
+- **`network`** (full passes, HafSQL; skipped on chain passes): first empties the network of accounts with
+  personalisation off (one UPDATE), then refreshes up to 10 active readers (built profile, changed in the last 30
+  days, personalisation on) whose network is missing or over 24 h old, never-refreshed first. Per reader: the authors
+  of the last 7 days' public posts (our mirror, automated accounts left out, read once per pass), then four indexed
+  HafSQL queries of at most 10 s each and no retry: the reader's follows with each one's following count, the
+  overlap aggregate over the 500 newest non-hub follows (hivemind's `follows_pkey`, ~55 ms on the server, 0.5–0.9 s
+  wall), the candidates' follower counts, the reader's mutes. About 1.2–2 s per reader (measured 2026-12-25 for
+  accounts following 310, 850 and 1,724), so at most ~20 s a pass, on one pooled connection at a time; with a few
+  dozen active readers, one or two passes a day do any work. A failed read keeps what was stored and waits a day.
+  A follow or unfollow sets `network_at` to null, so the next full pass refreshes that reader. Rules and numbers:
+  docs/RECOMMENDER.md "Network".

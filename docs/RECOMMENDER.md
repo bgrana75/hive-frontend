@@ -293,7 +293,7 @@ invites to log in. It is per user and never enters a shared cache (like Followin
 
 ```
 score        = interest × popularity × penalty × freshness × read × discovery × author_fade × seen
-interest     = 1 + confidence × (1.0 × topic_match + 1.0 × term_match + 1.0 × author_match + 0.5 × followed)
+interest     = 1 + confidence × (1.0 × topic_match + 1.0 × term_match + 1.0 × author_match + 0.6 × network_match + 0.5 × followed)
 popularity   = Hot's quality ^ α,   α = 1 − confidence × (1 − 0.5)      (Hot's quality counts half as much, in log terms)
 penalty, freshness = Hot's, unchanged (no payout, no votes)
 read         = read quality ^ confidence                                (anonymous counts, read-quality.ts)
@@ -302,6 +302,7 @@ author_fade  = the reader's response measure for the author (RESPONSE)
 topic_match  = max(community affinity ÷ strongest community, best tag affinity ÷ strongest tag)   0–1
 term_match   = min(1, Σ matched word affinity ÷ strongest word ÷ 1.5)                            0–1
 author_match = author affinity ÷ strongest author                                                 0–1
+network_match = the author's network strength ÷ strongest (0 for a followed author; "Network")    0–1
 confidence   = min(1, signals ÷ 5)       a thin profile bends Hot only a little (§5 "about five signals")
 seen         = 0.7 ^ (times shown and not opened)
 ```
@@ -467,6 +468,68 @@ fixture's top 40: 27 discovery, 6 topic, 2 followed, 5 exploration; 30 "hidden b
 likes plus repliers, or under 1 HBD); 19 not in the previous formula's top 40. The owner's own profile (`mengao`,
 consented, read-only): 25 discovery, 10 followed, 5 exploration; 32 hidden before; 22 new to the top 40. Dials if
 that is too much discovery: `FOR_YOU.popularity.minExponent` (0.5) and `FOR_YOU.discovery.boost` (0.25).
+
+### Network (built 2026-12-25 on `feature/for-you-network`, not yet approved)
+
+The owner: "users that are followed by people I follow". A second-degree follow signal: an author the reader does
+not follow, followed by several accounts the reader follows, gets a lift, most visibly for their quiet posts.
+
+**Where it is computed: a separate full-pass ingest stream, `network`** (`src/domain/interest-profile/network.ts`,
+pure; `network.data.ts`, the stream), not the profile rebuild. The rebuild runs in the light pass every 30 s and reads
+only our database; adding HafSQL to it would put the public node on its critical path. The stream refreshes each
+active reader (built profile, a change in the last 30 days, personalisation on) at most once a day, 10 readers a pass
+at most, never-refreshed readers first; a follow or unfollow (the `follow` interest signal) marks the reader due
+again. Request time reads only the stored row: no HafSQL. Docs: INGEST.md §14.
+
+**The read** (four small indexed HafSQL queries per reader, 10 s timeout each, no retry):
+1. the reader's follows, newest first (`hafsql.follows` by `follower_name`, joined to
+   `hivemind_app.hive_accounts_info_view` for each one's own `following` count);
+2. the aggregate: among the authors of the window's public posts in our mirror (automated accounts left out, about
+   2,060 names), those followed by at least 3 of the reader's *voting* follows — the 500 most recent follows, minus
+   accounts that follow more than 2,000 (follow-everyone hubs say nothing about taste). Plan: one index-only scan of
+   hivemind's `follows_pkey` (follower, following) per voting follow (≈ 240–310 rows each), hash-joined to the
+   authors' ids (`hive_accounts_ux1`), group by, `HAVING`; 500 rows at most by overlap;
+3. those authors' follower counts (`hive_accounts_info_view` by name; never `count(*)`, HAFSQL_NOTES);
+4. the reader's mutes (`hafsql.mutes` by muter).
+Followed and muted accounts and the reader are dropped in memory (a `NOT EXISTS` per candidate in SQL measured 5–13×
+slower: for an account muting hundreds it ran 217,000 index probes).
+
+Measured 2026-12-25 on the public node: the aggregate executes in 48–57 ms on the server for `mengao` (310 follows,
+295 voting), `gtg` (850, 494 of the newest 500 voting) and `acidyo` (1,724, 493 voting); 460–900 ms of wall time
+with the 2,061-name parameter and the network. The follows read 220–660 ms, follower counts ~200 ms. About 1.2–2 s
+per reader in all; 10 readers a pass is at most ~20 s of mostly waiting, on one pooled connection at a time.
+Without the cap of 500 voting follows `acidyo` reads 989 voters (aggregate 680 ms wall, the same ranking at the top).
+A failed or timed-out read leaves the stored network as it was (empty the first time) and is retried a day later.
+
+**Normalising against popularity:** strength = overlap ÷ √(voting follows × max(200, author's followers)), the
+cosine of the reader's follows and the author's followers, then ÷ the strongest, so 0–1; the 100 strongest kept.
+Raw overlap would rank the accounts everyone follows (for `mengao`: steevc 88 of 7,364 followers, tarazkp 86 of
+9,305, qurator 63 of 12,386); the cosine ranks behiver (47 of 929), crypt0gnome (23 of 226), cryptoreforma (27 of
+360), thelogicaldude (45 of 1,051). The floor of 200 followers keeps three overlaps on a 60-follower account from
+topping the list. Automated accounts never enter (left out of the names asked about); the reputation floor applies
+at request time as for every author.
+
+**Scoring:** `FOR_YOU.networkWeight` 0.6 × network_match in interest, only for an author the reader does not follow.
+Below a follow (author affinity 1 from the follow's points plus 0.5), in the range of a liked author's affinity.
+Network match counts as a match for discovery (≥ 0.3), so a network author's quiet, substantive post can take a
+discovery slot and its boost (one per author per day, as for everyone); never exploration. The per-author fade, the
+per-author cap and the reputation floor apply unchanged. Source `network` when that is the strongest reason and the
+post is neither followed nor discoverable. **No new slot share:** the report shows the weight surfaces them.
+
+**Stored** in `interest_profile.network` (`{ authors: { name: strength }, overlap: { name: n }, used }`) with
+`network_at`; written only by the stream (the rebuild never touches it), deleted with the row (Clear history),
+emptied by the stream for accounts with personalisation off (and never used then: For you is Hot). Derived from
+public follow data; the privacy notice says so.
+
+**Report** (`pnpm feed:report --for-you`): per row `net <strength> (<n> in common)`; the summary has network rows in
+the top N, network candidates and how many are discoverable, and the strongest network authors with their overlaps.
+`--account <name> --live-network` reads the network from HafSQL now instead of the stored one. Measured
+2026-12-25, read-only (the migration not applied, so the network was read live): `mengao` (consented): 100
+network authors from 295 voting follows; 390 candidates by them, 168 discoverable; 17 of the top 40 by network
+authors (14 in discovery positions, 3 tagged `network`), 12 rows new to the top 40, the followed share unchanged
+(10). At weight 0.4: 8 new; at 0.3: 5. The fixture (a synthetic network of six names, mostly off its topics): 14
+candidates, 5 discoverable, none in the top 40: its topic profile is strong and the network authors post elsewhere,
+the intended outcome for a weak second-degree signal. Dial: `FOR_YOU.networkWeight`.
 
 ### Videos and Shorts (built 2026-12-24 on `feature/videos-section`, not yet approved)
 

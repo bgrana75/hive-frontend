@@ -48,6 +48,8 @@ export type IngestStream =
   | "terms"
   /** Anonymous per-post reading counts (src/domain/feed/read-stats.data.ts). */
   | "read-stats"
+  /** Each active reader's network: authors their follows follow (src/domain/interest-profile/network.data.ts). */
+  | "network"
   | "profiles"
   | "retention"
   /** Account creation's queue (docs/AUTH.md §10): one account at a time. */

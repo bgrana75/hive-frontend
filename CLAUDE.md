@@ -79,7 +79,7 @@ pnpm only (version pinned in `package.json`). Dev server runs on port **3400**.
 | `pnpm check` | Lint, typecheck, then test; stops at the first failure. **The gate: run it before reporting any task done.** |
 | `pnpm ingest` | One full ingest pass (HafSQL → our DB; Hive API nodes when HafSQL is down or behind), then exit. Needs `DATABASE_URL` and `HAFSQL_*`. See `docs/INGEST.md`. |
 | `pnpm ingest:light` | The light pass (new posts, snaps and likes, flagged), for a 30-second timer. Same entry point and stream list. |
-| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): per row source, slot, author reputation and age, matched terms and every factor (author fade included), a "hidden before" marker; then shares by source and slot, rows new to the top, what each guard removed, most lifted and faded authors, top terms, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent. `--shorts [n]`: the logged-out Shorts feed (reads 3Speak's list too: 2–3 GETs) with score parts and read timings. |
+| `pnpm feed:report [n]` | Prints the top `n` (40) of the public Hot feed with each post's score breakdown and cap effects. Reads our DB only. `--for-you <fixture.json> [n]` does the same for For you with a fixture profile (`src/jobs/for-you-fixture.example.json`): per row source, slot, author reputation and age, matched terms and every factor (author fade included), a "hidden before" marker; then shares by source and slot, rows new to the top, what each guard removed, most lifted and faded authors, top terms, the strongest network authors, timings. `--for-you --account <name>` reads a stored profile: personal data, only with that user's consent (`--live-network` reads their network from HafSQL now instead of the stored one). `--shorts [n]`: the logged-out Shorts feed (reads 3Speak's list too: 2–3 GETs) with score parts and read timings. |
 | `pnpm db:migrate` | `prisma migrate deploy`: applies `prisma/migrations` to `DATABASE_URL`. |
 | `node scripts/perf-cold-load.mjs --log <server log> <path>…` | Times page loads against a running server (first byte, each streamed boundary, end) and lists the reads each one made, from a server started with `PERF_TRACE=true` (one `perf` line per gateway read). Cold once per process. Method and the measured tables: `docs/HAFSQL_NOTES.md` §17. |
 
@@ -321,12 +321,14 @@ Rules:
   per user and uncached (`ScopedPostFeed` reads it outside every shared cache, its own Load more action checks
   origin and session). Unranked by design (`docs/RECOMMENDER.md` §12).
 - **For you** (`docs/RECOMMENDER.md` §12, "Discovery"): the rules and every weight in `src/domain/feed/for-you.ts`
-  (`FOR_YOU`, pure: interest (topic, term, author, follow) × damped popularity × Hot's penalty and freshness × read
+  (`FOR_YOU`, pure: interest (topic, term, author, network, follow) × damped popularity × Hot's penalty and freshness × read
   quality × discovery × author fade × seen; the pick slots (followed, discovery, exploration) and the pager over
   `capPage`, the cursor); read quality in `read-quality.ts` (anonymous counts, `post_read_stats`, the `read-stats`
   stream); the shared floors (`CONTENT_FLOOR`, `isEmptyShell`, the reputation floor: a spam exclusion only) in feed.ts;
   terms in `src/domain/interest-profile/terms.ts` / `terms.data.ts` (`term_frequency`, `content_term`, the `terms`
-  stream); authors' reputation in `account_age` (`src/domain/user/author-reputation.data.ts`, the `reputations` stream);
+  stream); the reader's network (authors their follows follow, public follow data, `interest_profile.network`) in
+  `src/domain/interest-profile/network.ts` / `network.data.ts` (the daily `network` stream, the only HafSQL read
+  behind For you); authors' reputation in `account_age` (`src/domain/user/author-reputation.data.ts`, the `reputations` stream);
   the discovery facts' SQL `DISCOVERY_COLUMNS` / `DISCOVERY_JOINS` in hot-inputs.data.ts; the per-user read in
   `for-you.data.ts` (session, Hot's cached candidates, profile, reading history, follows and joins; uncached), the
   offline report in `for-you-report.data.ts` (no session, so jobs can load it). The profile is `interest-profile`:

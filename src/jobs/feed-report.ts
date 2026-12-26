@@ -35,6 +35,7 @@ import {
 } from "@/domain/feed/for-you-report.data";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
+import { parseStoredNetwork } from "@/domain/interest-profile/network";
 import { explainHotFeed, type HotReportItem } from "@/domain/post/post.data";
 import { explainShortsFeed, type ShortsReportItem } from "@/domain/video/short.data";
 import { createLogger } from "@/server/logger";
@@ -70,7 +71,12 @@ function describeItem({ rank, title, author, community, replyCount, inputs, brea
   ].join(" | ");
 }
 
-function describeForYouItem({ rank, candidate, title, breakdown, slot, capDeferred, capForced, hotRank, oldRank, payoutMilliHbd, hidden }: ForYouReportItem, asOf: Date) {
+function describeForYouItem(
+  { rank, candidate, title, breakdown, slot, capDeferred, capForced, hotRank, oldRank, payoutMilliHbd, hidden }: ForYouReportItem,
+  asOf: Date,
+  networkOverlap: Record<string, number> | undefined,
+) {
+  const overlap = networkOverlap?.[candidate.author];
   const flags = [...(slot ? [slot] : []), ...(hidden ? ["hidden"] : []), ...(capDeferred ? ["cap-deferred"] : []), ...(capForced ? ["cap-forced"] : [])];
   const ageDays = candidate.authorCreatedAt ? Math.floor((asOf.getTime() - candidate.authorCreatedAt.getTime()) / 86_400_000) : null;
   return [
@@ -82,7 +88,7 @@ function describeForYouItem({ rank, candidate, title, breakdown, slot, capDeferr
     cut(candidate.community ?? "-", 12),
     `likes ${candidate.likes} hum ${candidate.humanRepliers} pay ${(payoutMilliHbd / 1000).toFixed(2)} hot#${hotRank} old#${oldRank}`,
     `words ${candidate.wordCount ?? "?"} read ${candidate.opens ?? 0}/${candidate.readers ?? 0}`,
-    `topic ${breakdown.topicMatch.toFixed(2)} term ${breakdown.termMatch.toFixed(2)}${breakdown.matchedTerms.length ? ` [${breakdown.matchedTerms.slice(0, 4).join(",")}]` : ""} author ${breakdown.authorMatch.toFixed(2)}${breakdown.followed ? " followed" : ""}`,
+    `topic ${breakdown.topicMatch.toFixed(2)} term ${breakdown.termMatch.toFixed(2)}${breakdown.matchedTerms.length ? ` [${breakdown.matchedTerms.slice(0, 4).join(",")}]` : ""} author ${breakdown.authorMatch.toFixed(2)}${breakdown.followed ? " followed" : ""}${breakdown.networkMatch > 0 ? ` net ${breakdown.networkMatch.toFixed(2)}${overlap !== undefined ? ` (${overlap} in common)` : ""}` : ""}`,
     `int ${breakdown.interest.toFixed(2)} × pop ${breakdown.popularity.toFixed(2)} × p ${breakdown.hot.penalty.toFixed(2)} × f ${breakdown.hot.freshness.toFixed(2)} × rq ${breakdown.readQuality.toFixed(2)} × disc ${breakdown.discovery.toFixed(2)} × fade ${breakdown.authorFade.toFixed(2)} × seen ${breakdown.seenFactor.toFixed(2)} = ${breakdown.score.toFixed(3)}`,
     flags.join(","),
   ].join(" | ");
@@ -104,6 +110,9 @@ function describeSummary(summary: ForYouReportSummary, shown: number) {
     `discoverable: ${summary.discoverable}; on-profile quiet posts not discoverable: ${counts(summary.discoveryBlocked)}`,
     `most lifted authors: ${summary.liftedAuthors.map(({ author, affinity }) => `${author} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
     `most faded authors: ${summary.fadedAuthors.map(({ author, excess, factor }) => `${author} ${excess.toFixed(1)} → ×${factor.toFixed(2)}`).join(", ") || "-"}`,
+    `network: ${summary.networkInTop} of the top ${shown} by network authors; ${summary.networkCandidates} candidates by them, ${summary.networkDiscoverable} discoverable; strongest: ${
+      summary.networkAuthors.map(({ author, strength, overlap }) => `${author} ${strength.toFixed(2)}${overlap !== null ? `/${overlap}` : ""}`).join(", ") || "-"
+    }`,
     `top terms: ${summary.topTerms.map(({ term, affinity }) => `${term} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
   ];
   for (const line of lines) process.stdout.write(`${line}\n`);
@@ -143,6 +152,8 @@ const fixtureSchema = z.object({
     tags: z.unknown(),
     terms: z.unknown().optional(),
     fatigue: z.unknown().optional(),
+    /** The stored network's shape: { authors: { name: 0–1 }, overlap: { name: n }, used }. */
+    network: z.unknown().optional(),
     signals: z.number().int().nonnegative(),
   }),
   muted: z.array(z.string()).optional(),
@@ -151,6 +162,7 @@ const fixtureSchema = z.object({
 
 function fixtureInput(path: string): ForYouReportInput {
   const fixture = fixtureSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+  const network = parseStoredNetwork(fixture.profile.network);
   return {
     account: fixture.account,
     profile: {
@@ -159,8 +171,10 @@ function fixtureInput(path: string): ForYouReportInput {
       tags: parseAffinityMap(fixture.profile.tags),
       terms: parseAffinityMap(fixture.profile.terms),
       fatigue: parseAffinityMap(fixture.profile.fatigue),
+      network: network.authors,
       signals: fixture.profile.signals,
     },
+    networkOverlap: network.overlap,
     muted: fixture.muted,
     following: fixture.following,
   };
@@ -170,14 +184,15 @@ async function forYouReport(args: string[]) {
   const accountAt = args.indexOf("--account");
   const fixture = args.find((arg, index) => !arg.startsWith("--") && args[index - 1] !== "--account" && Number.isNaN(Number(arg)));
   const limit = Number.parseInt(args.find((arg) => /^\d+$/.test(arg)) ?? "", 10) || DEFAULT_LIMIT;
-  const input = accountAt >= 0 ? await storedReportInput(args[accountAt + 1] ?? "") : fixture ? fixtureInput(fixture) : null;
-  if (!input) throw new Error("usage: feed:report --for-you <fixture.json> [limit] | --for-you --account <name> [limit]");
+  const input =
+    accountAt >= 0 ? await storedReportInput(args[accountAt + 1] ?? "", { live: args.includes("--live-network") }) : fixture ? fixtureInput(fixture) : null;
+  if (!input) throw new Error("usage: feed:report --for-you <fixture.json> [limit] | --for-you --account <name> [--live-network] [limit]");
   const { asOf, candidates, loadMs, rankMs, items, summary } = await explainForYouFeed(input, limit);
   log.info(
     `For you (${input.account}, ${input.profile.signals} signals) as of ${asOf.toISOString()}: ${candidates} candidates, ` +
       `loaded in ${Math.round(loadMs)} ms, ranked and paged in ${rankMs.toFixed(1)} ms, top ${items.length}`,
   );
-  for (const item of items) process.stdout.write(`${describeForYouItem(item, asOf)}\n`);
+  for (const item of items) process.stdout.write(`${describeForYouItem(item, asOf, input.networkOverlap)}\n`);
   describeSummary(summary, items.length);
 }
 

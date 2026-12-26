@@ -6,6 +6,11 @@
     "tags": { "photography": 8, "travel": 4, "food": 2.5, "nature": 2 },
     "terms": { "japan": 6, "kyoto": 3, "tokyo": 3, "temple": 2, "ramen": 2, "linux": 4, "selfhosting": 2, "python": 2 },
     "fatigue": { "foodie": 14 },
+    "network": {
+      "authors": { "behiver": 1, "thelogicaldude": 0.86, "wrestorgonline": 0.82, "nicklewis": 0.81, "lordbutterfly": 0.73, "revisesociology": 0.75 },
+      "overlap": { "behiver": 47, "thelogicaldude": 45, "wrestorgonline": 42, "nicklewis": 26, "lordbutterfly": 62, "revisesociology": 69 },
+      "used": 295
+    },
     "signals": 14
   },
   "muted": [],
