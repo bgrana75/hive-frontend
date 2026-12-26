@@ -2523,7 +2523,7 @@
             "p1": "If you add @{appAccount} to your posting authority, our server signs your social actions for you: posts, snaps, comments, edits and deletions, votes, likes, follows, reblogs, cross-posts, community joins, profile edits and reward claims. It cannot transfer funds, power down, delegate or change your keys.",
             "list": {
               "revoke": "You can remove the authority at any time, in <settings>Settings</settings> or from any Hive wallet.",
-              "refuse": "We may refuse, limit or pause server signing at any time (rate limits, abuse, or switching it off); you can then sign in your own wallet.",
+              "refuse": "We may refuse, limit or pause server signing at any time (rate limits, abuse, or switching it off); you can still sign with your own wallet.",
               "yours": "Actions signed this way are your actions, as if you had signed them yourself."
             }
           }
