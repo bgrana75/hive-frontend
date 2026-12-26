@@ -14,6 +14,7 @@ import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPageHeader } from "@/components/post/post-page-header";
+import { PostWatch } from "@/components/post/post-watch";
 import { JsonLd } from "@/components/seo/json-ld";
 import { seoAlternates } from "@/components/seo/seo-metadata";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
@@ -26,12 +27,13 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { UserCard } from "@/components/user/user-card";
+import { MoreVideos } from "@/components/video/more-videos";
 import { routes } from "@/config/routes";
 import { parseCommentSort, type CommentSort } from "@/domain/comment/comment";
 import { getComments } from "@/domain/comment/comment.data";
 import { getCommunity } from "@/domain/community/community.data";
 import { contentKey } from "@/domain/content/content";
-import type { PostPage as PostPageDto } from "@/domain/post/post";
+import { postLayoutOf, type PostDetail as PostDetailDto, type PostPage as PostPageDto } from "@/domain/post/post";
 import { getPostPage } from "@/domain/post/post.data";
 import { postJsonLd } from "@/domain/seo/json-ld";
 import type { SnapPage } from "@/domain/snap/snap";
@@ -114,7 +116,11 @@ async function PostView({ params, searchParams }: Props) {
       {focus ? null : <JsonLd data={postJsonLd(post)} />}
       <PostPageHeader community={post.community} rootUrl={focus ? post.url : null} />
       <PendingPostSwitch state="found" url={post.url}>
-        <PostDetail post={post} />
+        {post.video && postLayoutOf(post) === "watch" ? (
+          <PostWatch post={{ ...post, video: post.video }} more={<MoreVideosBox post={post} />} />
+        ) : (
+          <PostDetail post={post} />
+        )}
       </PendingPostSwitch>
       <CommentSection
         root={{ author: post.author.name, permlink: post.permlink }}
@@ -194,6 +200,18 @@ async function FirstComments({
   );
 }
 
+/** "More videos" for a watch page: its own boundary, so a failed or slow read never holds back the page. */
+async function MoreVideosBox({ post }: { post: PostDetailDto }) {
+  const t = await getTranslations("Videos.watch");
+  return (
+    <ErrorBoundary title={t("moreError")}>
+      <Suspense fallback={null}>
+        <MoreVideos post={post} reference={post.asOf} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 async function PostSidebar({ params }: Pick<Props, "params">) {
   const t = await getTranslations("Sidebar");
   return (
@@ -220,6 +238,8 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
     );
   }
   const page = found.page;
+  // A watch page's right column is "More videos" (the same list sits under the description below xl).
+  if (postLayoutOf(page.post) === "watch") return <MoreVideosBox post={page.post} />;
   const community = page.post.community ? await getCommunity(page.post.community.name) : null;
   return (
     <>

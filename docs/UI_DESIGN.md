@@ -308,7 +308,7 @@ Screens: `docs/mockups/built/card-video-1280.png` (the `/dev/ui` demo: 3Speak, Y
 
 ## Videos section (built 2026-12-24, branch `feature/videos-section`)
 
-Screens: `docs/mockups/built/videos-1280.png`, `videos-390.png` (the Videos view) and `videos-shorts-<w>x<h>.png`
+Screens: `docs/mockups/built/videos-grid-*.png` (the Videos view), `videos-watch-*.png` (a watch page) and `videos-shorts-<w>x<h>.png`
 for 1280x800, 1366x700, 1440x900, 1920x1080, 390x844 and 360x740 (the Shorts view, real 3Speak frames, from
 `/dev/ui/shorts`, which shows the view with six recorded shorts and needs no database).
 
@@ -325,10 +325,37 @@ for 1280x800, 1366x700, 1440x900, 1920x1080, 390x844 and 360x740 (the Shorts vie
   3Speak (small pills) at the row's end. On a 360 px phone it wraps to two rows (view switch and sorts, then the
   source) in English, Portuguese and Spanish. Shorts keeps the switch at the same spot. Screens:
   `videos-controls-1280-en.png`, `videos-controls-360-{en,pt-BR,es}.png`.
-- **Videos view:** the posts feed's videos scope: every public post that leads with a video we play (3Speak, YouTube,
-  files on the allow-listed hosts), Hot and New, the same cards as home (PostCard with CardVideo) in the approved list
-  layout. A filter beside the sorts: "All videos" / "3Speak" (`?source=3speak`). A grid of video cards was
-  considered and not built: it would be a new pattern; proposal only.
+- **Videos view (revised 2026-12-25, owner: "should look more like YouTube"):** the posts feed's videos scope (every
+  public post that leads with a video we play: 3Speak, YouTube, files on the allow-listed hosts; Hot and New; "All
+  videos" / "3Speak" filter) as a **grid of video cards** across the wide column (no right rail; the "Videos" info card
+  is gone). Columns by the column's own width: 1 on phones (thumbnails edge to edge), 2 from 36rem (768 px screens:
+  352 px cards), 3 from 60rem (1280: 316 px, 1440 and 1920: 329 px; the shell's 1320 px cap keeps it at three).
+  The card (`VideoCard`): a 16:9 still with rounded corners and the source's name in a corner; under it the avatar,
+  the title (two lines at most), the author and the community or topic, the age, likes and comments. No excerpt,
+  no action row, no payout (Videos are never ranked or shown by payout), no duration (not stored, see below), no
+  overflow menu (actions are on the watch page). An upright still (a short, a phone video) sits whole in the middle
+  over a blurred, enlarged copy of itself, never cropped to a strip. Nothing plays in the grid and nothing loads
+  from a video's site there (no hover previews): the card opens the watch page. Skeleton: the same grid of six
+  cards. Screens: `videos-grid-<w>-en.png` (360, 390, 768, 1280, 1440, 1920), `videos-grid-360-{pt-BR,es}.png`,
+  from `/dev/ui/videos` (nine recorded real posts, no database).
+- **Watch page (built 2026-12-25, not yet approved; changes the post page for video posts only):** a post that
+  leads with a video we play (`postLayoutOf`; a post hidden behind a notice keeps the article) is laid out as a
+  watch page: Back, the video first and large (16:9, the same click-to-load facade and player as a card's), the
+  title, one row with the author (avatar, name, Follow) and Edit for its author, the action row (like, comments,
+  reblog, cross-post, tip, save, share, vote), then the description box (community or topic, age, tags, the body
+  without its lead player, cut to about six lines with "Show more"), then the comments. "More videos" (the same
+  author's first, then the same community's, then Hot videos; our mirror only, at most 12) is the right column
+  from `xl` (320 px, compact cards: thumbnail beside title, author, age and counts) and sits between the
+  description and the comments below `xl`. Measured player: 360 → 360x203, 390 → 390x219, 768 → 720x405,
+  1280 → 636x358, 1440 and 1920 → 676x380. Screens: `videos-watch-<w>-en.png`, `videos-watch-360-{pt-BR,es}.png`,
+  from `/dev/ui/watch`.
+- **Duration** is not shown: we do not store it. 3Speak's legacy metadata (`json_metadata.video.info.duration`) has
+  it for older posts, new 3Speak uploads and YouTube links do not; showing it needs a `content.video_duration`
+  column filled by the mapper (and a backfill), YouTube left without one.
+- **A Shorts shelf** on `/videos` (a row of upright short thumbnails) was not built: its data would be the Shorts
+  view's cached public page, which costs 3Speak reads whenever that cache is cold (every 3 minutes at most), so
+  `/videos` would start calling 3Speak; and opening the Shorts view at a given short needs a `?start=` that moves
+  that short first (a small change to `ShortsView`). Owner's call.
 - **Shorts view:** one short per screen, a vertical scroll that snaps to each, like Reels. Desktop (revised
   2026-12-25): the page has no right rail, so the column is 1104px; the 9:16 stage and a 24rem details column
   are centred in it as one group. The stage is sized from the screen's height (whole frame between the view

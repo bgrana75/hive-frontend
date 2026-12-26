@@ -334,7 +334,11 @@
       "upload": "Subir",
       "uploading": "Subiendo…"
     },
-    "withShortcut": "{label} ({keys})"
+    "withShortcut": "{label} ({keys})",
+    "clamped": {
+      "more": "Mostrar más",
+      "less": "Mostrar menos"
+    }
   },
   "Theme": {
     "label": "Tema",
@@ -557,7 +561,7 @@
       "notifications": "Cada tipo y agrupación de notificación en los componentes reales de fila y lista, las pestañas de filtro, los estados vacío, no disponible y de carga, las insignias de Alertas y las opciones de configuración. Datos de ejemplo: el comportamiento con sesión no se simula contra la base de datos real.",
       "profile": "El encabezado del perfil (con portada, y una cuenta nueva y discreta sin ella), su botón (Editar perfil en tu propio perfil, Seguir en los demás), la barra de pestañas, filas de seguidores y el encabezado cargando.",
       "install": "La entrada discreta para instalar (docs/PWA.md §4): un aviso de una sola vez sobre la barra de pestañas del teléfono desde la tercera visita, y la tarjeta de Configuración. Instalar abre el aviso propio del navegador donde existe; en iPhone y iPad muestra los pasos Compartir → Agregar a inicio. Nunca se muestra en la app instalada.",
-      "videos": "La sección Videos: sus dos vistas como pestañas de enlace, la de Videos (publicaciones que empiezan con un video, filtro junto a los órdenes) y un short de la vista Shorts con el reproductor sin montar (aquí no se carga nada de 3Speak), luego sus estados: cargando, degradado, 3Speak no disponible, al día."
+      "videos": "La sección Videos: sus dos vistas como pestañas de enlaces; la vista Videos como una cuadrícula de tarjetas de video (nada se reproduce en la cuadrícula), tarjetas compactas, el esqueleto de la cuadrícula y una página de video; un short de la vista Shorts con el reproductor sin montar (nada carga de 3Speak aquí) y sus estados: cargando, degradado, 3Speak no disponible, todo visto."
     },
     "labels": {
       "variants": "Variantes",
@@ -723,13 +727,16 @@
       "createAccount": "Cuenta nueva: puede pedir (prueba “taken”, “ab”, “hivebr-news”); no puede; falló",
       "createAccountQueue": "Cuenta nueva: esperando; creándose; creada",
       "accountKeys": "Claves de la cuenta (cuenta en custodia)",
-      "videoTabs": "Pestañas de vista, filtro de origen, una publicación con video",
+      "videoTabs": "La vista Videos: fila de controles y la cuadrícula (miniatura horizontal, una vertical con franjas, un título largo, YouTube, sin miniatura)",
       "shortSlide": "Un short (solo la imagen)",
       "shortsStates": "Estados de Shorts",
       "crossPosts": "Cross-posts: la tarjeta de la original con “Cross-post de” (inicio, Siguiendo, un perfil)",
       "crossPostOnCommunity": "Un cross-post en la página de su comunidad de destino (la comunidad de la original sigue en la línea)",
       "pickerRequired": "El destino de un cross-post: sin opción de blog, nada elegido todavía",
-      "crossPostDialog": "Diálogo de cross-post (demo: la comprobación responde “ya hiciste cross-post”)"
+      "crossPostDialog": "Diálogo de cross-post (demo: la comprobación responde “ya hiciste cross-post”)",
+      "videoRow": "Tarjetas de video compactas (los Más videos de una página de video)",
+      "videoGridSkeleton": "La cuadrícula mientras carga",
+      "watchPage": "La página de una publicación en video (reproductor, título, autor y Seguir, acciones, la descripción cortada con Mostrar más); la página completa con Más videos: /dev/ui/watch, la página de la cuadrícula: /dev/ui/videos"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -2330,10 +2337,6 @@
       "all": "Todos los videos",
       "3speak": "3Speak"
     },
-    "about": {
-      "title": "Videos",
-      "text": "Publicaciones de Hive que empiezan con un video, de 3Speak, YouTube y otras apps, y los shorts de 3Speak, uno a la vez. Ordenadas por me gusta y comentarios, nunca por el pago."
-    },
     "empty": {
       "title": "Todavía no hay publicaciones con video aquí",
       "description": "Las nuevas aparecen pocos minutos después de publicarse."
@@ -2366,6 +2369,15 @@
       },
       "loadMoreError": "No se pudieron cargar más shorts. Inténtalo de nuevo.",
       "end": "Esos son todos los shorts recientes."
+    },
+    "card": {
+      "likes": "{count, plural, one {# me gusta} other {# me gusta}}",
+      "comments": "{count, plural, =0 {Sin comentarios} one {# comentario} other {# comentarios}}",
+      "source": "Video en {name}"
+    },
+    "watch": {
+      "more": "Más videos",
+      "moreError": "No se pudieron cargar más videos."
     }
   },
   "Legal": {

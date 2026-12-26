@@ -52,6 +52,11 @@ export interface RenderOptions {
    * the item's stored thumbnail). Proxied, shown whole and never enlarged.
    */
   leadStill?: string | null;
+  /**
+   * Leave the body's first video facade out: on a watch page (`postLayoutOf`) the page shows the
+   * video the body leads with above the title, so the body must not show it a second time.
+   */
+  withoutLeadVideo?: boolean;
 }
 
 /** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
@@ -219,6 +224,8 @@ type Settings = (typeof VARIANTS)[RenderVariant] & {
   shown: Set<Embed["provider"]>;
   /** `RenderOptions.leadStill`, until the first facade takes it. */
   leadStill: string | null;
+  /** `RenderOptions.withoutLeadVideo`, until the first facade is left out. */
+  withoutLeadVideo: boolean;
 };
 
 /**
@@ -257,6 +264,12 @@ function imageElement(source: string, attribs: Record<string, string | undefined
  */
 function embedFacade(embed: Embed, settings: Settings): ChildNode[] {
   settings.shown.add(embed.provider);
+  if (settings.withoutLeadVideo && settings.shown.size === 1) {
+    // The page shows this video above the body (a watch page). Its 3Speak "Watch on" line still goes.
+    settings.withoutLeadVideo = false;
+    settings.leadStill = null;
+    return [];
+  }
   const facade = facadeLink(embed, settings);
   if (embed.provider === "video") return [facade];
   const source = new Element("a", { href: embed.url, class: "hc-embed-source", rel: EXTERNAL_REL, target: "_blank" }, [
@@ -533,8 +546,8 @@ const SANITIZE: sanitizeHtml.IOptions = {
  * A Hive body as safe HTML for `variant`. The result is meant for `dangerouslySetInnerHTML` inside
  * the `.hive-content` wrapper (RenderedBody); nothing else may be done to it.
  */
-export function renderBody(body: string, { variant, leadStill = null }: RenderOptions): string {
-  const settings: Settings = { ...VARIANTS[variant], shown: new Set(), leadStill };
+export function renderBody(body: string, { variant, leadStill = null, withoutLeadVideo = false }: RenderOptions): string {
+  const settings: Settings = { ...VARIANTS[variant], shown: new Set(), leadStill, withoutLeadVideo };
   const html = markdown.render(prepareSource(body));
   const document = parseDocument(html);
   const rebuilt = convertChildren(null, document.children, { inLink: false, inCode: false, depth: 0 }, settings);

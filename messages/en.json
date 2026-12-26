@@ -334,7 +334,11 @@
       "upload": "Upload",
       "uploading": "Uploading…"
     },
-    "withShortcut": "{label} ({keys})"
+    "withShortcut": "{label} ({keys})",
+    "clamped": {
+      "more": "Show more",
+      "less": "Show less"
+    }
   },
   "Theme": {
     "label": "Theme",
@@ -557,7 +561,7 @@
       "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
       "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header.",
       "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app.",
-      "videos": "The Videos section: its two views as link tabs, the Videos view (posts that lead with a video, filter beside the sorts) and one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up."
+      "videos": "The Videos section: its two views as link tabs; the Videos view as a grid of video cards (nothing plays in the grid), compact cards, the grid's skeleton and a watch page; one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up."
     },
     "labels": {
       "variants": "Variants",
@@ -723,13 +727,16 @@
       "createAccount": "New account: eligible (try “taken”, “ab”, “hivebr-news”); not eligible; failed",
       "createAccountQueue": "New account: waiting; being created; created",
       "accountKeys": "Account keys (custodial account)",
-      "videoTabs": "View tabs, source filter, a video post",
+      "videoTabs": "The Videos view: control row and the grid (landscape still, an upright still letterboxed, a long title, YouTube, no still)",
       "shortSlide": "A short (still only)",
       "shortsStates": "Shorts states",
       "crossPosts": "Cross-posts: the original's card with “Cross-posted by” (home, Following, a profile)",
       "crossPostOnCommunity": "A cross-post on its target community's page (the original's community stays on the line)",
       "pickerRequired": "A cross-post's target: no blog choice, nothing picked yet",
-      "crossPostDialog": "Cross-post dialog (demo: the check answers “already cross-posted”)"
+      "crossPostDialog": "Cross-post dialog (demo: the check answers “already cross-posted”)",
+      "videoRow": "Compact video cards (a watch page's More videos)",
+      "videoGridSkeleton": "The grid while it loads",
+      "watchPage": "A video post's watch page (player, title, author and Follow, actions, the description cut with Show more); the whole page with More videos: /dev/ui/watch, the grid page: /dev/ui/videos"
     },
     "fields": {
       "searchLabel": "Search",
@@ -2330,10 +2337,6 @@
       "all": "All videos",
       "3speak": "3Speak"
     },
-    "about": {
-      "title": "Videos",
-      "text": "Hive posts that lead with a video, from 3Speak, YouTube and other apps, and 3Speak's shorts, one at a time. Ranked by likes and comments, never by payout."
-    },
     "empty": {
       "title": "No video posts here yet",
       "description": "New ones appear within a few minutes of being published."
@@ -2366,6 +2369,15 @@
       },
       "loadMoreError": "More shorts could not be loaded. Try again.",
       "end": "That's all the recent shorts."
+    },
+    "card": {
+      "likes": "{count, plural, one {# like} other {# likes}}",
+      "comments": "{count, plural, =0 {No comments} one {# comment} other {# comments}}",
+      "source": "Video on {name}"
+    },
+    "watch": {
+      "more": "More videos",
+      "moreError": "More videos could not load."
     }
   },
   "Legal": {

@@ -334,7 +334,11 @@
       "upload": "Enviar",
       "uploading": "Enviando…"
     },
-    "withShortcut": "{label} ({keys})"
+    "withShortcut": "{label} ({keys})",
+    "clamped": {
+      "more": "Mostrar mais",
+      "less": "Mostrar menos"
+    }
   },
   "Theme": {
     "label": "Tema",
@@ -557,7 +561,7 @@
       "notifications": "Todos os tipos e agrupamentos de notificação nos componentes reais de linha e lista, as abas de filtro, os estados vazio, indisponível e carregando, os selos de Alertas e as opções das configurações. Dados de exemplo: o comportamento logado não é simulado contra o banco de dados real.",
       "profile": "O cabeçalho do perfil (com capa, e uma conta nova e discreta sem capa), o botão dele (Editar perfil no seu próprio perfil, Seguir nos outros), a barra de abas, linhas de seguidores e o cabeçalho carregando.",
       "install": "A entrada discreta de instalação (docs/PWA.md §4): um aviso único acima da barra de abas no celular a partir da terceira visita, e o cartão em Configurações. Instalar abre o aviso do próprio navegador quando existe; no iPhone e no iPad mostra os passos Compartilhar → Adicionar à Tela de Início. Nunca aparece no app instalado.",
-      "videos": "A seção Vídeos: as duas visualizações como abas de link, a de Vídeos (posts que começam com um vídeo, filtro ao lado das ordens) e um short da visualização Shorts com o player não montado (nada carrega do 3Speak aqui), depois os estados: carregando, degradado, 3Speak indisponível, em dia."
+      "videos": "A seção Vídeos: suas duas visualizações como abas de links; a visualização Vídeos como uma grade de cartões de vídeo (nada toca na grade), cartões compactos, o esqueleto da grade e uma página de vídeo; um short da visualização Shorts com o player não montado (nada carrega do 3Speak aqui) e seus estados: carregando, degradado, 3Speak indisponível, tudo visto."
     },
     "labels": {
       "variants": "Variantes",
@@ -723,13 +727,16 @@
       "createAccount": "Nova conta: pode pedir (tente “taken”, “ab”, “hivebr-news”); não pode; falhou",
       "createAccountQueue": "Nova conta: esperando; sendo criada; criada",
       "accountKeys": "Chaves da conta (conta sob custódia)",
-      "videoTabs": "Abas de visualização, filtro de origem, um post com vídeo",
+      "videoTabs": "A visualização Vídeos: linha de controles e a grade (miniatura horizontal, uma vertical com faixas, um título longo, YouTube, sem miniatura)",
       "shortSlide": "Um short (só a imagem)",
       "shortsStates": "Estados dos Shorts",
       "crossPosts": "Cross-posts: o card do original com “Cross-post de” (início, Seguindo, um perfil)",
       "crossPostOnCommunity": "Um cross-post na página da comunidade de destino (a comunidade do original continua na linha)",
       "pickerRequired": "O destino de um cross-post: sem opção de blog, nada escolhido ainda",
-      "crossPostDialog": "Diálogo de cross-post (demo: a verificação responde “já fez cross-post”)"
+      "crossPostDialog": "Diálogo de cross-post (demo: a verificação responde “já fez cross-post”)",
+      "videoRow": "Cartões de vídeo compactos (os Mais vídeos de uma página de vídeo)",
+      "videoGridSkeleton": "A grade enquanto carrega",
+      "watchPage": "A página de um post em vídeo (player, título, autor e Seguir, ações, a descrição cortada com Mostrar mais); a página inteira com Mais vídeos: /dev/ui/watch, a página da grade: /dev/ui/videos"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -2330,10 +2337,6 @@
       "all": "Todos os vídeos",
       "3speak": "3Speak"
     },
-    "about": {
-      "title": "Vídeos",
-      "text": "Posts da Hive que começam com um vídeo, do 3Speak, do YouTube e de outros apps, e os shorts do 3Speak, um de cada vez. Ordenados por curtidas e comentários, nunca pelo pagamento."
-    },
     "empty": {
       "title": "Nenhum post com vídeo aqui ainda",
       "description": "Os novos aparecem poucos minutos depois de publicados."
@@ -2366,6 +2369,15 @@
       },
       "loadMoreError": "Não foi possível carregar mais shorts. Tente de novo.",
       "end": "Esses são todos os shorts recentes."
+    },
+    "card": {
+      "likes": "{count, plural, one {# curtida} other {# curtidas}}",
+      "comments": "{count, plural, =0 {Nenhum comentário} one {# comentário} other {# comentários}}",
+      "source": "Vídeo no {name}"
+    },
+    "watch": {
+      "more": "Mais vídeos",
+      "moreError": "Não foi possível carregar mais vídeos."
     }
   },
   "Legal": {

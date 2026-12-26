@@ -31,6 +31,7 @@ import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
+import { PostWatch } from "@/components/post/post-watch";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
 import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
@@ -42,6 +43,8 @@ import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
 
 import { ShortsFeedSkeleton } from "@/components/video/shorts-feed-skeleton";
+import { VideoCard, VideoGrid } from "@/components/video/video-card";
+import { VideoGridSkeleton } from "@/components/video/video-grid-skeleton";
 import { VideoViewTabs } from "@/components/video/video-view-tabs";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { TopicHeader } from "@/components/topic/topic-header";
@@ -91,6 +94,8 @@ import { WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
 import { QrCode } from "@/components/ui/qr-code";
 
 import { CONTENT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
+import { SHORTS_SAMPLE_PAGE } from "./shorts-sample";
+import { VIDEO_SAMPLE_NO_STILL, VIDEO_SAMPLE_NOW, VIDEO_SAMPLES, WATCH_SAMPLE } from "./video-sample";
 import { sampleHistory, sampleWallet } from "./wallet-sample";
 import {
   AlertsBadgesDemo,
@@ -329,7 +334,25 @@ export default function DevUiPage() {
       <Section title={t("sections.videos")} description={t("descriptions.videos")}>
         <Stack label={t("labels.videoTabs")}>
           <FeedTabRows scope={VIDEO_POSTS} lead={<VideoViewTabs current="videos" />} />
-          <PostCard post={{ ...samplePost, id: 21, video: CARD_VIDEOS.threeSpeak?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.threeSpeakStill) }} reference={SAMPLE_NOW} />
+          <VideoGrid>
+            <VideoCard post={VIDEO_SAMPLES[1]} reference={VIDEO_SAMPLE_NOW} />
+            <VideoCard post={{ ...VIDEO_SAMPLES[0], id: 9390, thumbnailUrl: SHORTS_SAMPLE_PAGE.shorts[0]?.stillUrl ?? null }} reference={VIDEO_SAMPLE_NOW} />
+            <VideoCard post={VIDEO_SAMPLES[6]} reference={VIDEO_SAMPLE_NOW} />
+            <VideoCard post={VIDEO_SAMPLES[8]} reference={VIDEO_SAMPLE_NOW} />
+            <VideoCard post={VIDEO_SAMPLE_NO_STILL} reference={VIDEO_SAMPLE_NOW} />
+          </VideoGrid>
+        </Stack>
+        <Stack label={t("labels.videoRow")}>
+          <div className="flex max-w-80 flex-col gap-3">
+            <VideoCard post={VIDEO_SAMPLES[3]} reference={VIDEO_SAMPLE_NOW} layout="row" />
+            <VideoCard post={VIDEO_SAMPLES[6]} reference={VIDEO_SAMPLE_NOW} layout="row" />
+          </div>
+        </Stack>
+        <Stack label={t("labels.videoGridSkeleton")}>
+          <VideoGridSkeleton />
+        </Stack>
+        <Stack label={t("labels.watchPage")}>
+          {WATCH_SAMPLE.video ? <PostWatch post={{ ...WATCH_SAMPLE, video: WATCH_SAMPLE.video }} /> : null}
         </Stack>
         <Stack label={t("labels.shortSlide")}>
           <VideoViewTabs current="shorts" />

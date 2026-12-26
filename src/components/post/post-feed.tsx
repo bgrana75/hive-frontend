@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
-import { ALL_POSTS, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
+import { VideoCard, VideoGrid } from "@/components/video/video-card";
+import { ALL_POSTS, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
@@ -21,6 +22,8 @@ function scopeKey(scope: PostScope): string {
 
 /** Cards whose image loads at once: what fits above the fold on a desktop. */
 const EAGER_IMAGES = 2;
+/** In the Videos grid: the first row at three across. */
+const EAGER_GRID_IMAGES = 3;
 
 export type PostFeedProps = {
   /** The tab: Hot or New of `scope`, or (home only) Following or For you, which load more through their own actions. */
@@ -45,6 +48,7 @@ export type PostFeedProps = {
  * A posts feed: the cards, then "Load more" until the end. Later pages come from a Server Action
  * that reads the same DAL as the first (the cached public feed, or the per-user Following feed);
  * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it), on a profile the author.
+ * The Videos view (`feedLayoutOf`) shows the same list as a grid of VideoCards.
  * Remount it (`key={sort}`) to start over in another order. The loaded pages are a remembered list
  * (`usePagedList`): going back to the feed brings them back as they were.
  */
@@ -88,6 +92,19 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
         title={empty?.title ?? t("empty.title")}
         description={empty?.description ?? t(scope.kind === "all" ? "empty.description" : "empty.scopedDescription")}
       />
+    );
+  }
+
+  if (feedLayoutOf(scope) === "grid") {
+    return (
+      <div className="flex flex-col gap-2 sm:gap-3.5">
+        <VideoGrid>
+          {items.map(({ post, reference }, index) => (
+            <VideoCard key={post.id} post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
+          ))}
+        </VideoGrid>
+        <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+      </div>
     );
   }
 

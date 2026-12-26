@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 
 import { ScopedPostFeed } from "@/components/post/scoped-post-feed";
 import { PageLayout } from "@/components/shell/page-layout";
-import { VideosAbout } from "@/components/video/videos-about";
 import { VideoViewTabs } from "@/components/video/video-view-tabs";
 import { seoAlternates } from "@/components/seo/seo-metadata";
 import { routes } from "@/config/routes";
@@ -13,12 +12,13 @@ type Props = PageProps<"/[locale]/videos">;
 
 /**
  * The Videos section's Videos view (`/videos`): every public post that leads with a video we play,
- * the posts feed's videos scope (Hot and New, the same cards, caps and rules as home, without the
- * per-community cap), filtered to 3Speak's with `?source=3speak`. Shorts is the other view.
+ * the posts feed's videos scope (Hot and New, the same caps and rules as home, without the
+ * per-community cap), filtered to 3Speak's with `?source=3speak`, shown as a grid of video cards
+ * (`feedLayoutOf`) across the wide column (no right rail). Shorts is the other view.
  */
 export default function VideosPage({ searchParams }: Props) {
   return (
-    <PageLayout aside={<VideosAbout />}>
+    <PageLayout wide>
       <Heading />
       <ScopedPostFeed scope={VIDEO_POSTS} searchParams={searchParams} lead={<VideoViewTabs current="videos" />} />
     </PageLayout>

@@ -61,6 +61,7 @@ import {
   HOT_WINDOW_DAYS,
   mobileMediaOf,
   POST_PAGE_SIZE,
+  postLayoutOf,
   type FeedCursor,
   type PostDetail,
   type PostFeedPage,
@@ -334,12 +335,15 @@ interface PostDetailRow extends PostRow {
  * page's fields. `render` is the content renderer (`getContentRenderer("post")`).
  */
 export function toPostDetail(row: PostDetailRow, asOf: Date, render: BodyRender): PostDetail {
+  const summary = toPostSummary(row, asOf);
+  const visibility = visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true);
+  const withoutLeadVideo = postLayoutOf({ video: summary.video, visibility }) === "watch";
   return {
-    ...toPostSummary(row, asOf),
-    bodyHtml: render(row.source_body, { leadStill: leadStillOf(row.source_body, row.image) }),
+    ...summary,
+    bodyHtml: render(row.source_body, { leadStill: leadStillOf(row.source_body, row.image), withoutLeadVideo }),
     tags: row.tags.map(toTopicRef),
     editedAt: displayedEditTime(row.created_at, row.edited_at),
-    visibility: visibilityOf(row.moderation, row.tags.includes("nsfw") || row.community_nsfw === true),
+    visibility,
     payoutDaysLeft: payoutDaysLeft(row.created_at, asOf),
     asOf: asOf.toISOString(),
   };

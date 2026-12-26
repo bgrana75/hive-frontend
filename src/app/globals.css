@@ -395,6 +395,10 @@
   .hc-embed-thumb-whole {
     object-fit: scale-down;
   }
+  /* The bottom of cut content fades out (ClampedContent): a mask, so it works on any surface. */
+  .hc-fade-bottom {
+    mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  }
 
   /*
    * The Shorts view (ShortsFeed): one short per screen. The page's own scroll snaps to each short,
