@@ -57,7 +57,9 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
     <>
       {post.rebloggedBy ? <RebloggedByLine rebloggedBy={post.rebloggedBy} /> : null}
       {post.crossPost ? <CrossPostedLine crossPost={post.crossPost} hideCommunity={hideCommunity} /> : null}
-      <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground" data-slot="post-meta" data-place={place ?? "none"}>
+      {/* A container, so the line can make room by its own width (a compact row beside its thumbnail, a phone). */}
+      <div className="@container w-full min-w-0" data-slot="post-meta" data-place={place ?? "none"}>
+        <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
         {hideAuthor ? null : (
           <>
             <span className="shrink-0">
@@ -66,7 +68,8 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
             {separator}
           </>
         )}
-        <span className="shrink-0">
+        {/* The age gives way only on the narrowest lines (a long name beside a compact row's thumbnail). */}
+        <span className="min-w-0 truncate">
           <RelativeTime date={post.createdAt} reference={reference} />
         </span>
         {editedAt ? (
@@ -78,7 +81,8 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
         {post.newAuthorDays !== undefined ? (
           <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
             <NewUsersIcon aria-hidden />
-            {t("newAuthor", { days: post.newAuthorDays })}
+            {/* On a narrow line the badge keeps its icon; the words stay for screen readers and in the title. */}
+            <span className="sr-only @min-[26rem]:not-sr-only">{t("newAuthor", { days: post.newAuthorDays })}</span>
           </Badge>
         ) : null}
         {pinned ? (
@@ -88,8 +92,9 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
           </Badge>
         ) : null}
         {place ? (
-          // The place, quiet at the far end: it gives way (ellipsis) before anything on the left.
-          <span className="ml-auto flex min-w-0 justify-end ps-2" data-slot="post-place">
+          // The place, quiet at the far end: it gives way (ellipsis) before anything on the left, and is
+          // left out of a line too narrow to show it readably (a compact row beside its thumbnail on a phone).
+          <span className="ml-auto hidden min-w-12 shrink-[100] justify-end ps-2 @min-[18rem]:flex" data-slot="post-place">
             {place === "community" && post.community ? (
               <CommunityLink community={post.community} variant="place" />
             ) : post.topic ? (
@@ -99,6 +104,7 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
             ) : null}
           </span>
         ) : null}
+        </div>
       </div>
     </>
   );

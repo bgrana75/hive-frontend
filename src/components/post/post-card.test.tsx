@@ -171,7 +171,7 @@ describe("PostCard", () => {
   it("in the New users feed, ends the meta line with the author's account age; elsewhere shows none", async () => {
     const { unmount } = await renderWithApp(<PostCard post={{ ...post, newAuthorDays: 12 }} reference={reference} />);
     const badge = screen.getByText("New · 12 days");
-    expect(badge.getAttribute("title")).toBe("This account was created 12 days ago");
+    expect(badge.closest("[title]")?.getAttribute("title")).toBe("This account was created 12 days ago");
     unmount();
     await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.queryByText(/New ·/)).toBeNull();
