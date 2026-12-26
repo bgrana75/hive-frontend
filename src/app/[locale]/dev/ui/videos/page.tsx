@@ -19,7 +19,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function VideosDemoPage() {
   return (
     <AppShell>
-      <PageLayout wide>
+      <PageLayout wide section="videos">
         <FeedTabRows scope={VIDEO_POSTS} lead={<VideoViewTabs current="videos" />} />
         <PostFeed sort="hot" scope={VIDEO_POSTS} initialPage={{ posts: VIDEO_SAMPLES, nextCursor: null, asOf: VIDEO_SAMPLE_NOW }} />
       </PageLayout>

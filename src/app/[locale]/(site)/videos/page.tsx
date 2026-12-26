@@ -18,7 +18,7 @@ type Props = PageProps<"/[locale]/videos">;
  */
 export default function VideosPage({ searchParams }: Props) {
   return (
-    <PageLayout wide>
+    <PageLayout wide section="videos">
       <Heading />
       <ScopedPostFeed scope={VIDEO_POSTS} searchParams={searchParams} lead={<VideoViewTabs current="videos" />} />
     </PageLayout>

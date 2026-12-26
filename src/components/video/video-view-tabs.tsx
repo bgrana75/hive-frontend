@@ -18,7 +18,7 @@ const VIEW_HREF: Readonly<Record<VideoView, string>> = { videos: routes.videos()
 export function VideoViewTabs({ current }: { current: VideoView }) {
   const t = useTranslations("Videos");
   const tabs = VIDEO_VIEWS.map((value) => ({ value, href: VIEW_HREF[value], label: t(`views.${value}`) }));
-  return <LinkTabs label={t("viewLabel")} tabs={tabs} current={current} />;
+  return <LinkTabs label={t("viewLabel")} tabs={tabs} current={current} tone="section" />;
 }
 
 /** The Shorts view's sticky header: the view switch alone, where the Videos view's tab row puts it (`.hc-shorts-head`). */

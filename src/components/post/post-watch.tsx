@@ -35,7 +35,7 @@ export function PostWatch({ post, more }: { post: PostDetailDto & { video: PostV
         <ReadingTracker author={post.author.name} permlink={post.permlink} />
         <CardVideo video={post.video} still={post.thumbnailUrl} sizes="(max-width: 760px) 100vw, 760px" eager />
         <div className="flex flex-col gap-3 px-3 sm:px-0">
-          <h1 id="post-title" className="text-xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-[22px]">
+          <h1 id="post-title" className="font-display text-xl leading-tight font-semibold [overflow-wrap:anywhere] sm:text-[22px]">
             {post.title}
           </h1>
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

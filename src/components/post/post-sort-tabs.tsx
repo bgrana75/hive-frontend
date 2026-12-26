@@ -20,11 +20,11 @@ import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_
  * left navigation's "For you" links to the same tab. `sort` null: none selected.
  */
 /** `size` sm: the sorts as a secondary control, beside a page's primary view switch (the Videos section). */
-/** The current sort wears the section's accent (`tone="section"`), except on the Videos view, which has its own look. */
+/** The current sort wears the section's accent (`tone="section"`: orange on Posts, violet on Videos). */
 export function PostSortTabs({ sort, scope = ALL_POSTS, size = "md" }: { sort: FeedTab | null; scope?: PostScope; size?: ControlSize }) {
   const t = useTranslations("Feed");
   const tabs = feedTabsOf(scope).map((value) => ({ value, href: routes.scopedFeed(scope, value), label: t(`sorts.${value}`) }));
-  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} size={size} tone={scope.kind === "videos" ? "neutral" : "section"} />;
+  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} size={size} tone="section" />;
 }
 
 /** The New users tab's account-age choice (month, 3 months, 6 months), in the URL (`routes.newUsersFeed`). */

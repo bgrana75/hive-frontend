@@ -35,6 +35,8 @@ export const buttonVariants = cva(
       size: {
         md: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-3.5 [&_svg]:size-[18px]`,
         sm: `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.text} px-2.5 [&_svg]:size-4`,
+        /** md with less side padding: an icon and a count in a row that must stay on one line (the action row's comments). */
+        "md-snug": `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-2.5 [&_svg]:size-[18px]`,
         icon: `${CONTROL_SIZE.md.square} [&_svg]:size-[18px]`,
         "icon-sm": `${CONTROL_SIZE.sm.square} [&_svg]:size-4`,
         /** The round floating action button on phones (the "New snap" button of the approved mobile layout): 56px. */
@@ -49,7 +51,7 @@ export const buttonVariants = cva(
 );
 
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
-type TextSize = "md" | "sm" | "tight" | "tight-sm";
+type TextSize = "md" | "md-snug" | "sm" | "tight" | "tight-sm";
 type IconSize = "icon" | "icon-sm" | "icon-lg";
 
 type BaseProps = Omit<ButtonPrimitive.Props, "className"> & {

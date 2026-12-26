@@ -23,7 +23,7 @@ export async function MoreVideosList({ videos, reference }: { videos: readonly P
   const t = await getTranslations("Videos.watch");
   return (
     <section aria-label={t("more")} data-slot="more-videos" className="flex flex-col gap-3 px-3 sm:px-0">
-      <h2 className="text-base font-semibold">{t("more")}</h2>
+      <h2 className="font-display text-base font-semibold">{t("more")}</h2>
       <div className="flex flex-col gap-3">
         {videos.map((video) => (
           <VideoCard key={video.id} post={video} reference={reference} layout="row" />

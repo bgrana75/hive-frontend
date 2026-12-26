@@ -48,9 +48,10 @@ type SecondaryAction = "reblog" | "tip" | "save" | "share" | "crossPost";
  * query (Tailwind needs the literal class), `px` its pixels for the menu (which is portalled, so
  * outside the container). `moreHiddenFrom`: the width from which every action fits and More goes.
  * The widths were measured with the longest labels (pt-BR, es) and a long payout, so the row never
- * wraps. `downvote`: below that width the vote badge's down arrow gives way to More too (the badge,
- * its place, the amount and the up arrow stay): a 360 px phone's post row is like, comments, More
- * and the badge with its up arrow; the snap row (under the avatar on phones) likewise.
+ * wraps. `downvote`: below that width the vote badge's down arrow gives way to More too and its vote
+ * count is left to the voters button's name (the badge, its place, the amount and the up arrow
+ * stay): a 360 px phone's post row is like, comments, More and the badge with its up arrow; the
+ * snap row (under the avatar on phones) likewise.
  */
 const OVERFLOW: Record<
   ActionBarVariant,
@@ -179,37 +180,40 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
       aria-label={t("label")}
       data-slot="action-bar"
       data-variant={variant}
-      className={`@container flex flex-nowrap items-center gap-1 ${compact ? "-ml-2.5" : variant === "snap" ? "sm:-ml-3" : ""}`}
+      className={`@container ${compact ? "-ml-2.5" : variant === "snap" ? "sm:-ml-3" : ""}`}
     >
-      <LikeControl {...like} size={size} />
-      {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
-      {tiers.map(({ action, show }) => (
-        <span key={action} className={`hidden ${show}`} data-action={action}>
-          {inline[action]()}
-        </span>
-      ))}
-      {tiers.length > 0 || !vote.paidOut ? (
-        // Shown while something is in it: below the last secondary action's width, or the down arrow's.
-        <span className={`flex ${tiers.length > 0 ? OVERFLOW[variant].moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size={iconSize} label={t("more")} data-slot="action-more" />}>
-              <MoreIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {inMenu.map((action) => menuItem[action]())}
-              {downvoteInMenu ? (
-                <DropdownMenuCheckboxItem key="downvote" checked={vote.vote === "down"} disabled={vote.pending} onCheckedChange={() => vote.onDownvote?.()}>
-                  <DownvoteIcon aria-hidden />
-                  {voteText("downvote")}
-                </DropdownMenuCheckboxItem>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
-      ) : null}
-      {crossPost?.dialog}
-      <div className="ml-auto">
-        <VoteBadge {...vote} size={size} downvoteShow={vote.paidOut ? undefined : downvote.show} />
+      {/* The row itself (the root is the container its queries read): tighter gaps on the narrowest rows. */}
+      <div className="flex flex-nowrap items-center gap-0 @min-[22rem]:gap-1">
+        <LikeControl {...like} size={size} />
+        {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
+        {tiers.map(({ action, show }) => (
+          <span key={action} className={`hidden ${show}`} data-action={action}>
+            {inline[action]()}
+          </span>
+        ))}
+        {tiers.length > 0 || !vote.paidOut ? (
+          // Shown while something is in it: below the last secondary action's width, or the down arrow's.
+          <span className={`flex ${tiers.length > 0 ? OVERFLOW[variant].moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" size={iconSize} label={t("more")} data-slot="action-more" />}>
+                <MoreIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {inMenu.map((action) => menuItem[action]())}
+                {downvoteInMenu ? (
+                  <DropdownMenuCheckboxItem key="downvote" checked={vote.vote === "down"} disabled={vote.pending} onCheckedChange={() => vote.onDownvote?.()}>
+                    <DownvoteIcon aria-hidden />
+                    {voteText("downvote")}
+                  </DropdownMenuCheckboxItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+        ) : null}
+        {crossPost?.dialog}
+        <div className="ml-auto">
+          <VoteBadge {...vote} size={size} narrowFrom={downvote.show} />
+        </div>
       </div>
     </div>
   );
@@ -228,13 +232,13 @@ function RepliesCount({ count, href, onReply }: ActionBarProps["replies"]) {
   );
   if (href) {
     return (
-      <Button variant="ghost" nativeButton={false} render={<Link href={href} />}>
+      <Button variant="ghost" size="md-snug" nativeButton={false} render={<Link href={href} />}>
         {content}
       </Button>
     );
   }
   return (
-    <Button variant="ghost" onClick={onReply}>
+    <Button variant="ghost" size="md-snug" onClick={onReply}>
       {content}
     </Button>
   );
@@ -243,16 +247,23 @@ function RepliesCount({ count, href, onReply }: ActionBarProps["replies"]) {
 /** The text "Reply" action in comment rows: opens the composer (`onReply`), or the thread (`href`, outside one). */
 function ReplyAction({ href, onReply }: ActionBarProps["replies"]) {
   const t = useTranslations("ActionBar");
+  // On the narrowest rows (a deep reply on a phone) the word gives way to the icon; its name stays.
+  const content = (
+    <>
+      <ReplyIcon aria-hidden className="@min-[17rem]:hidden" />
+      <span className="sr-only @min-[17rem]:not-sr-only">{t("reply")}</span>
+    </>
+  );
   if (href && !onReply) {
     return (
       <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={href} />}>
-        {t("reply")}
+        {content}
       </Button>
     );
   }
   return (
     <Button variant="ghost" size="sm" onClick={onReply}>
-      {t("reply")}
+      {content}
     </Button>
   );
 }
