@@ -68,6 +68,14 @@ export const FOR_YOU = {
   authorWeight: 1,
   /** A followed author's post: on top of the follow's author affinity (PROFILE.weights.follow). */
   followWeight: 0.5,
+  /**
+   * An author the reader does not follow but several of their follows do (the profile's `network`,
+   * network.ts), scaled by the strength (0–1). Below a follow (author affinity 1 from the follow's
+   * points plus followWeight 0.5), around a liked author's affinity: the strongest network author's
+   * quiet post (interest 1.6) ties a post matching nothing with a few reactions (popularity ~1.6 at
+   * α 0.5). It also counts as a match for discovery, so such a post can take a first-chance slot.
+   */
+  networkWeight: 0.6,
   /** With this many signals or more the profile counts fully; below, linearly less (RECOMMENDER §5: about five). */
   fullConfidenceSignals: 5,
   terms: {
@@ -170,6 +178,7 @@ export interface Affinity {
   maxCommunity: number;
   maxTag: number;
   maxTerm: number;
+  maxNetwork: number;
   /** 0–1: how much the profile bends Hot (signals ÷ FOR_YOU.fullConfidenceSignals, capped). */
   confidence: number;
 }
@@ -183,6 +192,7 @@ export function affinityOf(profile: InterestProfile): Affinity {
     maxCommunity: maxOf(profile.communities),
     maxTag: maxOf(profile.tags),
     maxTerm: maxOf(profile.terms),
+    maxNetwork: maxOf(profile.network ?? {}),
     confidence: Math.min(1, Math.max(0, profile.signals) / FOR_YOU.fullConfidenceSignals),
   };
 }
@@ -192,7 +202,7 @@ const ratio = (value: number | undefined, max: number) => (max > 0 && value !== 
 export type ForYouExclusion = "own" | "muted" | "opened" | "shown-too-often" | "below-reputation-floor";
 
 /** Why a post is in the feed, for the report: the strongest reason it ranks where it does. */
-export type ForYouSource = "followed" | "discovery" | "term" | "topic" | "hot";
+export type ForYouSource = "followed" | "discovery" | "network" | "term" | "topic" | "hot";
 
 export interface ForYouBreakdown {
   hot: HotBreakdown;
@@ -202,6 +212,8 @@ export interface ForYouBreakdown {
   matchedTerms: string[];
   authorMatch: number;
   followed: boolean;
+  /** The author's network strength (0–1; 0 when followed or not in the network). */
+  networkMatch: number;
   confidence: number;
   interest: number;
   /** Hot's quality ^ α. */
@@ -256,6 +268,16 @@ function termMatchOf(candidate: ForYouCandidate, affinity: Affinity): { match: n
   return { match: Math.min(1, sum / FOR_YOU.terms.fullMatch), terms: known.map(({ word }) => word) };
 }
 
+/** The strongest profile match behind a post that is neither followed nor discovery: network, term, topic (or author), else Hot. */
+function matchSourceOf(topicMatch: number, termMatch: number, authorMatch: number, networkMatch: number): ForYouSource {
+  const network = FOR_YOU.networkWeight * networkMatch;
+  const term = FOR_YOU.termWeight * termMatch;
+  const topic = Math.max(FOR_YOU.topicWeight * topicMatch, FOR_YOU.authorWeight * authorMatch);
+  if (network > 0 && network >= term && network >= topic) return "network";
+  if (term > 0 && term >= FOR_YOU.topicWeight * topicMatch) return "term";
+  return topicMatch > 0 || authorMatch > 0 ? "topic" : "hot";
+}
+
 /** One candidate's For-you score with its parts. */
 export function explainForYou(
   candidate: ForYouCandidate,
@@ -273,12 +295,14 @@ export function explainForYou(
   const tagMatch = Math.max(0, ...candidate.tags.map((tag) => ratio(profile.tags[tag], affinity.maxTag)));
   const topicMatch = Math.max(communityMatch, tagMatch);
   const term = termMatchOf(candidate, affinity);
+  const networkMatch = followed ? 0 : ratio(profile.network?.[candidate.author], affinity.maxNetwork);
   const interest =
     1 +
     confidence *
       (FOR_YOU.topicWeight * topicMatch +
         FOR_YOU.termWeight * term.match +
         FOR_YOU.authorWeight * authorMatch +
+        FOR_YOU.networkWeight * networkMatch +
         (followed ? FOR_YOU.followWeight : 0));
   const popularity = hot.quality ** (1 - confidence * (1 - FOR_YOU.popularity.minExponent));
   const read = readQuality(candidate, options.priors ?? null) ** confidence;
@@ -290,7 +314,7 @@ export function explainForYou(
   const discoverable =
     confidence > 0 &&
     !followed &&
-    Math.max(topicMatch, term.match) >= FOR_YOU.discovery.minMatch &&
+    Math.max(topicMatch, term.match, networkMatch) >= FOR_YOU.discovery.minMatch &&
     hot.quality < FOR_YOU.exploration.minQuality &&
     hot.penalty === 1 &&
     readers < budget &&
@@ -311,15 +335,7 @@ export function explainForYou(
             : belowFloor
               ? "below-reputation-floor"
               : null;
-  const source: ForYouSource = followed
-    ? "followed"
-    : discoverable
-      ? "discovery"
-      : term.match > 0 && FOR_YOU.termWeight * term.match >= FOR_YOU.topicWeight * topicMatch
-        ? "term"
-        : topicMatch > 0 || authorMatch > 0
-          ? "topic"
-          : "hot";
+  const source: ForYouSource = followed ? "followed" : discoverable ? "discovery" : matchSourceOf(topicMatch, term.match, authorMatch, networkMatch);
   return {
     hot,
     topicMatch,
@@ -327,6 +343,7 @@ export function explainForYou(
     matchedTerms: term.terms,
     authorMatch,
     followed,
+    networkMatch,
     confidence,
     interest,
     popularity,
@@ -336,7 +353,8 @@ export function explainForYou(
     impressions,
     seenFactor,
     score: interest * popularity * hot.penalty * hot.freshness * read * discovery * fade * seenFactor,
-    explorable: topicMatch === 0 && authorMatch === 0 && term.match === 0 && !followed && hot.quality >= FOR_YOU.exploration.minQuality,
+    explorable:
+      topicMatch === 0 && authorMatch === 0 && term.match === 0 && networkMatch === 0 && !followed && hot.quality >= FOR_YOU.exploration.minQuality,
     discoverable,
     source,
     excluded,
@@ -390,7 +408,7 @@ export function explainAll(
       score: breakdown.score / breakdown.discovery,
       discovery: 1,
       discoverable: false,
-      source: breakdown.termMatch > 0 ? "term" : "topic",
+      source: matchSourceOf(breakdown.topicMatch, breakdown.termMatch, breakdown.authorMatch, breakdown.networkMatch),
     });
   }
   return all;

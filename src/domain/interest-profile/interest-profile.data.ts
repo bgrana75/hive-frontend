@@ -14,6 +14,8 @@ import {
   type InterestProfile,
   type ProfileEvidence,
 } from "./interest-profile";
+import { parseStoredNetwork } from "./network";
+import { markNetworkDue } from "./network.data";
 
 /**
  * The interest-profile DAL (docs/RECOMMENDER.md §2–§4, §12).
@@ -45,12 +47,14 @@ export async function recordInterestSignal(account: string, kind: InterestSignal
     update: { count: { increment: 1 }, lastAt: now },
   });
   await markProfileDirty(account);
+  if (kind === "follow") await markNetworkDue(account);
 }
 
 /** Removes a signal (unfollowing an author, leaving a community). */
 export async function removeInterestSignal(account: string, kind: InterestSignalKind, target: string): Promise<void> {
   await getDb().interestSignal.deleteMany({ where: { account, kind, target } });
   await markProfileDirty(account);
+  if (kind === "follow") await markNetworkDue(account);
 }
 
 /** Marks the account's profile for a rebuild (creating the row when there is none). */
@@ -76,7 +80,7 @@ export async function deleteInterestProfile(account: string): Promise<void> {
 export async function readInterestProfile(account: string): Promise<InterestProfile | null> {
   const row = await getDb().interestProfile.findUnique({
     where: { account },
-    select: { authors: true, communities: true, tags: true, terms: true, fatigue: true, signals: true, computedAt: true },
+    select: { authors: true, communities: true, tags: true, terms: true, fatigue: true, network: true, signals: true, computedAt: true },
   });
   if (!row || row.computedAt === null) return null;
   return {
@@ -85,6 +89,7 @@ export async function readInterestProfile(account: string): Promise<InterestProf
     tags: parseAffinityMap(row.tags),
     terms: parseAffinityMap(row.terms),
     fatigue: parseAffinityMap(row.fatigue),
+    network: parseStoredNetwork(row.network).authors,
     signals: row.signals,
   };
 }
@@ -183,7 +188,8 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
 
 /**
  * Builds the account's profile from its evidence and stores it. `computed_at` is when the build
- * started, so a change that arrives during the build leaves the row dirty for the next pass.
+ * started, so a change that arrives during the build leaves the row dirty for the next pass. The
+ * stored network (the `network` stream's) is left as it is; the returned profile does not carry it.
  */
 export async function rebuildInterestProfile(account: string, now: Date = new Date()): Promise<InterestProfile> {
   const profile = buildInterestProfile(account, await readEvidence(account, now), now);

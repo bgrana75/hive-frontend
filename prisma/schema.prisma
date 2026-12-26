@@ -592,6 +592,12 @@ model InterestProfile {
   /// { author: ignored impressions beyond the response credit }: the author end of the per-author
   /// response measure (docs/RECOMMENDER.md "Response and fatigue"). Personal data like the rest.
   fatigue     Json      @default("{}")
+  /// The reader's network (src/domain/interest-profile/network.ts): { authors: { name: 0–1 },
+  /// overlap: { name: follows in common }, used: follows that voted }. Written only by the `network`
+  /// stream from public follow data; personal like the rest, deleted with the row.
+  network     Json      @default("{}")
+  /// When the network was last refreshed (or the attempt failed); null = never.
+  networkAt   DateTime? @map("network_at") @db.Timestamptz(3)
   /// Positive signals the profile was built from (decides how personal the feed is).
   signals     Int       @default(0)
   /// When the maps were last built; null = never (the row only marks the account for a build).

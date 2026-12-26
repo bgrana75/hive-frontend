@@ -107,6 +107,11 @@ export interface InterestProfile {
   terms: AffinityMap;
   /** Author → ignored impressions beyond the credit (`fadeExcess`); the feed turns it into a factor. */
   fatigue: AffinityMap;
+  /**
+   * Authors followed by several accounts the reader follows (network.ts: 0–1, the strongest 1).
+   * Written by the `network` stream, never by a rebuild; absent until its first refresh.
+   */
+  network?: AffinityMap;
   /** Positive signals it was built from. */
   signals: number;
 }
