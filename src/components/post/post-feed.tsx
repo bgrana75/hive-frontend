@@ -1,6 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
+
+import { useArrivals } from "@/components/list/use-arrivals";
 import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -54,7 +57,7 @@ export type PostFeedProps = {
  */
 export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], source, empty }: PostFeedProps) {
   const t = useTranslations("Feed");
-  const { pages, loading, done, loadMore } = usePagedList({
+  const { pages, loading, done, loadMore, restored } = usePagedList({
     listKey: source?.key ?? `posts:${sort}:${scopeKey(scope)}`,
     initialPage,
     nextCursor: (page) => page.nextCursor,
@@ -83,6 +86,14 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
     }),
   );
 
+  // New cards arrive softly (a new tab's first page, Load more); a list shown from memory does not.
+  const listRef = useRef<HTMLDivElement>(null);
+  useArrivals(
+    listRef,
+    items.map(({ post }) => String(post.id)),
+    restored,
+  );
+
   if (items.length === 0 && pinned.length === 0) {
     if (!empty && scope.kind === "author") {
       return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: scope.name })} />;
@@ -97,10 +108,12 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
 
   if (feedLayoutOf(scope) === "grid") {
     return (
-      <div className="flex flex-col gap-2 sm:gap-3.5">
+      <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
         <VideoGrid>
           {items.map(({ post, reference }, index) => (
-            <VideoCard key={post.id} post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
+            <div key={post.id} data-arrival={post.id} className="min-w-0">
+              <VideoCard post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
+            </div>
           ))}
         </VideoGrid>
         <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
@@ -109,7 +122,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
   }
 
   return (
-    <div className="flex flex-col gap-2 sm:gap-3.5">
+    <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
       {pinned.map((post, index) => (
         <PostCard
           key={`pinned:${post.url}`}
@@ -121,14 +134,15 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
         />
       ))}
       {items.map(({ post, reference }, index) => (
-        <PostCard
-          key={post.id}
-          post={post}
-          reference={reference}
-          eagerImage={pinned.length + index < EAGER_IMAGES}
-          hideCommunity={hideCommunity}
-          hideAuthor={hideAuthor}
-        />
+        <div key={post.id} data-arrival={post.id}>
+          <PostCard
+            post={post}
+            reference={reference}
+            eagerImage={pinned.length + index < EAGER_IMAGES}
+            hideCommunity={hideCommunity}
+            hideAuthor={hideAuthor}
+          />
+        </div>
       ))}
       <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useCallback, useTransition } from "react";
 
 import { toast } from "@/components/ui/toast";
 
@@ -28,9 +28,11 @@ export type PagedListOptions<P> = {
  * A Load-more list's pages: the first from the server, the rest through `load`, kept in the one
  * remembered list state (`useRememberedState`), so going back to the page brings back every page
  * loaded and the scroll position, and a new visit starts over. A failed page shows `errorMessage`.
+ * `restored`: the pages shown came back from memory; `showFresh(page)` starts the list over with a
+ * fresh first page (`useFreshList`).
  */
 export function usePagedList<P>({ listKey, initialPage, nextCursor: cursorOf, load, errorMessage, personal }: PagedListOptions<P>) {
-  const [pages, setPages] = useRememberedState<P[]>(listKey, [initialPage], { personal, pages: (shown) => shown.length });
+  const [pages, setPages, { restored }] = useRememberedState<P[]>(listKey, [initialPage], { personal, pages: (shown) => shown.length });
   const [loading, startLoading] = useTransition();
   const nextCursor = cursorOf(pages[pages.length - 1]);
 
@@ -44,5 +46,8 @@ export function usePagedList<P>({ listKey, initialPage, nextCursor: cursorOf, lo
     });
   };
 
-  return { pages, loading, done: nextCursor === null, loadMore };
+  // A first page the server just gave (the "New posts" pill, pull to refresh) replaces every page.
+  const showFresh = useCallback((page: P) => setPages([page], { fresh: true }), [setPages]);
+
+  return { pages, loading, done: nextCursor === null, loadMore, restored, showFresh };
 }

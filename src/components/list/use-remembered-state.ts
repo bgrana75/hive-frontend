@@ -111,7 +111,9 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   });
 
   // Stable, like useState's setter; it applies to the visit, list and entry showing when it runs.
-  const setValue = useCallback((next: T | ((current: T) => T)) => {
+  // `fresh`: the new value starts with a first page the server just gave (the "New posts" pill,
+  // pull to refresh), so the list's age starts again.
+  const setValue = useCallback((next: T | ((current: T) => T), { fresh = false }: { fresh?: boolean } = {}) => {
     const shown = latest.current;
     const now = historyEntryKey(true);
     setOwn((current) => {
@@ -124,7 +126,8 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
         current.entry === now;
       const base = mine ? current.value : shown.value;
       const updated = typeof next === "function" ? (next as (current: T) => T)(base) : next;
-      return { visit: shown.visit, seq: shown.seq, key: shown.key, viewer: shown.viewer, entry: now, value: updated, loadedAt: mine ? current.loadedAt : shown.loadedAt };
+      const loadedAt = fresh ? Date.now() : mine ? current.loadedAt : shown.loadedAt;
+      return { visit: shown.visit, seq: shown.seq, key: shown.key, viewer: shown.viewer, entry: now, value: updated, loadedAt };
     });
   }, []);
 
@@ -248,5 +251,7 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     };
   }, [listKey, bfcacheId]);
 
-  return [value, setValue] as const;
+  // `restored`: what shows is the entry's memory (going back), so it appears as it was: nothing
+  // arrives (`useArrivals`).
+  return [value, setValue, { restored: restored !== null }] as const;
 }
