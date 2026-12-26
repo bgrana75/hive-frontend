@@ -69,27 +69,33 @@ describe("PostCard", () => {
     expect(screen.getByRole("button", { name: /22 comments/ }).getAttribute("href")).toBe("/@erikah/almost-winter");
   });
 
-  it("leads the meta line with the community, then the author and the age (owner, 2026-12-26: Reddit's order)", async () => {
+  it("leads the meta line with the author in bold, the community quiet at its far end (owner, 2026-12-26, like PeakD)", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} />);
+    const author = screen.getByRole("link", { name: "@erikah" });
     const community = screen.getByRole("link", { name: "Photography Lovers" });
-    const author = screen.getByRole("link", { name: "@erikah" });
-    expect(community.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(community.className).toContain("font-semibold");
-    expect(community.querySelector("img, [data-slot='avatar']")).toBeTruthy();
-    expect(author.className).not.toContain("font-semibold");
-    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-lead")).toBe("community");
-  });
-
-  it("keeps the author first for a post in no community, with its topic after", async () => {
-    await renderWithApp(<PostCard post={{ ...post, community: null, topic: { tag: "photography", url: "/t/photography" } }} reference={reference} />);
-    const author = screen.getByRole("link", { name: "@erikah" });
-    const topic = screen.getByRole("link", { name: "#photography" });
-    expect(author.compareDocumentPosition(topic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(author.compareDocumentPosition(community) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(author.className).toContain("font-semibold");
-    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-lead")).toBe("author");
+    expect(community.className).not.toContain("font-semibold");
+    expect(community.closest('[data-slot="post-place"]')).toBeTruthy();
+    expect(community.querySelector("[data-slot='avatar']")).toBeTruthy();
+    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-place")).toBe("community");
   });
 
-  it("leaves the community out on the community's own feed, where the author leads", async () => {
+  it("puts the topic at the far end for a post in no community", async () => {
+    await renderWithApp(<PostCard post={{ ...post, community: null, topic: { tag: "photography", url: "/t/photography" } }} reference={reference} />);
+    const topic = screen.getByRole("link", { name: "#photography" });
+    expect(topic.closest('[data-slot="post-place"]')).toBeTruthy();
+    expect(screen.getByRole("link", { name: "@erikah" }).className).toContain("font-semibold");
+    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-place")).toBe("topic");
+  });
+
+  it("shows no place for a post with neither community nor topic", async () => {
+    await renderWithApp(<PostCard post={{ ...post, community: null, topic: null }} reference={reference} />);
+    expect(document.querySelector('[data-slot="post-place"]')).toBeNull();
+    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-place")).toBe("none");
+  });
+
+  it("leaves the community out on the community's own feed", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} hideCommunity />);
     expect(screen.queryByRole("link", { name: "Photography Lovers" })).toBeNull();
     expect(screen.getByRole("link", { name: "@erikah" }).className).toContain("font-semibold");
@@ -165,7 +171,7 @@ describe("PostCard", () => {
   it("in the New users feed, ends the meta line with the author's account age; elsewhere shows none", async () => {
     const { unmount } = await renderWithApp(<PostCard post={{ ...post, newAuthorDays: 12 }} reference={reference} />);
     const badge = screen.getByText("New · 12 days");
-    expect(badge.getAttribute("title")).toBe("This account was created 12 days ago");
+    expect(badge.closest("[title]")?.getAttribute("title")).toBe("This account was created 12 days ago");
     unmount();
     await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.queryByText(/New ·/)).toBeNull();

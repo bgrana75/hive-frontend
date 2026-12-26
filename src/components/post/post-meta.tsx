@@ -23,25 +23,27 @@ export type PostMetaProps = {
 };
 
 /**
- * What leads a post's meta line (owner, 2026-12-26, Reddit's order): the community when the post is in
- * one and the line shows it, else the author. On a community's own page (`hideCommunity`) the author
- * leads again, except on a cross-post's card there, whose original lives in another community.
+ * What the right end of a post's meta line shows (owner, 2026-12-26, like PeakD): the post's
+ * community; a post in no community its topic ("#tag"); nothing when there is neither. On a
+ * community's own page (`hideCommunity`) the community is not repeated, except on a cross-post's card
+ * there, whose original lives in another community.
  */
-export function postMetaLead(post: Pick<PostSummary, "community" | "crossPost">, hideCommunity: boolean): "community" | "author" {
-  return post.community && (!hideCommunity || post.crossPost) ? "community" : "author";
+export function postMetaPlace(post: Pick<PostSummary, "community" | "topic" | "crossPost">, hideCommunity: boolean): "community" | "topic" | null {
+  if (post.community) return !hideCommunity || post.crossPost ? "community" : null;
+  return post.topic ? "topic" : null;
 }
 
 /**
- * The line above a post's title. In a community (`postMetaLead`): the community's picture and title in
- * the strong style, then "· @author · age" quietly, Reddit's compact order. Otherwise the author's
- * avatar and name lead, then "in #topic" (a post in no community) and the age. One line that never
- * wraps: a long community title is truncated, the author never is. Cards and the post page.
- * In the New users feed a "New · n days" badge ends the line (`post.newAuthorDays`). In feeds of
- * entries (Following, a profile's Blog view) a reblogged post gets a quiet "Reblogged by @name"
- * line above it (`post.rebloggedBy`, "and n others" when several people the viewer follows did).
- * A card or page standing for a cross-post gets a quiet "Cross-posted by @name to <community>" line
- * above it (`post.crossPost`); the rest of the line is the original's, its community included even on
- * the target community's page (the original is not in that community).
+ * The line above a post's title (owner, 2026-12-23 and 2026-12-26): the author leads, avatar and
+ * @name in bold, then the age (and "edited", the New users badge, Pinned); the place sits at the
+ * right end of the same line (`postMetaPlace`), quiet: the community's small picture and title, or
+ * the topic. One line that never wraps: the place truncates, the author never does. Cards (both
+ * views: in the compact row it ends left of the thumbnail), the post page, search, profiles, Saved.
+ * In feeds of entries (Following, a profile's Blog view) a reblogged post gets a quiet "Reblogged by
+ * @name" line above it (`post.rebloggedBy`, "and n others" when several people the viewer follows
+ * did). A card or page standing for a cross-post gets a quiet "Cross-posted by @name to <community>"
+ * line above it (`post.crossPost`); the rest of the line is the original's, its community included
+ * even on the target community's page (the original is not in that community).
  */
 export function PostMeta({ post, reference, editedAt = null, hideCommunity = false, hideAuthor = false, pinned = false }: PostMetaProps) {
   const t = useTranslations("Post");
@@ -50,40 +52,22 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
       {t("separator")}
     </span>
   );
-  const communityLeads = postMetaLead(post, hideCommunity) === "community" && post.community !== null;
-  // The quiet "in #topic" of an author-led line: a post in no community (a community the line hides is left out).
-  const topic = !communityLeads && !post.community && post.topic ? <TopicLink topic={post.topic} /> : null;
+  const place = postMetaPlace(post, hideCommunity);
   return (
     <>
       {post.rebloggedBy ? <RebloggedByLine rebloggedBy={post.rebloggedBy} /> : null}
       {post.crossPost ? <CrossPostedLine crossPost={post.crossPost} hideCommunity={hideCommunity} /> : null}
-      <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground" data-slot="post-meta" data-lead={communityLeads ? "community" : "author"}>
-        {communityLeads && post.community ? (
+      {/* A container, so the line can make room by its own width (a compact row beside its thumbnail, a phone). */}
+      <div className="@container w-full min-w-0" data-slot="post-meta" data-place={place ?? "none"}>
+        <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
+        {hideAuthor ? null : (
           <>
-            <CommunityLink community={post.community} />
-            {hideAuthor ? null : (
-              <>
-                {separator}
-                <span className="shrink-0">
-                  <UserLink user={post.author} />
-                </span>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            {hideAuthor ? null : <UserLink user={post.author} variant="byline" />}
-            {topic ? (
-              <>
-                {hideAuthor ? null : separator}
-                <span className="min-w-0 truncate">
-                  {t("in")} {topic}
-                </span>
-              </>
-            ) : null}
+            <span className="shrink-0">
+              <UserLink user={post.author} variant="byline" avatarNeedsRoom />
+            </span>
+            {separator}
           </>
         )}
-        {hideAuthor && !communityLeads && !topic ? null : separator}
         <span className="shrink-0">
           <RelativeTime date={post.createdAt} reference={reference} />
         </span>
@@ -96,7 +80,8 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
         {post.newAuthorDays !== undefined ? (
           <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
             <NewUsersIcon aria-hidden />
-            {t("newAuthor", { days: post.newAuthorDays })}
+            {/* On a narrow line the badge keeps its icon; the words stay for screen readers and in the title. */}
+            <span className="sr-only @min-[26rem]:not-sr-only">{t("newAuthor", { days: post.newAuthorDays })}</span>
           </Badge>
         ) : null}
         {pinned ? (
@@ -105,6 +90,20 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
             {t("pinned")}
           </Badge>
         ) : null}
+        {place ? (
+          // The place, quiet at the far end: it gives way (ellipsis) before anything on the left, and is
+          // left out of a line too narrow to show it readably (a compact row beside its thumbnail on a phone).
+          <span className="ml-auto hidden min-w-12 shrink-[100] justify-end ps-2 @min-[18rem]:flex" data-slot="post-place">
+            {place === "community" && post.community ? (
+              <CommunityLink community={post.community} variant="place" />
+            ) : post.topic ? (
+              <span className="min-w-0 truncate">
+                <TopicLink topic={post.topic} />
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        </div>
       </div>
     </>
   );

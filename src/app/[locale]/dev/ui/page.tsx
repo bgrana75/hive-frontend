@@ -173,6 +173,10 @@ const CARD_VIDEOS = {
 /** A Google-linked session the app account does not sign for yet (the steps' third step). */
 const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null, custodial: false } as const;
 
+/** The longest names the meta line must hold on one line (a 16-character account; a community title is free text, never translated). */
+const META_LONG_AUTHOR = "photographylover";
+const META_LONG_COMMUNITY = "Comunidade Brasileira de Fotografia de Rua e Paisagens Urbanas";
+
 /** The action row's widths shown side by side: a 360 px phone's row, then the steps where actions join it. */
 const ACTION_ROW_WIDTHS = [336, 480, 600, 704] as const;
 const ACTION_ROW_WIDTH_CLASS: Record<(typeof ACTION_ROW_WIDTHS)[number], string> = { 336: "w-84", 480: "w-120", 600: "w-150", 704: "w-176 max-w-full" };
@@ -340,6 +344,16 @@ export default function DevUiPage() {
             <PostCard post={{ ...samplePost, id: 42, video: CARD_VIDEOS.youtube?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.youtube?.still ?? "") }} reference={SAMPLE_NOW} />
             <PostCard post={{ ...samplePost, id: 43, title: s("longTitle") }} reference={SAMPLE_NOW} />
           </div>
+        </Stack>
+        <Stack label={t("labels.postMetaPlaces")}>
+          {/* The meta line's right end (postMetaPlace): a long community, a topic, nothing; then the same in the compact row. */}
+          {(["card", "compact"] as const).map((view) => (
+            <div key={view} data-post-view={view === "compact" ? "compact" : undefined} data-demo={`post-meta-${view}`} className="flex flex-col gap-2 sm:gap-3.5">
+              <PostCard post={{ ...samplePost, id: 50, author: toUserRef(META_LONG_AUTHOR), community: toCommunityRef("hive-148441", META_LONG_COMMUNITY) }} reference={SAMPLE_NOW} />
+              <PostCard post={{ ...samplePost, id: 51, community: null, topic: { tag: "photography", url: routes.topic("photography") } }} reference={SAMPLE_NOW} />
+              <PostCard post={{ ...samplePost, id: 52, community: null, topic: null, thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+            </div>
+          ))}
         </Stack>
       </Section>
 

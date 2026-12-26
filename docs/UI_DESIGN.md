@@ -35,10 +35,15 @@
 - **Remaining screens** (post composer, profile, wallet, notifications) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
-- ~~Author before community on posts (owner, 2026-12-23).~~ **Superseded 2026-12-26** by the layout brief
-  ("Posts: community leads card meta"): a post in a community leads with the community (avatar + name, strong),
-  then "· @author · age" (quiet); a post in none, and every card on a community's own page, leads with the
-  author as before. Flagged for the owner's confirmation, since it reverses the 2026-12-23 choice.
+- **Author first on posts, the community at the line's far end** (owner, 2026-12-23, confirmed and placed
+  2026-12-26, "like PeakD does"): a post's meta line starts with the author (small avatar + **@name**, bold,
+  the strongest thing on it) · age · edited · badges. At the same line's right end, a quiet place: the
+  community (small avatar + name, muted, truncating first: the author never truncates) for a post in one, its
+  topic ("#tag") for a post in none, nothing when it has neither. On a community's own page the community is
+  not repeated (except a cross-post's original, whose community differs). Compact view: the place stays on
+  the meta line, left of the thumbnail, so the row is no taller; when that line is narrower than 18rem
+  (a compact row on a phone) the place is left out, and below 15rem the byline's avatar too. Video cards
+  (`PostWatch`) and Snaps keep their own lines. Screenshots: `docs/mockups/built/identity-post-meta-*.png`.
 
 ## Identity and density (2026-12-26, branch `feature/visual-identity`; the owner delegated the choice)
 
@@ -72,7 +77,7 @@ What was chosen, and why:
   the Videos views) wear it too. The page itself stays neutral.
 - **Snaps are X-like rows:** one continuous surface with hairline dividers, the avatar in a left column, one meta
   line (author · age · via badge), the action row under the text (across the row on phones).
-- **Posts lead with their community** (see the superseded decision above).
+- **Posts lead with their author**, the community quiet at the line's right end (see the decision above).
 - **Compact posts view** ("Card" default / "Compact": meta, title, small thumbnail on the right, the action row),
   a small icon switch at the end of the feed's control row, remembered per device (localStorage plus a head
   script, like the theme: no flash, the public HTML stays cached).
@@ -358,6 +363,15 @@ for 1280x800, 1366x700, 1440x900, 1920x1080, 390x844 and 360x740 (the Shorts vie
   takes 73 px, the others 57 px; no truncation). The top bar's section switch does not fit a third pill beside the
   search and theme buttons, so on phones (below `sm`) it shows Posts and Snaps only; Videos is the tab bar's.
   (Spanish "Publicaciones" already overflowed the top bar by about 19 px at 360 px before this change.)
+- **The current section follows the page (2026-12-26):** a video post's watch page, `/videos` and `/videos/shorts`
+  mark Videos in the section switch, the left navigation and the phone tab bar; a snap's permalink marks Snaps.
+  A page names its section (`PageLayout section`, or `NavSection` where only its data says it), never by URL alone.
+- **The top bar never overflows (2026-12-26):** it yields structurally, in this order as the window narrows: Create
+  post's label (plus alone below `xl`, its name kept for screen readers), the search field becomes the search
+  button and the wordmark leaves the mark (below `lg`), tighter gaps below `lg`, the account and Create go to the
+  tab bar (below `md`), the phone pills take a tighter padding. Measured in en, pt-BR and es, logged out (`/snaps`)
+  and logged in (`/dev/ui/shell`), at 360, 390, 768, 820, 1024 and 1280: no overflow. (Below 360, at 320, Spanish
+  still overflows by 15 px.)
 - **Controls (revised 2026-12-25, owner: "taking too much space"):** one row above the feed on desktop: the view
   switch Videos | Shorts first (primary, normal pills), a thin divider, Hot | New (small pills), and All videos |
   3Speak (small pills) at the row's end. On a 360 px phone it wraps to two rows (view switch and sorts, then the

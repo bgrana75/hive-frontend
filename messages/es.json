@@ -191,7 +191,6 @@
     "separator": "·",
     "author": "@{name}",
     "topic": "#{tag}",
-    "in": "en",
     "imageAlt": "Imagen de la publicación “{title}”",
     "community": "Comunidad: {title}",
     "edited": "editado",
@@ -768,7 +767,9 @@
       "skeletonSnaps": "Esqueleto: snaps",
       "skeletonVideos": "Esqueleto: cuadrícula de vídeos",
       "skeletonWatch": "Esqueleto: página del vídeo",
-      "pressedStates": "Píldoras y tarjetas presionadas"
+      "pressedStates": "Píldoras y tarjetas presionadas",
+      "postMetaPlaces": "Línea de metadatos: el autor primero en negrita, el lugar discreto al final (una comunidad larga, un tema, nada), tarjeta y luego compacta",
+      "shellLoggedIn": "El shell, con sesión iniciada (un lector de ejemplo)"
     },
     "fields": {
       "searchLabel": "Buscar",

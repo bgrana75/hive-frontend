@@ -44,7 +44,7 @@ export type Section = "posts" | "snaps" | "videos";
 /**
  * `widerScreensOnly`: left out below `sm` (a section the phone reaches from its tab bar).
  * `section` + `icon`: the section's accent and icon; the current pill takes the accent's soft surface
- * and colour, the icon shows from `sm` (phones keep the bare labels: room).
+ * and colour, the icon shows from `sm` (phones keep the bare labels and a tighter padding: room).
  */
 export function NavPill({
   active = false,
@@ -59,7 +59,7 @@ export function NavPill({
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring press-sink inline-flex items-center gap-1.5 rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:bg-section-muted aria-[current=page]:text-section [&_svg]:size-4",
+          "focus-ring press-sink inline-flex items-center gap-1.5 rounded-full px-3 font-semibold whitespace-nowrap text-muted-foreground sm:px-4 hover:text-foreground aria-[current=page]:bg-section-muted aria-[current=page]:text-section [&_svg]:size-4",
           "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-section-muted has-[[data-pending]]:text-section",
           "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
           CONTROL_SIZE.sm.height,

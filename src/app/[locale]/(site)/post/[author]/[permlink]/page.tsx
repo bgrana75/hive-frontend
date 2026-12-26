@@ -18,7 +18,7 @@ import { PostWatch } from "@/components/post/post-watch";
 import { JsonLd } from "@/components/seo/json-ld";
 import { seoAlternates } from "@/components/seo/seo-metadata";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
-import { NavLocation } from "@/components/shell/nav-location";
+import { NavSection } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
 import { SnapDetail } from "@/components/snap/snap-detail";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
@@ -96,7 +96,7 @@ async function PostView({ params, searchParams }: Props) {
     const root = { author: snap.author.name, permlink: snap.permlink };
     return (
       <>
-        <NavLocation path={routes.snaps()} />
+        <NavSection section="snaps" />
         <SnapPageHeader rootUrl={focus ? snap.url : null} />
         <SnapDetail snap={snap} repliesId={COMMENTS_ID} />
         <CommentSection
@@ -117,7 +117,10 @@ async function PostView({ params, searchParams }: Props) {
       <PostPageHeader community={post.community} rootUrl={focus ? post.url : null} />
       <PendingPostSwitch state="found" url={post.url}>
         {post.video && postLayoutOf(post) === "watch" ? (
-          <PostWatch post={{ ...post, video: post.video }} more={<MoreVideosBox post={post} />} />
+          <>
+            <NavSection section="videos" />
+            <PostWatch post={{ ...post, video: post.video }} more={<MoreVideosBox post={post} />} />
+          </>
         ) : (
           <PostDetail post={post} />
         )}

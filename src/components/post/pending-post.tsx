@@ -122,8 +122,10 @@ export function PendingPostCard({ url, pending, watch = true }: { url: string; p
 
   return (
     <Card as="article" padding="lg" flushOnPhone aria-labelledby="post-title" aria-busy data-slot="pending-post">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <PostMeta post={{ community, topic, author: toUserRef(pending.author), createdAt: sentAt }} reference={sentAt} />
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <PostMeta post={{ community, topic, author: toUserRef(pending.author), createdAt: sentAt }} reference={sentAt} />
+        </div>
         <Badge variant="outline">{t("label")}</Badge>
       </div>
       <div role="status" className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2.5 text-[13px] text-muted-foreground">

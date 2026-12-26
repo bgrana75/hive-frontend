@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PostPageHeader } from "@/components/post/post-page-header";
 import { PostWatch } from "@/components/post/post-watch";
 import { AppShell } from "@/components/shell/app-shell";
+import { NavSection } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
 import { MoreVideosList } from "@/components/video/more-videos";
 
@@ -23,6 +24,7 @@ export default function WatchDemoPage() {
   return (
     <AppShell>
       <PageLayout aside={more}>
+        <NavSection section="videos" />
         <PostPageHeader community={WATCH_SAMPLE.community} rootUrl={null} />
         <PostWatch post={{ ...WATCH_SAMPLE, video: watch }} more={more} />
       </PageLayout>
