@@ -37,7 +37,7 @@ children `/sitemaps/sitemap/<id>.xml` that hold URLs:
 
 | Child | What | lastmod |
 |---|---|---|
-| `static` | home, `/snaps`, `/videos`, `/videos/shorts`, `/communities`, each with its pt-BR / es / x-default alternates | newest public post (home, directory), video post, snap; none for Shorts (3Speak's list) |
+| `static` | home, `/snaps`, `/videos`, `/videos/shorts`, `/communities`, `/privacy`, `/terms`, each with its pt-BR / es / x-default alternates | newest public post (home, directory), video post, snap; none for Shorts (3Speak's list); the legal pages' effective date (`LEGAL.effectiveDate`) |
 | `communities` | communities with public posts in the mirror (NSFW communities excluded by the rule) | their newest public post |
 | `topics` | tags on at least `TOPIC_MIN_POSTS` (5) public posts | their newest post |
 | `profiles` | authors of public posts in the mirror | their newest public post |
@@ -79,7 +79,7 @@ title and canonical in each).
 One builder, `alternatesFor` (`src/domain/seo/alternates.ts`), used by pages through `seoAlternates`
 (`src/components/seo/seo-metadata.ts`) and by the static sitemap:
 
-- **Landing pages** (`localised`: home, Snaps, Videos, Shorts, the communities directory): our own
+- **Landing pages** (`localised`: home, Snaps, Videos, Shorts, the communities directory, the privacy notice and the terms): our own
   translated words. Canonical = the page's own language form (unprefixed for English, `/pt-BR/snaps`
   for Portuguese, never pointing across languages). Alternates: `en` and `x-default` = unprefixed,
   `pt-BR` and `es` = prefixed. `/en/…` is never advertised.
@@ -94,7 +94,7 @@ the canonical `/pt-BR/…`: true for what they see. Crawlers never hit that case
 ## 5. Titles, descriptions, canonical policy, noindex
 
 Every indexable route has its own title and description in all three languages (home: the site title;
-Snaps, Videos, Shorts, Communities: their headings and descriptions; topics, communities, profiles,
+Snaps, Videos, Shorts, Communities, Privacy notice, Terms of use: their headings and descriptions; topics, communities, profiles,
 posts: their names, with a fallback description when the community has no about line or the post or
 snap has no text).
 
@@ -138,6 +138,9 @@ would need a rule (reputation, not moderated, not automated) passed from the map
 ## 8. Launch checklist
 
 1. Publish the privacy notice and the terms (reading history, Google sign-in, account creation).
+   **Built** (`/privacy`, `/terms`, `feature/legal-pages`, 2026-12-25), **pending the owner's review** of the text and
+   its open points (governing law, minimum age, contact route); set `LEGAL.effectiveDate` (`src/config/legal.ts`)
+   to the publication day.
 2. Set `SEARCH_INDEXING_ENABLED=true` in the server environment and restart the web app.
 3. Remove Caddy's `X-Robots-Tag` header (docs/SERVER.local.md), validate, reload.
 4. Check: `curl -sI https://hivebr.app/` has no `x-robots-tag`; `/robots.txt` lists the sitemap;

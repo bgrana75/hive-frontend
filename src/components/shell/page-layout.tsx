@@ -36,3 +36,12 @@ export function PageLayout({
     </>
   );
 }
+
+/** A page's own heading (the <h1>): 22px, 26px from `sm`; long words wrap. Placement comes from the parent. */
+export function PageTitle({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <h1 id={id} className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+      {children}
+    </h1>
+  );
+}

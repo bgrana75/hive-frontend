@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { useSetViewer } from "@/components/auth/session-provider";
 import { CheckboxField } from "@/components/form/choice-field";
+import { LegalNote } from "@/components/legal/legal-links";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
@@ -240,6 +241,7 @@ function RequestForm({ deps, onQueued }: { deps: CreateAccountDeps; onQueued: (s
         required
       />
       <CheckboxField label={t("consent", { siteName: SITE.name })} checked={consent} onCheckedChange={(checked) => setConsent(checked === true)} />
+      <LegalNote message="newAccount" />
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}

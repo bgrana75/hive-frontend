@@ -127,6 +127,10 @@ export const routes = {
   googleCallback: () => "/api/auth/google/callback",
   /** The composer's image upload endpoint (POST, multipart). */
   imageUpload: () => "/api/media/upload",
+  /** The privacy notice (src/config/legal.ts, docs/SEO.md §8). Public and indexable. */
+  privacy: () => "/privacy",
+  /** The terms of use. Public and indexable. */
+  terms: () => "/terms",
   /** The sitemap index (a Route Handler, src/app/sitemap.xml) that lists every child sitemap. */
   sitemapIndex: () => "/sitemap.xml",
   /** One child sitemap (src/app/sitemaps/sitemap.ts, `generateSitemaps`), by its id (docs/SEO.md). */

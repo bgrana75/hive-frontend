@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { LEGAL, LEGAL_DOCUMENTS, legalPath } from "@/config/legal";
 import { absoluteUrl, routes } from "@/config/routes";
 
 import { languageAlternates } from "./alternates";
@@ -66,7 +67,7 @@ const landing = (path: string, changed: string | null): Entry => ({
   alternates: { languages: languageAlternates(path) },
 });
 
-/** The `static` child: home, Snaps, Videos, Shorts and the communities directory. */
+/** The `static` child: home, Snaps, Videos, Shorts, the communities directory, and the privacy notice and terms (dated by their effective date). */
 export function landingEntries(activity: LandingActivity): MetadataRoute.Sitemap {
   return [
     landing(routes.home(), activity.posts),
@@ -75,6 +76,7 @@ export function landingEntries(activity: LandingActivity): MetadataRoute.Sitemap
     // Shorts are 3Speak's list, not our mirror: no date of our own to give.
     landing(routes.shorts(), null),
     landing(routes.communities(), activity.posts),
+    ...LEGAL_DOCUMENTS.map((document) => landing(legalPath(document), `${LEGAL.effectiveDate}T00:00:00.000Z`)),
   ];
 }
 

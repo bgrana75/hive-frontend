@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { SavedPosts } from "@/components/bookmark/saved-posts";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
-import { PageLayout } from "@/components/shell/page-layout";
+import { PageLayout, PageTitle } from "@/components/shell/page-layout";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
 import { getSavedPage } from "@/domain/bookmark/bookmark.data";
@@ -21,7 +21,7 @@ export default async function SavedPage() {
   return (
     <PageLayout>
       <div className="flex flex-col gap-1 px-3 pt-3 sm:px-0 sm:pt-0">
-        <h1 className="text-[22px] leading-tight font-bold sm:text-[26px]">{t("title")}</h1>
+        <PageTitle>{t("title")}</PageTitle>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
       <ErrorBoundary title={t("error.title")} description={t("error.description")}>
