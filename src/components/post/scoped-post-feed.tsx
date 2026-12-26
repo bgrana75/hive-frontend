@@ -17,7 +17,7 @@ import { ForYouFeedEmpty } from "./for-you-feed-empty";
 import { ForYouNotice } from "./for-you-notice";
 import { NewUsersPosts } from "./new-users-feed";
 import { PostFeed } from "./post-feed";
-import { PostFeedSkeleton } from "./post-feed-skeleton";
+import { FeedSkeleton } from "./post-feed-skeleton";
 import { FeedTabRows } from "./post-sort-tabs";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -37,7 +37,7 @@ export function ScopedPostFeed({ scope, searchParams, lead }: { scope: PostScope
   return (
     <>
       <FeedTabRows scope={scope} lead={lead} />
-      <QueryBoundary params={FEED_QUERY} fallback={<PostFeedSkeleton />}>
+      <QueryBoundary params={FEED_QUERY} fallback={<FeedSkeleton scope={scope} />}>
         <SortedFeed scope={scope} searchParams={searchParams} />
       </QueryBoundary>
     </>
@@ -56,7 +56,7 @@ async function SortedFeed({ scope: base, searchParams }: { scope: PostScope; sea
   const error = sort === "following" ? "following.error" : sort === "for-you" ? "forYou.error" : sort === "new-users" ? "newUsers.error" : "error";
   return (
     <ErrorBoundary title={t(`${error}.title`)} description={t(`${error}.description`)}>
-      <Suspense key={sort === "new-users" ? `${sort}:${window}` : scope.kind === "videos" ? `${sort}:${scope.source}` : sort} fallback={<PostFeedSkeleton />}>
+      <Suspense key={sort === "new-users" ? `${sort}:${window}` : scope.kind === "videos" ? `${sort}:${scope.source}` : sort} fallback={<FeedSkeleton scope={scope} />}>
         {sort === "following" ? (
           <FollowingFirstPage />
         ) : sort === "for-you" ? (

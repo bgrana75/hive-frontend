@@ -146,6 +146,19 @@ describe("toPostDetail", () => {
     });
   });
 
+  it("renders a video post's body without its lead player (watch page) and any other body whole", () => {
+    const seen: unknown[] = [];
+    const spy = (body: string, extras?: unknown) => {
+      seen.push(extras);
+      return body;
+    };
+    toPostDetail(detailRow, asOf, spy);
+    const video = { ...detailRow, video_embed: "https://play.3speak.tv/embed?v=alice/abcd1234", source_body: "https://play.3speak.tv/embed?v=alice/abcd1234\n\nHi" };
+    toPostDetail(video, asOf, spy);
+    toPostDetail({ ...video, moderation: 8 }, asOf, spy);
+    expect(seen.map((extras) => (extras as { withoutLeadVideo: boolean }).withoutLeadVideo)).toEqual([false, true, false]);
+  });
+
   it("hides a moderated post, and an NSFW one by tag or by its community", () => {
     expect(toPostDetail({ ...detailRow, moderation: 8 }, asOf, render).visibility).toEqual({
       hidden: true,

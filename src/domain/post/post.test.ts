@@ -6,11 +6,13 @@ import {
   decodeCursor,
   encodeCursor,
   FEED_CURSOR_MAX_LENGTH,
+  feedLayoutOf,
   feedTabsOf,
   mobileMediaOf,
   parseFeedTab,
   parsePostSort,
   parseVideoSource,
+  postLayoutOf,
   scopeWithQuery,
   VIDEO_POSTS,
 } from "./post";
@@ -79,5 +81,23 @@ describe("the videos scope", () => {
     expect(feedTabsOf(VIDEO_POSTS)).toEqual(["hot", "new"]);
     expect(capsCommunities(VIDEO_POSTS)).toBe(false);
     expect(capsCommunities(ALL_POSTS)).toBe(true);
+  });
+});
+
+describe("layouts", () => {
+  const video = { provider: "3speak" as const, id: "alice/abcd1234", url: "https://3speak.tv/watch?v=alice/abcd1234", name: "3Speak" };
+  const shown = { hidden: false, reasons: [] };
+
+  it("lays the Videos view out as a grid and every other feed as the list", () => {
+    expect(feedLayoutOf(VIDEO_POSTS)).toBe("grid");
+    expect(feedLayoutOf({ kind: "videos", source: "3speak" })).toBe("grid");
+    expect(feedLayoutOf(ALL_POSTS)).toBe("list");
+    expect(feedLayoutOf({ kind: "community", name: "hive-123" })).toBe("list");
+  });
+
+  it("gives a post that leads with a video the watch page, and every other post the article", () => {
+    expect(postLayoutOf({ video, visibility: shown })).toBe("watch");
+    expect(postLayoutOf({ video: null, visibility: shown })).toBe("article");
+    expect(postLayoutOf({ video, visibility: { hidden: true, reasons: ["nsfw"] } })).toBe("article");
   });
 });

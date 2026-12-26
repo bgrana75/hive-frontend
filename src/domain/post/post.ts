@@ -61,6 +61,26 @@ export const ALL_POSTS: PostScope = { kind: "all" };
 /** The Videos view with its default filter (every playable video). */
 export const VIDEO_POSTS: PostScope = { kind: "videos", source: VIDEO_SOURCES[0] };
 
+/**
+ * How a posts feed lays its cards out: the Videos view is a grid of video cards (VideoCard, like a
+ * video site), every other feed the list of post cards (PostCard). The ONE decision; the feed, its
+ * skeleton and the page read it.
+ */
+export type FeedLayout = "list" | "grid";
+export const feedLayoutOf = (scope: PostScope): FeedLayout => (scope.kind === "videos" ? "grid" : "list");
+
+/**
+ * How a post's own page is laid out (docs/UI_DESIGN.md "Watch page"): a post that leads with a video
+ * we play is a watch page (the player first and large, then the title, author and actions, the
+ * description, more videos); any other post, and a video post whose body is hidden behind a notice
+ * (muted, NSFW …), is the article. The ONE decision: the mapper renders the body for it (a watch
+ * page's body leaves its lead player out, the page shows it on top) and the page picks its layout.
+ */
+export type PostLayout = "article" | "watch";
+export function postLayoutOf(post: { video: PostVideo | null; visibility: ContentVisibility }): PostLayout {
+  return post.video !== null && !post.visibility.hidden ? "watch" : "article";
+}
+
 /** Whether a feed applies the per-community cap: not inside one community, where every post shares it, nor in Videos. */
 export const capsCommunities = (scope: PostScope) => scope.kind !== "community" && scope.kind !== "videos";
 

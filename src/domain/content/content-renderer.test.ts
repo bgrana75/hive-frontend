@@ -327,6 +327,17 @@ describe("renderBody: embeds", () => {
     expect(elements(youtube).find((el) => el.name === "img")?.attribs.class).toBe("hc-embed-thumb");
   });
 
+  it("leaves the lead video out for a watch page, keeping later videos and dropping 3Speak's Watch line", () => {
+    const body =
+      "https://play.3speak.tv/embed?v=alice/abcd1234\n\nAbout the video.\n\nhttps://youtu.be/dQw4w9WgXcQ\n\n---\n▶ [Watch on 3speak.tv](https://3speak.tv/watch?v=alice/abcd1234)";
+    const out = renderBody(body, { variant: "post", leadStill: "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image", withoutLeadVideo: true });
+    const facades = elements(out).filter((el) => el.name === "a" && el.attribs["data-embed"]);
+    expect(facades.map((el) => el.attribs["data-embed"])).toEqual(["youtube"]);
+    expect(out).toContain("About the video.");
+    expect(out).not.toMatch(/Watch on 3speak|<hr|hc-embed-thumb-whole/);
+    expect(elements(renderBody(body, { variant: "post" })).filter((el) => el.attribs["data-embed"])).toHaveLength(2);
+  });
+
   it("never keeps embed attributes an author wrote", () => {
     const out = html('<a href="https://example.com" data-embed="youtube" data-embed-id="x" class="hc-embed">x</a>');
     expect(out).not.toContain("data-embed");
