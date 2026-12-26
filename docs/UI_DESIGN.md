@@ -35,10 +35,15 @@
 - **Remaining screens** (post composer, profile, wallet, notifications) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
-- ~~Author before community on posts (owner, 2026-12-23).~~ **Superseded 2026-12-26** by the layout brief
-  ("Posts: community leads card meta"): a post in a community leads with the community (avatar + name, strong),
-  then "· @author · age" (quiet); a post in none, and every card on a community's own page, leads with the
-  author as before. Flagged for the owner's confirmation, since it reverses the 2026-12-23 choice.
+- **Author first on posts, the community at the line's far end** (owner, 2026-12-23, confirmed and placed
+  2026-12-26, "like PeakD does"): a post's meta line starts with the author (small avatar + **@name**, bold,
+  the strongest thing on it) · age · edited · badges. At the same line's right end, a quiet place: the
+  community (small avatar + name, muted, truncating first: the author never truncates) for a post in one, its
+  topic ("#tag") for a post in none, nothing when it has neither. On a community's own page the community is
+  not repeated (except a cross-post's original, whose community differs). Compact view: the place stays on
+  the meta line, left of the thumbnail, so the row is no taller; when that line is narrower than 18rem
+  (a compact row on a phone) the place is left out, and below 15rem the byline's avatar too. Video cards
+  (`PostWatch`) and Snaps keep their own lines. Screenshots: `docs/mockups/built/identity-post-meta-*.png`.
 
 ## Identity and density (2026-12-26, branch `feature/visual-identity`; the owner delegated the choice)
 
@@ -72,7 +77,7 @@ What was chosen, and why:
   the Videos views) wear it too. The page itself stays neutral.
 - **Snaps are X-like rows:** one continuous surface with hairline dividers, the avatar in a left column, one meta
   line (author · age · via badge), the action row under the text (across the row on phones).
-- **Posts lead with their community** (see the superseded decision above).
+- **Posts lead with their author**, the community quiet at the line's right end (see the decision above).
 - **Compact posts view** ("Card" default / "Compact": meta, title, small thumbnail on the right, the action row),
   a small icon switch at the end of the feed's control row, remembered per device (localStorage plus a head
   script, like the theme: no flash, the public HTML stays cached).
