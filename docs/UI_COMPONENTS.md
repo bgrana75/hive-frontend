@@ -353,12 +353,16 @@ Hooks:
   UserList, WalletHistory, NotificationList); a failed page toasts `errorMessage`. Over
   `useRememberedState(key, initial, { personal?, pages })`, the `useState` of a list's pages (SnapTimeline uses
   it directly): back / forward brings back the pages and the place (React Activity while Next.js keeps the page;
-  after that, a reload, or a kept page reused on another entry, the tab's list memory for that history entry,
-  written when the page is left); the place is the card the reader opened, else the one at the top of the screen (`scroll-anchor.ts`), held while
-  pictures load, else the scroll position. A new visit (a new history entry, or `useRouter().bfcacheId` changing
-  on the same one) starts from `initial`, at the top. The key gets the
+  after that, or a kept page reused on another entry, the tab's list memory for that history entry, written when
+  the page is left); the place is the card the reader opened, else the one at the top of the screen (`scroll-anchor.ts`), held while
+  pictures load, else the scroll position. A new visit (a new history entry, `useRouter().bfcacheId` changing on
+  the same one, or a link to the page the tab is already on, e.g. Following pressed on Following) starts from
+  `initial`, at the top. A reload starts fresh (the reloaded entry's memory is forgotten as the document starts;
+  other entries keep theirs). A list whose first page came more than `LIST_MEMORY.maxAgeMs` (30 min) ago is never
+  shown again as current: coming back to it starts at the top and calls `router.refresh()`. A page left open on
+  screen does not refresh itself. The key gets the
   language, and for `personal` lists the account (never read while the session is unknown). Rules and bounds:
-  `src/lib/list-memory.ts` (`LIST_MEMORY`: 30 min, 8 lists, 12 pages, 900 k characters). A new list keeps its
+  `src/lib/list-memory.ts` (`LIST_MEMORY`: 30 min age, kept 24 h, 8 lists, 12 pages, 900 k characters). A new list keeps its
   pages through one of these, never in a bare `useState`. A list paged in the URL (search results) renders
   `<RememberedPlace listKey />` after its cards, inside their Suspense boundary: the same rule for the place only
   (the history entry names the URL; no query or result is stored).
@@ -372,7 +376,7 @@ Hooks:
 | `relativeTime(then, now)` | `relative-time.ts` | `{ unit, value }` for "5m ago" labels; the caller picks the clock. Tested. |
 | `applyMarkdownFormat`, `insertBlock`, `insertTable`, `insertLink`, `insertImage`, `imageMarkdownBlock`, `pasteAsLink`, `linkDialogStart`, `isWebUrl`, `continueList`, `indentListItems`, `changedSpan`, `matchesShortcut`, `shortcutText`, `shortcutAria` | `markdown-format.ts` | The composer's text edits, pure: (text, selection) → new text and selection, or null for the browser's default. Toggles inline marks (bold, italic, strikethrough, code; the word at the caret when nothing is selected), line prefixes (headings, quote, lists) and blocks (code block, `<center>`); rules, tables, links, aligned images on lines of their own; list continuation and indentation; the changed span for undo-keeping edits; shortcut matching and labels. Only markdown THE renderer keeps. Tested. |
 | `newToggle`, `startToggle`, `confirmToggle`, `rollBackToggle`, `shownToggle` | `optimistic-toggle.ts` | The optimistic on/off state machine (Follow, Join). Tested. |
-| `createListMemory(storage, now)`, `listId`, `LIST_MEMORY`, `PUBLIC_LIST` | `list-memory.ts` | Remembered lists per history entry over a Storage: identity (entry, viewer, list key), per-account reads, time limit, bounds (lists, pages, size, quota), first sightings of a card per entry (impressions), `clear()` on logout. Tested. |
+| `createListMemory(storage, now)`, `listId`, `LIST_MEMORY`, `PUBLIC_LIST` | `list-memory.ts` | Remembered lists per history entry over a Storage: identity (entry, viewer, list key), per-account reads, the age rule `isStaleList`, `forget` / `forgetEntry` (reload), bounds (lists, pages, size, quota), first sightings of a card per entry (impressions), `clear()` on logout. Tested. |
 | `base58(text)` | `base58.ts` | Bitcoin-alphabet base58 of UTF-8 text (the image proxy's URL encoding). Tested via `src/domain/media`. |
 
 ## Tests

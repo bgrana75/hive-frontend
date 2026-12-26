@@ -9,8 +9,13 @@
  */
 
 export const LIST_MEMORY = {
-  /** A list is remembered for this long after the reader left it. */
-  ttlMs: 30 * 60_000,
+  /**
+   * A list whose first page the server gave longer ago than this is not shown again as current:
+   * going back to it starts over from a fresh first page at the top (`isStaleList`).
+   */
+  maxAgeMs: 30 * 60_000,
+  /** A remembered list is kept this long after it was left (so that going back can tell it is stale). */
+  keepMs: 24 * 60 * 60_000,
   /** At most this many lists are kept in the tab; the least recently saved goes first. */
   maxLists: 8,
   /** A list with more pages than this is not remembered (going back shows it fresh). */
@@ -41,7 +46,15 @@ export interface ListScroll {
 export interface RememberedList<T> {
   value: T;
   scroll: ListScroll;
+  /** When the reader left it (ms). */
   savedAt: number;
+  /** When the server gave its first page (ms): the age of what it shows. */
+  loadedAt: number;
+}
+
+/** Is a list whose first page came at `loadedAt` too old to show again as current? */
+export function isStaleList(loadedAt: number, now: number): boolean {
+  return now - loadedAt > LIST_MEMORY.maxAgeMs;
 }
 
 /** The subset of `Storage` the memory uses. */
@@ -68,16 +81,17 @@ export function listId(entry: string, viewer: ListViewer | typeof PUBLIC_LIST, l
 
 const seenId = (entry: string, viewer: ListViewer) => `${SEEN}${entry}|${viewer ?? "-"}`;
 
-type Stored = { v: unknown; s: number; a?: [number, number] | null; t: number };
+type Stored = { v: unknown; s: number; a?: [number, number] | null; t: number; l: number };
 
 function parse(text: string | null): Stored | null {
   if (!text) return null;
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null || !("t" in value) || !("s" in value) || !("v" in value)) return null;
-    const { v, s, a, t } = value as Stored;
+    const { v, s, a, t, l } = value as Stored;
     const anchor = Array.isArray(a) && a.length === 2 && a.every((n) => typeof n === "number") ? a : null;
-    return typeof s === "number" && typeof t === "number" ? { v, s, a: anchor, t } : null;
+    // A record without its load time (written before it was kept) counts as loaded when it was left.
+    return typeof s === "number" && typeof t === "number" ? { v, s, a: anchor, t, l: typeof l === "number" ? l : t } : null;
   } catch {
     return null;
   }
@@ -97,10 +111,17 @@ function readSeen(text: string | null): { t: number; k: string[] } | null {
 }
 
 export interface ListMemory {
-  /** The list remembered under this id, or null (none, expired, unreadable). The same object until it changes. */
+  /**
+   * The list remembered under this id, or null (none, past `keepMs`, unreadable); a stale one is
+   * returned too, for the caller to tell (`isStaleList`). The same object until it changes.
+   */
   read<T>(id: string): RememberedList<T> | null;
-  /** Remembers a list. Too many pages or too large: forgets it instead. Never throws. */
-  write<T>(id: string, value: T, pages: number, scroll: ListScroll): void;
+  /** Remembers a list whose first page came at `loadedAt`. Too many pages or too large: forgets it instead. Never throws. */
+  write<T>(id: string, value: T, pages: number, scroll: ListScroll, loadedAt: number): void;
+  /** Forgets one list. */
+  forget(id: string): void;
+  /** Forgets every list of one history entry (the entry was reloaded). */
+  forgetEntry(entry: string): void;
   /** Has this card already been reported as seen in this history entry? Marks it if not. */
   firstSighting(entry: string, viewer: ListViewer, key: string): boolean;
   /** Forgets every list and sighting (logout). */
@@ -138,7 +159,7 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       .map((key) => ({ key, savedAt: parse(storage.getItem(key))?.t ?? 0 }))
       .sort((a, b) => b.savedAt - a.savedAt);
     lists.forEach(({ key, savedAt }, index) => {
-      if (index >= keep || now() - savedAt > LIST_MEMORY.ttlMs) remove(key);
+      if (index >= keep || now() - savedAt > LIST_MEMORY.keepMs) remove(key);
     });
   };
 
@@ -167,17 +188,17 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       }
       const cached = parsed.get(id);
       if (cached && cached.text === text) {
-        return now() - cached.list.savedAt > LIST_MEMORY.ttlMs ? null : (cached.list as RememberedList<T>);
+        return now() - cached.list.savedAt > LIST_MEMORY.keepMs ? null : (cached.list as RememberedList<T>);
       }
       const stored = parse(text);
-      if (!stored || now() - stored.t > LIST_MEMORY.ttlMs) return null;
+      if (!stored || now() - stored.t > LIST_MEMORY.keepMs) return null;
       const anchor = stored.a ? { index: stored.a[0], offset: stored.a[1] } : null;
-      const list: RememberedList<unknown> = { value: stored.v, scroll: { y: stored.s, anchor }, savedAt: stored.t };
+      const list: RememberedList<unknown> = { value: stored.v, scroll: { y: stored.s, anchor }, savedAt: stored.t, loadedAt: stored.l };
       parsed.set(id, { text, list });
       return list as RememberedList<T>;
     },
 
-    write<T>(id: string, value: T, pages: number, scroll: ListScroll) {
+    write<T>(id: string, value: T, pages: number, scroll: ListScroll, loadedAt: number) {
       if (!storage) return;
       if (pages > LIST_MEMORY.maxPages) {
         remove(id);
@@ -186,7 +207,7 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       let text: string;
       try {
         const a: [number, number] | null = scroll.anchor ? [scroll.anchor.index, Math.round(scroll.anchor.offset)] : null;
-        text = JSON.stringify({ v: value, s: Math.max(0, Math.round(scroll.y)), a, t: now() } satisfies Stored);
+        text = JSON.stringify({ v: value, s: Math.max(0, Math.round(scroll.y)), a, t: now(), l: Math.round(loadedAt) } satisfies Stored);
       } catch {
         remove(id);
         return;
@@ -202,6 +223,14 @@ export function createListMemory(storage: ListStorage | null, now: () => number 
       // Over the storage quota: keep only this one, then give up quietly.
       prune(0);
       if (!store(id, text)) remove(id);
+    },
+
+    forget(id: string) {
+      remove(id);
+    },
+
+    forgetEntry(entry: string) {
+      for (const key of keys(`${LIST}${entry}|`)) remove(key);
     },
 
     firstSighting(entry: string, viewer: ListViewer, key: string): boolean {

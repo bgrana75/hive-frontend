@@ -6,14 +6,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useSetSession } from "@/components/auth/session-provider";
 import type { PostingDeps } from "@/components/content/posting-provider";
+import { forgetReloadedEntry } from "@/components/list/history-entry";
 import { PostFeed } from "@/components/post/post-feed";
+import { LIST_MEMORY } from "@/lib/list-memory";
 import type { PostFeedPage, PostSummary } from "@/domain/post/post";
 import { toUserRef } from "@/domain/user/user";
 import { renderWithApp, testSession } from "@/test/app-providers";
 
 const loadMorePosts = vi.hoisted(() => vi.fn());
 const loadMoreFollowingPosts = vi.hoisted(() => vi.fn());
-const router = vi.hoisted(() => ({ bfcacheId: "visit-1", refresh: () => {}, replace: () => {} }));
+const router = vi.hoisted(() => ({ bfcacheId: "visit-1", refresh: vi.fn(), replace: () => {} }));
 vi.mock("@/domain/post/post.actions", () => ({ loadMorePosts }));
 vi.mock("@/domain/feed/following.actions", () => ({ loadMoreFollowingPosts }));
 vi.mock("@/domain/feed/for-you.actions", () => ({ loadMoreForYouPosts: vi.fn() }));
@@ -52,6 +54,7 @@ function scrollWindow(y: number) {
 
 beforeEach(() => {
   router.bfcacheId = "visit-1";
+  router.refresh.mockReset();
   scrollTo.mockReset();
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
   scrollWindow(0);
@@ -214,5 +217,113 @@ describe("a remembered feed", () => {
       const asked = fetchState.mock.calls.flatMap(([request]) => request.votes.map((target) => target.permlink));
       expect(asked).toEqual(expect.arrayContaining(["p-1", "p-3", "p-6"]));
     });
+  });
+});
+
+describe("a remembered feed and fresh data", () => {
+  /** Moves the clock `ms` ahead for everything that reads `Date.now`. */
+  function later(ms: number) {
+    const real = Date.now.bind(Date);
+    const start = real();
+    return vi.spyOn(Date, "now").mockImplementation(() => real() - start + start + ms);
+  }
+
+  it("a reload of the feed shows the server's first page, never the remembered one", async () => {
+    const view = await feedWithThreePages(2400);
+    view.unmount(); // the page unloads: its list is written for this entry
+    const timing = vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
+    forgetReloadedEntry(); // the new document starts
+    timing.mockRestore();
+    scrollWindow(0);
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([9, 8], "x")} />);
+    expect(titles()).toEqual(["Post 9", "Post 8"]);
+    expect(scrollTo).not.toHaveBeenCalledWith({ top: 2400, behavior: "instant" });
+  });
+
+  it("a reload of the opened post leaves the feed's entry alone: back still finds it as left", async () => {
+    const view = await feedWithThreePages(2400);
+    view.unmount();
+    window.history.pushState(null, "", "/@erikah/p-5"); // the post
+    const timing = vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
+    forgetReloadedEntry(); // the post is reloaded
+    timing.mockRestore();
+    await act(async () => {
+      const traversed = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      window.history.back();
+      await traversed;
+    });
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([9, 8], "x")} />);
+    expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4", "Post 5", "Post 6"]);
+  });
+
+  it("a link to the page the tab is on (Following pressed on Following) starts the list over at the top", async () => {
+    function Page() {
+      return (
+        <>
+          <a href={window.location.pathname} onClick={(event) => event.preventDefault()}>
+            again
+          </a>
+          <a href="#comments" onClick={(event) => event.preventDefault()}>
+            jump
+          </a>
+          <PostFeed sort="hot" initialPage={page([1, 2], "c1")} />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    await renderWithApp(<Page />);
+    await user.click(await screen.findByRole("button", { name: /load more/i }));
+    await screen.findByText("Post 4");
+    await user.click(screen.getByText("jump"));
+    expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4"]);
+    await user.click(screen.getByText("again"));
+    expect(titles()).toEqual(["Post 1", "Post 2"]);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+  });
+
+  it("back to a list older than maxAgeMs: not restored; starts at the top and asks the server again", async () => {
+    const view = await feedWithThreePages(2400);
+    view.unmount();
+    const clock = later(LIST_MEMORY.maxAgeMs + 1_000);
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([9, 8], "x")} />);
+    expect(titles()).toEqual(["Post 9", "Post 8"]);
+    expect(scrollTo).not.toHaveBeenCalledWith({ top: 2400, behavior: "instant" });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
+  });
+
+  it("back to a list within maxAgeMs is restored as left, without asking the server", async () => {
+    const view = await feedWithThreePages(2400);
+    view.unmount();
+    const clock = later(LIST_MEMORY.maxAgeMs - 60_000);
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([9, 8], "x")} />);
+    expect(titles()).toEqual(["Post 1", "Post 2", "Post 3", "Post 4", "Post 5", "Post 6"]);
+    expect(router.refresh).not.toHaveBeenCalled();
+    clock.mockRestore();
+  });
+
+  it("a page kept alive and shown again after maxAgeMs starts over and asks the server again", async () => {
+    let show: (visible: boolean) => void = () => {};
+    function KeptAlive() {
+      const [visible, setVisible] = useState(true);
+      show = setVisible;
+      return (
+        <Activity mode={visible ? "visible" : "hidden"}>
+          <PostFeed sort="hot" initialPage={page([1, 2], "c1")} />
+        </Activity>
+      );
+    }
+    const user = userEvent.setup();
+    await renderWithApp(<KeptAlive />);
+    await user.click(await screen.findByRole("button", { name: /load more/i }));
+    await screen.findByText("Post 4");
+    await act(async () => show(false));
+    const clock = later(LIST_MEMORY.maxAgeMs + 1_000);
+    await act(async () => show(true));
+    expect(titles()).toEqual(["Post 1", "Post 2"]);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+    clock.mockRestore();
   });
 });

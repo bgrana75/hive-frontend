@@ -106,9 +106,70 @@ export function goBackWithinSite(back: () => void): boolean {
   return true;
 }
 
+// ---------------------------------------------------------------------------------------------
+// The same page asked for again: a link to the page the tab is on (the Following tab while on
+// Following, the logo on Home). Next.js answers it on the same history entry, so the entry alone
+// cannot tell; every remembered list on the page starts over (`useRememberedState`).
+
+let samePageVisits = 0;
+const samePageListeners = new Set<() => void>();
+
+/** How many times a link to the current page was followed in this document. */
+export function samePageVisitCount(): number {
+  return samePageVisits;
+}
+
+export function subscribeSamePageVisits(listener: () => void): () => void {
+  samePageListeners.add(listener);
+  return () => {
+    samePageListeners.delete(listener);
+  };
+}
+
+/** Is this click a plain press on a link to the page the tab is on (not a `#…` jump, not a new tab)? */
+export function isSamePageLink(event: Pick<MouseEvent, "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "target">): boolean {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== "_self") || link.hasAttribute("download")) return false;
+  const raw = link.getAttribute("href") ?? "";
+  if (raw.startsWith("#")) return false;
+  const target = new URL(link.href, window.location.href);
+  return target.origin === window.location.origin && target.hash === "" && target.pathname + target.search === window.location.pathname + window.location.search;
+}
+
+if (typeof window !== "undefined") {
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!isSamePageLink(event)) return;
+      samePageVisits += 1;
+      for (const listener of samePageListeners) listener();
+    },
+    { capture: true },
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+
+/** Did this document load by a reload (F5, pull to refresh) or a discarded tab coming back? */
+function loadedByReload(): boolean {
+  try {
+    const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (load?.type === "reload") return true;
+  } catch {
+    // No navigation timing: not a reload as far as we can tell.
+  }
+  return (document as Document & { wasDiscarded?: boolean }).wasDiscarded === true;
+}
+
 let memory: ListMemory | null = null;
 
-/** The tab's list memory over `sessionStorage` (none on the server or when storage is blocked). */
+/**
+ * The tab's list memory over `sessionStorage` (none on the server or when storage is blocked).
+ * A reload asks for the page again: the lists remembered for the reloaded entry (written as the
+ * page unloaded) are forgotten when the document starts (`forgetReloadedEntry`), so it shows the
+ * server's first page. Other entries keep theirs: back from a reloaded post finds the feed as left.
+ */
 export function listMemory(): ListMemory {
   if (typeof window === "undefined") return createListMemory(null);
   if (memory) return memory;
@@ -121,3 +182,16 @@ export function listMemory(): ListMemory {
   memory = createListMemory(storage);
   return memory;
 }
+
+/**
+ * At the document's start (this module is loaded by the app shell before the first render): a
+ * reload forgets the lists of the entry it reloaded. Exported for tests.
+ */
+export function forgetReloadedEntry() {
+  if (typeof window === "undefined" || !loadedByReload()) return;
+  const entry = historyEntryKey();
+  if (entry !== null) listMemory().forgetEntry(entry);
+}
+forgetReloadedEntry();
+
+
