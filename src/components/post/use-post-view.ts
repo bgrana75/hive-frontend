@@ -2,6 +2,8 @@
 
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 
+import { crossFade } from "@/lib/motion";
+
 import { DEFAULT_POST_VIEW, POST_VIEW_ATTRIBUTE, POST_VIEW_STORAGE_KEY, postViewOf, type PostView } from "./post-view";
 
 const CHANGE_EVENT = "postviewchange";
@@ -51,7 +53,8 @@ export function usePostView(): { view: PostView | null; setView: (view: PostView
     } catch {
       // Storage unavailable (private mode): the choice lasts for this page only.
     }
-    applyView(next);
+    // The feed fades from one view to the other instead of jumping.
+    crossFade(() => applyView(next));
   }, []);
   return { view, setView };
 }

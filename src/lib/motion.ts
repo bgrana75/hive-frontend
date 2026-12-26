@@ -93,3 +93,17 @@ export function play(
 export function arrivalDelay(index: number): number {
   return Math.min(Math.max(0, index) * MOTION.arrive.step, MOTION.arrive.maxDelay);
 }
+
+/**
+ * Runs `update` (a change of the whole page's layout, such as the compact / card switch) as a
+ * cross-fade: the browser's View Transition, timed by `--motion-fade` in globals.css. Where the API is
+ * missing, or under reduced motion, the change simply happens.
+ */
+export function crossFade(update: () => void): void {
+  const start = typeof document === "undefined" ? undefined : (document as Document & { startViewTransition?: (callback: () => void) => unknown }).startViewTransition;
+  if (!start || prefersReducedMotion()) {
+    update();
+    return;
+  }
+  start.call(document, update);
+}

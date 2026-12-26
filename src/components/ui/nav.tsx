@@ -59,7 +59,7 @@ export function NavPill({
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring inline-flex items-center gap-1.5 rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-section-muted aria-[current=page]:text-section [&_svg]:size-4",
+          "focus-ring press-sink inline-flex items-center gap-1.5 rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:bg-section-muted aria-[current=page]:text-section [&_svg]:size-4",
           "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-section-muted has-[[data-pending]]:text-section",
           "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
           CONTROL_SIZE.sm.height,
@@ -160,7 +160,8 @@ export function NavTab({
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring inline-flex items-center font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[[data-pending]]:pending-pulse",
+          "focus-ring inline-flex items-center font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground has-[[data-pending]]:pending-pulse",
+          variant === "pill" ? "press-sink" : "transition-colors",
           variant === "pill" && tone === "section" ? SECTION_PILL : NAV_TAB_LOOK[variant],
           variant === "pill" && CONTROL_SIZE[size].height,
           CONTROL_SIZE[size].text,

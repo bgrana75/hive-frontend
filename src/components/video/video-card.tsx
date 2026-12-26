@@ -142,7 +142,7 @@ export function VideoThumb({ post, sizes, eager = false, className = "" }: { pos
       tabIndex={-1}
       aria-hidden
       data-slot="video-thumb"
-      className={`relative block aspect-video overflow-hidden rounded-xl bg-muted ${className}`}
+      className={`press-sink relative block aspect-video overflow-hidden rounded-xl bg-muted ${className}`}
     >
       {post.thumbnailUrl ? (
         <>

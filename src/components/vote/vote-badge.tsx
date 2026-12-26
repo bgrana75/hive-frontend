@@ -1,12 +1,13 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ReactionControl } from "@/components/content/reaction-control";
 import { Button } from "@/components/ui/button";
 import { DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
 import { PopoverSheet } from "@/components/ui/popover";
+import { usePop } from "@/components/ui/use-pop";
 import { formatCount } from "@/lib/format-count";
 
 export type VoteDirection = "up" | "down";
@@ -101,6 +102,17 @@ export function VoteBadge({
   const locale = useLocale();
   const groupRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const upIcon = useRef<HTMLSpanElement>(null);
+  const downIcon = useRef<HTMLSpanElement>(null);
+  // The small pop on the arrow the reader just voted with: only when a vote starts broadcasting
+  // (`pending` turns on with a direction), never when the viewer's vote arrives with the page's state.
+  const [sending, setSending] = useState({ pending, pops: { up: 0, down: 0 } });
+  if (sending.pending !== pending) {
+    const cast = pending && vote !== null ? vote : null;
+    setSending({ pending, pops: cast ? { ...sending.pops, [cast]: sending.pops[cast] + 1 } : sending.pops });
+  }
+  usePop(upIcon, sending.pops.up);
+  usePop(downIcon, sending.pops.down);
 
   const content = (
     <>
@@ -146,7 +158,9 @@ export function VoteBadge({
       }}
       {...popup}
     >
-      {direction === "up" ? <UpvoteIcon strokeWidth={2.2} /> : <DownvoteIcon strokeWidth={2.2} />}
+      <span ref={direction === "up" ? upIcon : downIcon} className="inline-flex">
+        {direction === "up" ? <UpvoteIcon strokeWidth={2.2} /> : <DownvoteIcon strokeWidth={2.2} />}
+      </span>
     </Button>
   );
   return (

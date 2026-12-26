@@ -313,14 +313,32 @@
 }
 
 /*
- * A pressed card or pill sinks a little (0.985) while the finger or the button is down, and settles
- * back. Only `transform`, so nothing around it moves.
+ * A pressed pill sinks a little (0.985) while the finger or the button is down, and settles back.
+ * The `scale` property (not `transform`), so nothing around it moves and it never fights a
+ * transform of the element's own; its transition keeps the colour changes the pills already have.
+ * press-sink-card: a card sinks while one of its links (title, picture) is pressed, never for its
+ * buttons (like, vote, menus) nor for a touch that only scrolls past it.
  */
 @utility press-sink {
-  transition: transform var(--motion-press) var(--motion-ease-out);
+  transition-property: color, background-color, border-color, scale;
+  transition-duration: var(--motion-press);
+  transition-timing-function: var(--motion-ease-out);
   &:active {
-    transform: scale(0.985);
+    scale: 0.985;
   }
+}
+@utility press-sink-card {
+  transition: scale var(--motion-press) var(--motion-ease-out);
+  &:has(a[href]:active) {
+    scale: 0.99;
+  }
+}
+
+/* A whole-page layout change (the compact / card switch, `crossFade` in src/lib/motion.ts) fades across. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-fade);
+  animation-timing-function: var(--motion-ease-out);
 }
 
 /*
@@ -336,8 +354,9 @@ html[data-pull-refresh] {
     --motion-press: 0ms;
     --motion-fade: 0ms;
   }
-  .press-sink:active {
-    transform: none;
+  .press-sink:active,
+  .press-sink-card:has(a[href]:active) {
+    scale: none;
   }
 }
 
