@@ -2653,5 +2653,16 @@
         }
       }
     }
+  },
+  "Fresh": {
+    "posts": {
+      "count": "{more, select, yes {{count}+ new posts} other {{count, plural, one {# new post} other {# new posts}}}}",
+      "some": "New posts"
+    },
+    "snaps": {
+      "count": "{more, select, yes {{count}+ new snaps} other {{count, plural, one {# new snap} other {# new snaps}}}}",
+      "some": "New snaps"
+    },
+    "error": "What is new could not be loaded. Try again in a moment."
   }
 }

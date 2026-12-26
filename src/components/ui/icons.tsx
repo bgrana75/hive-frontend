@@ -191,6 +191,7 @@ export {
   GalleryVertical as CardViewIcon,
   Rows3 as CompactViewIcon,
   Newspaper as PostsIcon,
+  ArrowUp as NewerIcon,
 };
 
 /**

@@ -3,11 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
+import { FreshPill } from "@/components/list/fresh-pill";
 import { useArrivals } from "@/components/list/use-arrivals";
+import { useFreshList } from "@/components/list/use-fresh-list";
 import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
+import { freshListOf, type FreshList } from "@/domain/feed/fresh";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
 import { VideoCard, VideoGrid } from "@/components/video/video-card";
 import { ALL_POSTS, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
@@ -45,6 +48,12 @@ export type PostFeedProps = {
   source?: { key: string; load: (cursor: string) => Promise<PageResult<PostFeedPage>>; personal?: boolean };
   /** What an empty list says, when not the feed's default. */
   empty?: { title: string; description: string };
+  /**
+   * The list's "anything newer?" check (the "New posts" pill), when it is not the tab's own
+   * (`freshListOf`: home, a community or a topic in Hot or New; Following; For you): New users passes
+   * its window. A list with its own `source` has none unless given here.
+   */
+  fresh?: FreshList;
 };
 
 /**
@@ -55,9 +64,10 @@ export type PostFeedProps = {
  * Remount it (`key={sort}`) to start over in another order. The loaded pages are a remembered list
  * (`usePagedList`): going back to the feed brings them back as they were.
  */
-export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], source, empty }: PostFeedProps) {
+export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], source, empty, fresh: freshList }: PostFeedProps) {
   const t = useTranslations("Feed");
-  const { pages, loading, done, loadMore, restored } = usePagedList({
+  const freshText = useTranslations("Fresh");
+  const { pages, loading, done, loadMore, restored, startOverWith } = usePagedList({
     listKey: source?.key ?? `posts:${sort}:${scopeKey(scope)}`,
     initialPage,
     nextCursor: (page) => page.nextCursor,
@@ -94,6 +104,14 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
     restored,
   );
 
+  // "New posts": checked while the list is read; nothing changes until the reader presses the pill.
+  const { fresh, loading: freshLoading, showFresh } = useFreshList<PostFeedPage>({
+    list: freshList ?? (source ? null : freshListOf(sort, scope)),
+    known: { keys: new Set(items.map(({ post }) => String(post.id))), first: items[0] ? String(items[0].post.id) : null, asOf: pages[0].asOf },
+    onFresh: startOverWith,
+    errorMessage: freshText("error"),
+  });
+
   if (items.length === 0 && pinned.length === 0) {
     if (!empty && scope.kind === "author") {
       return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: scope.name })} />;
@@ -107,6 +125,7 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
   }
 
   if (feedLayoutOf(scope) === "grid") {
+    // The Videos view has no "New posts" check (`freshListOf`).
     return (
       <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
         <VideoGrid>
@@ -122,29 +141,33 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
   }
 
   return (
-    <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
-      {pinned.map((post, index) => (
-        <PostCard
-          key={`pinned:${post.url}`}
-          post={post}
-          reference={initialPage.asOf}
-          eagerImage={index < EAGER_IMAGES}
-          hideCommunity={hideCommunity}
-          pinned
-        />
-      ))}
-      {items.map(({ post, reference }, index) => (
-        <div key={post.id} data-arrival={post.id}>
+    <div ref={listRef}>
+      {/* Outside the column, so the pill takes no gap and nothing moves when it appears. */}
+      <FreshPill fresh={fresh} kind="posts" loading={freshLoading} onPress={() => void showFresh()} />
+      <div className="flex flex-col gap-2 sm:gap-3.5">
+        {pinned.map((post, index) => (
           <PostCard
+            key={`pinned:${post.url}`}
             post={post}
-            reference={reference}
-            eagerImage={pinned.length + index < EAGER_IMAGES}
+            reference={initialPage.asOf}
+            eagerImage={index < EAGER_IMAGES}
             hideCommunity={hideCommunity}
-            hideAuthor={hideAuthor}
+            pinned
           />
-        </div>
-      ))}
-      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+        ))}
+        {items.map(({ post, reference }, index) => (
+          <div key={post.id} data-arrival={post.id}>
+            <PostCard
+              post={post}
+              reference={reference}
+              eagerImage={pinned.length + index < EAGER_IMAGES}
+              hideCommunity={hideCommunity}
+              hideAuthor={hideAuthor}
+            />
+          </div>
+        ))}
+        <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+      </div>
     </div>
   );
 }

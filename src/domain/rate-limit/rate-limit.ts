@@ -63,6 +63,12 @@ export const RATE_LIMITS = {
   crossPostDay: { limit: 10, windowMs: 86_400_000 },
   /** Cross-post checks from the dialog (one per submit, before the wallet or the server signs), per account. */
   crossPostCheck: { limit: 30, windowMs: 60_000 },
+  /**
+   * "Anything newer?" checks of a per-user feed (Following, For you) and the fresh first page when
+   * the reader presses "New posts", per account. The browser checks at most once a minute per list
+   * (docs/UI_DESIGN.md "Interactions"), so this only bounds several tabs or a misbehaving client.
+   */
+  listFresh: { limit: 12, windowMs: 60_000 },
   /** Pages of a post's rebloggers list (public; per account, or per IP when logged out). */
   rebloggers: { limit: 120, windowMs: 60_000 },
   /** Records of what a user's own wallet broadcast (pending state, signals), per account. */

@@ -28,7 +28,7 @@ export type PagedListOptions<P> = {
  * A Load-more list's pages: the first from the server, the rest through `load`, kept in the one
  * remembered list state (`useRememberedState`), so going back to the page brings back every page
  * loaded and the scroll position, and a new visit starts over. A failed page shows `errorMessage`.
- * `restored`: the pages shown came back from memory; `showFresh(page)` starts the list over with a
+ * `restored`: the pages shown came back from memory; `startOverWith(page)` starts the list over with a
  * fresh first page (`useFreshList`).
  */
 export function usePagedList<P>({ listKey, initialPage, nextCursor: cursorOf, load, errorMessage, personal }: PagedListOptions<P>) {
@@ -47,7 +47,7 @@ export function usePagedList<P>({ listKey, initialPage, nextCursor: cursorOf, lo
   };
 
   // A first page the server just gave (the "New posts" pill, pull to refresh) replaces every page.
-  const showFresh = useCallback((page: P) => setPages([page], { fresh: true }), [setPages]);
+  const startOverWith = useCallback((page: P) => setPages([page], { fresh: true }), [setPages]);
 
-  return { pages, loading, done: nextCursor === null, loadMore, restored, showFresh };
+  return { pages, loading, done: nextCursor === null, loadMore, restored, startOverWith };
 }

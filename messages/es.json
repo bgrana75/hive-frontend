@@ -2653,5 +2653,16 @@
         }
       }
     }
+  },
+  "Fresh": {
+    "posts": {
+      "count": "{more, select, yes {{count}+ publicaciones nuevas} other {{count, plural, one {# publicación nueva} other {# publicaciones nuevas}}}}",
+      "some": "Publicaciones nuevas"
+    },
+    "snaps": {
+      "count": "{more, select, yes {{count}+ snaps nuevos} other {{count, plural, one {# snap nuevo} other {# snaps nuevos}}}}",
+      "some": "Snaps nuevos"
+    },
+    "error": "No se pudieron cargar las novedades. Inténtalo de nuevo en un momento."
   }
 }
