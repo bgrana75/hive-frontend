@@ -37,7 +37,10 @@ export const isFallbackActive = (lastAt: string | null, now: number): boolean =>
   lastAt !== null && now - new Date(lastAt).getTime() < FALLBACK_ACTIVE_WINDOW_MS;
 
 export interface SystemHealth {
-  /** "degraded" when any gateway is failing. A gateway that is not configured is not a failure. */
+  /**
+   * "degraded" when any gateway is failing or the mirror is stale (`fallback.ingest.contentStale`).
+   * A gateway that is not configured is not a failure. Not the HTTP code: see `healthHttpStatus`.
+   */
   status: "ok" | "degraded";
   checkedAt: string;
   gateways: {
@@ -50,11 +53,22 @@ export interface SystemHealth {
   accountCreation: { enabled: boolean; tokens: number | null };
 }
 
+const anyGatewayFailing = (gateways: SystemHealth["gateways"]): boolean =>
+  Object.values(gateways).some((gateway) => gateway.status === "failing");
+
 /**
- * "degraded" when a gateway is failing, or when the mirror has had no new post or snap for
- * MIRROR_STALE_SECONDS (`contentStale`): every gateway may answer while feeds go stale.
+ * The body's status: "degraded" when a gateway is failing, or when the mirror has had no new post
+ * or snap for MIRROR_STALE_SECONDS (`contentStale`): every gateway may answer while feeds go stale.
  */
 export function overallStatus(gateways: SystemHealth["gateways"], ingest: IngestSourceHealth | null = null): SystemHealth["status"] {
-  const failing = Object.values(gateways).some((gateway) => gateway.status === "failing");
-  return failing || ingest?.contentStale === true ? "degraded" : "ok";
+  return anyGatewayFailing(gateways) || ingest?.contentStale === true ? "degraded" : "ok";
 }
+
+/**
+ * The HTTP code of /api/health: 503 only when a gateway is failing. A stale mirror stays in the
+ * body (`status`, `fallback.ingest.contentStale`) and never changes the code: the deploy script
+ * rolls back on a non-2xx health check, which runs before the ingest can refresh the mirror, so a
+ * stale mirror there would block the very deploy that fixes it (2026-12-26, docs/INGEST.md §15).
+ */
+export const healthHttpStatus = (health: Pick<SystemHealth, "gateways">): 200 | 503 =>
+  anyGatewayFailing(health.gateways) ? 503 : 200;

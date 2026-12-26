@@ -39,7 +39,13 @@ import {
 import { ingestChainBlocks } from "@/domain/ingest/chain-ingest.data";
 import { describeResult, emptyQueryStats, type IngestStream, type StreamResult } from "@/domain/ingest/ingest";
 import { closeIngestConnections, IngestConflictError } from "@/domain/ingest/ingest.data";
-import { decidePassSource, endChainFallback, hafsqlOutageReason, type PassSource } from "@/domain/ingest/ingest-source.data";
+import {
+  decidePassSource,
+  endChainFallback,
+  hafsqlOutageReason,
+  readStaleMirrorAlarm,
+  type PassSource,
+} from "@/domain/ingest/ingest-source.data";
 import { pruneRetention } from "@/domain/ingest/retention.data";
 import { rebuildReadStats } from "@/domain/feed/read-stats.data";
 import { rebuildInterestProfiles } from "@/domain/interest-profile/interest-profile.data";
@@ -181,6 +187,9 @@ async function main(): Promise<number> {
     await endChainFallback();
     log.info("chain fallback ended: HafSQL caught up from its own cursor");
   }
+  // One loud line per pass while the mirror is stale: every stream may "succeed" with nothing new.
+  const alarm = await readStaleMirrorAlarm().catch(() => null);
+  if (alarm) log.error(alarm);
   await closeIngestConnections();
   const total = Math.round(performance.now() - started);
   log.info(`pass done in ${total}ms (${source.source})${failures > 0 ? `, ${failures} stream(s) failed` : ""}`);

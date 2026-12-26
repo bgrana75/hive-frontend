@@ -616,8 +616,16 @@ exited 0. Cause, measured on the public node at 16:47 UTC (read-only):
   chain (§9). A renumbering does not trip it (the table is current); the re-anchor handles that.
 - **Alarm**: `/api/health` → `fallback.ingest.newestContentAt`, `newestContentAgeSeconds`,
   `hafsqlCommentsAgeSeconds` and `contentStale` (newest mirrored post or snap older than `MIRROR_STALE_SECONDS`,
-  30 minutes: at the quietest the mirror gains 45–85 items an hour). `contentStale` makes `status` "degraded"
-  (HTTP 503), whatever the gateways say.
+  30 minutes: at the quietest the mirror gains 45–85 items an hour). `contentStale` makes the body's `status`
+  "degraded", whatever the gateways say, but **never the HTTP code**: `healthHttpStatus` (`src/domain/system/system.ts`)
+  answers 503 only when a gateway is failing, as before. Stale mirror + healthy gateways = HTTP 200 with
+  `status: "degraded"` and `contentStale: true`; a failing gateway = 503 either way; all fresh = 200 and "ok".
+  Why: the deploy script stops the ingest timers, restarts the app and rolls back on a non-2xx health check. The
+  first build of this fix answered 503 on the stale mirror it was meant to repair, so every deploy rolled itself
+  back before the ingest could run (2026-12-26).
+- **Log alarm**: while the mirror is stale, every ingest pass ends with one error-level line from the job logger,
+  `mirror stale: newest post or snap <time> (<n> min old, threshold 30 min) …` (`staleMirrorAlarm`, read by
+  `readStaleMirrorAlarm`), so `journalctl` and log greps show it without anyone polling health.
 
 **Catch-up after deploy.** The first light pass re-anchors `content` at 00:39:57 (01:09:57 minus 30 min) and reads
 every post and snap since in pages of 200 (by then about 16–17 h, ~1,100–1,300 items, ~7 pages of ~1 s, 250 ms apart:

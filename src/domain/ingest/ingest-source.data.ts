@@ -12,6 +12,7 @@ import {
   decideIngestSource,
   isMirrorStale,
   mirrorLag,
+  staleMirrorAlarm,
   type ChainHead,
   type HafsqlOutageReason,
   type IngestSourceHealth,
@@ -93,6 +94,11 @@ export async function decidePassSource(): Promise<PassSource> {
  */
 export async function endChainFallback(): Promise<void> {
   await getDb().ingestState.updateMany({ where: { stream: "chain" }, data: { cursor: null } });
+}
+
+/** The stale-mirror alarm line for this pass (`staleMirrorAlarm`), from the mirror's newest item; null when fresh. */
+export async function readStaleMirrorAlarm(now = Date.now()): Promise<string | null> {
+  return staleMirrorAlarm(await newestMirroredAt(), now);
 }
 
 /** Reads the ingest's state rows and the mirror's newest item; the heads come from the health checks that already read them. */

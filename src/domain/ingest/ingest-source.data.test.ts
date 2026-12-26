@@ -38,7 +38,7 @@ vi.mock("@/server/db", () => ({
 }));
 
 const { HafsqlUnavailableError, HafsqlConfigError } = await import("@/server/hafsql/errors");
-const { decidePassSource, endChainFallback, readIngestSourceHealth } = await import("./ingest-source.data");
+const { decidePassSource, endChainFallback, readIngestSourceHealth, readStaleMirrorAlarm } = await import("./ingest-source.data");
 
 const LIB = 1_000_000;
 const head = { lib: LIB, libTime: new Date("2026-12-23T16:00:00Z") };
@@ -120,6 +120,14 @@ describe("hand-back and health", () => {
     const now = Date.now();
     m.newest = new Date(now - 90_000);
     expect((await readIngestSourceHealth({ chainLib: LIB, hafsqlHead: LIB }, now)).contentStale).toBe(false);
+  });
+
+  it("the per-pass alarm line comes from the mirror's newest item, null when fresh", async () => {
+    const now = Date.now();
+    m.newest = new Date(now - 15.5 * 3_600_000);
+    expect(await readStaleMirrorAlarm(now)).toContain("mirror stale");
+    m.newest = new Date(now - 90_000);
+    expect(await readStaleMirrorAlarm(now)).toBeNull();
   });
 
   it("endChainFallback clears the chain cursor", async () => {

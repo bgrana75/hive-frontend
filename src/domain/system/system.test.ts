@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { overallStatus, type GatewayHealth } from "./system";
+import { healthHttpStatus, overallStatus, type GatewayHealth } from "./system";
 
 const ok: GatewayHealth = { status: "ok", latencyMs: 10 };
 const off: GatewayHealth = { status: "not-configured", latencyMs: null };
@@ -29,5 +29,12 @@ describe("overallStatus", () => {
     };
     expect(overallStatus({ hafsql: ok, hiveRpc: ok, database: ok }, ingest)).toBe("degraded");
     expect(overallStatus({ hafsql: ok, hiveRpc: ok, database: ok }, { ...ingest, contentStale: false })).toBe("ok");
+  });
+});
+
+describe("healthHttpStatus", () => {
+  it("is 503 only when a gateway is failing; not-configured gateways and a stale mirror never change it", () => {
+    expect(healthHttpStatus({ gateways: { hafsql: ok, hiveRpc: ok, database: off } })).toBe(200);
+    expect(healthHttpStatus({ gateways: { hafsql: failing, hiveRpc: ok, database: ok } })).toBe(503);
   });
 });

@@ -13,6 +13,7 @@ import {
   planBlocks,
   RECOVER_BLOCKS,
   STALE_BLOCKS,
+  staleMirrorAlarm,
   type SourceInputs,
 } from "./ingest-source";
 
@@ -147,5 +148,21 @@ describe("mirrorLag", () => {
     expect(mirrorLag(LIB, LIB + 1)).toEqual({ blocks: 0, seconds: 0 });
     expect(mirrorLag(null, LIB)).toBeNull();
     expect(mirrorLag(LIB, null)).toBeNull();
+  });
+});
+
+describe("staleMirrorAlarm (one line per pass)", () => {
+  const now = Date.parse("2026-12-26T16:47:00Z");
+  it("names the newest item, its age and the threshold once the mirror is stale", () => {
+    const line = staleMirrorAlarm(new Date("2026-12-26T01:09:57Z"), now);
+    expect(line).toContain("mirror stale");
+    expect(line).toContain("2026-12-26T01:09:57.000Z");
+    expect(line).toContain("937 min old");
+    expect(line).toContain(`threshold ${MIRROR_STALE_SECONDS / 60} min`);
+  });
+
+  it("is null for a fresh or empty mirror", () => {
+    expect(staleMirrorAlarm(new Date(now - MIRROR_STALE_SECONDS * 1000), now)).toBeNull();
+    expect(staleMirrorAlarm(null, now)).toBeNull();
   });
 });

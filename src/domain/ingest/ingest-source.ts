@@ -206,6 +206,17 @@ export const MIRROR_STALE_SECONDS = 30 * 60;
 /** Whether a newest-item age (seconds) makes the mirror stale; an empty mirror is not reported stale. */
 export const isMirrorStale = (ageSeconds: number | null): boolean => ageSeconds !== null && ageSeconds > MIRROR_STALE_SECONDS;
 
+/**
+ * The ingest's per-pass alarm line while the mirror is stale (logged at error level, once per
+ * pass, so journalctl and log greps see it without anyone polling /api/health); null when fresh.
+ */
+export function staleMirrorAlarm(newestAt: Date | null, now: number): string | null {
+  if (newestAt === null) return null;
+  const ageSeconds = Math.max(0, Math.round((now - newestAt.getTime()) / 1000));
+  if (!isMirrorStale(ageSeconds)) return null;
+  return `mirror stale: newest post or snap ${newestAt.toISOString()} (${Math.round(ageSeconds / 60)} min old, threshold ${MIRROR_STALE_SECONDS / 60} min); feeds are not getting new content (docs/INGEST.md §15)`;
+}
+
 /** Blocks between the chain's head and the mirror's position, with their time; null parts when unknown. */
 export function mirrorLag(chainLib: number | null, mirrorBlock: number | null): { blocks: number; seconds: number } | null {
   if (chainLib === null || mirrorBlock === null) return null;
