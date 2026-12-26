@@ -536,7 +536,7 @@ other row and for snaps. The migration fills the rows already mirrored from thei
 no json_metadata; every sampled cross-post has the lead line): a LIKE prefilter over root posts, about 150 rows.
 No stream: new and edited rows get the columns from the mapper. Readers: docs/RECOMMENDER.md "Cross-posts".
 
-## 13. For you discovery (migration `20261231100000_for_you_discovery`, 2026-12-25)
+## 13. For you discovery (migration `20270102090000_for_you_discovery`, 2026-12-25)
 
 Additive: `account_age.reputation` / `reputation_at`, `interest_profile.terms` / `fatigue`, and three tables:
 `term_frequency`, `content_term`, `post_read_stats`. Not applied by the agent; until it is, the Hot snapshot query
@@ -554,6 +554,6 @@ Additive: `account_age.reputation` / `reputation_at`, `interest_profile.terms` /
 - **`read-stats`** (full passes, our database only): deletes and rewrites `post_read_stats` from `reading_event` of
   7 days in one transaction: per root post, distinct readers shown it or opening it, readers who opened it, and the
   sum of their completion (dwell ÷ expected reading time, capped at 1; the READING constants). Author's own events
-  left out. Aggregates only: cleared histories and accounts with personalisation off contribute nothing after the
-  next pass. Not measured (`reading_event` is a user table the agent may not read); it reads the 7-day slice by
+  and those of accounts with personalisation off are left out. Aggregates only: a cleared history (its events are
+  deleted) or personalisation switched off stops counting at the next full pass (within 5 minutes). Not measured (`reading_event` is a user table the agent may not read); it reads the 7-day slice by
   the `created_at` index and groups it once.

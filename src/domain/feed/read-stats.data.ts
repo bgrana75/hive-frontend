@@ -11,8 +11,9 @@ import { HOT_WINDOW_DAYS } from "@/domain/post/post";
  * per root post, distinct readers shown or opening it, readers who opened it, and the sum of their
  * reading completion (each reader's dwell ÷ the post's expected reading time, capped at 1: the SQL
  * twin of `readingCompletion`, interest-profile.ts, with the same READING constants). The author's
- * own events are left out. Only counts are written: no account leaves the aggregate, and a cleared
- * history (or personalisation turned off, which stores nothing) drops out at the next pass.
+ * own events are left out, and so are those of accounts with personalisation off. Only counts are
+ * written: no account leaves the aggregate, and a cleared history (its events are deleted) or
+ * personalisation turned off drops out of the counts at the next full pass (within 5 minutes).
  */
 export async function rebuildReadStats(now: Date = new Date()): Promise<StreamResult> {
   const started = performance.now();
@@ -33,6 +34,7 @@ export async function rebuildReadStats(now: Date = new Date()): Promise<StreamRe
           LEAST(COALESCE(sum(e.dwell_ms), 0), ${READING.maxDwellMs})::float8 AS dwell
         FROM reading_event e
         WHERE e.created_at > ${since} AND e.account <> e.author
+          AND NOT EXISTS (SELECT 1 FROM reading_preference p WHERE p.account = e.account AND NOT p.personalise)
         GROUP BY e.author, e.permlink, e.account
       ) r
       JOIN content c ON c.author = r.author AND c.permlink = r.permlink AND c.kind = 'POST'

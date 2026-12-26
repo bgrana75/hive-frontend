@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   upserts: [] as unknown[],
   finished: vi.fn(),
   upsertFails: false,
+  queries: [] as string[],
 }));
 
 vi.mock("@/domain/ingest/ingest.data", () => ({
@@ -33,6 +34,7 @@ vi.mock("@/server/db", () => ({
   getDb: () => ({
     $queryRaw: async (strings: TemplateStringsArray) => {
       const sql = strings.join("?");
+      m.queries.push(sql);
       if (sql.includes("FROM interest_profile p")) return m.due;
       return [];
     },
@@ -99,5 +101,17 @@ describe("rebuildInterestProfiles", () => {
     m.state = { profiles: "500", likes: "500" };
     await rebuildInterestProfiles();
     expect(m.commits).toEqual([]);
+  });
+
+  it("never rebuilds (so never refills terms or faded authors) for an account with personalisation off", async () => {
+    await rebuildInterestProfiles(new Date("2026-12-25T12:00:00Z"));
+    const due = m.queries.find((sql) => sql.includes("FROM interest_profile p"));
+    expect(due).toContain("r.personalise IS NOT FALSE");
+  });
+
+  it("stores the terms and faded authors with the rest of the row", async () => {
+    m.due = [{ account: "alice" }];
+    await rebuildInterestProfiles(new Date("2026-12-25T12:00:00Z"));
+    expect(m.upserts[0]).toEqual(expect.objectContaining({ update: expect.objectContaining({ terms: {}, fatigue: {} }) }));
   });
 });

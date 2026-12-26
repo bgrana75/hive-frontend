@@ -2406,10 +2406,11 @@
         "reading": {
           "heading": "Si entras: tu historial de lectura",
           "body": {
-            "p1": "Para armar tu feed Para ti, guardamos un registro privado de qué publicaciones se te mostraron, cuáles abriste y cuánto tiempo las leíste (o viste un short). Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, nunca se muestra a nadie y nunca va a nuestros registros. Lo usamos solo para ordenar tus propios feeds.",
+            "p1": "Para armar tu feed Para ti, guardamos un registro privado de qué publicaciones se te mostraron, cuáles abriste y cuánto tiempo las leíste (o viste un short). Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, nunca se muestra a nadie y nunca va a nuestros registros. Lo usamos para ordenar tus propios feeds y, solo como recuentos anónimos, para ayudar a ordenar las publicaciones para todos.",
             "list": {
-              "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed.",
-              "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios)."
+              "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed. También guarda temas aprendidos de las palabras de las publicaciones con las que interactuaste, y anota qué autores y temas sueles pasar de largo, para que aparezcan menos.",
+              "counts": "Guardamos recuentos anónimos de cada publicación reciente: cuántos lectores conectados la vieron, la abrieron y la leyeron. Ayudan a ordenar las publicaciones para todos y nunca dicen quién. Se recalculan a partir de los registros cada pocos minutos, así que, después de borrar tu historial o desactivar esto, tu lectura deja de contar.",
+              "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen, con sus temas y los autores que pasas de largo; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios)."
             }
           }
         },

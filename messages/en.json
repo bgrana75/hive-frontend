@@ -2406,10 +2406,11 @@
         "reading": {
           "heading": "If you log in: your reading history",
           "body": {
-            "p1": "To build your For you feed, we keep a private record of which posts were shown to you, which ones you opened, and how long you read them (or watched a short). It is stored on our server, not on the blockchain, tied to your account, never shown to anyone and never written to our logs. We use it only to rank your own feeds.",
+            "p1": "To build your For you feed, we keep a private record of which posts were shown to you, which ones you opened, and how long you read them (or watched a short). It is stored on our server, not on the blockchain, tied to your account, never shown to anyone and never written to our logs. We use it to rank your own feeds and, only as anonymous counts, to help rank posts for everyone.",
             "list": {
-              "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed.",
-              "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments)."
+              "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed. It also holds topics learned from the words of posts you engaged with, and notes which authors and topics you keep passing over, so they show less.",
+              "counts": "We keep anonymous counts for each recent post: how many logged-in readers were shown it, opened it and read it. They help rank posts for everyone and never say who. They are recounted from the records every few minutes, so after you clear your history or switch this off, your reading no longer counts.",
+              "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary, with its topics and passed-over authors, are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments)."
             }
           }
         },

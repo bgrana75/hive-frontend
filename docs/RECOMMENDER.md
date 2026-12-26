@@ -400,7 +400,8 @@ we trust per post; not worth it before the tf-idf words prove themselves.
 
 **Read quality** (`src/domain/feed/read-quality.ts`): from `post_read_stats` (the `read-stats` stream: per post,
 distinct logged-in readers shown or opening it, readers who opened it, the sum of their completion, from
-`reading_event` of 7 days; the author's own events left out; rebuilt whole every full pass). Open rate and
+`reading_event` of 7 days; the author's own events and accounts with personalisation off left out; rebuilt whole
+every full pass, so a cleared history stops counting within 5 minutes; the privacy notice says so). Open rate and
 completion are smoothed toward the site's averages with 10 pseudo-readers and combined as
 √(open rate ÷ p₀ × completion ÷ c₀), clamped to [0.5, 2]; exactly 1 without data. Aggregate only: no account in the
 table, nothing shown to anyone. **Hot does not use it yet** (proposal: later, as a separate change, once enough
