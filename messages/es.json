@@ -697,10 +697,9 @@
       "videoComposerShort": "Subida de video, Short (simulada: elige un video; solo se lee en este dispositivo y luego se “sube” en 6 s, con una caída de conexión)",
       "videoComposerLong": "Subida de video, video largo (la misma simulación, en la barra del editor de publicaciones)",
       "videoUploadStates": "Fila de subida de video: revisando, subiendo, reconectando, subido, miniatura fallida y cada error",
-      "profileHeader": "Encabezado del perfil",
+      "profileHeader": "Tarjeta del perfil (encabezado, pestañas en la última fila)",
       "profileHeaderQuiet": "Encabezado del perfil, cuenta nueva",
       "profileActions": "Editar perfil / Seguir / Siguiendo",
-      "profileTabs": "Pestañas del perfil",
       "profileBlog": "Pestaña Publicaciones del perfil, vista Blog (publicaciones y reblogs)",
       "profileBlogEmpty": "Vista Blog del perfil, nada en 30 días",
       "userRows": "Filas de usuario",
@@ -2112,8 +2111,8 @@
     },
     "postViews": {
       "label": "Mostrar",
-      "posts": "Publicaciones",
-      "blog": "Publicaciones y reblogs"
+      "posts": "Propias",
+      "blog": "Con reblogs"
     },
     "blog": {
       "empty": {

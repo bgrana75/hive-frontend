@@ -697,10 +697,9 @@
       "videoComposerShort": "Video upload, Short (a stand-in: pick a video; it is read on this device only, then “uploads” in 6 s with one dropped connection)",
       "videoComposerLong": "Video upload, long video (the same stand-in, in the post composer's toolbar)",
       "videoUploadStates": "Video upload row: checking, uploading, reconnecting, uploaded, thumbnail failed, and each error",
-      "profileHeader": "Profile header",
+      "profileHeader": "Profile card (header, tabs as its bottom row)",
       "profileHeaderQuiet": "Profile header, new account",
       "profileActions": "Edit profile / Follow / Following",
-      "profileTabs": "Profile tabs",
       "profileBlog": "Profile Posts tab, Blog view (posts and reblogs)",
       "profileBlogEmpty": "Profile Blog view, nothing in 30 days",
       "userRows": "User rows",
@@ -2112,8 +2111,8 @@
     },
     "postViews": {
       "label": "Show",
-      "posts": "Posts",
-      "blog": "Posts and reblogs"
+      "posts": "Own posts",
+      "blog": "With reblogs"
     },
     "blog": {
       "empty": {

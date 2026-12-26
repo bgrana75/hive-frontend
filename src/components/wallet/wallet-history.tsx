@@ -8,7 +8,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { DelegationIcon, IncomingIcon, OutgoingIcon, RewardIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
-import { NavPill, NavPills } from "@/components/ui/nav";
+import { LinkTabs } from "@/components/ui/nav";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
 import { routes } from "@/config/routes";
@@ -55,20 +55,15 @@ export function WalletHistory({ account, filter, initialPage }: { account: strin
   );
 }
 
-/** The type filter, as links (`?history=…`), so each filter has a URL and works without JavaScript. */
+/**
+ * The type filter, as links (`?history=…`), so each filter has a URL and works without JavaScript:
+ * small link tabs, the profile tabs' secondary look (as the Posts tab's view), one line that
+ * scrolls sideways on a phone.
+ */
 export function HistoryFilters({ account, filter }: { account: string; filter: HistoryFilter }) {
   const t = useTranslations("WalletPage.history");
-  return (
-    <div className="-mx-1 overflow-x-auto px-1">
-      <NavPills label={t("filterLabel")}>
-        {HISTORY_FILTER_NAMES.map((name) => (
-          <NavPill key={name} href={routes.userWallet(account, name === "all" ? undefined : name)} active={filter === name} scroll={false}>
-            {t(`filters.${name}`)}
-          </NavPill>
-        ))}
-      </NavPills>
-    </div>
-  );
+  const tabs = HISTORY_FILTER_NAMES.map((name) => ({ value: name, href: routes.userWallet(account, name === "all" ? undefined : name), label: t(`filters.${name}`) }));
+  return <LinkTabs label={t("filterLabel")} tabs={tabs} current={filter} size="sm" overflow="scroll" />;
 }
 
 function HistoryRow({ entry, reference }: { entry: HistoryEntry; reference: string }) {

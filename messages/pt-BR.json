@@ -697,10 +697,9 @@
       "videoComposerShort": "Envio de vídeo, Short (simulado: escolha um vídeo; ele só é lido neste aparelho e depois é “enviado” em 6 s, com uma queda de conexão)",
       "videoComposerLong": "Envio de vídeo, vídeo longo (a mesma simulação, na barra do editor de post)",
       "videoUploadStates": "Linha de envio de vídeo: verificando, enviando, reconectando, enviado, miniatura com falha e cada erro",
-      "profileHeader": "Cabeçalho do perfil",
+      "profileHeader": "Cartão do perfil (cabeçalho, abas na última linha)",
       "profileHeaderQuiet": "Cabeçalho do perfil, conta nova",
       "profileActions": "Editar perfil / Seguir / Seguindo",
-      "profileTabs": "Abas do perfil",
       "profileBlog": "Aba Posts do perfil, visão Blog (posts e reblogs)",
       "profileBlogEmpty": "Visão Blog do perfil, nada em 30 dias",
       "userRows": "Linhas de usuário",
@@ -2112,8 +2111,8 @@
     },
     "postViews": {
       "label": "Mostrar",
-      "posts": "Posts",
-      "blog": "Posts e reblogs"
+      "posts": "Próprios",
+      "blog": "Com reblogs"
     },
     "blog": {
       "empty": {

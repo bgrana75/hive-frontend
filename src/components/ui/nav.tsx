@@ -5,6 +5,7 @@ import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { CONTROL_SIZE, type ControlSize } from "@/components/ui/control";
 import type { IconComponent } from "@/components/ui/icons";
 import { LinkPending } from "@/components/ui/link-pending";
+import { ScrollRowNav } from "@/components/ui/scroll-row";
 
 /**
  * Site navigation between pages: links, never buttons, with `aria-current="page"` on the active
@@ -60,20 +61,46 @@ export function NavPill({ active = false, widerScreensOnly = false, children, ..
 }
 
 const TABS_OVERFLOW = {
-  /** One line that scrolls sideways when the pills do not fit (a profile's tabs, the search tabs). */
-  scroll: { nav: "-mx-1 overflow-x-auto px-1 [scrollbar-width:none]", list: "w-max" },
+  /**
+   * One line that scrolls sideways when the tabs do not fit (a profile's tabs, the search tabs); the
+   * current one is scrolled into view.
+   */
+  scroll: { nav: "-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", list: "w-max" },
   /** Pills that do not fit go to the next line (a feed's sorts). */
   wrap: { nav: "", list: "flex-wrap" },
 } as const;
 
 /**
- * A row of page tabs that are links, in the pill look of Tabs (the selected one has the card
- * surface and a border).
+ * The two looks of a row of link tabs:
+ * - `pill`: the pill look of Tabs (the selected one has the card surface and a border): sorts,
+ *   filters, a section's secondary choices.
+ * - `bar`: a section's primary navigation as the bottom row of its header card (a profile's
+ *   tabs): plain labels, the current one in the text colour over a 2px rule on the card's edge.
  */
-export function NavTabs({ label, overflow = "scroll", children }: { label: string; overflow?: keyof typeof TABS_OVERFLOW; children: ReactNode }) {
-  return (
+export type NavTabsVariant = "pill" | "bar";
+
+const NAV_TABS_LIST: Readonly<Record<NavTabsVariant, string>> = { pill: "gap-1.5 py-0.5", bar: "gap-1" };
+
+/** A row of page tabs that are links (see NavTabsVariant). With `overflow="scroll"` the current one is kept in view. */
+export function NavTabs({
+  label,
+  overflow = "scroll",
+  variant = "pill",
+  children,
+}: {
+  label: string;
+  overflow?: keyof typeof TABS_OVERFLOW;
+  variant?: NavTabsVariant;
+  children: ReactNode;
+}) {
+  const list = <ul className={cn("group/nav flex items-center", NAV_TABS_LIST[variant], TABS_OVERFLOW[overflow].list)}>{children}</ul>;
+  return overflow === "scroll" ? (
+    <ScrollRowNav aria-label={label} data-slot="nav-tabs" className={TABS_OVERFLOW[overflow].nav}>
+      {list}
+    </ScrollRowNav>
+  ) : (
     <nav aria-label={label} data-slot="nav-tabs" className={TABS_OVERFLOW[overflow].nav}>
-      <ul className={cn("group/nav flex items-center gap-1.5 py-0.5", TABS_OVERFLOW[overflow].list)}>{children}</ul>
+      {list}
     </nav>
   );
 }
@@ -81,16 +108,28 @@ export function NavTabs({ label, overflow = "scroll", children }: { label: strin
 /** A tab's side padding per size, as Button's (md 14px, sm 10px): a row of small tabs stays compact. */
 const NAV_TAB_PADDING: Readonly<Record<ControlSize, string>> = { md: "px-3.5", sm: "px-2.5" };
 
-export function NavTab({ active = false, size = "md", children, ...props }: NavLinkProps & { size?: ControlSize }) {
+const NAV_TAB_LOOK: Readonly<Record<NavTabsVariant, string>> = {
+  pill: cn(
+    "rounded-full border border-transparent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
+    "has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:text-foreground",
+    "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+  ),
+  bar: cn(
+    "h-12 rounded-t-md border-y-2 border-transparent aria-[current=page]:border-b-foreground aria-[current=page]:text-foreground",
+    "has-[[data-pending]]:border-b-foreground has-[[data-pending]]:text-foreground",
+    "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-b-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+  ),
+};
+
+export function NavTab({ active = false, size = "md", variant = "pill", children, ...props }: NavLinkProps & { size?: ControlSize; variant?: NavTabsVariant }) {
   return (
     <li className="flex">
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring inline-flex items-center rounded-full border border-transparent font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
-          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:text-foreground",
-          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
-          CONTROL_SIZE[size].height,
+          "focus-ring inline-flex items-center font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[[data-pending]]:pending-pulse",
+          NAV_TAB_LOOK[variant],
+          variant === "pill" && CONTROL_SIZE[size].height,
           CONTROL_SIZE[size].text,
           NAV_TAB_PADDING[size],
         )}

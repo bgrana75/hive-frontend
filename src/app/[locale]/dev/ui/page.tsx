@@ -65,8 +65,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
-import { ProfileBlogPosts, ProfilePostViewTabs } from "@/components/user/profile-post-views";
-import { ProfileTabs } from "@/components/user/profile-tabs";
+import { ProfileBlogPosts, ProfilePostViewTabs, ProfileTabControls } from "@/components/user/profile-post-views";
+import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { UserCard } from "@/components/user/user-card";
 import { UserRows } from "@/components/user/user-row";
 import { VoteBadge } from "@/components/vote/vote-badge";
@@ -610,7 +610,7 @@ export default function DevUiPage() {
 
       <Section title={t("sections.profile")} description={t("descriptions.profile")}>
         <Stack label={t("labels.profileHeader")}>
-          <ProfileHeader profile={sampleProfile} />
+          <ProfileHeader profile={sampleProfile} tabs={<ProfileTabs account={s("postAuthor")} />} />
         </Stack>
         <Stack label={t("labels.profileHeaderQuiet")}>
           <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, reputation: 25 }} />
@@ -620,12 +620,11 @@ export default function DevUiPage() {
           <RelationDemo on={false} offLabel={sidebar("follow")} onLabel={sidebar("following")} variant="primary" />
           <RelationDemo on offLabel={sidebar("follow")} onLabel={sidebar("following")} variant="primary" />
         </Row>
-        <Stack label={t("labels.profileTabs")}>
-          <ProfileTabs account={s("postAuthor")} />
-        </Stack>
         <Stack label={t("labels.profileBlog")}>
-          <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="profile-blog">
-            <ProfilePostViewTabs account={s("postAuthor")} view="blog" />
+          <div className="flex flex-col gap-2 sm:gap-3" data-demo="profile-blog">
+            <ProfileTabControls>
+              <ProfilePostViewTabs account={s("postAuthor")} />
+            </ProfileTabControls>
             <PostCard post={{ ...samplePost, id: 21, reblogCount: 2 }} reference={SAMPLE_NOW} />
             <PostCard post={{ ...samplePost, id: 22, author: toUserRef(s("snapAuthor")), thumbnailUrl: null, mobileMedia: "excerpt", rebloggedBy: { by: toUserRef(s("postAuthor")), others: 0 }, reblogCount: 5 }} reference={SAMPLE_NOW} />
           </div>
@@ -639,7 +638,7 @@ export default function DevUiPage() {
           </Card>
         </Stack>
         <Stack label={t("labels.profileSkeleton")}>
-          <ProfileHeaderSkeleton />
+          <ProfileHeaderSkeleton tabs={<ProfileTabsSkeleton />} />
         </Stack>
         <Stack label={t("labels.profileEdit")}>
           <ProfileEditDemo profile={sampleEditableProfile} imageUrl={SAMPLE_IMAGE} />

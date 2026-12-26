@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,32 @@ import { UserAvatar } from "./user-avatar";
 /** The cover band, edge to edge in the unpadded card (square corners on phones, as Card `flushOnPhone`). */
 const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:rounded-none sm:h-40";
 /** The text under the cover: the card's own padding (12px on phones, 24px from `sm`), which `padding="none"` leaves out. */
-const BODY = "flex flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-5.5";
+const BODY = "flex flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-4";
+/** The tab row on the card's bottom edge, after a hairline; its side padding lines the first label up with the text above. */
+const TAB_ROW = "border-t border-border px-1 sm:px-3";
+
+/**
+ * The profile's card: the header (`children`) and, as its bottom row, the profile's tabs (`tabs`,
+ * the page's primary navigation), so they read as one block. The layout streams each part in on
+ * its own (the header waits for the profile, the tabs only for the address).
+ */
+export function ProfileCard({ tabs, children }: { tabs?: ReactNode; children: ReactNode }) {
+  return (
+    <Card as="section" padding="none" flushOnPhone aria-labelledby="profile-name" data-slot="profile-header">
+      {children}
+      {tabs ? <div className={TAB_ROW}>{tabs}</div> : null}
+    </Card>
+  );
+}
+
+/** A whole header card from a known profile (`/dev/ui`, previews): ProfileCard + ProfileHeaderContent. */
+export function ProfileHeader({ profile, tabs }: { profile: UserProfile; tabs?: ReactNode }) {
+  return (
+    <ProfileCard tabs={tabs}>
+      <ProfileHeaderContent profile={profile} />
+    </ProfileCard>
+  );
+}
 
 /**
  * The top of a profile (Reddit / X style): the cover picture (through the image proxy; a plain band
@@ -24,11 +50,11 @@ const BODY = "flex flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-5.5";
  * website (nofollow) and joined date, and the followers / following counts linking to their
  * lists. (No posts count: hivemind's counts comments too.) Public and cacheable: only the button knows the viewer.
  */
-export function ProfileHeader({ profile }: { profile: UserProfile }) {
+export function ProfileHeaderContent({ profile }: { profile: UserProfile }) {
   const t = useTranslations("Profile");
   const format = useFormatter();
   return (
-    <Card as="section" padding="none" flushOnPhone aria-labelledby="profile-name" data-slot="profile-header">
+    <>
       <div className={COVER_FRAME}>
         {profile.coverUrl ? <ProfileCover src={profile.coverUrl} /> : null}
       </div>
@@ -99,14 +125,23 @@ export function ProfileHeader({ profile }: { profile: UserProfile }) {
           </li>
         </ul>
       </div>
-    </Card>
+    </>
   );
 }
 
-/** The header while the profile loads: the same frame, cover band, avatar and line heights. */
-export function ProfileHeaderSkeleton() {
+/** A whole header card while the profile loads (`/dev/ui`): ProfileCard + ProfileHeaderContentSkeleton. */
+export function ProfileHeaderSkeleton({ tabs }: { tabs?: ReactNode }) {
   return (
-    <Card padding="none" flushOnPhone aria-hidden data-slot="profile-header">
+    <ProfileCard tabs={tabs}>
+      <ProfileHeaderContentSkeleton />
+    </ProfileCard>
+  );
+}
+
+/** The header's content while the profile loads: the same cover band, avatar and line heights. */
+export function ProfileHeaderContentSkeleton() {
+  return (
+    <div aria-hidden className="contents">
       <div className={COVER_FRAME} />
       <div className={BODY}>
         <div className="-mt-11 w-fit rounded-full border-4 border-card bg-card">
@@ -117,6 +152,6 @@ export function ProfileHeaderSkeleton() {
         <Skeleton className="h-3.5 w-3/4" />
         <Skeleton className="h-3.5 w-1/3" />
       </div>
-    </Card>
+    </div>
   );
 }
