@@ -2663,6 +2663,7 @@
       "count": "{more, select, yes {{count}+ new snaps} other {{count, plural, one {# new snap} other {# new snaps}}}}",
       "some": "New snaps"
     },
-    "error": "What is new could not be loaded. Try again in a moment."
+    "error": "What is new could not be loaded. Try again in a moment.",
+    "refreshing": "Refreshing"
   }
 }

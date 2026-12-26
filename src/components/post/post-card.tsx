@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { CardVideo } from "@/components/content/card-video";
 import { ContentImage } from "@/components/content/content-image";
+import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
 import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
@@ -79,7 +80,10 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
                 {post.video ? (
                   <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
                 ) : post.thumbnailUrl ? (
-                  <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                  // A single tap on the picture does nothing, so a double tap likes (a video's tap plays it: none there).
+                  <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount}>
+                    <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                  </DoubleTapLike>
                 ) : null}
               </div>
             ) : null}

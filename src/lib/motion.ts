@@ -75,18 +75,18 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Plays `keyframes` on `element` once (nothing stays applied afterwards). Does nothing under reduced
+ * Plays `keyframes` on `element` once (nothing stays applied afterwards, unless `fill` says so). Does nothing under reduced
  * motion, without an element, or where the Web Animations API is missing (the state change shows
  * anyway). Returns the animation, or null when nothing plays.
  */
 export function play(
   element: Element | null | undefined,
   keyframes: Keyframe[],
-  timing: { duration: number; easing: string; delay?: number; pseudoElement?: string },
+  timing: { duration: number; easing: string; delay?: number; pseudoElement?: string; fill?: FillMode },
 ): Animation | null {
   if (!element || typeof element.animate !== "function" || prefersReducedMotion()) return null;
-  const { pseudoElement, ...rest } = timing;
-  return element.animate(keyframes, { ...rest, fill: "backwards", ...(pseudoElement ? { pseudoElement } : {}) });
+  const { pseudoElement, fill = "backwards", ...rest } = timing;
+  return element.animate(keyframes, { ...rest, fill, ...(pseudoElement ? { pseudoElement } : {}) });
 }
 
 /** The delay of the `index`-th card of an arriving batch: a short step each, capped (the whole stagger stays under `maxDelay`). */

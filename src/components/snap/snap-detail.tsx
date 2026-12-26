@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { ContentDeleteMenu } from "@/components/content/content-delete";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
+import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user/user-avatar";
 import { routes } from "@/config/routes";
@@ -33,7 +34,9 @@ export function SnapDetail({ snap, repliesId }: { snap: SnapDetailDto; repliesId
             <ContentDeleteMenu kind="snap" author={snap.author.name} permlink={snap.permlink} afterDelete={routes.snaps()} />
           </div>
           <HiddenContent visibility={snap.visibility} kind="comment">
-            <RenderedBody html={snap.bodyHtml} variant="snap" />
+            <DoubleTapLike target={{ author: snap.author.name, permlink: snap.permlink }} count={snap.likeCount}>
+              <RenderedBody html={snap.bodyHtml} variant="snap" />
+            </DoubleTapLike>
           </HiddenContent>
           <div className="border-t border-border pt-2.5">
             <SnapActions snap={snap} repliesHref={`#${repliesId}`} />

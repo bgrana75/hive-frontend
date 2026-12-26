@@ -323,6 +323,14 @@
   }
 }
 
+/*
+ * Pull to refresh in the installed app (PullToRefresh, docs/PWA.md): while it is armed the page's own
+ * overscroll (iOS rubber-banding, Android's glow) is off, so its passive listeners never compete.
+ */
+html[data-pull-refresh] {
+  overscroll-behavior-y: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-press: 0ms;

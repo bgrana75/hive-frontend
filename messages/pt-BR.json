@@ -2663,6 +2663,7 @@
       "count": "{more, select, yes {{count}+ snaps novos} other {{count, plural, one {# snap novo} other {# snaps novos}}}}",
       "some": "Snaps novos"
     },
-    "error": "Não foi possível carregar as novidades. Tente de novo daqui a pouco."
+    "error": "Não foi possível carregar as novidades. Tente de novo daqui a pouco.",
+    "refreshing": "Atualizando"
   }
 }
