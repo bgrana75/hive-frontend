@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { useSession } from "@/components/auth/session-provider";
@@ -84,12 +84,12 @@ export function SideNav() {
 }
 
 /**
- * The phone tab bar. "Profile" follows the session: the user's profile when logged in, the login
+ * The phone tab bar (marks the page's section as the switch does, `useNavPathname`). "Profile" follows the session: the user's profile when logged in, the login
  * page (back to this page afterwards) when not.
  */
 export function MobileTabBar() {
   const session = useSession();
-  return <TabBarView pathname={usePathname()} account={session?.account ?? null} />;
+  return <TabBarView pathname={useNavPathname()} account={session?.account ?? null} />;
 }
 
 function tabItems(account: string | null, pathname: string | null) {
