@@ -14,4 +14,20 @@ describe("overallStatus", () => {
   it("is degraded when any gateway is failing", () => {
     expect(overallStatus({ hafsql: ok, hiveRpc: failing, database: off })).toBe("degraded");
   });
+
+  it("is degraded when the mirror has gone stale, even with every gateway answering (2026-12-26)", () => {
+    const ingest = {
+      source: "hafsql" as const,
+      chainRunAt: null,
+      behindBlocks: 0,
+      behindSeconds: 0,
+      caughtUpAt: null,
+      newestContentAt: null,
+      newestContentAgeSeconds: 55_800,
+      hafsqlCommentsAgeSeconds: 10,
+      contentStale: true,
+    };
+    expect(overallStatus({ hafsql: ok, hiveRpc: ok, database: ok }, ingest)).toBe("degraded");
+    expect(overallStatus({ hafsql: ok, hiveRpc: ok, database: ok }, { ...ingest, contentStale: false })).toBe("ok");
+  });
 });

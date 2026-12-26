@@ -50,6 +50,11 @@ export interface SystemHealth {
   accountCreation: { enabled: boolean; tokens: number | null };
 }
 
-export function overallStatus(gateways: SystemHealth["gateways"]): SystemHealth["status"] {
-  return Object.values(gateways).some((gateway) => gateway.status === "failing") ? "degraded" : "ok";
+/**
+ * "degraded" when a gateway is failing, or when the mirror has had no new post or snap for
+ * MIRROR_STALE_SECONDS (`contentStale`): every gateway may answer while feeds go stale.
+ */
+export function overallStatus(gateways: SystemHealth["gateways"], ingest: IngestSourceHealth | null = null): SystemHealth["status"] {
+  const failing = Object.values(gateways).some((gateway) => gateway.status === "failing");
+  return failing || ingest?.contentStale === true ? "degraded" : "ok";
 }

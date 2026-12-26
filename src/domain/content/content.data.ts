@@ -15,6 +15,7 @@ import {
   meteredHafsql,
   pauseBetweenPages,
   readStreamState,
+  reanchorIfRenumbered,
   type BulkWrite,
   type MeteredQuery,
   type Tx,
@@ -392,6 +393,7 @@ export async function ingestContent(): Promise<StreamResult> {
   let read = 0;
   let written = 0;
   let pages = 0;
+  const renumbering: Record<string, number> = {};
   for (;;) {
     const rows = await query<HafsqlContentRow>(
       `SELECT ${CONTENT_COLUMNS} FROM hafsql.comments_table c
@@ -400,6 +402,17 @@ export async function ingestContent(): Promise<StreamResult> {
       [cursor, SNAP_CONTAINERS, CONTENT_PAGE_SIZE],
       { timeoutMs: HAFSQL_TIMEOUT_MS },
     );
+    if (rows.length === 0 && pages === 0 && stored !== null && renumbering.renumberedFrom === undefined) {
+      // Nothing new at all: make sure the table's ids were not renumbered under the cursor.
+      const fix = await reanchorIfRenumbered(query, stored, () => contentRowCreatedAt(Number(stored)));
+      if (fix) {
+        await commitPage("content", stored, fix.cursor, async () => 0);
+        Object.assign(renumbering, { renumberedFrom: Number(stored), tableMaxId: fix.maxId, reanchoredTo: Number(fix.cursor) });
+        stored = fix.cursor;
+        cursor = fix.cursor;
+        continue;
+      }
+    }
     const next = rows.length > 0 ? String(rows[rows.length - 1].id) : cursor;
     if (next !== stored) {
       const records = mapRows(rows);
@@ -417,11 +430,22 @@ export async function ingestContent(): Promise<StreamResult> {
 
   const durationMs = Math.round(performance.now() - started);
   await finishRun("content", { completed: true, count: written, durationMs });
-  return { stream: "content", read, written, details: { pages }, hafsql: stats };
+  return { stream: "content", read, written, details: { pages, ...renumbering }, hafsql: stats };
+}
+
+/**
+ * When the mirrored row with HafSQL id `sourceId` (a stream's last row) was created; without it,
+ * the newest mirrored item. Where a stream restarts after comments_table's ids were renumbered.
+ */
+async function contentRowCreatedAt(sourceId: number): Promise<Date | null> {
+  const row = await getDb().content.findFirst({ where: { sourceId }, select: { createdAt: true } });
+  return row?.createdAt ?? (await newestMirroredAt());
 }
 
 /** A mirrored item's current state on chain, with hivemind's moderation facts. */
 interface HafsqlStateRow extends HivemindPostFacts {
+  /** comments_table's id now (ids are renumbered when the node rebuilds the table). */
+  id: number;
   author: string;
   permlink: string;
   last_edited: Date | null;
@@ -439,7 +463,7 @@ interface HafsqlStateRow extends HivemindPostFacts {
  */
 function selectState(query: MeteredQuery, keys: readonly ContentKeys[]): Promise<HafsqlStateRow[]> {
   return query<HafsqlStateRow>(
-    `SELECT c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout,
+    `SELECT c.id, c.author, c.permlink, c.last_edited, c.deleted, c.pending_payout_value, c.payout,
             ${HIVEMIND_POST_COLUMNS}
      FROM unnest($1::text[], $2::text[]) AS k(author, permlink)
      JOIN hafsql.comments_table c ON c.author = k.author AND c.permlink = k.permlink
@@ -496,6 +520,16 @@ interface HafsqlReplyCountRow {
   permlink: string;
   replies: number;
 }
+
+const SOURCE_ID_WRITE: BulkWrite = {
+  table: "content",
+  key: ["author", "permlink"],
+  columns: [
+    { name: "author", type: "text" },
+    { name: "permlink", type: "text" },
+    { name: "source_id", type: "integer" },
+  ],
+};
 
 const STATS_WRITE: BulkWrite = {
   table: "content",
@@ -583,9 +617,15 @@ export async function refreshContent(): Promise<StreamResult> {
     await finishRun("refresh", { completed: true, count: 0, durationMs: 0 });
     return { stream: "refresh", read: 0, written: 0, hafsql: stats };
   }
-  const fromId = replyScanStart(mirrored);
-
   const { state, standing } = await readState(query, mirrored);
+  if (state.size === 0) {
+    // HafSQL has none of them: nothing to refresh, and no id range to scan.
+    await finishRun("refresh", { completed: true, count: 0, durationMs: Math.round(performance.now() - started) });
+    return { stream: "refresh", read: mirrored.length, written: 0, details: { missing: mirrored.length }, hafsql: stats };
+  }
+  // From the ids HafSQL has NOW, not the ones we stored: comments_table's ids change when the node
+  // rebuilds it (2026-12-26), and a scan from stored ids would then count nothing.
+  const fromId = replyScanStart([...state.values()].map(({ id }) => ({ sourceId: id })));
 
   // Reply counts: posts by thread root over the window's id range, snaps by direct parent.
   const replyCounts = new Map<string, number>();
@@ -640,6 +680,11 @@ export async function refreshContent(): Promise<StreamResult> {
   });
   for (const batch of chunks(updates, REFRESH_BATCH_SIZE)) {
     written += await inTransaction((tx) => bulkUpdate(tx, STATS_WRITE, batch));
+  }
+  // Stored ids follow HafSQL's current ones (renumbered tables, the chain source's stand-ins).
+  const ids = [...state.values()].map(({ author, permlink, id }) => ({ author, permlink, source_id: id }));
+  for (const batch of chunks(ids, REFRESH_BATCH_SIZE)) {
+    written += await inTransaction((tx) => bulkUpdate(tx, SOURCE_ID_WRITE, batch));
   }
 
   const durationMs = Math.round(performance.now() - started);

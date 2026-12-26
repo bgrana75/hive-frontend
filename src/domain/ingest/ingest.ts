@@ -24,6 +24,20 @@ export const COMMUNITY_SYNC_INTERVAL_HOURS = 6;
  */
 export const PAGE_PAUSE_MS = 250;
 
+/**
+ * HafSQL's `comments_table` ids are not stable: on 2026-12-26 at about 01:10 UTC the public node
+ * rebuilt the table and every id dropped by about 160,000, so `id > cursor` found nothing for 15
+ * hours while the node was otherwise current (docs/INGEST.md §15). A stream whose page comes back
+ * empty checks the table's max id; below its cursor means the ids were renumbered.
+ */
+export const isRenumbered = (cursor: string, maxId: number | null): boolean => maxId !== null && maxId < Number(cursor);
+
+/**
+ * After a renumbering a comments_table stream restarts by time: from its last row's creation time
+ * (or, without one, the newest it stored) minus this overlap. Re-reading is idempotent by key.
+ */
+export const REANCHOR_OVERLAP_MS = 30 * 60_000;
+
 export type IngestStream =
   | "communities"
   | "content"

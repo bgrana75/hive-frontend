@@ -385,6 +385,9 @@ of chain) held 27 posts and snaps: 4 block calls + 27 `get_post` calls, 2.1 s in
    two do not cost a switch. Once on the chain, the pass returns to HafSQL only when it is within
    `RECOVER_BLOCKS` (20 blocks, 1 minute): hysteresis, so a HafSQL hovering near the threshold does not flip
    the source every 30 seconds.
+   The lag is the larger of HafSQL's block lag and its **comments table's** lag (the newest row's age in
+   blocks, read in the same probe query): a table that stops while blocks keep syncing is `content-stale`
+   (§15). Hive gets ~4 comments a minute, so 5 minutes without one is not quiet but stopped.
 
 `decideIngestSource` (`ingest-source.ts`) is the pure rule. The job logs the decision first on every pass
 (`source=chain (breaker-open, chain lib 112779620)`), each chain stream adds `rpc=Nc/…ms` (Hive API calls and
@@ -575,3 +578,53 @@ reading a stored profile fails (it selects `network`), so the migration must run
   dozen active readers, one or two passes a day do any work. A failed read keeps what was stored and waits a day.
   A follow or unfollow sets `network_at` to null, so the next full pass refreshes that reader. Rules and numbers:
   docs/RECOMMENDER.md "Network".
+
+## 15. Renumbered comments_table ids and the stale-mirror alarm (2026-12-26, fix/ingest-stale-content)
+
+**Incident.** From 2026-12-26 01:09:57 UTC the mirror got no new post or snap for ~15.5 hours, while every
+light pass logged `source=hafsql (healthy, HafSQL 0 blocks behind)` and `content: read=0 written=0` and
+exited 0. Cause, measured on the public node at 16:47 UTC (read-only):
+
+- `hafsql.comments_table` was current (newest row created 16:46:57) but its ids had been **renumbered**: its
+  max id was 137,873,418, below our `content` cursor 138,029,647; the post our 01:09:57 pass stored as
+  138,029,647 (`perlyta/-sharing-special-moments-with-special-people--4c4`) now has id 137,869,223 (all ids
+  ~160,424 lower). Ids by hour are still monotonic in the new numbering. So `id > cursor` found nothing, and
+  would have found nothing for ~26 days (until new ids passed the old cursor at ~6,000 comments a day), then
+  skipped everything in between.
+- The `replies` stream has the same kind of cursor, so it stalled too. The refresh counted replies from the
+  lowest *stored* `source_id`, above every new id, so it wrote `reply_count = 0` on every refreshed post and snap.
+- Not affected: `likes` and `reblogs` (operation ids, which are block-based: their cursors were minutes old,
+  likes are just rare) and hivemind (`hive_state.last_completed_block_num` current, `hive_posts` ids normal).
+- Why nothing caught it: the source check looked at blocks only, and `/api/health` had no figure for the
+  mirror's content.
+
+**Fix.**
+
+- **Re-anchor** (`reanchorIfRenumbered`, `ingest.data.ts`; used by `content` and `replies`): when a stream's
+  first page is empty, one primary-key query reads the table's max id; below the cursor (`isRenumbered`)
+  means renumbered. The stream then restarts from the first comment created after its last stored row's time
+  (the mirrored row with the cursor's id; else the newest it stored) minus `REANCHOR_OVERLAP_MS` (30 min), and
+  reads on in the same run. Upserts by key make the overlap a no-op for content (its `source_id` takes the new
+  number); replies are keyed by id, so the run then deletes replies stored twice (`removeDuplicateReplies`, the
+  higher, old-numbering row goes). Its log line says `renumberedFrom=… tableMaxId=… reanchoredTo=…`. Cost on a
+  quiet pass: one more primary-key query (~0.4 s).
+- **The refresh** takes its reply-scan bound from the ids HafSQL has now (`selectState` selects `c.id`), and
+  rewrites stored `source_id`s that differ (`SOURCE_ID_WRITE`): the first full pass after the fix restores every
+  zeroed reply count in the window.
+- **Detection** (`decideIngestSource`): the probe reads the comments table's newest row with the block head in
+  one query; no comment for `STALE_BLOCKS` while blocks are current is `content-stale` and puts the pass on the
+  chain (§9). A renumbering does not trip it (the table is current); the re-anchor handles that.
+- **Alarm**: `/api/health` → `fallback.ingest.newestContentAt`, `newestContentAgeSeconds`,
+  `hafsqlCommentsAgeSeconds` and `contentStale` (newest mirrored post or snap older than `MIRROR_STALE_SECONDS`,
+  30 minutes: at the quietest the mirror gains 45–85 items an hour). `contentStale` makes `status` "degraded"
+  (HTTP 503), whatever the gateways say.
+
+**Catch-up after deploy.** The first light pass re-anchors `content` at 00:39:57 (01:09:57 minus 30 min) and reads
+every post and snap since in pages of 200 (by then about 16–17 h, ~1,100–1,300 items, ~7 pages of ~1 s, 250 ms apart:
+~8 HafSQL queries, ~10 s). The first full pass does the same for `replies` (~4,000–4,500 replies, ~5 pages of
+1,000, ~6 queries) and the refresh restores reply counts, payouts, edits and deletions for the window with its
+usual ~21 queries. No Hive API calls. If the interim chain fallback has already filled the gap, the re-anchor
+starts at the stream's own last row all the same and re-reads it with HafSQL's ids (still bounded the same way).
+
+**Limit.** Only a renumbering *down* is detectable this way. Ids renumbered *up* would make the stream skip rows
+silently. The `contentStale` alarm catches what that leaves stale; the skipped rows themselves would not be read.

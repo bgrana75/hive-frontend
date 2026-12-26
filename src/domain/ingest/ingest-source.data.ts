@@ -4,10 +4,13 @@ import { env } from "@/config/env";
 import { getDb } from "@/server/db";
 import { hafsql, hafsqlOutageOf } from "@/server/hafsql";
 
+import { newestMirroredAt } from "@/domain/content/content.data";
+
 import { readChainHead } from "./chain-blocks.data";
 import {
   CHAIN_ACTIVE_WINDOW_MS,
   decideIngestSource,
+  isMirrorStale,
   mirrorLag,
   type ChainHead,
   type HafsqlOutageReason,
@@ -24,12 +27,26 @@ import {
 
 const PROBE_TIMEOUT_MS = 5_000;
 
-/** HafSQL's newest block: the primary-key lookup /api/health uses. One attempt. */
-const HAFSQL_HEAD_SQL = "SELECT block_num FROM hafsql.dynamic_global_properties ORDER BY block_num DESC LIMIT 1";
+/**
+ * HafSQL's newest block, and the creation time of the newest row of the comments table the content
+ * stream reads: two primary-key lookups in one round trip, one attempt. Blocks alone are not
+ * enough: on 2026-12-26 the node's blocks were current while the content stream found nothing.
+ */
+const HAFSQL_HEADS_SQL = `SELECT
+  (SELECT block_num FROM hafsql.dynamic_global_properties ORDER BY block_num DESC LIMIT 1) AS block_num,
+  (SELECT created FROM hafsql.comments_table ORDER BY id DESC LIMIT 1) AS newest_comment_at`;
 
-export async function readHafsqlHead(): Promise<number | null> {
-  const [row] = await hafsql.query<{ block_num: number | string }>(HAFSQL_HEAD_SQL, [], { timeoutMs: PROBE_TIMEOUT_MS, maxAttempts: 1 });
-  return row ? Number(row.block_num) : null;
+export interface HafsqlHeads {
+  head: number | null;
+  newestCommentAt: Date | null;
+}
+
+export async function readHafsqlHeads(): Promise<HafsqlHeads> {
+  const [row] = await hafsql.query<{ block_num: number | string | null; newest_comment_at: Date | null }>(HAFSQL_HEADS_SQL, [], {
+    timeoutMs: PROBE_TIMEOUT_MS,
+    maxAttempts: 1,
+  });
+  return { head: row?.block_num == null ? null : Number(row.block_num), newestCommentAt: row?.newest_comment_at ?? null };
 }
 
 /** Why HafSQL could not answer, by the request-time fallback's one classification; null for any other error. */
@@ -37,8 +54,8 @@ export const hafsqlOutageReason = (error: unknown): HafsqlOutageReason | null =>
 
 async function probeHafsql(): Promise<SourceInputs["hafsql"]> {
   try {
-    const head = await readHafsqlHead();
-    return head === null ? { failed: true } : { head };
+    const { head, newestCommentAt } = await readHafsqlHeads();
+    return head === null ? { failed: true } : { head, newestCommentAt };
   } catch (error) {
     const outage = hafsqlOutageReason(error);
     return outage ? { outage } : { failed: true };
@@ -64,7 +81,7 @@ export async function decidePassSource(): Promise<PassSource> {
     forced: env.INGEST_FORCE_FALLBACK,
     onChain: wasOnChain,
     hafsql: hafsqlProbe,
-    chainLib: head?.lib ?? null,
+    chain: head,
   });
   return { ...decision, head, wasOnChain };
 }
@@ -78,21 +95,33 @@ export async function endChainFallback(): Promise<void> {
   await getDb().ingestState.updateMany({ where: { stream: "chain" }, data: { cursor: null } });
 }
 
-/** Reads the ingest's state rows; the heads come from the health checks that already read them. */
-export async function readIngestSourceHealth({ chainLib, hafsqlHead }: { chainLib: number | null; hafsqlHead: number | null }, now = Date.now()): Promise<IngestSourceHealth> {
-  const rows = await getDb().ingestState.findMany({
-    where: { stream: { in: ["chain", "content"] } },
-    select: { stream: true, cursor: true, completedAt: true, updatedAt: true },
-  });
+/** Reads the ingest's state rows and the mirror's newest item; the heads come from the health checks that already read them. */
+export async function readIngestSourceHealth(
+  { chainLib, hafsqlHead, hafsqlNewestCommentAt = null }: { chainLib: number | null; hafsqlHead: number | null; hafsqlNewestCommentAt?: Date | null },
+  now = Date.now(),
+): Promise<IngestSourceHealth> {
+  const [rows, newest] = await Promise.all([
+    getDb().ingestState.findMany({
+      where: { stream: { in: ["chain", "content"] } },
+      select: { stream: true, cursor: true, completedAt: true, updatedAt: true },
+    }),
+    newestMirroredAt(),
+  ]);
   const chain = rows.find(({ stream }) => stream === "chain");
   const onChain = chain?.cursor != null && now - chain.updatedAt.getTime() < CHAIN_ACTIVE_WINDOW_MS;
   const lag = mirrorLag(chainLib, onChain ? Number(chain.cursor) : hafsqlHead);
   const caughtUp = rows.map(({ completedAt }) => completedAt?.getTime() ?? 0).reduce((a, b) => Math.max(a, b), 0);
+  const ageSeconds = (at: Date | null) => (at === null ? null : Math.max(0, Math.round((now - at.getTime()) / 1000)));
+  const newestContentAgeSeconds = ageSeconds(newest);
   return {
     source: onChain ? "chain" : "hafsql",
     chainRunAt: chain?.cursor != null ? chain.updatedAt.toISOString() : null,
     behindBlocks: lag?.blocks ?? null,
     behindSeconds: lag?.seconds ?? null,
     caughtUpAt: caughtUp > 0 ? new Date(caughtUp).toISOString() : null,
+    newestContentAt: newest?.toISOString() ?? null,
+    newestContentAgeSeconds,
+    hafsqlCommentsAgeSeconds: ageSeconds(hafsqlNewestCommentAt),
+    contentStale: isMirrorStale(newestContentAgeSeconds),
   };
 }

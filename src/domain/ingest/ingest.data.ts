@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getDb, isDbConfigured } from "@/server/db";
 import { hafsql, type QueryOptions } from "@/server/hafsql";
 
-import { BACKFILL_DAYS, PAGE_PAUSE_MS, recordCalls, type IngestStream, type QueryStats } from "./ingest";
+import { BACKFILL_DAYS, isRenumbered, PAGE_PAUSE_MS, recordCalls, REANCHOR_OVERLAP_MS, type IngestStream, type QueryStats } from "./ingest";
 
 /**
  * Ingest bookkeeping shared by every stream: the cursor table, metered HafSQL access, the pause
@@ -163,24 +163,47 @@ export function meteredHafsql(stats: QueryStats): MeteredQuery {
 
 const BACKFILL_START_TIMEOUT_MS = 30_000;
 
-/**
- * Where a comments_table stream (content, replies) starts on its first run: just before the first
- * comment of BACKFILL_DAYS ago, by the (created) index.
- */
-export async function commentsBackfillStart(query: MeteredQuery): Promise<string> {
+/** Just before the first comment created after `since`, by the (created) index; the max id when there is none. */
+export async function commentsCursorAt(query: MeteredQuery, since: Date): Promise<string> {
   const [first] = await query<{ id: number }>(
-    `SELECT id FROM hafsql.comments_table
-     WHERE created > now() - make_interval(days => $1) ORDER BY created LIMIT 1`,
-    [BACKFILL_DAYS],
+    "SELECT id FROM hafsql.comments_table WHERE created > $1 ORDER BY created LIMIT 1",
+    [since.toISOString()],
     { timeoutMs: BACKFILL_START_TIMEOUT_MS },
   );
   if (first) return String(first.id - 1);
-  const [last] = await query<{ id: number | null }>(
-    "SELECT max(id) AS id FROM hafsql.comments_table",
-    [],
-    { timeoutMs: BACKFILL_START_TIMEOUT_MS },
-  );
-  return String(last?.id ?? 0);
+  return String((await commentsMaxId(query)) ?? 0);
+}
+
+/** comments_table's highest id (its primary key), or null for an empty table. */
+export async function commentsMaxId(query: MeteredQuery): Promise<number | null> {
+  const [last] = await query<{ id: number | null }>("SELECT max(id) AS id FROM hafsql.comments_table", [], {
+    timeoutMs: BACKFILL_START_TIMEOUT_MS,
+  });
+  return last?.id ?? null;
+}
+
+/**
+ * Where a comments_table stream (content, replies) starts on its first run: just before the first
+ * comment of BACKFILL_DAYS ago.
+ */
+export const commentsBackfillStart = (query: MeteredQuery): Promise<string> =>
+  commentsCursorAt(query, new Date(Date.now() - BACKFILL_DAYS * 86_400_000));
+
+/**
+ * For a comments_table stream whose page came back empty: when the table's ids were renumbered
+ * (its max id is below the cursor, `isRenumbered`), the cursor to continue from, found by time:
+ * `lastRowAt` (when the stream's last stored row was created) minus REANCHOR_OVERLAP_MS. Null when
+ * the ids are fine. One primary-key query, plus one by the (created) index when renumbered.
+ */
+export async function reanchorIfRenumbered(
+  query: MeteredQuery,
+  cursor: string,
+  lastRowAt: () => Promise<Date | null>,
+): Promise<{ cursor: string; maxId: number } | null> {
+  const maxId = await commentsMaxId(query);
+  if (!isRenumbered(cursor, maxId) || maxId === null) return null;
+  const at = (await lastRowAt()) ?? new Date(Date.now() - BACKFILL_DAYS * 86_400_000);
+  return { cursor: await commentsCursorAt(query, new Date(at.getTime() - REANCHOR_OVERLAP_MS)), maxId };
 }
 
 /** The pause between HafSQL pages. */

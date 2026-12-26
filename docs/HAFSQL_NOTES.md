@@ -17,6 +17,7 @@
 | `count(*)` on `hafsql.follows` for a popular account | ~0.9 s for 33k followers | Read `followers` / `following` from `hivemind_app.hive_accounts_info_view`. |
 | `hivemind_app.hive_notification_cache` | Only holds about the last 90 days | Fine for a notifications tab; not a history source. |
 | `hafsql.comments.id` vs `hivemind_app.hive_posts.id` | Different id spaces | Join on author + permlink, never on id. |
+| `hafsql.comments_table.id` is **not stable** (2026-12-26 ~01:10 UTC) | The node rebuilt the table: every id dropped by ~160,000 (the post at our cursor 138029647 became 137869223) while blocks and the table's rows stayed current. `id > stored cursor` found nothing for 15 h, and the refresh's reply-count scan from stored ids counted nothing. | Id cursors check the table's max id after an empty page and restart by time when it is below them (`reanchorIfRenumbered`); scans take their lower bound from ids read now, never stored ones; stored `source_id`s are rewritten by the refresh. `docs/INGEST.md` §15. |
 | `hivemind_app.hive_votes_view WHERE author = $1 AND permlink = $2` | **Timed out** (2026-12-23): the view joins names in, so the filter cannot use an index | Resolve the post's id by its unique key and read `hive_votes` by `post_id` (§12b). |
 
 ## 2. Social graph

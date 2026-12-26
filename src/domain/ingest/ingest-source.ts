@@ -72,6 +72,11 @@ export type SourceReason =
   | "forced"
   /** HafSQL is STALE_BLOCKS behind (or, on the chain already, still more than RECOVER_BLOCKS). */
   | "stale"
+  /**
+   * HafSQL's blocks are current but its comments table (what the content stream reads) has no
+   * comment for STALE_BLOCKS: the table stopped while the node kept syncing blocks.
+   */
+  | "content-stale"
   /** HafSQL answers and is close to the head. */
   | "healthy"
   /** HafSQL is back within RECOVER_BLOCKS: the pass returns to it. */
@@ -85,32 +90,52 @@ export interface SourceInputs {
   forced: boolean;
   /** The chain cursor is set: the previous pass ran on the chain. */
   onChain: boolean;
-  /** HafSQL's newest block, or why it could not say. */
-  hafsql: { head: number } | { outage: HafsqlOutageReason } | { failed: true };
-  /** The chain's last irreversible block, or null when no node answered. */
-  chainLib: number | null;
+  /**
+   * HafSQL's newest block and the creation time of the newest row of its comments table (null when
+   * unknown), or why it could not say.
+   */
+  hafsql: { head: number; newestCommentAt?: Date | null } | { outage: HafsqlOutageReason } | { failed: true };
+  /** The chain's last irreversible block and its time, or null when no node answered. */
+  chain: ChainHead | null;
 }
 
 export interface SourceDecision {
   source: IngestSource;
   reason: SourceReason;
-  /** Blocks HafSQL is behind the last irreversible block; null when unknown. */
+  /**
+   * Blocks HafSQL is behind the last irreversible block: the larger of its block lag and its
+   * comments table's lag (the newest comment's age in blocks); null when unknown.
+   */
   lagBlocks: number | null;
 }
 
-export function decideIngestSource({ forced, onChain, hafsql, chainLib }: SourceInputs): SourceDecision {
-  const lagBlocks = "head" in hafsql && chainLib !== null ? Math.max(0, chainLib - hafsql.head) : null;
+/**
+ * How far the comments table trails the chain, in blocks: the newest comment's age at the head.
+ * Hive gets about 4 comments a minute (2026-12-26: 200–375 an hour), so a gap of STALE_BLOCKS
+ * (5 minutes) with none means the table stopped, not that Hive went quiet.
+ */
+export function commentsLagBlocks(newestCommentAt: Date | null | undefined, { libTime }: ChainHead): number | null {
+  if (newestCommentAt == null) return null;
+  return Math.max(0, Math.floor((libTime.getTime() - newestCommentAt.getTime()) / (BLOCK_SECONDS * 1000)));
+}
+
+export function decideIngestSource({ forced, onChain, hafsql, chain }: SourceInputs): SourceDecision {
+  const blockLag = "head" in hafsql && chain !== null ? Math.max(0, chain.lib - hafsql.head) : null;
+  const commentLag = "head" in hafsql && chain !== null ? commentsLagBlocks(hafsql.newestCommentAt, chain) : null;
+  const lagBlocks = blockLag === null ? null : Math.max(blockLag, commentLag ?? 0);
+  // Name the comments table when it is the part behind (blocks current, comments not).
+  const staleReason = commentLag !== null && blockLag !== null && commentLag > blockLag ? "content-stale" : "stale";
   if (forced) return { source: "chain", reason: "forced", lagBlocks };
-  if (chainLib === null) return { source: "hafsql", reason: "chain-unreachable", lagBlocks };
+  if (chain === null) return { source: "hafsql", reason: "chain-unreachable", lagBlocks };
   if ("outage" in hafsql) return { source: "chain", reason: hafsql.outage, lagBlocks };
   if ("failed" in hafsql) return { source: "hafsql", reason: "probe-failed", lagBlocks };
   if (onChain) {
     return lagBlocks !== null && lagBlocks <= RECOVER_BLOCKS
       ? { source: "hafsql", reason: "recovered", lagBlocks }
-      : { source: "chain", reason: "stale", lagBlocks };
+      : { source: "chain", reason: staleReason, lagBlocks };
   }
   return lagBlocks !== null && lagBlocks > STALE_BLOCKS
-    ? { source: "chain", reason: "stale", lagBlocks }
+    ? { source: "chain", reason: staleReason, lagBlocks }
     : { source: "hafsql", reason: "healthy", lagBlocks };
 }
 
@@ -161,7 +186,25 @@ export interface IngestSourceHealth {
   behindSeconds: number | null;
   /** When the content stream (HafSQL) or the block source last caught up. */
   caughtUpAt: string | null;
+  /** When the newest post or snap in the mirror was created, and its age in seconds; null for an empty mirror. */
+  newestContentAt: string | null;
+  newestContentAgeSeconds: number | null;
+  /** The age of the newest row of HafSQL's comments table (what the content stream reads); null when unknown. */
+  hafsqlCommentsAgeSeconds: number | null;
+  /** The mirror has had no new post or snap for MIRROR_STALE_SECONDS: feeds are stale, health is degraded. */
+  contentStale: boolean;
 }
+
+/**
+ * The mirror is stale when its newest post or snap is older than this (30 minutes). It gains
+ * 45–85 items an hour at the quietest (2026-12-25), one every minute or so, so half an hour with
+ * none means the ingest is not getting content, whatever its streams report (2026-12-26: 15 hours
+ * of "content: read=0" passes that all succeeded).
+ */
+export const MIRROR_STALE_SECONDS = 30 * 60;
+
+/** Whether a newest-item age (seconds) makes the mirror stale; an empty mirror is not reported stale. */
+export const isMirrorStale = (ageSeconds: number | null): boolean => ageSeconds !== null && ageSeconds > MIRROR_STALE_SECONDS;
 
 /** Blocks between the chain's head and the mirror's position, with their time; null parts when unknown. */
 export function mirrorLag(chainLib: number | null, mirrorBlock: number | null): { blocks: number; seconds: number } | null {

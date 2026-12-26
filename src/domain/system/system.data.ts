@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { getCreationHealth } from "@/domain/account-creation/account-creation.data";
 import { getDb, isDbConfigured } from "@/server/db";
-import { readIngestSourceHealth, readHafsqlHead } from "@/domain/ingest/ingest-source.data";
+import { readIngestSourceHealth, readHafsqlHeads } from "@/domain/ingest/ingest-source.data";
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
 import { HafsqlConfigError, fallbackReader } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
@@ -43,6 +43,7 @@ async function measure(
 /** The newest block each check saw, for the ingest's lag (null when the check failed). */
 interface Heads {
   hafsql: number | null;
+  hafsqlNewestCommentAt: Date | null;
   chainLib: number | null;
 }
 
@@ -50,7 +51,9 @@ interface Heads {
 const checkHafsql = (heads: Heads) =>
   measure(
     async () => {
-      heads.hafsql = await readHafsqlHead();
+      const read = await readHafsqlHeads();
+      heads.hafsql = read.head;
+      heads.hafsqlNewestCommentAt = read.newestCommentAt;
     },
     (error) => error instanceof HafsqlConfigError,
   );
@@ -70,7 +73,7 @@ const checkHiveRpc = (heads: Heads) =>
 async function ingestHealth(heads: Heads): Promise<IngestSourceHealth | null> {
   if (!isDbConfigured()) return null;
   try {
-    return await readIngestSourceHealth({ chainLib: heads.chainLib, hafsqlHead: heads.hafsql });
+    return await readIngestSourceHealth({ chainLib: heads.chainLib, hafsqlHead: heads.hafsql, hafsqlNewestCommentAt: heads.hafsqlNewestCommentAt });
   } catch {
     return null;
   }
@@ -85,7 +88,7 @@ const checkDatabase = () =>
  */
 export async function getSystemHealth(): Promise<SystemHealth> {
   await connection();
-  const heads: Heads = { hafsql: null, chainLib: null };
+  const heads: Heads = { hafsql: null, hafsqlNewestCommentAt: null, chainLib: null };
   const [hafsqlHealth, hiveRpcHealth, databaseHealth, accountCreation] = await Promise.all([
     checkHafsql(heads),
     checkHiveRpc(heads),
@@ -94,11 +97,12 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   ]);
   const gateways = { hafsql: hafsqlHealth, hiveRpc: hiveRpcHealth, database: databaseHealth };
   const stats = fallbackReader.stats();
+  const ingest = await ingestHealth(heads);
   return {
-    status: overallStatus(gateways),
+    status: overallStatus(gateways, ingest),
     checkedAt: new Date().toISOString(),
     gateways,
-    fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest: await ingestHealth(heads) },
+    fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest },
     accountCreation,
   };
 }

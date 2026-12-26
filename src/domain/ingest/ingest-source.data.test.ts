@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   forced: false,
   rows: [] as { stream: string; cursor: string | null; completedAt: Date | null; updatedAt: Date }[],
   updateMany: vi.fn(),
+  newest: null as Date | null,
 }));
 
 vi.mock("@/config/env", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/config/env", () => ({
 }));
 vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.query));
 vi.mock("./chain-blocks.data", () => ({ readChainHead: m.chainHead }));
+vi.mock("@/domain/content/content.data", () => ({ newestMirroredAt: async () => m.newest }));
 vi.mock("@/server/db", () => ({
   getDb: () => ({
     ingestState: {
@@ -47,12 +49,18 @@ beforeEach(() => {
   m.forced = false;
   m.rows = [];
   m.updateMany.mockReset();
+  m.newest = null;
 });
+
+/** The probe's one row: HafSQL's newest block and its comments table's newest row. */
+const heads = (block: number, newestCommentAt: Date | null = new Date(head.libTime.getTime() - 30_000)) => [
+  { block_num: block, newest_comment_at: newestCommentAt },
+];
 
 describe("decidePassSource: outage classification", () => {
   it("HafSQL answers near the head: HafSQL", async () => {
-    m.query.mockResolvedValue([{ block_num: String(LIB - 2) }]);
-    expect(await decidePassSource()).toMatchObject({ source: "hafsql", reason: "healthy", lagBlocks: 2, head, wasOnChain: false });
+    m.query.mockResolvedValue(heads(LIB - 2).map((row) => ({ ...row, block_num: String(row.block_num) })));
+    expect(await decidePassSource()).toMatchObject({ source: "hafsql", reason: "healthy", lagBlocks: 10, head, wasOnChain: false });
   });
 
   it.each([
@@ -72,13 +80,18 @@ describe("decidePassSource: outage classification", () => {
   });
 
   it("staleness: HafSQL answering but STALE_BLOCKS + 1 behind: the chain", async () => {
-    m.query.mockResolvedValue([{ block_num: LIB - STALE_BLOCKS - 1 }]);
+    m.query.mockResolvedValue(heads(LIB - STALE_BLOCKS - 1));
     expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "stale" });
+  });
+
+  it("blocks current, comments table 15 hours old (2026-12-26): the chain, content-stale", async () => {
+    m.query.mockResolvedValue(heads(LIB, new Date(head.libTime.getTime() - 15 * 3_600_000)));
+    expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "content-stale" });
   });
 
   it("on the chain already (cursor set), HafSQL 50 blocks behind: stays on the chain", async () => {
     m.rows = [{ stream: "chain", cursor: String(LIB - 5), completedAt: null, updatedAt: new Date() }];
-    m.query.mockResolvedValue([{ block_num: LIB - 50 }]);
+    m.query.mockResolvedValue(heads(LIB - 50));
     expect(await decidePassSource()).toMatchObject({ source: "chain", reason: "stale", wasOnChain: true });
   });
 
@@ -96,6 +109,19 @@ describe("decidePassSource: outage classification", () => {
 });
 
 describe("hand-back and health", () => {
+  it("the mirror's newest item older than MIRROR_STALE_SECONDS marks the content stale, with both ages", async () => {
+    const now = Date.now();
+    m.newest = new Date(now - 15.5 * 3_600_000);
+    const health = await readIngestSourceHealth({ chainLib: LIB, hafsqlHead: LIB, hafsqlNewestCommentAt: new Date(now - 20_000) }, now);
+    expect(health).toMatchObject({ newestContentAgeSeconds: 55_800, hafsqlCommentsAgeSeconds: 20, contentStale: true, source: "hafsql" });
+  });
+
+  it("a fresh mirror is not stale", async () => {
+    const now = Date.now();
+    m.newest = new Date(now - 90_000);
+    expect((await readIngestSourceHealth({ chainLib: LIB, hafsqlHead: LIB }, now)).contentStale).toBe(false);
+  });
+
   it("endChainFallback clears the chain cursor", async () => {
     await endChainFallback();
     expect(m.updateMany).toHaveBeenCalledWith({ where: { stream: "chain" }, data: { cursor: null } });
@@ -113,6 +139,10 @@ describe("hand-back and health", () => {
       behindBlocks: 40,
       behindSeconds: 120,
       caughtUpAt: new Date(now - 3_600_000).toISOString(),
+      newestContentAt: null,
+      newestContentAgeSeconds: null,
+      hafsqlCommentsAgeSeconds: null,
+      contentStale: false,
     });
   });
 

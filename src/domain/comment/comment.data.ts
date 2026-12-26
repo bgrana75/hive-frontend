@@ -44,6 +44,7 @@ import {
   inTransaction,
   meteredHafsql,
   pauseBetweenPages,
+  reanchorIfRenumbered,
   readStreamState,
   type BulkWrite,
 } from "@/domain/ingest/ingest.data";
@@ -181,6 +182,7 @@ export async function ingestReplies(): Promise<StreamResult> {
   let read = 0;
   let written = 0;
   let pages = 0;
+  const renumbering: Record<string, number> = {};
   for (;;) {
     const rows = await query<HafsqlReplyRow>(
       `SELECT c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.root_author,
@@ -191,6 +193,17 @@ export async function ingestReplies(): Promise<StreamResult> {
       [cursor, SNAP_CONTAINERS, REPLY_PAGE_SIZE],
       { timeoutMs: HAFSQL_TIMEOUT_MS },
     );
+    if (rows.length === 0 && pages === 0 && stored !== null && renumbering.renumberedFrom === undefined) {
+      // Nothing new at all: make sure the table's ids were not renumbered under the cursor.
+      const fix = await reanchorIfRenumbered(query, stored, () => replyRowCreatedAt(Number(stored)));
+      if (fix) {
+        await commitPage("replies", stored, fix.cursor, async () => 0);
+        Object.assign(renumbering, { renumberedFrom: Number(stored), tableMaxId: fix.maxId, reanchoredTo: Number(fix.cursor) });
+        stored = fix.cursor;
+        cursor = fix.cursor;
+        continue;
+      }
+    }
     const next = rows.length > 0 ? String(rows[rows.length - 1].id) : cursor;
     if (next !== stored) {
       const records = rows.map(toReplyRecord).filter((record) => record !== null);
@@ -208,10 +221,30 @@ export async function ingestReplies(): Promise<StreamResult> {
 
   const cutoff = new Date(Date.now() - REPLY_RETENTION_DAYS * 86_400_000);
   const { count: pruned } = await getDb().reply.deleteMany({ where: { createdAt: { lt: cutoff } } });
+  // A re-read after renumbering stores the overlap's replies again under their new ids: keep one row per reply.
+  if (renumbering.renumberedFrom !== undefined) renumbering.duplicatesRemoved = await removeDuplicateReplies();
 
   const durationMs = Math.round(performance.now() - started);
   await finishRun("replies", { completed: true, count: written, durationMs });
-  return { stream: "replies", read, written, details: { pages, pruned }, hafsql: stats };
+  return { stream: "replies", read, written, details: { pages, pruned, ...renumbering }, hafsql: stats };
+}
+
+/** When the stored reply with HafSQL id `sourceId` (the stream's last row) was created; else the newest stored reply. */
+async function replyRowCreatedAt(sourceId: number): Promise<Date | null> {
+  const row = await getDb().reply.findUnique({ where: { sourceId }, select: { createdAt: true } });
+  if (row) return row.createdAt;
+  const newest = await getDb().reply.aggregate({ _max: { createdAt: true } });
+  return newest._max.createdAt;
+}
+
+/**
+ * Deletes the second row of a reply stored twice under two HafSQL ids (comments_table renumbered;
+ * the new ids are the lower ones, so the higher, older-numbering row goes). Run only after a re-anchor.
+ */
+async function removeDuplicateReplies(): Promise<number> {
+  return getDb().$executeRaw`
+    DELETE FROM reply a USING reply b
+    WHERE a.author = b.author AND a.permlink = b.permlink AND a.source_id > b.source_id`;
 }
 
 // ---------------------------------------------------------------------------------------------
