@@ -9,7 +9,7 @@
  */
 
 /** The tokens the non-CSS places need. */
-export const EXPORTED_TOKENS = ["background", "card", "foreground", "muted-foreground", "border", "like"] as const;
+export const EXPORTED_TOKENS = ["background", "card", "foreground", "muted-foreground", "border", "like", "brand"] as const;
 export type ExportedToken = (typeof EXPORTED_TOKENS)[number];
 export type TokenValues = Record<ExportedToken, string>;
 

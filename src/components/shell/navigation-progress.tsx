@@ -46,7 +46,7 @@ export function NavigationProgress() {
 
 /** The bar itself: grows while it is mounted, shown after 150 ms (also on /dev/ui). */
 export function NavProgressBar() {
-  return <div data-slot="nav-progress" data-pending="" className="nav-progress h-full bg-primary" />;
+  return <div data-slot="nav-progress" data-pending="" className="nav-progress h-full bg-brand" />;
 }
 
 function SettleOnUrlChange() {

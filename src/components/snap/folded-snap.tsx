@@ -17,7 +17,7 @@ export function FoldedSnap({ snap, reference }: { snap: SnapSummary; reference: 
   const t = useTranslations("Snaps");
   const [shown, setShown] = useState(false);
   return (
-    <div className="flex flex-col gap-1.5 max-sm:px-4" data-slot="folded-snap">
+    <div className="flex flex-col gap-1.5 px-3 pt-2 sm:px-4" data-slot="folded-snap">
       <FoldRow label={t(shown ? "mutedShown" : "mutedHidden")} expanded={shown} onToggle={() => setShown(!shown)} />
       {shown ? <SnapCard snap={snap} reference={reference} /> : null}
     </div>

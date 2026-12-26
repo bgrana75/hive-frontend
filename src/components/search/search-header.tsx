@@ -6,6 +6,7 @@ import { routes } from "@/config/routes";
 import { SEARCH_QUERY_MAX_LENGTH, type SearchType } from "@/domain/search/search";
 
 import { SearchTabs } from "./search-tabs";
+import { PageTitle } from "@/components/shell/page-title";
 
 /**
  * The top of the search page: "Results for “…”" (the query as text) or "Search" as the h1, the
@@ -16,9 +17,9 @@ export function SearchHeader({ query, type }: { query: string; type: SearchType 
   const t = useTranslations("Search");
   return (
     <div className="flex flex-col gap-3 px-3 pt-3 sm:px-0 sm:pt-0">
-      <h1 className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+      <PageTitle>
         {query ? t("resultsFor", { query }) : t("title")}
-      </h1>
+      </PageTitle>
       <Form action={routes.search()} role="search">
         <SearchBox name="q" defaultValue={query} maxLength={SEARCH_QUERY_MAX_LENGTH} label={t("box.label")} placeholder={t("box.placeholder")} />
       </Form>

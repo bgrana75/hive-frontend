@@ -59,7 +59,7 @@ export function AccountSettings({
 
   return (
     <div className="flex flex-col gap-3.5" data-slot="account-settings">
-      <h1 className="text-xl font-semibold">{t("title")}</h1>
+      <h1 className="font-display text-xl font-semibold">{t("title")}</h1>
 
       <Card as="section" aria-labelledby="settings-sign-in">
         <CardTitle>

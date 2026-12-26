@@ -35,7 +35,7 @@ export default async function SnapsPage({ searchParams }: Props) {
   // composer on its own (HafSQL), so the timeline (our mirror) never waits for it.
   const target = getSnapComposeTarget().catch(() => null);
   return (
-    <PageLayout aside={<SnapsAbout />}>
+    <PageLayout aside={<SnapsAbout />} section="snaps">
       <h1 className="sr-only">{t("heading")}</h1>
       <ComposeFrame target={target}>
         <ErrorBoundary title={t("error.title")} description={t("error.description")}>
@@ -61,7 +61,9 @@ async function OrderTabs({ children }: { children?: ReactNode }) {
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2.5 sm:p-0">
       <Tabs value="latest">
         <TabsList aria-label={t("orderLabel")}>
-          <TabsTrigger value="latest">{t("latest")}</TabsTrigger>
+          <TabsTrigger value="latest" tone="section">
+            {t("latest")}
+          </TabsTrigger>
         </TabsList>
       </Tabs>
       {children}

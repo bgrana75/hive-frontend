@@ -183,7 +183,7 @@ function PostComposerForm(props: PostComposerProps) {
 
   return (
     <Card ref={form} as="section" padding="lg" flushOnPhone aria-labelledby="composer-title" data-slot="post-composer">
-      <h1 id="composer-title" className="text-xl font-bold">
+      <h1 id="composer-title" className="font-display text-xl font-semibold">
         {mode === "create" ? t("titleCreate") : t("titleEdit")}
       </h1>
       {restored ? (

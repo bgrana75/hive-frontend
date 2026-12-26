@@ -12,6 +12,7 @@ import type { UserProfile } from "@/domain/user/user";
 import { ProfileCover } from "./profile-cover";
 import { ProfileOwnerAction } from "./profile-owner-action";
 import { UserAvatar } from "./user-avatar";
+import { PageTitle } from "@/components/shell/page-title";
 
 /** The cover band, edge to edge in the unpadded card (square corners on phones, as Card `flushOnPhone`). */
 const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:rounded-none sm:h-40";
@@ -66,9 +67,9 @@ export function ProfileHeaderContent({ profile }: { profile: UserProfile }) {
           <ProfileOwnerAction account={profile.name} />
         </div>
         <div className="flex flex-col gap-0.5">
-          <h1 id="profile-name" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+          <PageTitle id="profile-name">
             {profile.displayName}
-          </h1>
+          </PageTitle>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
             <span>{t("handle", { name: profile.name })}</span>
             <Badge variant="outline" aria-label={t("reputationLabel", { score: profile.reputation })}>

@@ -11,6 +11,7 @@ import type { PostDetail as PostDetailDto } from "@/domain/post/post";
 import { PostActions } from "./post-actions";
 import { PostMeta } from "./post-meta";
 import { PostOwnerActions } from "./post-owner-actions";
+import { PageTitle } from "@/components/shell/page-title";
 
 /** The id of the comment section, for the comment count link in the action row. */
 export const COMMENTS_ID = "comments";
@@ -31,9 +32,9 @@ export function PostDetail({ post }: { post: PostDetailDto }) {
         <PostMeta post={post} reference={post.asOf} editedAt={post.editedAt} />
         <PostOwnerActions author={post.author.name} permlink={post.permlink} />
       </div>
-      <h1 id="post-title" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+      <PageTitle id="post-title">
         {post.title}
-      </h1>
+      </PageTitle>
       <TopicTags tags={post.tags} />
       <div className="pt-1.5">
         <HiddenContent visibility={post.visibility} kind="post">

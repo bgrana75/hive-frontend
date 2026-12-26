@@ -26,7 +26,7 @@ export function NotificationsHeader({
   return (
     <div className="flex flex-col gap-3 max-sm:px-3">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{t("title")}</h1>
+        <h1 className="font-display text-xl font-semibold">{t("title")}</h1>
         <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={routes.settings()} />}>
           <SettingsIcon aria-hidden />
           {t("settingsLink")}

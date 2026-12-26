@@ -69,19 +69,30 @@ describe("PostCard", () => {
     expect(screen.getByRole("button", { name: /22 comments/ }).getAttribute("href")).toBe("/@erikah/almost-winter");
   });
 
-  it("leads the meta line with the author, the community after it (owner, 2026-12-23)", async () => {
+  it("leads the meta line with the community, then the author and the age (owner, 2026-12-26: Reddit's order)", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} />);
-    const author = screen.getByRole("link", { name: "@erikah" });
     const community = screen.getByRole("link", { name: "Photography Lovers" });
-    expect(author.compareDocumentPosition(community) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(author.className).toContain("font-semibold");
-    expect(community.className).not.toContain("font-semibold");
+    const author = screen.getByRole("link", { name: "@erikah" });
+    expect(community.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(community.className).toContain("font-semibold");
+    expect(community.querySelector("img, [data-slot='avatar']")).toBeTruthy();
+    expect(author.className).not.toContain("font-semibold");
+    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-lead")).toBe("community");
   });
 
-  it("leaves the community out on the community's own feed", async () => {
+  it("keeps the author first for a post in no community, with its topic after", async () => {
+    await renderWithApp(<PostCard post={{ ...post, community: null, topic: { tag: "photography", url: "/t/photography" } }} reference={reference} />);
+    const author = screen.getByRole("link", { name: "@erikah" });
+    const topic = screen.getByRole("link", { name: "#photography" });
+    expect(author.compareDocumentPosition(topic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(author.className).toContain("font-semibold");
+    expect(document.querySelector('[data-slot="post-meta"]')?.getAttribute("data-lead")).toBe("author");
+  });
+
+  it("leaves the community out on the community's own feed, where the author leads", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} hideCommunity />);
     expect(screen.queryByRole("link", { name: "Photography Lovers" })).toBeNull();
-    expect(screen.getByRole("link", { name: "@erikah" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "@erikah" }).className).toContain("font-semibold");
   });
 
   it("shows the excerpt, the image with alt text, the like count and the payout", async () => {

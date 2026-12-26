@@ -148,7 +148,7 @@ export function ProfileEditForm({ initial, deps: overrides }: { initial: Editabl
 
   return (
     <Card ref={form} as="section" padding="lg" flushOnPhone aria-labelledby="profile-edit-title" data-slot="profile-edit">
-      <h1 id="profile-edit-title" className="text-xl font-bold">
+      <h1 id="profile-edit-title" className="font-display text-xl font-semibold">
         {t("title")}
       </h1>
       <p className="text-[13px] text-muted-foreground">{t("onChain")}</p>

@@ -24,7 +24,14 @@ export function SectionSwitchView({ pathname }: { pathname: string | null }) {
   return (
     <NavPills label={t("sections.label")}>
       {SECTION_ITEMS.map((item) => (
-        <NavPill key={item.label} href={item.href} active={pathname !== null && item.matches(pathname)} widerScreensOnly={item.widerScreensOnly}>
+        <NavPill
+          key={item.label}
+          href={item.href}
+          active={pathname !== null && item.matches(pathname)}
+          widerScreensOnly={item.widerScreensOnly}
+          section={item.section}
+          icon={item.icon}
+        >
           {t(item.label)}
         </NavPill>
       ))}

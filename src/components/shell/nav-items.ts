@@ -9,11 +9,13 @@ import {
   HomeIcon,
   PlusIcon,
   PopularIcon,
+  PostsIcon,
   ProfileIcon,
   SnapsIcon,
   VideosIcon,
   type IconComponent,
 } from "@/components/ui/icons";
+import type { Section } from "@/components/ui/nav";
 
 /**
  * Every navigation entry of the shell, in one list: the section switch, the left navigation and
@@ -49,6 +51,8 @@ export interface NavItem {
    * the other bar controls in every language; the phone tab bar has it.
    */
   widerScreensOnly?: true;
+  /** The section switch's entries: the section, whose accent the current pill wears. */
+  section?: Section;
 }
 
 /** The home feed's tab for a location, or null elsewhere. */
@@ -60,9 +64,9 @@ const isVideos = (pathname: string) => pathname === routes.videos() || pathname.
 const isCommunities = (pathname: string) => pathname === routes.communities() || pathname.startsWith("/c/");
 
 export const SECTION_ITEMS: readonly NavItem[] = [
-  { href: routes.home(), label: "sections.posts", icon: HomeIcon, matches: (pathname) => !isSnaps(pathname) && !isVideos(pathname) },
-  { href: routes.snaps(), label: "sections.snaps", icon: SnapsIcon, matches: isSnaps },
-  { href: routes.videos(), label: "sections.videos", icon: VideosIcon, matches: isVideos, widerScreensOnly: true },
+  { href: routes.home(), label: "sections.posts", icon: PostsIcon, section: "posts", matches: (pathname) => !isSnaps(pathname) && !isVideos(pathname) },
+  { href: routes.snaps(), label: "sections.snaps", icon: SnapsIcon, section: "snaps", matches: isSnaps },
+  { href: routes.videos(), label: "sections.videos", icon: VideosIcon, section: "videos", matches: isVideos, widerScreensOnly: true },
 ];
 
 export const FEED_ITEMS: readonly NavItem[] = [

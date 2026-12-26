@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 
 import { CONTROL_SIZE, type ControlSize } from "@/components/ui/control";
-import type { IconComponent } from "@/components/ui/icons";
+import { ChevronDownIcon, type IconComponent } from "@/components/ui/icons";
 import { LinkPending } from "@/components/ui/link-pending";
 import { ScrollRowNav } from "@/components/ui/scroll-row";
 
@@ -38,21 +38,36 @@ export function NavPills({ label, children }: { label: string; children: ReactNo
   );
 }
 
-/** `widerScreensOnly`: left out below `sm` (a section the phone reaches from its tab bar). */
-export function NavPill({ active = false, widerScreensOnly = false, children, ...props }: NavLinkProps & { widerScreensOnly?: boolean }) {
+/** The three sections, each with its accent (`--section-*` in globals.css). */
+export type Section = "posts" | "snaps" | "videos";
+
+/**
+ * `widerScreensOnly`: left out below `sm` (a section the phone reaches from its tab bar).
+ * `section` + `icon`: the section's accent and icon; the current pill takes the accent's soft surface
+ * and colour, the icon shows from `sm` (phones keep the bare labels: room).
+ */
+export function NavPill({
+  active = false,
+  widerScreensOnly = false,
+  section,
+  icon: Icon,
+  children,
+  ...props
+}: NavLinkProps & { widerScreensOnly?: boolean; section?: Section; icon?: IconComponent }) {
   return (
-    <li className={widerScreensOnly ? "hidden sm:flex" : "flex"}>
+    <li className={widerScreensOnly ? "hidden sm:flex" : "flex"} data-section={section}>
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring inline-flex items-center rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
-          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-accent has-[[data-pending]]:text-foreground",
+          "focus-ring inline-flex items-center gap-1.5 rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-section-muted aria-[current=page]:text-section [&_svg]:size-4",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-section-muted has-[[data-pending]]:text-section",
           "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
           CONTROL_SIZE.sm.height,
           CONTROL_SIZE.md.text,
         )}
         {...props}
       >
+        {Icon ? <Icon aria-hidden className="max-sm:hidden" /> : null}
         {children}
         <LinkPending href={hrefOf(props.href)} />
       </Link>
@@ -108,6 +123,17 @@ export function NavTabs({
 /** A tab's side padding per size, as Button's (md 14px, sm 10px): a row of small tabs stays compact. */
 const NAV_TAB_PADDING: Readonly<Record<ControlSize, string>> = { md: "px-3.5", sm: "px-2.5" };
 
+/**
+ * `section`: a pill whose current state wears the page's section accent (`--section`: its soft surface
+ * and colour) instead of the card: the feed's own tab rows (Posts' sorts, Snaps' Latest), so each
+ * section is recognisable at a glance. Everything else keeps the neutral pill.
+ */
+const SECTION_PILL = cn(
+  "rounded-full border border-transparent aria-[current=page]:bg-section-muted aria-[current=page]:text-section",
+  "has-[[data-pending]]:bg-section-muted has-[[data-pending]]:text-section",
+  "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+);
+
 const NAV_TAB_LOOK: Readonly<Record<NavTabsVariant, string>> = {
   pill: cn(
     "rounded-full border border-transparent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:text-foreground",
@@ -121,14 +147,21 @@ const NAV_TAB_LOOK: Readonly<Record<NavTabsVariant, string>> = {
   ),
 };
 
-export function NavTab({ active = false, size = "md", variant = "pill", children, ...props }: NavLinkProps & { size?: ControlSize; variant?: NavTabsVariant }) {
+export function NavTab({
+  active = false,
+  size = "md",
+  variant = "pill",
+  tone = "neutral",
+  children,
+  ...props
+}: NavLinkProps & { size?: ControlSize; variant?: NavTabsVariant; tone?: "neutral" | "section" }) {
   return (
     <li className="flex">
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
           "focus-ring inline-flex items-center font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground has-[[data-pending]]:pending-pulse",
-          NAV_TAB_LOOK[variant],
+          variant === "pill" && tone === "section" ? SECTION_PILL : NAV_TAB_LOOK[variant],
           variant === "pill" && CONTROL_SIZE[size].height,
           CONTROL_SIZE[size].text,
           NAV_TAB_PADDING[size],
@@ -148,7 +181,8 @@ export type LinkTab<T extends string> = { value: T; href: string; label: ReactNo
  * NavTabs from a list: the choice is the URL (a feed's sort, a search tab, a filter), so each tab is
  * a link (prefetched, opens in a new tab, the back button undoes it) and the pressed one shows at
  * once. `current` is null while the page does not know it yet (none selected). Tabs keep the scroll
- * position. `onSelect` replaces navigation (the /dev/ui demos).
+ * position. `onSelect` replaces navigation (the /dev/ui demos). `tone="section"`: the current pill in the
+ * page's section accent (a section's own feed tabs, see SECTION_PILL).
  */
 export function LinkTabs<T extends string>({
   label,
@@ -156,6 +190,7 @@ export function LinkTabs<T extends string>({
   current,
   size = "md",
   overflow = "wrap",
+  tone = "neutral",
   onSelect,
 }: {
   label: string;
@@ -163,6 +198,7 @@ export function LinkTabs<T extends string>({
   current: T | null;
   size?: ControlSize;
   overflow?: keyof typeof TABS_OVERFLOW;
+  tone?: "neutral" | "section";
   onSelect?: (value: T) => void;
 }) {
   const select = onSelect
@@ -174,7 +210,7 @@ export function LinkTabs<T extends string>({
   return (
     <NavTabs label={label} overflow={overflow}>
       {tabs.map((tab) => (
-        <NavTab key={tab.value} href={tab.href} active={tab.value === current} size={size} scroll={false} onClick={select(tab.value)}>
+        <NavTab key={tab.value} href={tab.href} active={tab.value === current} size={size} tone={tone} scroll={false} onClick={select(tab.value)}>
           {tab.label}
         </NavTab>
       ))}
@@ -191,14 +227,68 @@ export function NavList({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export function NavListGroup({ heading, children }: { heading?: string; children: ReactNode }) {
+/**
+ * A group of the left navigation. `heading`: its title. `collapse`: the heading becomes a toggle that
+ * folds the group away (`aria-expanded`), for a group of the viewer's own whose length varies (Your
+ * communities); the caller keeps the state (remembered per device).
+ */
+export function NavListGroup({
+  heading,
+  collapse,
+  children,
+}: {
+  heading?: string;
+  collapse?: { open: boolean; onToggle: () => void; id: string };
+  children: ReactNode;
+}) {
+  const headingClass = "px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
   return (
     <div className="flex flex-col gap-1">
-      {heading ? (
-        <h2 className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{heading}</h2>
+      {heading && collapse ? (
+        <h2>
+          <button
+            type="button"
+            aria-expanded={collapse.open}
+            aria-controls={collapse.id}
+            onClick={collapse.onToggle}
+            className={cn(
+              headingClass,
+              "focus-ring flex w-full cursor-pointer items-center justify-between rounded-md pt-1 transition-colors hover:text-foreground [&_svg]:size-4 [&_svg]:transition-transform aria-expanded:[&_svg]:rotate-180",
+            )}
+          >
+            {heading}
+            <ChevronDownIcon aria-hidden />
+          </button>
+        </h2>
+      ) : heading ? (
+        <h2 className={headingClass}>{heading}</h2>
       ) : null}
-      <ul className="flex flex-col gap-0.5">{children}</ul>
+      {collapse && !collapse.open ? null : (
+        <ul id={collapse?.id} className="flex flex-col gap-0.5">
+          {children}
+        </ul>
+      )}
     </div>
+  );
+}
+
+/** A quiet in-place action at the end of a navigation group ("Show all", "Show fewer"): a button styled as a muted entry. */
+export function NavListButton({ onClick, expanded, children }: { onClick: () => void; expanded?: boolean; children: ReactNode }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-expanded={expanded}
+        className={cn(
+          "focus-ring flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+          CONTROL_SIZE.sm.height,
+          CONTROL_SIZE.sm.text,
+        )}
+      >
+        {children}
+      </button>
+    </li>
   );
 }
 
@@ -215,9 +305,9 @@ export function NavListItem({
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring flex items-center gap-2.5 rounded-lg border border-transparent px-3 font-medium transition-colors hover:bg-accent aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold [&_svg]:size-[18px] [&_svg]:text-muted-foreground",
-          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:border-border has-[[data-pending]]:bg-card has-[[data-pending]]:font-semibold",
-          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:border-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:font-medium",
+          "focus-ring flex items-center gap-2.5 rounded-lg px-3 font-medium transition-colors hover:bg-accent aria-[current=page]:bg-brand-muted aria-[current=page]:font-semibold [&_svg]:size-[18px] [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-brand",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:bg-brand-muted has-[[data-pending]]:font-semibold has-[[data-pending]]:[&_svg]:text-brand",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:font-medium group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:[&_svg]:text-muted-foreground",
           CONTROL_SIZE.md.height,
           CONTROL_SIZE.md.text,
         )}
@@ -247,9 +337,9 @@ export function TabBarItem({ active = false, icon: Icon, badge, children, ...pro
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground [&_svg]:size-[22px]",
-          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:text-foreground",
-          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground",
+          "focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:[&_svg]:text-brand [&_svg]:size-[22px]",
+          "has-[[data-pending]]:pending-pulse has-[[data-pending]]:text-foreground has-[[data-pending]]:[&_svg]:text-brand",
+          "group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:text-muted-foreground group-has-[[data-pending]]/nav:aria-[current=page]:not-has-[[data-pending]]:[&_svg]:text-muted-foreground",
         )}
         {...props}
       >

@@ -16,6 +16,11 @@ export const buttonVariants = cva(
       variant: {
         /** The one main action in a view: text colour as background, page colour as label. */
         primary: "border-transparent bg-primary text-primary-foreground hover:bg-primary/85",
+        /**
+         * The app's one call to create (Create post in the top bar, New snap): the brand pink with its
+         * label colour. Once per screen at most, so the page never turns pink.
+         */
+        brand: "border-transparent bg-brand text-brand-foreground hover:bg-brand/88",
         /** Secondary actions and the selected pill: surface with a border. */
         secondary: "border-border bg-secondary text-secondary-foreground hover:bg-accent",
         /** Quiet actions (the action row, toolbars): no surface until hover. */

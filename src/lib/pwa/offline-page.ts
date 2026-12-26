@@ -1,3 +1,4 @@
+import { brandMarkSvg } from "@/components/brand/brand-mark";
 import { DEFAULT_THEME, THEME_ATTRIBUTE, THEME_COLOR_META, THEMES, themeScript, type Theme } from "@/components/theme/theme";
 import { SITE } from "@/config/site";
 import { THEME_COLOURS } from "@/config/theme-colours";
@@ -9,7 +10,7 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (character) => ESC
 function themeRule(theme: Theme): string {
   const colours = THEME_COLOURS[theme];
   const selector = theme === DEFAULT_THEME ? `:root,[${THEME_ATTRIBUTE}="${theme}"]` : `[${THEME_ATTRIBUTE}="${theme}"]`;
-  return `${selector}{--bg:${colours.background};--card:${colours.card};--fg:${colours.foreground};--muted:${colours["muted-foreground"]};--border:${colours.border}}`;
+  return `${selector}{--bg:${colours.background};--card:${colours.card};--fg:${colours.foreground};--muted:${colours["muted-foreground"]};--border:${colours.border};--brand:${colours.brand}}`;
 }
 
 /**
@@ -26,11 +27,12 @@ export function offlinePage(input: { locale: string; title: string; body: string
     "html,body{height:100%;margin:0}",
     "body{display:flex;align-items:center;justify-content:center;padding:max(1.5rem,env(safe-area-inset-top)) 1.5rem max(1.5rem,env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,sans-serif}",
     "main{width:100%;max-width:24rem;padding:1.5rem;border:1px solid var(--border);border-radius:14px;background:var(--card)}",
-    ".site{margin:0 0 1rem;font-weight:700}",
+    ".site{display:flex;align-items:center;gap:.5rem;margin:0 0 1rem;font-weight:800;font-size:1.125rem;letter-spacing:-.02em}",
+    ".site svg{color:var(--brand)}",
     "h1{margin:0 0 .5rem;font-size:1.25rem;line-height:1.3}",
     "p{margin:0 0 1.25rem;color:var(--muted);font-size:.9375rem}",
     "button{height:2.5rem;padding:0 1.25rem;border:0;border-radius:999px;background:var(--fg);color:var(--bg);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}",
-    "button:focus-visible{outline:2px solid var(--muted);outline-offset:2px}",
+    "button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}",
   ].join("");
   return `<!doctype html>
 <html lang="${escapeHtml(locale)}" ${THEME_ATTRIBUTE}="${DEFAULT_THEME}">
@@ -45,7 +47,7 @@ export function offlinePage(input: { locale: string; title: string; body: string
 </head>
 <body>
 <main>
-<p class="site">${escapeHtml(SITE.name)}</p>
+<p class="site">${brandMarkSvg("currentColor", 24)}${escapeHtml(SITE.name)}</p>
 <h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(body)}</p>
 <button type="button" onclick="location.reload()">${escapeHtml(retry)}</button>

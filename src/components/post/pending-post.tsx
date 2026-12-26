@@ -21,6 +21,7 @@ import { toUserRef } from "@/domain/user/user";
 
 import { clearPendingPost, usePendingPost } from "./pending-post-store";
 import { PostMeta } from "./post-meta";
+import { PageTitle } from "@/components/shell/page-title";
 
 /**
  * The author's own view of a post they just sent, until HafSQL has it (the same idea as a pending
@@ -137,9 +138,9 @@ export function PendingPostCard({ url, pending, watch = true }: { url: string; p
           </Button>
         ) : null}
       </div>
-      <h1 id="post-title" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+      <PageTitle id="post-title">
         {pending.title}
-      </h1>
+      </PageTitle>
       <TopicTags tags={pending.tags.map(toTopicRef)} />
       <div className="pt-1.5">
         {html === null ? (

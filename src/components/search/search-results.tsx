@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CommunityRows } from "@/components/community/community-row";
 import { PostCard } from "@/components/post/post-card";
 import { SnapCard } from "@/components/snap/snap-card";
+import { SnapList } from "@/components/snap/snap-list";
 import { TopicRows } from "@/components/topic/topic-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -80,9 +81,11 @@ export function SnapResults({ page, query, sort }: { page: SnapSearchPage; query
   return (
     <>
       <div className="flex flex-col gap-2 sm:gap-3.5">
-        {page.items.map((snap) => (
-          <SnapCard key={snap.id} snap={snap} reference={page.asOf} />
-        ))}
+        <SnapList>
+          {page.items.map((snap) => (
+            <SnapCard key={snap.id} snap={snap} reference={page.asOf} />
+          ))}
+        </SnapList>
       </div>
       <SearchPagination query={query} type="snaps" sort={sort} page={page.page} hasNext={page.hasNext} />
     </>
@@ -185,9 +188,11 @@ export function SnapsSection({ page, query }: { page: SnapSearchPage; query: str
   return (
     <SearchAllSection type="snaps" query={query} empty={page.items.length === 0}>
       <div className="flex flex-col gap-2 sm:gap-3.5">
-        {page.items.map((snap) => (
-          <SnapCard key={snap.id} snap={snap} reference={page.asOf} />
-        ))}
+        <SnapList>
+          {page.items.map((snap) => (
+            <SnapCard key={snap.id} snap={snap} reference={page.asOf} />
+          ))}
+        </SnapList>
       </div>
     </SearchAllSection>
   );

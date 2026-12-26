@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 
+import { Logo } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { AlertsButton } from "@/components/notification/alerts-badge";
 import { CreatePostButton } from "@/components/post/create-post-button";
@@ -14,7 +15,7 @@ import { SITE } from "@/config/site";
 import { SectionSwitch, SectionSwitchView } from "./shell-nav";
 
 /**
- * The top bar. From `md` up: site name, Posts / Snaps switch, search with suggestions
+ * The top bar. From `md` up: the logo (mark and wordmark; the mark alone on phones), Posts / Snaps switch, search with suggestions
  * (SearchCombobox), Create post, theme, and the account corner (Log in, or the user's avatar menu);
  * from `lg`, for a logged-in user, the notifications bell with the unread count.
  * On phones (approved mobile layout): site name, the switch, a search button (opening the search
@@ -28,9 +29,9 @@ export function TopBar() {
         <Link
           href={routes.home()}
           aria-label={t("home", { siteName: SITE.name })}
-          className="focus-ring shrink-0 rounded-sm text-base font-bold whitespace-nowrap md:text-lg"
+          className="focus-ring shrink-0 rounded-md whitespace-nowrap"
         >
-          {SITE.name}
+          <Logo markOnlyOnPhone />
         </Link>
         <div className="flex flex-1 justify-center md:flex-none">
           <Suspense fallback={<SectionSwitchView pathname={null} />}>

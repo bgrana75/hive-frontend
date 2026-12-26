@@ -42,7 +42,7 @@ export function LoginPageView() {
 
   return (
     <Card as="section" padding="lg" flushOnPhone aria-labelledby="login-title">
-      <h1 id="login-title" className="text-xl font-semibold">
+      <h1 id="login-title" className="font-display text-xl font-semibold">
         {t("title")}
       </h1>
       {viewer === undefined ? (

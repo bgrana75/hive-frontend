@@ -15,55 +15,71 @@
 :root,
 [data-theme="night"] {
   color-scheme: dark;
-  --background: #0e1116; /* page */
-  --foreground: #e8eaed; /* text */
-  --card: #171b22; /* card / surface */
-  --card-foreground: #e8eaed;
-  --popover: #171b22;
-  --popover-foreground: #e8eaed;
-  --primary: #e8eaed; /* primary button: text colour as background … */
-  --primary-foreground: #0e1116; /* … page colour as label */
-  --secondary: #171b22;
-  --secondary-foreground: #e8eaed;
-  --muted: #0e1116; /* chips and wells on a card */
-  --muted-foreground: #9aa3b2;
-  --accent: #222834; /* hover and highlighted menu items */
-  --accent-foreground: #e8eaed;
+  --background: #110f15; /* page: near-black with a faint plum tint (2026-12-26 identity) */
+  --foreground: #ecebf0; /* text */
+  --card: #1a1820; /* card / surface */
+  --card-foreground: #ecebf0;
+  --popover: #1a1820;
+  --popover-foreground: #ecebf0;
+  --primary: #ecebf0; /* primary button: text colour as background … */
+  --primary-foreground: #110f15; /* … page colour as label */
+  --secondary: #1a1820;
+  --secondary-foreground: #ecebf0;
+  --muted: #110f15; /* chips and wells on a card */
+  --muted-foreground: #a7a2b1;
+  --accent: #27242f; /* hover and highlighted menu items */
+  --accent-foreground: #ecebf0;
   --destructive: #ff8a80;
-  --border: #2a303b; /* decorative 1px borders */
-  --input: #5f6878; /* form-field boundaries, 3:1 against card and page */
-  --ring: #9aa3b2; /* focus outline */
+  --border: #2d2a35; /* decorative 1px borders */
+  --input: #6e6878; /* form-field boundaries, 3:1 against card and page */
+  --ring: #ff6b95; /* focus outline: the brand */
   --overlay: rgb(0 0 0 / 0.6); /* dialog backdrop */
+  --brand: #ff6b95; /* HiveBR pink: logo, Create, current navigation, focus, progress */
+  --brand-foreground: #110f15; /* label on a brand fill */
+  --brand-muted: #2f1825; /* the current left-navigation entry */
   --like: #ff7a96; /* heart and count */
   --like-surface: #2a1620; /* like pill background */
   --like-border: #5a2636;
-  --like-foreground: #0e1116; /* label on a pressed (filled) like */
+  --like-foreground: #110f15; /* label on a pressed (filled) like */
   --payout: #5bd08a;
-  --payout-foreground: #0e1116; /* icon on a filled payout surface (a voted up arrow) */
-  --destructive-foreground: #0e1116; /* icon on a filled destructive surface (a voted down arrow) */
+  --payout-foreground: #110f15; /* icon on a filled payout surface (a voted up arrow) */
+  --destructive-foreground: #110f15; /* icon on a filled destructive surface (a voted down arrow) */
+  --section-posts: #ffa25e; /* section accents: the switch's current pill, the section's current tab */
+  --section-posts-muted: #2d1f15;
+  --section-snaps: #5cbcff;
+  --section-snaps-muted: #132331;
+  --section-videos: #b8a1ff;
+  --section-videos-muted: #231d35;
+  /* Cards: a hairline of light on the top edge and a soft drop, so they sit just above the page. */
+  --card-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.03), 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  /* Menus, select lists and popovers: lifted clearly off what they cover. */
+  --popup-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.55);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --background: #f3f4f6;
-  --foreground: #14171c;
+  --background: #f7f4f6; /* a faint rose tint, so white cards read as paper on it */
+  --foreground: #19161c;
   --card: #ffffff;
-  --card-foreground: #14171c;
+  --card-foreground: #19161c;
   --popover: #ffffff;
-  --popover-foreground: #14171c;
-  --primary: #14171c;
-  --primary-foreground: #f3f4f6;
+  --popover-foreground: #19161c;
+  --primary: #19161c;
+  --primary-foreground: #f7f4f6;
   --secondary: #ffffff;
-  --secondary-foreground: #14171c;
-  --muted: #f3f4f6;
-  --muted-foreground: #555c69;
-  --accent: #e9ecf0;
-  --accent-foreground: #14171c;
+  --secondary-foreground: #19161c;
+  --muted: #f7f4f6;
+  --muted-foreground: #5e5764;
+  --accent: #f0ebef;
+  --accent-foreground: #19161c;
   --destructive: #b91c1c;
-  --border: #e2e5ea;
-  --input: #868d99;
-  --ring: #555c69;
-  --overlay: rgb(20 23 28 / 0.4);
+  --border: #e7e1e6;
+  --input: #8b8490;
+  --ring: #c81e63;
+  --overlay: rgb(25 22 28 / 0.4);
+  --brand: #c81e63;
+  --brand-foreground: #ffffff;
+  --brand-muted: #fbeaf1;
   --like: #be123c;
   --like-surface: #fff1f3;
   --like-border: #f9c6d0;
@@ -71,12 +87,40 @@
   --payout: #166534;
   --payout-foreground: #ffffff;
   --destructive-foreground: #ffffff;
+  --section-posts: #b24608;
+  --section-posts-muted: #fdf0e6;
+  --section-snaps: #0b6aa6;
+  --section-snaps-muted: #e7f3fb;
+  --section-videos: #6b32d6;
+  --section-videos-muted: #f2ecfd;
+  --card-shadow: 0 1px 2px 0 rgb(25 22 28 / 0.04), 0 2px 8px -2px rgb(25 22 28 / 0.06);
+  --popup-shadow: 0 10px 28px -6px rgb(25 22 28 / 0.16);
 }
 
-/* Shapes and type, shared by both themes. --radius drives the shadcn scale: lg = 10px (fields,
- * menus), xl = 14px (cards). Pills and buttons use rounded-full. */
+/*
+ * The section a page belongs to (Posts, Snaps, Videos): `--section` is its accent, worn by the
+ * section switch's current pill (NavPill) and the section's own tab rows (`tone="section"` on
+ * LinkTabs / TabsTrigger). Posts is the default; a page of another section sets `data-section`
+ * (PageLayout `section`).
+ */
+:root,
+[data-section="posts"] {
+  --section: var(--section-posts);
+  --section-muted: var(--section-posts-muted);
+}
+[data-section="snaps"] {
+  --section: var(--section-snaps);
+  --section-muted: var(--section-snaps-muted);
+}
+[data-section="videos"] {
+  --section: var(--section-videos);
+  --section-muted: var(--section-videos-muted);
+}
+
+/* Shapes and type, shared by both themes. --radius drives the shadcn scale: lg = 11px (fields,
+ * menus), xl = 15.4px (cards). Pills and buttons use rounded-full. */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.6875rem;
 }
 
 /* Brand constants, the same in every theme: Google's "G" mark on the "Continue with Google" button
@@ -90,7 +134,8 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
+  /* Titles and headings only (the `font-display` utility below); body text stays Inter. */
+  --font-heading: var(--font-display-face), var(--font-sans);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -118,6 +163,19 @@
   --color-payout: var(--payout);
   --color-payout-foreground: var(--payout-foreground);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-section: var(--section);
+  --color-section-muted: var(--section-muted);
+  --color-section-posts: var(--section-posts);
+  --color-section-posts-muted: var(--section-posts-muted);
+  --color-section-snaps: var(--section-snaps);
+  --color-section-snaps-muted: var(--section-snaps-muted);
+  --color-section-videos: var(--section-videos);
+  --color-section-videos-muted: var(--section-videos-muted);
+  --shadow-card: var(--card-shadow);
+  --shadow-popup: var(--popup-shadow);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -127,6 +185,24 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
+
+/*
+ * The display face (Bricolage Grotesque, src/components/shell/app-document.tsx): post and page
+ * titles, the wordmark. Slightly tightened, as display type wants; never for body text.
+ */
+@utility font-display {
+  font-family: var(--font-heading);
+  letter-spacing: -0.012em;
+  font-optical-sizing: auto;
+}
+
+/*
+ * The posts feed's view (Card or Compact, remembered per device: src/components/post/post-view.ts).
+ * A head script sets `data-post-view` on <html> before the first paint, so the server's HTML (the same
+ * for everyone, cacheable) is laid out in the reader's view with no flash; `compact:` styles the
+ * compact row. Card is the default (no attribute).
+ */
+@custom-variant compact (&:where([data-post-view="compact"] *));
 
 /* The one focus style, visible in both themes (ring is ≥ 3:1 against page and card). */
 @utility focus-ring {

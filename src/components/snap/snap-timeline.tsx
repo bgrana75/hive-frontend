@@ -15,6 +15,7 @@ import { loadMoreAuthorSnaps, loadMoreSnaps } from "@/domain/snap/snap.actions";
 
 import { FoldedSnap } from "./folded-snap";
 import { SnapCard } from "./snap-card";
+import { SnapList } from "./snap-list";
 import { useSnapCompose } from "./snap-compose-provider";
 
 /**
@@ -126,17 +127,19 @@ export function SnapTimeline({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 max-sm:gap-0 max-sm:[&>*+*]:-mt-px">
-      {pending.map(({ snap, text, status }) => (
-        <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
-      ))}
-      {items.map(({ snap, reference }) =>
-        !author && isMuted(snap.author.name) ? (
-          <FoldedSnap key={snap.id} snap={snap} reference={reference} />
-        ) : (
-          <SnapCard key={snap.id} snap={snap} reference={reference} />
-        ),
-      )}
+    <div className="flex flex-col gap-3.5">
+      <SnapList>
+        {pending.map(({ snap, text, status }) => (
+          <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
+        ))}
+        {items.map(({ snap, reference }) =>
+          !author && isMuted(snap.author.name) ? (
+            <FoldedSnap key={snap.id} snap={snap} reference={reference} />
+          ) : (
+            <SnapCard key={snap.id} snap={snap} reference={reference} />
+          ),
+        )}
+      </SnapList>
       <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
     </div>
   );

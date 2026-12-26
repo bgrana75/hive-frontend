@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 
 import { RenderedBody } from "@/components/content/rendered-body";
-import { Card } from "@/components/ui/card";
 import { UserAvatar } from "@/components/user/user-avatar";
 import type { SnapSummary } from "@/domain/snap/snap";
 
@@ -19,26 +18,30 @@ export type SnapCardProps = {
 };
 
 /**
- * A snap in the timeline (docs/mockups/snaps.light.dc.html, X layout): avatar beside the meta line
- * (author, age, "via" badge), the body from the one renderer, and the snap action row. Phones show
- * it edge to edge (mobile-snaps mock-up).
+ * A snap in the timeline (docs/mockups/snaps.light.dc.html, X layout): a row, not a card (it sits in a
+ * `SnapList`, rows divided by hairlines): the avatar in a left column, then one line of author, age
+ * and "via" badge, the body from the one renderer and the slim snap action row (under the text
+ * column; across the whole row on phones, so like, replies, More and the vote fit on one line).
  */
 export function SnapCard({ snap, reference, pending = null }: SnapCardProps) {
   const t = useTranslations("Snaps");
   return (
-    <Card as="article" flushOnPhone aria-label={t("detail.title", { name: snap.author.name })} data-slot="snap-card">
-      <div className="flex gap-3 max-sm:gap-2.5">
-        <UserAvatar user={snap.author} size="lg" decorative />
-        <div className="flex min-w-0 flex-1 flex-col gap-2 max-sm:gap-1.5">
-          <SnapMeta snap={snap} reference={reference} status={pending ? t(pending.status) : null} />
-          {snap.bodyHtml ? (
-            <RenderedBody html={snap.bodyHtml} variant="snap" />
-          ) : (
-            <p className="text-base leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">{pending?.text}</p>
-          )}
-          {pending?.status === "posting" ? null : <SnapActions snap={snap} />}
-        </div>
+    <article
+      aria-label={t("detail.title", { name: snap.author.name })}
+      data-slot="snap-card"
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 pt-3 pb-1 sm:px-4 sm:pt-3.5"
+    >
+      <div className="row-span-2">
+        <UserAvatar user={snap.author} size="md" decorative />
       </div>
-    </Card>
+      <SnapMeta snap={snap} reference={reference} status={pending ? t(pending.status) : null} />
+      {snap.bodyHtml ? (
+        <RenderedBody html={snap.bodyHtml} variant="snap" />
+      ) : (
+        <p className="text-base leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">{pending?.text}</p>
+      )}
+      {/* The action row: under the text column, across the whole row on phones (room for the vote badge). */}
+      <div className="col-span-2 sm:col-span-1 sm:col-start-2">{pending?.status === "posting" ? <div className="h-2" /> : <SnapActions snap={snap} />}</div>
+    </article>
   );
 }

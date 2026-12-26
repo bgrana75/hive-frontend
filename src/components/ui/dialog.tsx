@@ -74,7 +74,7 @@ export function DialogFooter(props: Omit<ComponentProps<"div">, "className">) {
 }
 
 export function DialogTitle(props: Omit<DialogPrimitive.Title.Props, "className">) {
-  return <DialogPrimitive.Title data-slot="dialog-title" className="text-lg leading-snug font-semibold" {...props} />;
+  return <DialogPrimitive.Title data-slot="dialog-title" className="font-display text-lg leading-snug font-semibold" {...props} />;
 }
 
 export function DialogDescription(props: Omit<DialogPrimitive.Description.Props, "className">) {

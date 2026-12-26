@@ -134,7 +134,7 @@ export function NewSnapButton() {
   const [open, setOpen] = useState(false);
   return (
     <div className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-30 sm:hidden">
-      <Button variant="primary" size="icon-lg" label={t("open")} onClick={() => setOpen(true)}>
+      <Button variant="brand" size="icon-lg" label={t("open")} onClick={() => setOpen(true)}>
         <EditIcon />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

@@ -6,6 +6,7 @@ import type { CommunityDetail } from "@/domain/community/community";
 
 import { CommunityAvatar } from "./community-avatar";
 import { JoinButton } from "./join-button";
+import { PageTitle } from "@/components/shell/page-title";
 
 /**
  * The top of a community page (Reddit's community header, without a banner: Hive communities
@@ -20,9 +21,9 @@ export function CommunityHeader({ community }: { community: CommunityDetail }) {
       <div className="flex items-center gap-4">
         <CommunityAvatar community={community} size="xl" decorative />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h1 id="community-title" className="text-[22px] leading-tight font-bold [overflow-wrap:anywhere] sm:text-[26px]">
+          <PageTitle id="community-title">
             {community.title}
-          </h1>
+          </PageTitle>
           <p className="flex flex-wrap gap-x-2 text-[13px] text-muted-foreground">
             <span>{community.name}</span>
             <span aria-hidden>{t("separator")}</span>

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { PostCard } from "@/components/post/post-card";
 import { SnapCard } from "@/components/snap/snap-card";
+import { SnapList } from "@/components/snap/snap-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LikeIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
@@ -49,7 +50,9 @@ export function LikedFeed({ account, initialPage }: { account: string; initialPa
           {item.kind === "post" ? (
             <PostCard post={item.post} reference={reference} />
           ) : (
-            <SnapCard snap={item.snap} reference={reference} />
+            <SnapList>
+              <SnapCard snap={item.snap} reference={reference} />
+            </SnapList>
           )}
         </div>
       ))}

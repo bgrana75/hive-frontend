@@ -17,15 +17,15 @@ export type SnapMetaProps = {
 };
 
 /**
- * The line at the top of a snap (docs/mockups/snaps.light.dc.html), author first like PostMeta:
- * @author in the strong style (the avatar is the card's, large, beside it), age (linking to the
- * snap), and the "via" badge of the app it was written in. Timeline and snap page.
+ * The line at the top of a snap (docs/mockups/snaps.light.dc.html), X's one line: @author in the
+ * strong style (the avatar is the row's, beside it), age (linking to the snap), and the "via" badge
+ * of the app it was written in at the end. Never wraps. Timeline and snap page.
  */
 export function SnapMeta({ snap, reference, editedAt = null, status = null }: SnapMetaProps) {
   const t = useTranslations("Snaps");
   const p = useTranslations("Post");
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex min-w-0 items-center gap-x-1.5 text-sm whitespace-nowrap text-muted-foreground">
       <UserLink user={snap.author} variant="strong" />
       <span aria-hidden>{p("separator")}</span>
       <Link href={snap.url} className="focus-ring rounded-sm hover:text-foreground hover:underline">
@@ -43,7 +43,7 @@ export function SnapMeta({ snap, reference, editedAt = null, status = null }: Sn
           <span role="status">{status}</span>
         </>
       ) : null}
-      <span className="ml-auto">
+      <span className="ml-auto shrink-0">
         <Badge>{t("via", { app: snap.source.app })}</Badge>
       </span>
     </div>

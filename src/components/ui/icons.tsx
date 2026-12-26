@@ -8,6 +8,9 @@
  */
 import {
   ArrowDown,
+  Newspaper,
+  GalleryVertical,
+  Rows3,
   ArrowDownLeft,
   ArrowDownToLine,
   ArrowUpRight,
@@ -93,6 +96,8 @@ import {
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
+
+import { BRAND_MARK } from "@/components/brand/brand-mark";
 
 export type IconComponent = LucideIcon;
 export type IconProps = LucideProps;
@@ -183,7 +188,24 @@ export {
   SquarePlus as AddToHomeScreenIcon,
   Clapperboard as InsertVideoIcon,
   RotateCcw as RetryIcon,
+  GalleryVertical as CardViewIcon,
+  Rows3 as CompactViewIcon,
+  Newspaper as PostsIcon,
 };
+
+/**
+ * The HiveBR mark (the "talking heart"): its one geometry is `BRAND_MARK` in
+ * src/components/brand/brand-mark.ts; this draws it for the UI, filled with `currentColor` (the
+ * caller's text colour: `text-brand` for the logo, any token for a one-colour use). Size from the
+ * caller's `[&_svg]` or `size-*` like every icon. Decorative unless given a `title` by its caller's label.
+ */
+export function BrandMarkIcon(props: Omit<React.SVGProps<SVGSVGElement>, "viewBox" | "fill">) {
+  return (
+    <svg viewBox={BRAND_MARK.viewBox} aria-hidden focusable="false" {...props}>
+      <path fill="currentColor" d={BRAND_MARK.path} />
+    </svg>
+  );
+}
 
 /**
  * Google's "G" logo, for the "Continue with Google" button only (Google's sign-in branding: the

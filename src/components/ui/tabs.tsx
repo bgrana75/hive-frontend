@@ -38,13 +38,18 @@ export function TabsList({ overflow = "wrap", ...props }: Omit<TabsPrimitive.Lis
   return <TabsPrimitive.List ref={ref} data-slot="tabs-list" className={cn("flex items-center gap-1.5", LIST_OVERFLOW[overflow])} {...props} />;
 }
 
-export function TabsTrigger({ size = "md", ...props }: Omit<TabsPrimitive.Tab.Props, "className"> & { size?: "md" | "sm" }) {
+/** `tone="section"`: the selected pill wears the page's section accent (a section's own order tabs: Snaps' Latest), as `LinkTabs`. */
+export function TabsTrigger({
+  size = "md",
+  tone = "neutral",
+  ...props
+}: Omit<TabsPrimitive.Tab.Props, "className"> & { size?: "md" | "sm"; tone?: "neutral" | "section" }) {
   return (
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
         "focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-transparent px-3.5 font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50 [&_svg]:size-4",
-        "data-active:border-border data-active:bg-card data-active:text-foreground",
+        tone === "section" ? "data-active:bg-section-muted data-active:text-section" : "data-active:border-border data-active:bg-card data-active:text-foreground",
         CONTROL_SIZE[size].height,
         CONTROL_SIZE[size].text,
       )}
