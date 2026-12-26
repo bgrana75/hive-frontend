@@ -63,13 +63,12 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
         {hideAuthor ? null : (
           <>
             <span className="shrink-0">
-              <UserLink user={post.author} variant="byline" />
+              <UserLink user={post.author} variant="byline" avatarNeedsRoom />
             </span>
             {separator}
           </>
         )}
-        {/* The age gives way only on the narrowest lines (a long name beside a compact row's thumbnail). */}
-        <span className="min-w-0 truncate">
+        <span className="shrink-0">
           <RelativeTime date={post.createdAt} reference={reference} />
         </span>
         {editedAt ? (
