@@ -33,6 +33,8 @@ import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
 import { PostWatch } from "@/components/post/post-watch";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
+import { PostWatchSkeleton } from "@/components/post/post-watch-skeleton";
 import { PostViewSwitch } from "@/components/post/post-view-switch";
 import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
@@ -138,6 +140,7 @@ import {
   VotersDemo,
   VoteWeightDemo,
 } from "./demos";
+import { FreshListDemo } from "./interactions-demo";
 import { IdentityDemo } from "./identity-demo";
 import { ShortSlideDemo } from "./short-slide-demo";
 
@@ -338,6 +341,47 @@ export default function DevUiPage() {
             <PostCard post={{ ...samplePost, id: 43, title: s("longTitle") }} reference={SAMPLE_NOW} />
           </div>
         </Stack>
+      </Section>
+
+      <Section title={t("sections.interactions")} description={t("descriptions.interactions")}>
+        <div id="interactions" data-demo="interactions" className="flex flex-col gap-6">
+          <Row label={t("labels.likeMotion")}>
+            <LikeDemo liked={false} count={9} />
+            <LikeDemo liked={false} count={99} />
+            <LikeDemo liked count={1000} />
+          </Row>
+          <Stack label={t("labels.freshPill")}>
+            <FreshListDemo />
+          </Stack>
+          <Stack label={t("labels.doubleTap")}>
+            <SnapList>
+              <SnapCard snap={{ ...sampleSnap(s("snapAuthor"), s("snapText")), id: 90, permlink: "double-tap-sample" }} reference={SAMPLE_NOW} />
+            </SnapList>
+          </Stack>
+          <Stack label={t("labels.pressedStates")}>
+            <PostSortTabs sort="hot" />
+            <PostCard post={{ ...samplePost, id: 91 }} reference={SAMPLE_NOW} />
+          </Stack>
+          <Stack label={t("labels.skeletonPosts")}>
+            <div data-demo="skeleton-posts">
+              <FeedSkeleton layout="posts" />
+            </div>
+          </Stack>
+          <Stack label={t("labels.skeletonCompact")}>
+            <div data-post-view="compact" data-demo="skeleton-compact">
+              <FeedSkeleton layout="posts" />
+            </div>
+          </Stack>
+          <Stack label={t("labels.skeletonSnaps")}>
+            <FeedSkeleton layout="snaps" />
+          </Stack>
+          <Stack label={t("labels.skeletonVideos")}>
+            <FeedSkeleton layout="videos" />
+          </Stack>
+          <Stack label={t("labels.skeletonWatch")}>
+            <PostWatchSkeleton />
+          </Stack>
+        </div>
       </Section>
 
       <Section title={t("sections.following")} description={t("descriptions.following")}>

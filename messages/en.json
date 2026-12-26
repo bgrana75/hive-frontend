@@ -545,7 +545,8 @@
       "install": "Install the app",
       "videos": "Videos",
       "identity": "Identity",
-      "postViews": "Posts feed views"
+      "postViews": "Posts feed views",
+      "interactions": "Interactions"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -572,7 +573,8 @@
       "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app.",
       "videos": "The Videos section: its two views as link tabs; the Videos view as a grid of video cards (nothing plays in the grid), compact cards, the grid's skeleton and a watch page; one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up.",
       "identity": "The brand chosen by delegation (2026-12-26): the talking-heart mark and wordmark, the generated icons, the brand and section colours with their measured contrast, and the display type.",
-      "postViews": "Card (the default) and Compact, chosen with the switch at the end of a feed's control row and remembered on this device. Below, the compact row forced for the demo."
+      "postViews": "Card (the default) and Compact, chosen with the switch at the end of a feed's control row and remembered on this device. Below, the compact row forced for the demo.",
+      "interactions": "Motion and touch (built 2026-12-26, owner approved item 3): press a heart to see it pop and burst while the count rolls (unliking rolls down, no burst); the \"New posts\" pill on sample cards, which arrive softly, as do Load more's; double tap the snap's text on a touch screen to like it; the pressed state of pills and cards; and each section's skeleton. Sample data, nothing is fetched. Reduced motion turns all of it off."
     },
     "labels": {
       "variants": "Variants",
@@ -757,7 +759,16 @@
       "latest": "Latest",
       "navPillsSnaps": "Section switch on Snaps",
       "navPillsVideos": "Section switch on Videos",
-      "videos": "Videos"
+      "videos": "Videos",
+      "likeMotion": "Like: pop, burst and rolling count",
+      "freshPill": "\"New posts\" pill and soft arrivals",
+      "doubleTap": "Double tap to like (touch)",
+      "skeletonPosts": "Skeleton: posts, card view",
+      "skeletonCompact": "Skeleton: posts, compact view",
+      "skeletonSnaps": "Skeleton: snaps",
+      "skeletonVideos": "Skeleton: videos grid",
+      "skeletonWatch": "Skeleton: watch page",
+      "pressedStates": "Pressed pills and cards"
     },
     "fields": {
       "searchLabel": "Search",
@@ -947,6 +958,11 @@
       "typeCompact": "Compact title: Ótima seleção, açaí e mañana",
       "typeWordmark": "HiveBR",
       "typeBody": "Body text stays Inter: long posts, comments and every control read in the same calm face, with the display face only on titles."
+    },
+    "interactions": {
+      "newArrive": "Something new arrives",
+      "sampleCard": "Sample card {key}",
+      "sampleCardText": "A sample card in a list. New ones fade and rise in, a few at a time."
     }
   },
   "Content": {
