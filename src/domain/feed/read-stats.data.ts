@@ -14,6 +14,8 @@ import { HOT_WINDOW_DAYS } from "@/domain/post/post";
  * own events are left out, and so are those of accounts with personalisation off. Only counts are
  * written: no account leaves the aggregate, and a cleared history (its events are deleted) or
  * personalisation turned off drops out of the counts at the next full pass (within 5 minutes).
+ * Every numeric parameter carries an explicit cast: Postgres types a bare parameter from its
+ * neighbour (an integer column), and 60,000 ÷ 230 ms per word is not an integer.
  */
 export async function rebuildReadStats(now: Date = new Date()): Promise<StreamResult> {
   const started = performance.now();
@@ -25,13 +27,13 @@ export async function rebuildReadStats(now: Date = new Date()): Promise<StreamRe
     return tx.$executeRaw`
       INSERT INTO post_read_stats (content_id, readers, opens, completion_sum, updated_at)
       SELECT c.id, count(*)::int, (count(*) FILTER (WHERE r.opened))::int,
-        COALESCE(sum(LEAST(1, r.dwell / NULLIF(GREATEST(0, c.word_count) * ${msPerWord} + GREATEST(0, c.image_count) * ${msPerImage}, 0)))
+        COALESCE(sum(LEAST(1, r.dwell / NULLIF(GREATEST(0, c.word_count) * ${msPerWord}::float8 + GREATEST(0, c.image_count) * ${msPerImage}::float8, 0)))
           FILTER (WHERE r.opened), 0)::real,
-        ${now}
+        ${now}::timestamptz
       FROM (
         SELECT e.author, e.permlink, e.account,
           bool_or(e.kind <> 'impression') AS opened,
-          LEAST(COALESCE(sum(e.dwell_ms), 0), ${READING.maxDwellMs})::float8 AS dwell
+          LEAST(COALESCE(sum(e.dwell_ms), 0), ${READING.maxDwellMs}::bigint)::float8 AS dwell
         FROM reading_event e
         WHERE e.created_at > ${since} AND e.account <> e.author
           AND NOT EXISTS (SELECT 1 FROM reading_preference p WHERE p.account = e.account AND NOT p.personalise)

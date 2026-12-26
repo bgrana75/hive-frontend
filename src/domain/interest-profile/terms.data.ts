@@ -35,10 +35,10 @@ async function recountFrequencies(now: Date): Promise<number> {
     await tx.$executeRaw`DELETE FROM term_frequency`;
     const words = await tx.$executeRaw`
       INSERT INTO term_frequency (term, docs)
-      SELECT word, ndoc FROM ts_stat(${query}) WHERE ndoc >= ${TERMS.minDocs}`;
+      SELECT word, ndoc FROM ts_stat(${query}::text) WHERE ndoc >= ${TERMS.minDocs}::int`;
     await tx.$executeRaw`
       INSERT INTO term_frequency (term, docs)
-      SELECT ${TERM_TOTAL_KEY}, count(*)::int FROM content
+      SELECT ${TERM_TOTAL_KEY}::text, count(*)::int FROM content
       WHERE kind = 'POST' AND NOT deleted AND cross_post_author IS NULL AND created_at > ${since}`;
     return words;
   });
