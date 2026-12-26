@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import type { CommentNode, CommentPage, CommentSort } from "@/domain/comment/comment";
-import { contentKey } from "@/domain/content/content";
 import { loadMoreComments } from "@/domain/comment/comment.actions";
 
 import { CommentList } from "./comment-thread";
@@ -36,7 +35,8 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
   const nextOffset = pages[pages.length - 1].nextOffset;
   const writing = useThreadWriting();
   const prune = writing?.prune;
-  const anchorKey = contentKey(anchor.author, anchor.permlink);
+  // What the top-level threads reply to (on a comment's own page: its parent, not the comment).
+  const threadsParentKey = initialPage.parentKey;
 
   // The viewer's new replies leave the pending list once the loaded tree contains them.
   useEffect(() => {
@@ -72,7 +72,7 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
           ) : null}
         </div>
       ) : null}
-      {initialPage.threads.length === 0 && !writing?.changes.added.some((entry) => entry.node.parentKey === anchorKey) ? (
+      {initialPage.threads.length === 0 && !writing?.changes.added.some((entry) => entry.node.parentKey === threadsParentKey) ? (
         <EmptyState title={t("empty.title")} description={t("empty.description")} />
       ) : (
         <>
@@ -82,7 +82,7 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
               comments={page.threads}
               reference={page.asOf}
               focusKey={focus?.key ?? null}
-              parentKey={index === pages.length - 1 ? anchorKey : null}
+              parentKey={index === pages.length - 1 ? threadsParentKey : null}
             />
           ))}
           {nextOffset !== null ? <LoadMore onLoadMore={loadMore} loading={loading} /> : null}

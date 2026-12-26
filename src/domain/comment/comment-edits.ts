@@ -143,11 +143,16 @@ export function pruneAdded(changes: ThreadChanges, loadedKeys: ReadonlySet<strin
 /**
  * The children to show under `parentKey`: the loaded ones with edits applied and deletions
  * removed, then the viewer's new replies that the tree does not contain yet (newest last).
+ * A new reply never shows among its own parent's siblings (its parent in this same list): it
+ * belongs under that parent, which shows it there. So one reply can never render twice, whatever
+ * key a caller passes.
  */
 export function visibleChildren(loaded: readonly CommentNode[], parentKey: string, changes: ThreadChanges): CommentNode[] {
   const keys = new Set(loaded.map((node) => node.key));
   const shown = loaded.filter((node) => !changes.deleted[node.key]).map((node) => applyEdit(node, changes));
-  const added = changes.added.filter((entry) => entry.node.parentKey === parentKey && !keys.has(entry.node.key) && !changes.deleted[entry.node.key]);
+  const added = changes.added.filter(
+    ({ node }) => node.parentKey === parentKey && !keys.has(node.key) && !keys.has(node.parentKey) && !changes.deleted[node.key],
+  );
   return [...shown, ...added.map((entry) => entry.node)];
 }
 

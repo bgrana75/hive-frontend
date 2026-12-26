@@ -539,6 +539,7 @@ export async function getComments(
   });
   return {
     ...page,
+    parentKey: tree.rootKey,
     total: tree.total,
     loaded: tree.loaded,
     parentUrl: tree.parentUrl,

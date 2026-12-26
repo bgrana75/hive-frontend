@@ -45,6 +45,15 @@ describe("the thread's optimistic changes", () => {
     expect(visibleChildren(loaded, "bob/other", changes)).toHaveLength(1);
   });
 
+  it("never shows a new reply among its own parent's siblings, even when a list claims its parent's key", () => {
+    // A comment's own page lists that comment at the top; its new reply belongs only under it.
+    const comment = { ...node("c1"), children: [] };
+    const reply = pendingCommentNode({ author: "alice", permlink: "re-c1", parent: { author: "alice", permlink: "c1" }, depth: 2, now: NOW });
+    const changes = addComment(NO_CHANGES, reply, "hi", 0);
+    expect(visibleChildren([comment], "alice/c1", changes).map((c) => c.key)).toEqual(["alice/c1"]);
+    expect(visibleChildren([], "alice/c1", changes).map((c) => c.key)).toEqual(["alice/re-c1"]);
+  });
+
   it("removes a refused reply", () => {
     const changes = rollBackAdded(addComment(NO_CHANGES, node("new"), "x", 0), "alice/new");
     expect(changes.added).toEqual([]);

@@ -88,6 +88,12 @@ export interface CommentNode extends Comment {
 /** A page of a thread. `degraded`: the Hive API fallback could not read the replies (src/domain/source). */
 export interface CommentPage extends Degradable {
   threads: CommentNode[];
+  /**
+   * Key of what `threads` reply to: the post, or on a comment's own page that comment's parent
+   * (its page shows the comment itself as the one thread). The viewer's new replies to it join
+   * `threads`; replies to anything else show under their parent (`visibleChildren`).
+   */
+  parentKey: string;
   /** Offset of the next page of top-level comments, or null at the end. */
   nextOffset: number | null;
   /** Replies under the post (or the comment in focus) on chain. */
