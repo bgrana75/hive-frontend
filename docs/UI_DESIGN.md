@@ -441,8 +441,18 @@ Screens: `docs/mockups/built/profile-*.png` (Night at 1280 and 390, Posts also L
 a new account (elitecrw), the following list, likes (mengao), an unknown account.
 
 **Built, not yet approved** (raise with the owner):
-- `/@account` and its tabs share one layout: the header card, then a row of link tabs (Posts, Snaps, Comments,
-  Likes, Communities, Wallet; each a real URL, the row scrolls sideways on phones), then the tab. No right sidebar.
+- `/@account` and its tabs share one layout: the profile card (the header, with the tabs as its bottom row), then
+  the tab. No right sidebar.
+- **Tabs and controls (revised 2026-12-25, owner: "this needs better UI"):** the tabs (Posts, Snaps, Comments,
+  Likes, Communities, Wallet; each a real URL) are the card's bottom row after a hairline, as plain labels with
+  the current one in the text colour over a 2px rule on the card's edge (NavTabs `bar`): the page's primary
+  navigation, part of the profile. On phones the row scrolls sideways and the current tab is scrolled into view.
+  A tab's own choices are SMALL pills in one compact row directly above its list (`ProfileTabControls`): the
+  Posts tab's "Own posts | With reblogs" (pt-BR "Próprios | Com reblogs", es "Propias | Con reblogs"), and the
+  wallet history's type filter (small pills, one scrolling line, inside the history card). The first card starts
+  14px under the profile card plus the 40px control row. Screens: `profile-tabs-1280-en.png`,
+  `profile-tabs-{390,360}-{en,pt-BR,es}.png`, `profile-tabs-wallet-360-pt-BR.png` (taken without our database,
+  so the list shows its error notice).
 - Header (Reddit / X style): a cover band (the profile's cover through the image proxy; a plain band when it has
   none or the image is gone), the 88px avatar over its lower edge, Follow (primary) on the right, or "Edit
   profile" (to the profile editor) on your own profile; display name as h1, @name with the reputation in an outline badge,
@@ -576,6 +586,17 @@ the press, and `-before-` frames of the old behaviour); the held-still pending l
 - Feed tabs and the other pill rows above are now links in a labelled `nav` (`aria-current="page"`), not a
   tablist: they open in a new tab and are prefetched. They look the same. The New users window row moved out of the
   feed's loading area, so it no longer jumps while the feed loads (phones: 4px less padding above it).
+
+## Privacy notice and terms (built 2026-12-25, branch `feature/legal-pages`)
+
+**Built, not yet approved** (no earlier pattern for secondary links):
+- `/privacy` and `/terms`: the page title, "Effective <date>" in muted text, then one card with the text in the
+  post body's prose (headings, paragraphs, bullets); no sidebar.
+- A quiet "Privacy · Terms" row (12px, muted) under the language select at the bottom of the left column
+  (desktop only).
+- One small muted line at the bottom of the login panel (dialog and `/login`, so phones reach it from the
+  Profile tab): "By continuing you accept the Terms of use and the Privacy notice." Also a line in
+  Settings → Privacy and under the consent box on the new-account page.
 
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 

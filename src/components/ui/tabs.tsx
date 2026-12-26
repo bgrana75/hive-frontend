@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { useEffect, useRef } from "react";
 
 import { CONTROL_SIZE } from "@/components/ui/control";
+import { keepInRow } from "@/components/ui/scroll-row";
 
 /**
  * The pill bar from the mock-ups (Best / Hot / New / Top, For you / Following / Latest).
@@ -32,10 +33,7 @@ export function TabsList({ overflow = "wrap", ...props }: Omit<TabsPrimitive.Lis
   useEffect(() => {
     const list = ref.current;
     const active = overflow === "scroll" ? list?.querySelector<HTMLElement>("[data-active]") : null;
-    if (!list || !active) return;
-    const row = list.getBoundingClientRect();
-    const pill = active.getBoundingClientRect();
-    if (pill.left < row.left || pill.right > row.right) list.scrollLeft += pill.left - row.left - (row.width - pill.width) / 2;
+    if (list && active) keepInRow(list, active);
   });
   return <TabsPrimitive.List ref={ref} data-slot="tabs-list" className={cn("flex items-center gap-1.5", LIST_OVERFLOW[overflow])} {...props} />;
 }

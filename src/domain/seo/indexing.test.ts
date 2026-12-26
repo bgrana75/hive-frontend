@@ -25,7 +25,7 @@ describe("the indexing switch", () => {
     for (const path of ["/pt-BR/settings", "/es/search", "/en/saved", "/pt-BR?sort=for-you", "/es/dev/"]) expect(CRAWL_DISALLOWED, path).toContain(path);
     // API routes have no language form; public pages are never blocked (their noindex must stay readable).
     expect(CRAWL_DISALLOWED).not.toContain("/pt-BR/api/");
-    for (const path of ["/", "/login", "/snaps", "/videos", "/communities"]) expect(CRAWL_DISALLOWED).not.toContain(path);
+    for (const path of ["/", "/login", "/snaps", "/videos", "/communities", "/privacy", "/terms"]) expect(CRAWL_DISALLOWED).not.toContain(path);
   });
 
   it("indexes a profile's Posts and Snaps only", () => {

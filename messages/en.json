@@ -627,6 +627,7 @@
       "postSkeletons": "Loading: post and comments",
       "accountMenu": "Account menu",
       "loginPanel": "Login panel",
+      "legal": "Legal links",
       "loginProgress": "Login progress: preparing, waiting for the wallet, checking, HiveAuth QR",
       "walletApproval": "Approve in your wallet (shown while a like or other transaction waits)",
       "qrCode": "QR code",
@@ -697,10 +698,9 @@
       "videoComposerShort": "Video upload, Short (a stand-in: pick a video; it is read on this device only, then “uploads” in 6 s with one dropped connection)",
       "videoComposerLong": "Video upload, long video (the same stand-in, in the post composer's toolbar)",
       "videoUploadStates": "Video upload row: checking, uploading, reconnecting, uploaded, thumbnail failed, and each error",
-      "profileHeader": "Profile header",
+      "profileHeader": "Profile card (header, tabs as its bottom row)",
       "profileHeaderQuiet": "Profile header, new account",
       "profileActions": "Edit profile / Follow / Following",
-      "profileTabs": "Profile tabs",
       "profileBlog": "Profile Posts tab, Blog view (posts and reblogs)",
       "profileBlogEmpty": "Profile Blog view, nothing in 30 days",
       "userRows": "User rows",
@@ -2115,8 +2115,8 @@
     },
     "postViews": {
       "label": "Show",
-      "posts": "Posts",
-      "blog": "Posts and reblogs"
+      "posts": "Own posts",
+      "blog": "With reblogs"
     },
     "blog": {
       "empty": {
@@ -2366,6 +2366,222 @@
       },
       "loadMoreError": "More shorts could not be loaded. Try again.",
       "end": "That's all the recent shorts."
+    }
+  },
+  "Legal": {
+    "links": {
+      "label": "Legal",
+      "privacy": "Privacy",
+      "terms": "Terms"
+    },
+    "notes": {
+      "consent": "By continuing you accept the <terms>Terms of use</terms> and the <privacy>Privacy notice</privacy>.",
+      "newAccount": "Before you ask, read the <terms>Terms of use</terms> (the part on accounts {siteName} creates) and the <privacy>Privacy notice</privacy>.",
+      "settingsPrivacy": "Everything else we store, and how to have it deleted: <privacy>Privacy notice</privacy>."
+    },
+    "effective": "Effective {date}",
+    "privacy": {
+      "title": "Privacy notice",
+      "description": "What {siteName} stores about you, what is public on the Hive blockchain, who else is involved, and how to clear or delete your data.",
+      "summary": "{siteName} is an independent, experimental app for reading and posting on the Hive blockchain. This notice says in plain words what is public, what we store, who else is involved and how to remove it. There are no ads, no analytics and no tracking scripts, and we do not sell your data or share it beyond the services named below.",
+      "sections": {
+        "public": {
+          "heading": "Hive is public and permanent",
+          "body": {
+            "p1": "What you do on Hive is written to a public blockchain that anyone can read and copy: posts, snaps, comments, votes, likes, follows, reblogs, cross-posts, community joins and profile changes. Your account name and its public keys are public too.",
+            "p2": "We cannot change or delete anything on the blockchain; we can only stop showing it on our own pages. An edit or a deletion is a new public record, and other sites and archives may still show the old version."
+          }
+        },
+        "visitors": {
+          "heading": "If you just read",
+          "body": {
+            "p1": "Without logging in, we do not record what you read and we build no profile of you.",
+            "list": {
+              "settings": "Your theme, and your language if you pick one, are kept in your own browser.",
+              "limits": "To stop abuse, some requests (such as searches, previews and login attempts) are counted against your IP address. The counter is stored in our database with the IP address; its time window lasts at most a day, and a regular clean-up then deletes it, usually within a day or two.",
+              "logs": "Our app does not write IP addresses to its logs. Cloudflare and our web server see your IP address to deliver the site, as any website's host does, and may keep it briefly in their own logs."
+            }
+          }
+        },
+        "reading": {
+          "heading": "If you log in: your reading history",
+          "body": {
+            "p1": "To build your For you feed, we keep a private record of which posts were shown to you, which ones you opened, and how long you read them (or watched a short). It is stored on our server, not on the blockchain, tied to your account, never shown to anyone and never written to our logs. We use it only to rank your own feeds.",
+            "list": {
+              "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed.",
+              "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments)."
+            }
+          }
+        },
+        "account": {
+          "heading": "Other things we keep when you log in",
+          "body": {
+            "list": {
+              "saved": "Your saved posts. They are private: only you see them.",
+              "choices": "Your choices: language, hidden automated content, notification settings and which notifications you have read, and your default vote strength.",
+              "pending": "A short note of an action you just sent (a vote, a follow, a like), so you see it before the blockchain catches up. It expires within minutes."
+            }
+          }
+        },
+        "login": {
+          "heading": "Logging in",
+          "body": {
+            "wallet": "<b>Wallet login.</b> Your wallet (Hive Keychain, HiveAuth, Peak Vault or Ledger) signs a one-time message. Your keys never reach our server. We then keep a session: a random token in a cookie in your browser, and only a fingerprint (hash) of it in our database. It ends after 30 days without use, 90 days at most, and logging out deletes it.",
+            "google": "<b>Google login.</b> Google tells us your Google account ID and your verified email address; we ask for nothing else. We store them, and the link between your Google account and your Hive account. Your email and the link are shown only to you, never published and never logged. We never store Google's tokens. Unlinking deletes the link; your Google ID and email stay in our database until you ask us to delete them."
+          }
+        },
+        "signing": {
+          "heading": "If you let {siteName} sign for you",
+          "body": {
+            "p1": "If you add @{appAccount} to your account's posting authority, our server signs your social actions for you: posts, snaps, comments, edits and deletions, votes, likes, follows, reblogs, cross-posts, community joins, profile edits and reward claims, and nothing else. It cannot move funds or change keys. Your own keys never reach our server.",
+            "p2": "For each action signed this way we keep an audit record: the account, the action and its public details, the result and the time, with no IP address. These records are deleted after 90 days. You can remove the authority at any time, in Settings or from any Hive wallet."
+          }
+        },
+        "created": {
+          "heading": "Accounts we create for you (when available)",
+          "body": {
+            "p1": "Creating Hive accounts for Google users is built but not switched on yet. When it is, we generate the new account's keys and keep only its owner key, encrypted, until you claim your keys; claiming will replace the keys and delete our copy. @{appAccount} is the account's recovery account.",
+            "p2": "To allow one account per person, we keep a permanent record that your Google account and your Gmail mailbox have used their one account: the Google ID, the account name and a keyed fingerprint of the mailbox, never the email address itself."
+          }
+        },
+        "uploads": {
+          "heading": "Images and videos you upload",
+          "body": {
+            "images": "<b>Images</b> go to the public Hive image host (images.hive.blog), stored under @{appAccount}'s name, and anyone with the link can see them. Before uploading we remove location and camera details (EXIF, GPS) from JPEG, PNG and WebP files; GIF files are sent as they are. Your file name is never sent. We keep a record of each upload (account, size, type, link, result) for 90 days, so abuse can be traced.",
+            "videos": "<b>Videos</b> go straight from your browser to 3Speak, an independent video service, and are public. We keep a record of each video upload (your account, 3Speak's video ID and its progress) to connect it to your post; these records have no automatic deletion date yet."
+          }
+        },
+        "others": {
+          "heading": "Who else is involved",
+          "body": {
+            "list": {
+              "cloudflare": "Cloudflare, which sits in front of our site.",
+              "google": "Google, only if you use Google login.",
+              "images": "The Hive image proxy (images.hive.blog): your browser loads every picture and avatar through it, not from the sites the pictures come from.",
+              "video": "YouTube (in its privacy-enhanced mode), 3Speak and other video hosts, only when you press play or open Shorts (3Speak's player).",
+              "wallets": "Your wallet and, with HiveAuth, the HiveAuth relay service, which send your transactions to Hive nodes.",
+              "nodes": "Public Hive nodes (HafSQL and the Hive API), which our server reads public blockchain data from. Those requests come from our server, not your browser."
+            },
+            "p1": "Each of them has its own privacy policy. Links in posts lead to other sites."
+          }
+        },
+        "storage": {
+          "heading": "Cookies and browser storage",
+          "body": {
+            "p1": "We use only what the site needs to work: no advertising or tracking cookies.",
+            "list": {
+              "session": "A session cookie, while you are logged in.",
+              "login": "Short-lived cookies (5 to 10 minutes) while you log in with a wallet or with Google.",
+              "language": "A language cookie, only if you pick a language (kept a year).",
+              "local": "In your browser's storage: your theme, drafts of what you are writing, the last account name you logged in with, your wallet connection, your place in a list (for the Back button), and whether you dismissed a tip or the install banner.",
+              "app": "The installed app's cache: the site's own files, icons and the offline page; never your pages or your data."
+            }
+          }
+        },
+        "rights": {
+          "heading": "Your choices",
+          "body": {
+            "list": {
+              "reading": "Switch off or clear your reading history in <settings>Settings → Privacy</settings>.",
+              "logout": "Log out, or log out on all devices, in <settings>Settings</settings>.",
+              "authority": "Remove @{appAccount}'s posting authority in <settings>Settings</settings> or from any Hive wallet.",
+              "delete": "Ask us to delete what we keep off the blockchain about you (your Google ID and email, saved posts, choices, reading data): write to <contact>@{contactAccount}</contact> on Hive from the account concerned, for example in an encrypted memo, so we know the request is yours. We cannot delete anything from the blockchain, and the one-account record above is kept."
+            }
+          }
+        },
+        "changes": {
+          "heading": "Changes",
+          "body": {
+            "p1": "When the app changes what it stores, we update this notice and the date at the top. See also the <terms>Terms of use</terms>."
+          }
+        }
+      }
+    },
+    "terms": {
+      "title": "Terms of use",
+      "description": "The rules for using {siteName}: experimental software on a public blockchain, used at your own risk.",
+      "summary": "{siteName} is an independent, experimental app for reading and posting on the Hive blockchain. Hive itself is a public network that no one, including us, controls. By using {siteName} you accept these terms. In short: use it at your own risk.",
+      "sections": {
+        "risk": {
+          "heading": "Use at your own risk",
+          "body": {
+            "p1": "{siteName} is provided as is, with no warranty of any kind. It is experimental: it may have bugs, show wrong information, be slow or unavailable, and it may change or stop at any time, without notice.",
+            "p2": "As far as the law allows, we are not liable for any loss or damage from using {siteName} or from not being able to use it, including lost rewards or tokens, failed, duplicated or wrong transactions, lost content and lost access to an account."
+          }
+        },
+        "keys": {
+          "heading": "Your account and your keys",
+          "body": {
+            "list": {
+              "responsible": "You are responsible for your Hive account, your keys and your wallet. Never give your keys to anyone; we will never ask for them.",
+              "final": "Blockchain actions are final. A vote, a transfer, a post or any other action sent to Hive cannot be undone by us.",
+              "money": "Amounts shown (payouts, vote values, balances, prices) are estimates. Rewards, votes and token values are never promised. Nothing on {siteName} is financial advice."
+            }
+          }
+        },
+        "authority": {
+          "heading": "Letting {siteName} sign for you",
+          "body": {
+            "p1": "If you add @{appAccount} to your posting authority, our server signs your social actions for you: posts, snaps, comments, edits and deletions, votes, likes, follows, reblogs, cross-posts, community joins, profile edits and reward claims. It cannot transfer funds, power down, delegate or change your keys.",
+            "list": {
+              "revoke": "You can remove the authority at any time, in <settings>Settings</settings> or from any Hive wallet.",
+              "refuse": "We may refuse, limit or pause server signing at any time (rate limits, abuse, or switching it off); you can still sign with your own wallet.",
+              "yours": "Actions signed this way are your actions, as if you had signed them yourself."
+            }
+          }
+        },
+        "created": {
+          "heading": "Accounts {siteName} creates (when available)",
+          "body": {
+            "p1": "When account creation is switched on, a Google user can ask {siteName} for a new Hive account:",
+            "list": {
+              "once": "One per Google account and per Gmail mailbox, once ever. Gmail addresses only, for now.",
+              "custody": "Until you claim your keys, {siteName} holds them, and money actions (transfers, tips, power up or down, delegations, savings) are not available. Claiming is not built yet.",
+              "google": "Until then you can log in to the account only with that Google account. If you lose access to it before you claim your keys, you cannot log in to the Hive account, and you may lose it for good.",
+              "loss": "If we lose the stored key (for example in a server failure), the account and its social actions keep working, but its keys may never be claimable and any funds on it may stay stuck.",
+              "credits": "A new account has few Resource Credits, so at first it may manage only a few actions a day.",
+              "recovery": "@{appAccount} is the account's recovery account."
+            }
+          }
+        },
+        "content": {
+          "heading": "Content",
+          "body": {
+            "list": {
+              "responsible": "You are responsible for what you post, and you must have the right to post it.",
+              "public": "What you post on Hive is public and permanent, and other apps show it too.",
+              "hide": "We may hide posts, comments or accounts from our own pages (for example muted, spam, adult or illegal content). We cannot remove anything from Hive.",
+              "video": "Videos you upload go to 3Speak under its own rules. 3Speak requires that 11% of such a post's rewards go to its accounts (1% to @encoder.pay, 10% to @threespeakfund). Cross-posts made here decline rewards.",
+              "links": "Links and embedded media lead to other sites, which we do not control."
+            }
+          }
+        },
+        "use": {
+          "heading": "Acceptable use",
+          "body": {
+            "p1": "Do not use {siteName} to:",
+            "list": {
+              "spam": "spam, or post content that is illegal or infringes other people's rights;",
+              "automation": "automate actions through our server signer, or get around its limits;",
+              "attack": "attack, overload or try to break the service or other people's accounts."
+            },
+            "p2": "We may limit or block access for anyone who does."
+          }
+        },
+        "age": {
+          "heading": "Age",
+          "body": {
+            "p1": "{siteName} is not directed to children under 13. Google login follows Google's own age rules."
+          }
+        },
+        "changes": {
+          "heading": "Changes and questions",
+          "body": {
+            "p1": "We may change these terms; the date at the top shows the current version, and using {siteName} after a change means you accept it.",
+            "p2": "Questions: <contact>@{contactAccount}</contact> on Hive. See also the <privacy>Privacy notice</privacy>."
+          }
+        }
+      }
     }
   }
 }

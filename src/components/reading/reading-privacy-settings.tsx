@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import { SwitchField } from "@/components/form/choice-field";
+import { LegalNote } from "@/components/legal/legal-links";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -70,6 +71,7 @@ export function ReadingPrivacySettings({ initial, actions = SERVER_ACTIONS }: { 
         </Button>
         <p className="text-xs text-muted-foreground">{t("clearHint")}</p>
       </div>
+      <LegalNote message="settingsPrivacy" />
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>

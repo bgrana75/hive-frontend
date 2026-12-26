@@ -627,6 +627,7 @@
       "postSkeletons": "Cargando: publicación y comentarios",
       "accountMenu": "Menú de la cuenta",
       "loginPanel": "Panel de inicio de sesión",
+      "legal": "Enlaces legales",
       "loginProgress": "Progreso del inicio de sesión: preparando, esperando a la billetera, verificando, QR de HiveAuth",
       "walletApproval": "Aprueba en tu billetera (se muestra mientras un me gusta u otra transacción espera)",
       "qrCode": "Código QR",
@@ -697,10 +698,9 @@
       "videoComposerShort": "Subida de video, Short (simulada: elige un video; solo se lee en este dispositivo y luego se “sube” en 6 s, con una caída de conexión)",
       "videoComposerLong": "Subida de video, video largo (la misma simulación, en la barra del editor de publicaciones)",
       "videoUploadStates": "Fila de subida de video: revisando, subiendo, reconectando, subido, miniatura fallida y cada error",
-      "profileHeader": "Encabezado del perfil",
+      "profileHeader": "Tarjeta del perfil (encabezado, pestañas en la última fila)",
       "profileHeaderQuiet": "Encabezado del perfil, cuenta nueva",
       "profileActions": "Editar perfil / Seguir / Siguiendo",
-      "profileTabs": "Pestañas del perfil",
       "profileBlog": "Pestaña Publicaciones del perfil, vista Blog (publicaciones y reblogs)",
       "profileBlogEmpty": "Vista Blog del perfil, nada en 30 días",
       "userRows": "Filas de usuario",
@@ -2115,8 +2115,8 @@
     },
     "postViews": {
       "label": "Mostrar",
-      "posts": "Publicaciones",
-      "blog": "Publicaciones y reblogs"
+      "posts": "Propias",
+      "blog": "Con reblogs"
     },
     "blog": {
       "empty": {
@@ -2366,6 +2366,222 @@
       },
       "loadMoreError": "No se pudieron cargar más shorts. Inténtalo de nuevo.",
       "end": "Esos son todos los shorts recientes."
+    }
+  },
+  "Legal": {
+    "links": {
+      "label": "Información legal",
+      "privacy": "Privacidad",
+      "terms": "Términos"
+    },
+    "notes": {
+      "consent": "Al continuar, aceptas los <terms>Términos de uso</terms> y el <privacy>Aviso de privacidad</privacy>.",
+      "newAccount": "Antes de pedirla, lee los <terms>Términos de uso</terms> (la parte sobre las cuentas que crea {siteName}) y el <privacy>Aviso de privacidad</privacy>.",
+      "settingsPrivacy": "Todo lo demás que guardamos, y cómo pedir que se borre: <privacy>Aviso de privacidad</privacy>."
+    },
+    "effective": "Vigente desde el {date}",
+    "privacy": {
+      "title": "Aviso de privacidad",
+      "description": "Qué guarda {siteName} sobre ti, qué es público en la blockchain de Hive, quién más participa y cómo borrar tus datos.",
+      "summary": "{siteName} es una app independiente y experimental para leer y publicar en la blockchain de Hive. Este aviso explica con palabras sencillas qué es público, qué guardamos, quién más participa y cómo eliminarlo. No hay anuncios, ni analítica, ni scripts de rastreo, y no vendemos tus datos ni los compartimos más allá de los servicios que se nombran abajo.",
+      "sections": {
+        "public": {
+          "heading": "Hive es pública y permanente",
+          "body": {
+            "p1": "Lo que haces en Hive queda escrito en una blockchain pública que cualquiera puede leer y copiar: publicaciones, snaps, comentarios, votos, me gusta, a quién sigues, reblogs, cross-posts, comunidades a las que te unes y cambios de perfil. El nombre de tu cuenta y sus claves públicas también son públicos.",
+            "p2": "No podemos cambiar ni borrar nada en la blockchain; solo podemos dejar de mostrarlo en nuestras propias páginas. Una edición o un borrado es un nuevo registro público, y otros sitios y archivos pueden seguir mostrando la versión anterior."
+          }
+        },
+        "visitors": {
+          "heading": "Si solo lees",
+          "body": {
+            "p1": "Sin entrar, no registramos lo que lees y no creamos ningún perfil tuyo.",
+            "list": {
+              "settings": "Tu tema, y tu idioma si eliges uno, se guardan en tu propio navegador.",
+              "limits": "Para frenar abusos, algunas solicitudes (como búsquedas, vistas previas e intentos de entrar) se cuentan por tu dirección IP. El contador se guarda en nuestra base de datos junto con la dirección IP; su ventana de tiempo dura como mucho un día, y una limpieza periódica lo borra después, normalmente en uno o dos días.",
+              "logs": "Nuestra app no escribe direcciones IP en sus registros (logs). Cloudflare y nuestro servidor web ven tu dirección IP para entregar el sitio, como el servidor de cualquier sitio web, y pueden guardarla poco tiempo en sus propios registros."
+            }
+          }
+        },
+        "reading": {
+          "heading": "Si entras: tu historial de lectura",
+          "body": {
+            "p1": "Para armar tu feed Para ti, guardamos un registro privado de qué publicaciones se te mostraron, cuáles abriste y cuánto tiempo las leíste (o viste un short). Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, nunca se muestra a nadie y nunca va a nuestros registros. Lo usamos solo para ordenar tus propios feeds.",
+            "list": {
+              "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed.",
+              "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios)."
+            }
+          }
+        },
+        "account": {
+          "heading": "Qué más guardamos cuando entras",
+          "body": {
+            "list": {
+              "saved": "Tus publicaciones guardadas. Son privadas: solo tú las ves.",
+              "choices": "Tus preferencias: idioma, contenido automatizado oculto, ajustes de notificaciones y qué notificaciones ya leíste, y la fuerza predeterminada de tu voto.",
+              "pending": "Una nota breve de una acción que acabas de enviar (un voto, seguir a alguien, un me gusta), para que la veas antes de que la blockchain se actualice. Caduca en minutos."
+            }
+          }
+        },
+        "login": {
+          "heading": "Cómo entras",
+          "body": {
+            "wallet": "<b>Entrar con billetera.</b> Tu billetera (Hive Keychain, HiveAuth, Peak Vault o Ledger) firma un mensaje de un solo uso. Tus claves nunca llegan a nuestro servidor. Luego guardamos una sesión: un código aleatorio en una cookie de tu navegador y, en nuestra base de datos, solo una huella (hash) de él. Termina tras 30 días sin uso, 90 días como máximo, y salir la borra.",
+            "google": "<b>Entrar con Google.</b> Google nos da el ID de tu cuenta de Google y tu correo verificado; no pedimos nada más. Guardamos esos datos y el vínculo entre tu cuenta de Google y tu cuenta de Hive. Tu correo y el vínculo solo te los mostramos a ti, nunca se publican y nunca van a los registros. Nunca guardamos los tokens de Google. Desvincular borra el vínculo; tu ID de Google y tu correo quedan en nuestra base de datos hasta que nos pidas borrarlos."
+          }
+        },
+        "signing": {
+          "heading": "Si dejas que {siteName} firme por ti",
+          "body": {
+            "p1": "Si añades @{appAccount} a la autoridad de publicación de tu cuenta, nuestro servidor firma tus acciones sociales por ti: publicaciones, snaps, comentarios, ediciones y borrados, votos, me gusta, seguir, reblogs, cross-posts, unirte a comunidades, ediciones del perfil y reclamar recompensas, y nada más. No puede mover fondos ni cambiar claves. Tus propias claves nunca llegan a nuestro servidor.",
+            "p2": "Por cada acción firmada así guardamos un registro de auditoría: la cuenta, la acción y sus datos públicos, el resultado y la hora, sin dirección IP. Estos registros se borran a los 90 días. Puedes quitar la autoridad cuando quieras, en Configuración o desde cualquier billetera de Hive."
+          }
+        },
+        "created": {
+          "heading": "Cuentas que creamos para ti (cuando esté disponible)",
+          "body": {
+            "p1": "La creación de cuentas de Hive para usuarios de Google está lista, pero todavía no está activada. Cuando lo esté, generamos las claves de la nueva cuenta y guardamos solo su clave owner, cifrada, hasta que reclames tus claves; al reclamarlas se cambiarán las claves y se borrará nuestra copia. @{appAccount} es la cuenta de recuperación de la cuenta.",
+            "p2": "Para permitir una cuenta por persona, guardamos un registro permanente de que tu cuenta de Google y tu buzón de Gmail ya usaron su única cuenta: el ID de Google, el nombre de la cuenta y una huella (con clave secreta) del buzón, nunca la dirección de correo en sí."
+          }
+        },
+        "uploads": {
+          "heading": "Imágenes y videos que subes",
+          "body": {
+            "images": "<b>Las imágenes</b> van al servidor público de imágenes de Hive (images.hive.blog), guardadas a nombre de @{appAccount}, y cualquiera con el enlace puede verlas. Antes de subirlas quitamos la ubicación y los datos de la cámara (EXIF, GPS) de los archivos JPEG, PNG y WebP; los GIF se envían tal cual. El nombre de tu archivo nunca se envía. Guardamos un registro de cada subida (cuenta, tamaño, tipo, enlace, resultado) durante 90 días, para poder rastrear abusos.",
+            "videos": "<b>Los videos</b> van directo de tu navegador a 3Speak, un servicio de video independiente, y son públicos. Guardamos un registro de cada subida de video (tu cuenta, el ID del video en 3Speak y su avance) para vincularlo a tu publicación; por ahora, estos registros no tienen fecha de borrado automático."
+          }
+        },
+        "others": {
+          "heading": "Quién más participa",
+          "body": {
+            "list": {
+              "cloudflare": "Cloudflare, que está delante de nuestro sitio.",
+              "google": "Google, solo si entras con Google.",
+              "images": "El proxy de imágenes de Hive (images.hive.blog): tu navegador carga todas las imágenes y avatares a través de él, no desde los sitios de donde vienen.",
+              "video": "YouTube (en su modo de privacidad mejorada), 3Speak y otros servicios de video, solo cuando pulsas reproducir o abres Shorts (el reproductor de 3Speak).",
+              "wallets": "Tu billetera y, con HiveAuth, el servicio de retransmisión de HiveAuth, que envían tus transacciones a los nodos de Hive.",
+              "nodes": "Nodos públicos de Hive (HafSQL y la API de Hive), de donde nuestro servidor lee los datos públicos de la blockchain. Esas solicitudes salen de nuestro servidor, no de tu navegador."
+            },
+            "p1": "Cada uno tiene su propia política de privacidad. Los enlaces en las publicaciones llevan a otros sitios."
+          }
+        },
+        "storage": {
+          "heading": "Cookies y almacenamiento del navegador",
+          "body": {
+            "p1": "Usamos solo lo que el sitio necesita para funcionar: ninguna cookie de publicidad ni de rastreo.",
+            "list": {
+              "session": "Una cookie de sesión, mientras estás conectado.",
+              "login": "Cookies de corta duración (5 a 10 minutos) mientras entras con una billetera o con Google.",
+              "language": "Una cookie de idioma, solo si eliges un idioma (se guarda un año).",
+              "local": "En el almacenamiento de tu navegador: tu tema, borradores de lo que estás escribiendo, el último nombre de cuenta con el que entraste, la conexión de tu billetera, tu lugar en una lista (para el botón Atrás) y si cerraste un consejo o el aviso para instalar la app.",
+              "app": "La caché de la app instalada: los archivos propios del sitio, iconos y la página sin conexión; nunca tus páginas ni tus datos."
+            }
+          }
+        },
+        "rights": {
+          "heading": "Tus opciones",
+          "body": {
+            "list": {
+              "reading": "Desactiva o borra tu historial de lectura en <settings>Configuración → Privacidad</settings>.",
+              "logout": "Sal, o sal en todos los dispositivos, en <settings>Configuración</settings>.",
+              "authority": "Quita la autoridad de publicación de @{appAccount} en <settings>Configuración</settings> o desde cualquier billetera de Hive.",
+              "delete": "Pídenos borrar lo que guardamos sobre ti fuera de la blockchain (tu ID de Google y tu correo, guardados, preferencias, datos de lectura): escribe a <contact>@{contactAccount}</contact> en Hive desde la cuenta en cuestión, por ejemplo en un memo cifrado, para saber que la solicitud es tuya. No podemos borrar nada de la blockchain, y el registro de cuenta única descrito arriba se conserva."
+            }
+          }
+        },
+        "changes": {
+          "heading": "Cambios",
+          "body": {
+            "p1": "Cuando la app cambie lo que guarda, actualizaremos este aviso y la fecha de arriba. Consulta también los <terms>Términos de uso</terms>."
+          }
+        }
+      }
+    },
+    "terms": {
+      "title": "Términos de uso",
+      "description": "Las reglas para usar {siteName}: software experimental sobre una blockchain pública, que usas bajo tu propio riesgo.",
+      "summary": "{siteName} es una app independiente y experimental para leer y publicar en la blockchain de Hive. Hive en sí es una red pública que nadie, ni nosotros, controla. Al usar {siteName} aceptas estos términos. En resumen: úsala bajo tu propio riesgo.",
+      "sections": {
+        "risk": {
+          "heading": "Úsala bajo tu propio riesgo",
+          "body": {
+            "p1": "{siteName} se ofrece tal cual, sin ninguna garantía. Es experimental: puede tener errores, mostrar información equivocada, ir lenta o no estar disponible, y puede cambiar o dejar de funcionar en cualquier momento, sin aviso.",
+            "p2": "En la medida en que la ley lo permita, no somos responsables de ninguna pérdida o daño por usar {siteName} o por no poder usarla, incluidas recompensas o tokens perdidos, transacciones fallidas, duplicadas o equivocadas, contenido perdido y la pérdida de acceso a una cuenta."
+          }
+        },
+        "keys": {
+          "heading": "Tu cuenta y tus claves",
+          "body": {
+            "list": {
+              "responsible": "Eres responsable de tu cuenta de Hive, tus claves y tu billetera. Nunca le des tus claves a nadie; nosotros nunca te las pediremos.",
+              "final": "Las acciones en la blockchain son definitivas. Un voto, una transferencia, una publicación o cualquier otra acción enviada a Hive no la podemos deshacer.",
+              "money": "Los montos que se muestran (pagos, valor de los votos, saldos, precios) son estimaciones. Las recompensas, los votos y el valor de los tokens nunca están garantizados. Nada en {siteName} es asesoría financiera."
+            }
+          }
+        },
+        "authority": {
+          "heading": "Dejar que {siteName} firme por ti",
+          "body": {
+            "p1": "Si añades @{appAccount} a tu autoridad de publicación, nuestro servidor firma tus acciones sociales por ti: publicaciones, snaps, comentarios, ediciones y borrados, votos, me gusta, seguir, reblogs, cross-posts, unirte a comunidades, ediciones del perfil y reclamar recompensas. No puede transferir fondos, hacer power down, delegar ni cambiar tus claves.",
+            "list": {
+              "revoke": "Puedes quitar la autoridad cuando quieras, en <settings>Configuración</settings> o desde cualquier billetera de Hive.",
+              "refuse": "Podemos rechazar, limitar o pausar la firma en el servidor en cualquier momento (límites de uso, abuso, o al desactivarla); entonces puedes firmar con tu propia billetera.",
+              "yours": "Las acciones firmadas así son tuyas, como si las hubieras firmado tú."
+            }
+          }
+        },
+        "created": {
+          "heading": "Cuentas que crea {siteName} (cuando esté disponible)",
+          "body": {
+            "p1": "Cuando la creación de cuentas esté activada, un usuario de Google podrá pedirle a {siteName} una nueva cuenta de Hive:",
+            "list": {
+              "once": "Una por cuenta de Google y por buzón de Gmail, una sola vez. Por ahora, solo direcciones de Gmail.",
+              "custody": "Hasta que reclames tus claves, {siteName} las guarda, y las acciones con dinero (transferencias, propinas, power up o down, delegaciones, ahorros) no están disponibles. Reclamarlas todavía no está construido.",
+              "google": "Hasta entonces solo puedes entrar a la cuenta con esa cuenta de Google. Si pierdes el acceso a ella antes de reclamar tus claves, no podrás entrar a la cuenta de Hive y puedes perderla para siempre.",
+              "loss": "Si perdemos la clave guardada (por ejemplo, por una falla del servidor), la cuenta y sus acciones sociales siguen funcionando, pero puede que sus claves nunca se puedan reclamar y que los fondos que tenga queden bloqueados.",
+              "credits": "Una cuenta nueva tiene pocos Resource Credits, así que al principio quizá solo pueda hacer unas pocas acciones al día.",
+              "recovery": "@{appAccount} es la cuenta de recuperación de la cuenta."
+            }
+          }
+        },
+        "content": {
+          "heading": "Contenido",
+          "body": {
+            "list": {
+              "responsible": "Eres responsable de lo que publicas y debes tener derecho a publicarlo.",
+              "public": "Lo que publicas en Hive es público y permanente, y otras apps también lo muestran.",
+              "hide": "Podemos ocultar publicaciones, comentarios o cuentas en nuestras propias páginas (por ejemplo, contenido silenciado, spam, para adultos o ilegal). No podemos eliminar nada de Hive.",
+              "video": "Los videos que subes van a 3Speak, bajo sus propias reglas. 3Speak exige que el 11% de las recompensas de esa publicación vaya a sus cuentas (1% a @encoder.pay, 10% a @threespeakfund). Los cross-posts hechos aquí rechazan recompensas.",
+              "links": "Los enlaces y el contenido incrustado llevan a otros sitios, que no controlamos."
+            }
+          }
+        },
+        "use": {
+          "heading": "Uso aceptable",
+          "body": {
+            "p1": "No uses {siteName} para:",
+            "list": {
+              "spam": "hacer spam o publicar contenido ilegal o que infrinja los derechos de otras personas;",
+              "automation": "automatizar acciones a través de nuestro firmante en el servidor, ni para saltarte sus límites;",
+              "attack": "atacar, sobrecargar o intentar romper el servicio o las cuentas de otras personas."
+            },
+            "p2": "Podemos limitar o bloquear el acceso a quien lo haga."
+          }
+        },
+        "age": {
+          "heading": "Edad",
+          "body": {
+            "p1": "{siteName} no está dirigida a menores de 13 años. Entrar con Google sigue las propias reglas de edad de Google."
+          }
+        },
+        "changes": {
+          "heading": "Cambios y preguntas",
+          "body": {
+            "p1": "Podemos cambiar estos términos; la fecha de arriba indica la versión vigente, y usar {siteName} después de un cambio significa que lo aceptas.",
+            "p2": "Preguntas: <contact>@{contactAccount}</contact> en Hive. Consulta también el <privacy>Aviso de privacidad</privacy>."
+          }
+        }
+      }
     }
   }
 }

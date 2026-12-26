@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 
 import { PROVIDER_INSTALL_URL, providerAvailability, type ProviderAvailability } from "@/chain";
 import { TextField } from "@/components/form/text-field";
+import { LegalNote } from "@/components/legal/legal-links";
 import { Button } from "@/components/ui/button";
 import { ExternalLinkIcon } from "@/components/ui/icons";
 import { QrCode } from "@/components/ui/qr-code";
@@ -52,8 +53,8 @@ export function useWalletAvailability(): Record<WalletProvider, ProviderAvailabi
  * says whether it can be used in this browser (ready, not installed with a link to get it, not
  * supported here). While the wallet is asked, the row shows it is waiting; HiveAuth shows a QR code
  * for a phone and, on a phone, a button that opens the wallet app. Below the wallets, "Continue
- * with Google" when this site offers it (`next`: where to come back to). Used by the login dialog
- * and the /login page.
+ * with Google" when this site offers it (`next`: where to come back to), and the line accepting the
+ * terms and the privacy notice. Used by the login dialog and the /login page.
  */
 export function LoginPanel({ onSuccess, next }: { onSuccess: (session: Session) => void; next?: string }) {
   const t = useTranslations("Login");
@@ -68,6 +69,7 @@ export function LoginPanel({ onSuccess, next }: { onSuccess: (session: Session) 
           <p className="text-xs text-muted-foreground">{t("google.hint")}</p>
         </div>
       ) : null}
+      <LegalNote message="consent" />
     </WalletProofForm>
   );
 }

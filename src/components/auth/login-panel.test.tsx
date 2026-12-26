@@ -53,6 +53,14 @@ describe("LoginPanel", () => {
     expect(within(row("ledger")).getByText("Not available in this browser")).toBeTruthy();
   });
 
+  it("ends with the line accepting the terms and the privacy notice, linking both", async () => {
+    await renderPanel();
+    const note = document.querySelector("[data-slot=legal-note]") as HTMLElement;
+    expect(note.textContent).toBe("By continuing you accept the Terms of use and the Privacy notice.");
+    expect(within(note).getByRole("link", { name: "Terms of use" }).getAttribute("href")).toBe("/terms");
+    expect(within(note).getByRole("link", { name: "Privacy notice" }).getAttribute("href")).toBe("/privacy");
+  });
+
   it("refuses an invalid username before asking the server", async () => {
     const user = userEvent.setup();
     await renderPanel();
