@@ -756,7 +756,8 @@
       "latest": "Recientes",
       "navPillsSnaps": "Selector de sección en Snaps",
       "navPillsVideos": "Selector de sección en Videos",
-      "videos": "Videos"
+      "videos": "Videos",
+      "postMetaPlaces": "Línea de metadatos: el autor primero en negrita, el lugar discreto al final (una comunidad larga, un tema, nada), tarjeta y luego compacta"
     },
     "fields": {
       "searchLabel": "Buscar",

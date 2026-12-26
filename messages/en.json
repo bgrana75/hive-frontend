@@ -756,7 +756,8 @@
       "latest": "Latest",
       "navPillsSnaps": "Section switch on Snaps",
       "navPillsVideos": "Section switch on Videos",
-      "videos": "Videos"
+      "videos": "Videos",
+      "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact"
     },
     "fields": {
       "searchLabel": "Search",
