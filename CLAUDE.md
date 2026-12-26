@@ -526,7 +526,10 @@ Rules:
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
   `useState`: back / forward brings back the pages, their order and the card the reader opened (React
   Activity while Next.js keeps the page, else the tab's list memory per history entry, `src/lib/list-memory.ts`);
-  a new history entry, or a replace on the same one (`bfcacheId`), starts from the server's first page at the top.
+  a new history entry, a replace on the same one (`bfcacheId`), a link to the page already shown (Following
+  pressed on Following) and a reload start from the server's first page at the top, and a list whose first page
+  is older than `LIST_MEMORY.maxAgeMs` (30 min) is never brought back as current (back to it starts over with
+  `router.refresh()`).
   A list paged in the URL (search) renders `RememberedPlace` after its cards: the place only, same rule. Per-user lists pass `personal` (keyed by
   account, cleared on logout); keys include the language; bounded by `LIST_MEMORY`. Content pages (post, snap,
   a reply's permalink) start with the one `BackLink` (`src/components/shell`): history back when the page before

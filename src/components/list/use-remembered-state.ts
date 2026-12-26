@@ -5,9 +5,9 @@ import { useLocale } from "next-intl";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
-import { listId, PUBLIC_LIST, type RememberedList } from "@/lib/list-memory";
+import { isStaleList, listId, PUBLIC_LIST, type RememberedList } from "@/lib/list-memory";
 
-import { historyEntryKey, listMemory } from "./history-entry";
+import { historyEntryKey, listMemory, samePageVisitCount, subscribeSamePageVisits } from "./history-entry";
 import { readListScroll, restoreListScroll } from "./scroll-anchor";
 
 export type RememberedStateOptions<T> = {
@@ -20,9 +20,13 @@ export type RememberedStateOptions<T> = {
 const noSubscription = () => () => {};
 const currentEntry = () => historyEntryKey();
 const noEntry = () => null;
+const noVisits = () => 0;
+
+/** The entry's memory of the list exists but is older than `LIST_MEMORY.maxAgeMs`. */
+const STALE = "stale" as const;
 
 /** What the list did itself: valid only for the visit, list, reader and history entry it was made on. */
-type Own<T> = { visit: string; key: string; viewer: string | null | undefined; entry: string | null; value: T };
+type Own<T> = { visit: string; seq: number; key: string; viewer: string | null | undefined; entry: string | null; value: T; loadedAt: number };
 
 /**
  * `useState` for a list that has loaded pages: what every Load-more list keeps its pages in, so
@@ -35,15 +39,22 @@ type Own<T> = { visit: string; key: string; viewer: string | null | undefined; e
  *   another entry, it is the list memory of that entry (`src/lib/list-memory.ts`, the tab's
  *   sessionStorage), written whenever the page is left.
  * - **A new visit** (a link, Home in the menu, the tab again) is a new history entry, which has no
- *   memory, or a replace on the same entry, which changes the router's `bfcacheId`: it starts from
- *   `initial`, at the top.
+ *   memory, or a replace on the same entry, which changes the router's `bfcacheId`, or a link to
+ *   the page the tab is already on (`samePageVisitCount`): it starts from `initial`, at the top.
+ * - **A reload** starts fresh: the reloaded entry's memory is forgotten as the document starts
+ *   (`forgetReloadedEntry`).
+ * - **Too old:** a list whose first page came longer ago than `LIST_MEMORY.maxAgeMs` is never shown
+ *   again as current. Coming back to it (back / forward, a kept page shown again) starts over at
+ *   the top and asks the server for the page again (`router.refresh`), since even the page Next.js
+ *   kept is that old. While the page stays on screen nothing changes (no polling).
  *
  * `key` names the list within its page (kind, scope, sort, filters); the language is added (a
  * language switch reloads the page), and the account for `personal` lists, whose memory is never
  * read while the session is unknown or for anyone else, and whose state never outlives its reader.
  */
 export function useRememberedState<T>(key: string, initial: T, { personal = false, pages }: RememberedStateOptions<T>) {
-  const { bfcacheId } = useRouter();
+  const router = useRouter();
+  const { bfcacheId } = router;
   const listKey = `${useLocale()}:${key}`;
   const session = useSession();
   const viewer = personal ? (session === undefined ? undefined : (session?.account ?? null)) : PUBLIC_LIST;
@@ -53,33 +64,50 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   // which re-renders right after with it. (During a push the render still sees the entry being
   // left; React renders again if it changed by the commit.)
   const entry = useSyncExternalStore(noSubscription, currentEntry, noEntry);
-  const remembered = useSyncExternalStore(
+  const seq = useSyncExternalStore(subscribeSamePageVisits, samePageVisitCount, noVisits);
+  const memory = useSyncExternalStore(
     noSubscription,
-    () => (entry === null || viewer === undefined ? null : listMemory().read<T>(listId(entry, viewer, listKey))),
+    () => {
+      const list = entry === null || viewer === undefined ? null : listMemory().read<T>(listId(entry, viewer, listKey));
+      // A time-dependent read: it only changes when the list crosses its age limit.
+      return list && isStaleList(list.loadedAt, Date.now()) ? STALE : list;
+    },
     () => null,
   );
+  const remembered = memory === STALE ? null : memory;
 
   const [own, setOwn] = useState<Own<T> | null>(null);
-  // A replace on this entry (`bfcacheId` changed, e.g. Home pressed on Home) is a new visit: the
-  // entry's memory, written by the old visit, no longer applies until the reader leaves the entry.
-  const [freshOn, setFreshOn] = useState<{ visit: string; entry: string | null } | null>(null);
-  const [seenVisit, setSeenVisit] = useState({ visit: bfcacheId, entry });
-  if (seenVisit.visit !== bfcacheId || seenVisit.entry !== entry) {
-    setSeenVisit({ visit: bfcacheId, entry });
-    if (seenVisit.visit !== bfcacheId && seenVisit.entry === entry) setFreshOn({ visit: bfcacheId, entry });
+  // A new visit on this entry (`bfcacheId` changed by a replace, or a link to this same page, e.g.
+  // Home pressed on Home): the entry's memory, written by the old visit, no longer applies until the
+  // reader leaves the entry. So too after a stale list was started over.
+  const [freshOn, setFreshOn] = useState<{ visit: string; seq: number; entry: string | null } | null>(null);
+  const [seenVisit, setSeenVisit] = useState({ visit: bfcacheId, seq, entry });
+  if (seenVisit.visit !== bfcacheId || seenVisit.seq !== seq || seenVisit.entry !== entry) {
+    setSeenVisit({ visit: bfcacheId, seq, entry });
+    if ((seenVisit.visit !== bfcacheId || seenVisit.seq !== seq) && seenVisit.entry === entry) setFreshOn({ visit: bfcacheId, seq, entry });
   }
 
   const sameReader = (reader: string | null | undefined) => reader === undefined || viewer === undefined || reader === viewer;
   const ownValid =
-    own !== null && own.visit === bfcacheId && own.key === listKey && sameReader(own.viewer) && (own.entry === null || entry === null || own.entry === entry);
-  const memoryOff = freshOn !== null && freshOn.visit === bfcacheId && freshOn.entry === entry;
+    own !== null &&
+    own.visit === bfcacheId &&
+    own.seq === seq &&
+    own.key === listKey &&
+    sameReader(own.viewer) &&
+    (own.entry === null || entry === null || own.entry === entry);
+  const memoryOff = freshOn !== null && freshOn.visit === bfcacheId && freshOn.seq === seq && freshOn.entry === entry;
   const restored: RememberedList<T> | null = ownValid || memoryOff ? null : remembered;
   const value: T = ownValid ? own.value : (restored?.value ?? initial);
 
-  // What is showing, for the stable setter and for saving on the way out.
-  const latest = useRef({ visit: bfcacheId, key: listKey, viewer, value, pages });
+  // When the server gave the first page showing: `initial`'s arrival (it changes on a refresh or a
+  // new visit), or the remembered list's own time. Kept in effects (it reads the clock).
+  const initialSeen = useRef<{ initial: T; at: number } | null>(null);
+  // What is showing, for the stable setter, the age check and saving on the way out.
+  const latest = useRef({ visit: bfcacheId, seq, key: listKey, viewer, value, pages, entry, loadedAt: 0, ownValid, restored });
   useLayoutEffect(() => {
-    latest.current = { visit: bfcacheId, key: listKey, viewer, value, pages };
+    if (initialSeen.current?.initial !== initial) initialSeen.current = { initial, at: Date.now() };
+    const loadedAt = ownValid && own ? own.loadedAt : restored ? restored.loadedAt : initialSeen.current.at;
+    latest.current = { visit: bfcacheId, seq, key: listKey, viewer, value, pages, entry, loadedAt, ownValid, restored };
   });
 
   // Stable, like useState's setter; it applies to the visit, list and entry showing when it runs.
@@ -87,12 +115,50 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     const shown = latest.current;
     const now = historyEntryKey(true);
     setOwn((current) => {
-      const mine = current !== null && current.visit === shown.visit && current.key === shown.key && current.viewer === shown.viewer && current.entry === now;
+      const mine =
+        current !== null &&
+        current.visit === shown.visit &&
+        current.seq === shown.seq &&
+        current.key === shown.key &&
+        current.viewer === shown.viewer &&
+        current.entry === now;
       const base = mine ? current.value : shown.value;
       const updated = typeof next === "function" ? (next as (current: T) => T)(base) : next;
-      return { visit: shown.visit, key: shown.key, viewer: shown.viewer, entry: now, value: updated };
+      return { visit: shown.visit, seq: shown.seq, key: shown.key, viewer: shown.viewer, entry: now, value: updated, loadedAt: mine ? current.loadedAt : shown.loadedAt };
     });
   }, []);
+
+  // Start over at the top: this entry's memory is dropped and the list shows `initial`; with
+  // `refresh`, the server is asked for the page again (what Next.js kept is as old as the list).
+  const startOver = useCallback(
+    (refresh: boolean) => {
+      const { visit, seq: visits, key: id, viewer: reader, entry: at } = latest.current;
+      setOwn(null);
+      setFreshOn({ visit, seq: visits, entry: at });
+      if (at !== null && reader !== undefined) listMemory().forget(listId(at, reader, id));
+      window.scrollTo({ top: 0, behavior: "instant" });
+      if (refresh) router.refresh();
+    },
+    [router],
+  );
+
+  // A stale memory found on arrival (back after a long time, the page re-rendered from what Next.js
+  // kept): start over and fetch the page again, once.
+  // (Nothing of it is showing: only the memory goes, the page comes again and the reader is put at the top.)
+  useLayoutEffect(() => {
+    if (memory !== STALE || ownValid || entry === null || viewer === undefined) return;
+    listMemory().forget(listId(entry, viewer, listKey));
+    window.scrollTo({ top: 0, behavior: "instant" });
+    router.refresh();
+  }, [memory, ownValid, entry, viewer, listKey, router]);
+
+  // A link to this same page: Next.js keeps the scroll it had; a new visit begins at the top.
+  const seenSeq = useRef(seq);
+  useLayoutEffect(() => {
+    if (seenSeq.current === seq) return;
+    seenSeq.current = seq;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [seq]);
 
   // A page Next.js kept alive, shown again. On another entry with nothing remembered there (a link
   // to it), Next.js leaves the scroll where it was when the page is still in view: go to the top.
@@ -103,7 +169,15 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
   useLayoutEffect(() => {
     const now = historyEntryKey(true);
     const before = shownEntry.current;
-    if (before === null || now === null || restored) return;
+    if (before === null || now === null) return;
+    // Shown again after the list grew too old: start over with the server's page.
+    if (latest.current.ownValid || !latest.current.restored) {
+      if (isStaleList(latest.current.loadedAt, Date.now())) {
+        startOver(true);
+        return;
+      }
+    }
+    if (restored) return;
     if (now !== before) {
       window.scrollTo({ top: 0, behavior: "instant" });
       return;
@@ -157,9 +231,10 @@ export function useRememberedState<T>(key: string, initial: T, { personal = fals
     };
     const save = () => {
       const { value: shown, pages: count, viewer: who } = latest.current;
+      if (latest.current.loadedAt === 0) return;
       if (who === undefined) return;
       const where = scroll.y === y ? scroll : { y, anchor: null };
-      listMemory().write(listId(at, who, listKey), shown, count(shown), where);
+      listMemory().write(listId(at, who, listKey), shown, count(shown), where, latest.current.loadedAt);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("click", onPress, { capture: true });
