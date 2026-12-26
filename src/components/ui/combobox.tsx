@@ -53,7 +53,7 @@ export function ComboboxInput({ leading, triggerLabel, className, ...props }: Co
         className={cn(
           FIELD_SURFACE,
           CONTROL_SIZE.md.height,
-          "rounded-full [&::-webkit-search-cancel-button]:hidden",
+          "rounded-full text-ellipsis [&::-webkit-search-cancel-button]:hidden",
           triggerLabel ? "pr-10" : "pr-4",
           leading ? "pl-10" : "pl-4",
         )}

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { SearchIcon } from "@/components/ui/icons";
 
@@ -19,9 +20,17 @@ export function SearchSheetButton() {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="ghost" size="icon" label={t("open")} />}>
-        <SearchIcon />
-      </DialogTrigger>
+      {/* Icon only, so a tooltip names it (the button keeps its own label). */}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger render={<Button variant="ghost" size="icon" label={t("open")} />}>
+              <SearchIcon />
+            </DialogTrigger>
+          }
+        />
+        <TooltipContent side="bottom">{t("open")}</TooltipContent>
+      </Tooltip>
       <DialogContent placement="top" aria-label={t("title")}>
         <div className="pr-10">
           <SearchCombobox autoFocus onNavigate={() => setOpen(false)} />

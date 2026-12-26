@@ -366,12 +366,13 @@ for 1280x800, 1366x700, 1440x900, 1920x1080, 390x844 and 360x740 (the Shorts vie
 - **The current section follows the page (2026-12-26):** a video post's watch page, `/videos` and `/videos/shorts`
   mark Videos in the section switch, the left navigation and the phone tab bar; a snap's permalink marks Snaps.
   A page names its section (`PageLayout section`, or `NavSection` where only its data says it), never by URL alone.
-- **The top bar never overflows (2026-12-26):** it yields structurally, in this order as the window narrows: Create
-  post's label (plus alone below `xl`, its name kept for screen readers), the search field becomes the search
-  button and the wordmark leaves the mark (below `lg`), tighter gaps below `lg`, the account and Create go to the
-  tab bar (below `md`), the phone pills take a tighter padding. Measured in en, pt-BR and es, logged out (`/snaps`)
-  and logged in (`/dev/ui/shell`), at 360, 390, 768, 820, 1024 and 1280: no overflow. (Below 360, at 320, Spanish
-  still overflows by 15 px.)
+- **The top bar never overflows (2026-12-26):** it yields structurally as the window narrows. From `lg` (1024 px,
+  the common laptop window) Create post keeps its label, the app's primary call to action; the search field is what
+  yields, shrinking to 10rem with its placeholder truncating (gaps a step tighter below `xl`). Below `lg`: the search
+  field becomes the search button, the wordmark leaves the mark, Create shows its plus alone; both icon buttons get
+  a tooltip. Below `md` the account and Create go to the tab bar, and the phone pills take a tighter padding.
+  Measured in en, pt-BR and es, logged out (`/snaps`) and logged in (`/dev/ui/shell`), 360–1440: no overflow; the
+  narrowest search field is Spanish logged in at 1024 (160 px). (Below 360, at 320, Spanish still overflows by 15 px.)
 - **Controls (revised 2026-12-25, owner: "taking too much space"):** one row above the feed on desktop: the view
   switch Videos | Shorts first (primary, normal pills), a thin divider, Hot | New (small pills), and All videos |
   3Speak (small pills) at the row's end. On a 360 px phone it wraps to two rows (view switch and sorts, then the

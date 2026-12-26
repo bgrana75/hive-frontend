@@ -5,6 +5,9 @@ import { useSyncExternalStore } from "react";
 /** Below the `sm` breakpoint (640px): phones. */
 export const PHONE_QUERY = "(max-width: 639.98px)";
 
+/** From the `lg` breakpoint (1024px): laptops and wider. */
+export const LG_UP_QUERY = "(min-width: 1024px)";
+
 /**
  * Whether a media query matches, following changes. False on the server, while hydrating and
  * where `matchMedia` is missing, so the first render is always the desktop variant.
