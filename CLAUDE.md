@@ -457,6 +457,8 @@ Rules:
   cached an hour). Pages put `alternates: await seoAlternates(path, kind)` (`src/components/seo`) in their metadata
   and render structured data only with `JsonLd`. Language forms of a path: `localisedPath` / `prefixedPath`,
   absolute URLs `absoluteUrl` (`routes.ts`).
+- **Privacy notice and terms** (`/privacy`, `/terms`, docs/SEO.md §8): text in `Legal.*` messages, rendered by the one
+  `LegalDocument`; effective date and contact in `src/config/legal.ts`; links through `LegalLinks` / `LegalNote`. When a change alters what we store or who we share it with, update the notice in the same change.
 - **Rate limit for whoever is asking** (the account, else the IP): `hitRequesterRateLimit(bucket)` in
   `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview, the
   community picker and the voters list. Search queries are never logged.

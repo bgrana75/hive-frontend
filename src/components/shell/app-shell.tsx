@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Suspense, type ReactNode } from "react";
 
+import { LegalLinks } from "@/components/legal/legal-links";
 import { LanguageSelect } from "@/components/locale/language-select";
 import { InstallBanner } from "@/components/pwa/install-app";
 
@@ -44,6 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Suspense fallback={null}>
               <LanguageSelect />
             </Suspense>
+          </div>
+          {/* Privacy notice and terms (on phones: the login page and Settings link to them). */}
+          <div className="mt-4 px-3">
+            <LegalLinks />
           </div>
         </div>
         <div className="flex min-w-0 flex-1 items-start gap-6">{children}</div>

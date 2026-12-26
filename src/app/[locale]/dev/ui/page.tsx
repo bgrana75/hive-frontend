@@ -25,6 +25,7 @@ import { RadioGroupField } from "@/components/form/radio-group-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { LegalLinks, LegalNote } from "@/components/legal/legal-links";
 import { LanguageSettings } from "@/components/locale/language-settings";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
@@ -1091,6 +1092,12 @@ export default function DevUiPage() {
         <Stack label={t("labels.loginPanel")}>
           <div className="max-w-md">
             <LoginPanelDemo />
+          </div>
+        </Stack>
+        <Stack label={t("labels.legal")}>
+          <div className="flex max-w-md flex-col gap-3">
+            <LegalLinks />
+            <LegalNote message="settingsPrivacy" />
           </div>
         </Stack>
         <Stack label={t("labels.loginProgress")}>

@@ -573,6 +573,17 @@ the press, and `-before-` frames of the old behaviour); the held-still pending l
   tablist: they open in a new tab and are prefetched. They look the same. The New users window row moved out of the
   feed's loading area, so it no longer jumps while the feed loads (phones: 4px less padding above it).
 
+## Privacy notice and terms (built 2026-12-25, branch `feature/legal-pages`)
+
+**Built, not yet approved** (no earlier pattern for secondary links):
+- `/privacy` and `/terms`: the page title, "Effective <date>" in muted text, then one card with the text in the
+  post body's prose (headings, paragraphs, bullets); no sidebar.
+- A quiet "Privacy · Terms" row (12px, muted) under the language select at the bottom of the left column
+  (desktop only).
+- One small muted line at the bottom of the login panel (dialog and `/login`, so phones reach it from the
+  Profile tab): "By continuing you accept the Terms of use and the Privacy notice." Also a line in
+  Settings → Privacy and under the consent box on the new-account page.
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.
