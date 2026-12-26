@@ -544,7 +544,8 @@
       "install": "Instalar o app",
       "videos": "Vídeos",
       "identity": "Identidade",
-      "postViews": "Exibições do feed de publicações"
+      "postViews": "Exibições do feed de publicações",
+      "interactions": "Interações"
     },
     "descriptions": {
       "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
@@ -571,7 +572,8 @@
       "install": "A entrada discreta de instalação (docs/PWA.md §4): um aviso único acima da barra de abas no celular a partir da terceira visita, e o cartão em Configurações. Instalar abre o aviso do próprio navegador quando existe; no iPhone e no iPad mostra os passos Compartilhar → Adicionar à Tela de Início. Nunca aparece no app instalado.",
       "videos": "A seção Vídeos: suas duas visualizações como abas de links; a visualização Vídeos como uma grade de cartões de vídeo (nada toca na grade), cartões compactos, o esqueleto da grade e uma página de vídeo; um short da visualização Shorts com o player não montado (nada carrega do 3Speak aqui) e seus estados: carregando, degradado, 3Speak indisponível, tudo visto.",
       "identity": "A marca escolhida por delegação (26/12/2026): o símbolo do coração que fala e o logotipo, os ícones gerados, as cores da marca e das seções com o contraste medido, e a tipografia de títulos.",
-      "postViews": "Cartão (o padrão) e Compacta, escolhidas no seletor ao fim da linha de controles do feed e lembradas neste dispositivo. Abaixo, a linha compacta forçada para a demonstração."
+      "postViews": "Cartão (o padrão) e Compacta, escolhidas no seletor ao fim da linha de controles do feed e lembradas neste dispositivo. Abaixo, a linha compacta forçada para a demonstração.",
+      "interactions": "Movimento e toque (feito em 2026-12-26, item 3 aprovado pelo dono): toque num coração para vê-lo pulsar e estourar enquanto o número rola (descurtir rola para baixo, sem estouro); a pílula \"Novos posts\" em cartões de exemplo, que chegam suavemente, assim como os do Carregar mais; toque duas vezes no texto do snap numa tela de toque para curtir; o estado pressionado das pílulas e dos cartões; e o esqueleto de cada seção. Dados de exemplo, nada é buscado. Movimento reduzido desliga tudo isso."
     },
     "labels": {
       "variants": "Variantes",
@@ -757,6 +759,15 @@
       "navPillsSnaps": "Seletor de seção em Snaps",
       "navPillsVideos": "Seletor de seção em Vídeos",
       "videos": "Vídeos",
+      "likeMotion": "Curtida: pulso, estouro e número rolando",
+      "freshPill": "Pílula \"Novos posts\" e chegadas suaves",
+      "doubleTap": "Toque duplo para curtir (toque)",
+      "skeletonPosts": "Esqueleto: posts, vista em cartões",
+      "skeletonCompact": "Esqueleto: posts, vista compacta",
+      "skeletonSnaps": "Esqueleto: snaps",
+      "skeletonVideos": "Esqueleto: grade de vídeos",
+      "skeletonWatch": "Esqueleto: página do vídeo",
+      "pressedStates": "Pílulas e cartões pressionados",
       "postMetaPlaces": "Linha de metadados: o autor primeiro em negrito, o lugar discreto no fim (uma comunidade longa, um tópico, nada), cartão e depois compacta",
       "shellLoggedIn": "O shell, com login (um leitor de exemplo)"
     },
@@ -948,6 +959,11 @@
       "typeCompact": "Título compacto: Ótima seleção, açaí e mañana",
       "typeWordmark": "HiveBR",
       "typeBody": "O texto continua em Inter: publicações longas, comentários e todos os controles na mesma face tranquila, com a face de títulos só nos títulos."
+    },
+    "interactions": {
+      "newArrive": "Chega algo novo",
+      "sampleCard": "Cartão de exemplo {key}",
+      "sampleCardText": "Um cartão de exemplo numa lista. Os novos aparecem subindo, alguns de cada vez."
     }
   },
   "Content": {
@@ -2654,5 +2670,17 @@
         }
       }
     }
+  },
+  "Fresh": {
+    "posts": {
+      "count": "{more, select, yes {{count}+ posts novos} other {{count, plural, one {# post novo} other {# posts novos}}}}",
+      "some": "Posts novos"
+    },
+    "snaps": {
+      "count": "{more, select, yes {{count}+ snaps novos} other {{count, plural, one {# snap novo} other {# snaps novos}}}}",
+      "some": "Snaps novos"
+    },
+    "error": "Não foi possível carregar as novidades. Tente de novo daqui a pouco.",
+    "refreshing": "Atualizando"
   }
 }

@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 
 import { CardVideo } from "@/components/content/card-video";
 import { ContentImage } from "@/components/content/content-image";
+import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
 import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
 
 import { PostActions } from "./post-actions";
+import { notePostOpening } from "./post-layout-hint";
 import { PostMeta } from "./post-meta";
 
 export type PostCardProps = {
@@ -48,9 +50,11 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
   const t = useTranslations("Post");
   const titleId = `post-${post.id}`;
   const imageAlt = t("imageAlt", { title: post.title });
+  // The post page's skeleton takes the shape of the page this card opens (a watch page for a video).
+  const opening = () => notePostOpening(post.video !== null);
 
   return (
-    <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card">
+    <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card" pressable>
       <ImpressionMarker author={post.author.name} permlink={post.permlink} />
       <div className="flex flex-col gap-2.5 compact:gap-1.5">
         <div className="flex gap-3">
@@ -60,7 +64,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
               id={titleId}
               className="font-display text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px] compact:text-base compact:sm:text-[17px]"
             >
-              <Link href={post.url} className="focus-ring rounded-sm hover:underline">
+              <Link href={post.url} onClick={opening} className="focus-ring rounded-sm hover:underline">
                 {post.title}
               </Link>
             </h2>
@@ -76,14 +80,17 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
                 {post.video ? (
                   <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
                 ) : post.thumbnailUrl ? (
-                  <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                  // A single tap on the picture does nothing, so a double tap likes (a video's tap plays it: none there).
+                  <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount}>
+                    <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                  </DoubleTapLike>
                 ) : null}
               </div>
             ) : null}
           </div>
           {post.thumbnailUrl ? (
             // The compact row's thumbnail: decorative (the title is the link), out of the tab order.
-            <Link href={post.url} tabIndex={-1} aria-hidden className="hidden self-start compact:block">
+            <Link href={post.url} onClick={opening} tabIndex={-1} aria-hidden className="hidden self-start compact:block">
               <ContentImage src={post.thumbnailUrl} alt="" frame="thumb" />
             </Link>
           ) : null}

@@ -8,7 +8,7 @@ import { SnapComposeCommunity, SnapComposeProvider } from "@/components/snap/sna
 import { NewSnapButton, SnapComposer } from "@/components/snap/snap-composer";
 import { SnapFilters } from "@/components/snap/snap-filters";
 import { SnapTimeline } from "@/components/snap/snap-timeline";
-import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
+import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { SnapsAbout } from "@/components/snap/snaps-about";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,7 +42,7 @@ export default async function SnapsPage({ searchParams }: Props) {
           <Suspense fallback={<OrderTabs />}>
             <Filters searchParams={searchParams} />
           </Suspense>
-          <QueryBoundary params={SNAP_FILTER_QUERY} fallback={<SnapTimelineSkeleton />}>
+          <QueryBoundary params={SNAP_FILTER_QUERY} fallback={<FeedSkeleton layout="snaps" />}>
             <FilteredTimeline searchParams={searchParams} />
           </QueryBoundary>
         </ErrorBoundary>

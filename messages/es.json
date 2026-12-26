@@ -544,7 +544,8 @@
       "install": "Instalar la app",
       "videos": "Videos",
       "identity": "Identidad",
-      "postViews": "Vistas del feed de publicaciones"
+      "postViews": "Vistas del feed de publicaciones",
+      "interactions": "Interacciones"
     },
     "descriptions": {
       "composed": "El PostCard real de src/components/post con datos de ejemplo: en una comunidad con imagen, y en un tema después del pago. Texto de los mock-ups aprobados.",
@@ -571,7 +572,8 @@
       "install": "La entrada discreta para instalar (docs/PWA.md §4): un aviso de una sola vez sobre la barra de pestañas del teléfono desde la tercera visita, y la tarjeta de Configuración. Instalar abre el aviso propio del navegador donde existe; en iPhone y iPad muestra los pasos Compartir → Agregar a inicio. Nunca se muestra en la app instalada.",
       "videos": "La sección Videos: sus dos vistas como pestañas de enlaces; la vista Videos como una cuadrícula de tarjetas de video (nada se reproduce en la cuadrícula), tarjetas compactas, el esqueleto de la cuadrícula y una página de video; un short de la vista Shorts con el reproductor sin montar (nada carga de 3Speak aquí) y sus estados: cargando, degradado, 3Speak no disponible, todo visto.",
       "identity": "La marca elegida por delegación (26/12/2026): el símbolo del corazón que habla y el logotipo, los iconos generados, los colores de la marca y de las secciones con su contraste medido, y la tipografía de títulos.",
-      "postViews": "Tarjeta (la predeterminada) y Compacta, elegidas con el selector al final de la fila de controles del feed y recordadas en este dispositivo. Abajo, la fila compacta forzada para la demostración."
+      "postViews": "Tarjeta (la predeterminada) y Compacta, elegidas con el selector al final de la fila de controles del feed y recordadas en este dispositivo. Abajo, la fila compacta forzada para la demostración.",
+      "interactions": "Movimiento y tacto (hecho el 2026-12-26, punto 3 aprobado por el dueño): toca un corazón para verlo latir y estallar mientras el número rueda (quitar el me gusta rueda hacia abajo, sin estallido); la píldora \"Nuevas publicaciones\" en tarjetas de ejemplo, que llegan suavemente, igual que las de Cargar más; toca dos veces el texto del snap en una pantalla táctil para darle me gusta; el estado presionado de píldoras y tarjetas; y el esqueleto de cada sección. Datos de ejemplo, no se carga nada. El movimiento reducido lo desactiva todo."
     },
     "labels": {
       "variants": "Variantes",
@@ -757,6 +759,15 @@
       "navPillsSnaps": "Selector de sección en Snaps",
       "navPillsVideos": "Selector de sección en Videos",
       "videos": "Videos",
+      "likeMotion": "Me gusta: latido, estallido y número que rueda",
+      "freshPill": "Píldora \"Nuevas publicaciones\" y llegadas suaves",
+      "doubleTap": "Doble toque para me gusta (táctil)",
+      "skeletonPosts": "Esqueleto: publicaciones, vista de tarjetas",
+      "skeletonCompact": "Esqueleto: publicaciones, vista compacta",
+      "skeletonSnaps": "Esqueleto: snaps",
+      "skeletonVideos": "Esqueleto: cuadrícula de vídeos",
+      "skeletonWatch": "Esqueleto: página del vídeo",
+      "pressedStates": "Píldoras y tarjetas presionadas",
       "postMetaPlaces": "Línea de metadatos: el autor primero en negrita, el lugar discreto al final (una comunidad larga, un tema, nada), tarjeta y luego compacta",
       "shellLoggedIn": "El shell, con sesión iniciada (un lector de ejemplo)"
     },
@@ -948,6 +959,11 @@
       "typeCompact": "Título compacto: Ótima seleção, açaí y mañana",
       "typeWordmark": "HiveBR",
       "typeBody": "El texto sigue en Inter: publicaciones largas, comentarios y todos los controles en la misma letra tranquila, con la de títulos solo en los títulos."
+    },
+    "interactions": {
+      "newArrive": "Llega algo nuevo",
+      "sampleCard": "Tarjeta de ejemplo {key}",
+      "sampleCardText": "Una tarjeta de ejemplo en una lista. Las nuevas aparecen subiendo, unas pocas a la vez."
     }
   },
   "Content": {
@@ -2654,5 +2670,17 @@
         }
       }
     }
+  },
+  "Fresh": {
+    "posts": {
+      "count": "{more, select, yes {{count}+ publicaciones nuevas} other {{count, plural, one {# publicación nueva} other {# publicaciones nuevas}}}}",
+      "some": "Publicaciones nuevas"
+    },
+    "snaps": {
+      "count": "{more, select, yes {{count}+ snaps nuevos} other {{count, plural, one {# snap nuevo} other {# snaps nuevos}}}}",
+      "some": "Snaps nuevos"
+    },
+    "error": "No se pudieron cargar las novedades. Inténtalo de nuevo en un momento.",
+    "refreshing": "Actualizando"
   }
 }

@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { HiddenContent } from "@/components/content/hidden-content";
+import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { ReadingTracker } from "@/components/reading/reading-tracker";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { TopicTags } from "@/components/topic/topic-tags";
@@ -38,7 +39,10 @@ export function PostDetail({ post }: { post: PostDetailDto }) {
       <TopicTags tags={post.tags} />
       <div className="pt-1.5">
         <HiddenContent visibility={post.visibility} kind="post">
-          <RenderedBody html={post.bodyHtml} variant="post" />
+          {/* The lead picture: a double tap likes (a single tap on it does nothing; links and video facades keep theirs). */}
+          <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount} surface="lead-image">
+            <RenderedBody html={post.bodyHtml} variant="post" />
+          </DoubleTapLike>
         </HiddenContent>
       </div>
       <div className="border-t border-border pt-2.5">

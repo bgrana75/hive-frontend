@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { LikeControl, type LikeControlProps } from "@/components/like/like-control";
 import { ReblogControl, type ReblogControlProps } from "@/components/reblog/reblog-control";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CrossPostIcon, DownvoteIcon, MoreIcon, ReplyIcon, SaveIcon, ShareIcon, TipIcon } from "@/components/ui/icons";
 import { useElementWidth } from "@/components/ui/use-element-width";
+import { usePop } from "@/components/ui/use-pop";
 import { VoteBadge, type VoteBadgeProps } from "@/components/vote/vote-badge";
 import { TipButton } from "@/components/wallet/tip-button";
 import { formatCount } from "@/lib/format-count";
@@ -122,9 +123,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
     tip: () => <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />,
     save: () =>
       save ? (
-        <Button variant="ghost" size="icon" label={t("save")} aria-pressed={save.saved} onClick={save.onToggle}>
-          <SaveIcon className={save.saved ? "fill-current" : undefined} />
-        </Button>
+        <SaveButton label={t("save")} saved={save.saved} onToggle={save.onToggle} />
       ) : null,
     share: () => (
       <Button variant="ghost" size={iconSize} label={t("share")} onClick={onShare}>
@@ -264,6 +263,29 @@ function ReplyAction({ href, onReply }: ActionBarProps["replies"]) {
   return (
     <Button variant="ghost" size="sm" onClick={onReply}>
       {content}
+    </Button>
+  );
+}
+
+/** Save in the row: pressed state, and the small pop when the reader saves (not when it arrives saved). */
+function SaveButton({ label, saved, onToggle }: { label: string; saved: boolean; onToggle?: () => void }) {
+  const icon = useRef<HTMLSpanElement>(null);
+  const [pops, setPops] = useState(0);
+  usePop(icon, pops);
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      label={label}
+      aria-pressed={saved}
+      onClick={() => {
+        if (!saved) setPops((count) => count + 1);
+        onToggle?.();
+      }}
+    >
+      <span ref={icon} className="inline-flex">
+        <SaveIcon className={saved ? "fill-current" : undefined} />
+      </span>
     </Button>
   );
 }

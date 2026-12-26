@@ -678,6 +678,41 @@ the press, and `-before-` frames of the old behaviour); the held-still pending l
   Profile tab): "By continuing you accept the Terms of use and the Privacy notice." Also a line in
   Settings → Privacy and under the consent box on the new-account page.
 
+## Interactions (built 2026-12-26, owner approved item 3; branch `feature/interactions`)
+
+"Make it fun to touch": small, quick motion that answers the reader's own press, and nothing that moves on its own.
+All of it is transform and opacity (no layout shift, no canvas, no library), timed by one module
+(`src/lib/motion.ts`, CSS side in one block of `globals.css`), and switched off in one place under reduced motion
+(states still change). Screenshots: `docs/mockups/built/interactions-*.png`.
+
+- **Like.** A press that likes: the heart pops (340 ms, overshoot), a ring and six dots burst from it (420 ms), the
+  count's changed digits roll up (240 ms). Unliking rolls the count down, no burst. Keyed off the optimistic state
+  and the reader's own presses, so the viewer batch, server state and a rollback move nothing (a rollback is
+  quiet). One implementation in `LikeControl`, so every heart (cards, snaps, comments, post page, watch page) has it.
+- **Cards arrive softly.** New cards from Load more, and the first page after a tab or sort change, fade and rise
+  8 px, 35 ms apart, all started within 200 ms. A restored list (back / forward) does not animate. The server's HTML
+  at first load does not animate either: it is already painted, and fading it in would flash and delay the largest
+  paint.
+- **"New posts" pill.** Home Hot / New / New users, a community, a topic, Snaps, Following and For you show a brand
+  pill ("3 new posts", "20+ new posts", or "New posts" for ranked lists) floating under the tab row, sticky under the
+  top bar, taking no room. It checks two minutes after the list is shown, on return to the tab, and at most every
+  2.5 minutes while the tab is visible and the reader has scrolled since; never while hidden. Nothing in the list
+  changes until it is pressed: then the fresh first page replaces the list (For you never reshuffles under the
+  reader) and the page scrolls to the top. Not on profile lists (an author's own posts and snaps), Saved or the
+  Videos grid.
+- **Skeletons in each section's shape.** Posts in the reader's view (card or compact, from the same `compact:` rules,
+  so no flash), snaps as avatar-column rows between hairlines, the videos grid, the watch page (video first) when
+  the pressed card leads with a video.
+- **Double tap to like** (touch only): a post card's picture (not a video: its tap plays it), a snap's text and
+  pictures (timeline and page), and a post page's lead picture when it is not a link. A single tap there does
+  nothing, so the first tap is never held back and links, mentions, video facades and text selection keep working.
+  Only likes, never unlikes; a large heart at the tap point; logged out it opens login.
+- **Pull to refresh** in the installed app only (browsers have their own), on the lists that have the pill, through
+  the same path. `docs/PWA.md`.
+- **Small touches.** Pills and video thumbnails sink to 0.985 while pressed; a post card to 0.99 while one of its
+  links is pressed (never for its buttons). Save and the vote arrow get a smaller pop (no burst) on the reader's own
+  press. The compact / card switch cross-fades (View Transition, 180 ms).
+
 ## Findings that shape the design (measured 2026-12-19, last 7 days of root posts)
 
 - 33% of posts have no replies and the median is 1, so cards must not make an empty comment count prominent.

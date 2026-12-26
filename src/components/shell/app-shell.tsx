@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { LanguageSelect } from "@/components/locale/language-select";
 import { InstallBanner } from "@/components/pwa/install-app";
+import { PullToRefresh } from "@/components/pwa/pull-to-refresh";
 
 import { RouteChangeNote } from "./back-link";
 import { NavigationProgress } from "./navigation-progress";
@@ -35,6 +36,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Suspense>
       <NavigationProgress />
       <TopBar />
+      {/* The installed app's pull to refresh (docs/PWA.md); nothing in a browser. */}
+      <PullToRefresh />
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
         <div className="sticky top-21 -mx-1 hidden max-h-[calc(100dvh-6.25rem)] w-59 shrink-0 overflow-y-auto overscroll-contain px-1 pb-4 [scrollbar-width:thin] lg:block">
           <Suspense fallback={<SideNavView pathname={null} />}>

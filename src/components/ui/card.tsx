@@ -19,6 +19,8 @@ export type CardProps = Omit<ComponentProps<"div">, "className"> & {
    * src/components/post/post-view.ts): 12px top and bottom padding in that view.
    */
   compactable?: boolean;
+  /** A card that opens something (a feed's post): it sinks a little while one of its links is pressed (`press-sink-card`). */
+  pressable?: boolean;
   /** Placement only (margins, flex, width). */
   className?: string;
 };
@@ -28,7 +30,7 @@ const FLUSH_EDGES = "max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-none";
 /** With `padding="none"` (a list of rows with their own padding) only the edges change. */
 const FLUSH_ON_PHONE = `max-sm:gap-2 ${FLUSH_EDGES} max-sm:p-3`;
 
-export function Card({ as: Tag = "div", padding = "md", flushOnPhone = false, compactable = false, className, ...props }: CardProps) {
+export function Card({ as: Tag = "div", padding = "md", flushOnPhone = false, compactable = false, pressable = false, className, ...props }: CardProps) {
   return (
     <Tag
       data-slot="card"
@@ -37,6 +39,7 @@ export function Card({ as: Tag = "div", padding = "md", flushOnPhone = false, co
         PADDING[padding],
         flushOnPhone && (padding === "none" ? FLUSH_EDGES : FLUSH_ON_PHONE),
         compactable && "compact:py-3 max-sm:compact:py-2.5",
+        pressable && "press-sink-card",
         className,
       )}
       {...props}

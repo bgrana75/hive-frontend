@@ -108,14 +108,16 @@ export function LikeDemo({
 }) {
   const [liked, setLiked] = useState(initialLiked);
   const [pending, setPending] = useState(false);
+  const [taps, setTaps] = useState(0);
   const toggle = () => {
     setLiked((value) => !value);
+    setTaps((value) => value + 1);
     setPending(true);
     window.setTimeout(() => setPending(false), FAKE_BROADCAST_MS);
   };
   const count = initialCount - (initialLiked ? 1 : 0) + (liked ? 1 : 0);
   const likers = useDemoLikers(initialCount - (initialLiked ? 1 : 0), liked, status);
-  return <LikeControl liked={liked} count={count} pending={pending || alwaysPending} onToggle={toggle} size={size} {...likers} />;
+  return <LikeControl liked={liked} count={count} pending={pending || alwaysPending} onToggle={toggle} size={size} taps={taps} {...likers} />;
 }
 
 /** The likers list of a demo heart: `others` sample accounts paged locally, the demo viewer on top once liked. */

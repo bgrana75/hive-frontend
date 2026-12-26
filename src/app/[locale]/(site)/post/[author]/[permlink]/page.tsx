@@ -11,7 +11,7 @@ import { CommentThreadView } from "@/components/comment/comment-thread-view";
 import { CommentSortTabs } from "@/components/comment/comment-sort-tabs";
 import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
-import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
+import { PostPageSkeleton } from "@/components/post/post-page-skeleton";
 import { PendingPostSwitch } from "@/components/post/pending-post";
 import { PostPageHeader } from "@/components/post/post-page-header";
 import { PostWatch } from "@/components/post/post-watch";
@@ -54,7 +54,7 @@ export default async function PostPage({ params, searchParams }: Props) {
   return (
     <PageLayout aside={<PostSidebar params={params} />}>
       <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense fallback={<PostDetailSkeleton />}>
+        <Suspense fallback={<PostPageSkeleton />}>
           <PostView params={params} searchParams={searchParams} />
         </Suspense>
       </ErrorBoundary>

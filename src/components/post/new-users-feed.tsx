@@ -17,6 +17,7 @@ export function NewUsersPosts({ window, initialPage }: { window: NewUsersWindow;
       initialPage={initialPage}
       source={{ key: `new-users:${window}`, load: (cursor) => loadMoreNewUsersPosts(window, cursor) }}
       empty={{ title: t("empty.title"), description: t("empty.description") }}
+      fresh={{ kind: "new-users", window }}
     />
   );
 }

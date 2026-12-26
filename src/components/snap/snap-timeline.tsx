@@ -1,9 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 
 import { useContentPreferences, useMutedAuthors } from "@/components/content/posting-provider";
+import { FreshPill } from "@/components/list/fresh-pill";
+import { useArrivals } from "@/components/list/use-arrivals";
+import { useFreshList } from "@/components/list/use-fresh-list";
 import { useRememberedState } from "@/components/list/use-remembered-state";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -44,6 +47,7 @@ export function SnapTimeline({
   communityTitle?: string | null;
 }) {
   const t = useTranslations("Snaps");
+  const freshText = useTranslations("Fresh");
   const composeContext = useSnapCompose();
   // The viewer's new snaps (in SNAP_COMPOSE_CONTAINER, naming their chosen community or none) show
   // only where they belong: never on a profile, and under a filter only when they match it.
@@ -53,7 +57,7 @@ export function SnapTimeline({
   const { container, community } = filter;
   // The pages shown and whether they hide automated accounts' snaps (the server's page does): a
   // remembered list, so going back to the timeline brings back what was loaded.
-  const [timeline, setTimeline] = useRememberedState<{ hideAutomated: boolean; pages: SnapTimelinePage[] }>(
+  const [timeline, setTimeline, { restored }] = useRememberedState<{ hideAutomated: boolean; pages: SnapTimelinePage[] }>(
     `snaps:${author ?? "*"}:${container ?? "*"}:${community ?? "*"}`,
     { hideAutomated: true, pages: [initialPage] },
     { pages: (shown) => shown.pages.length },
@@ -89,6 +93,27 @@ export function SnapTimeline({
     ({ snap, community: named }) =>
       snapMatchesFilter({ container: SNAP_COMPOSE_CONTAINER, community: named }, filter) && !seen.has(contentKey(snap.author.name, snap.permlink)),
   );
+
+  // New rows arrive softly (Load more, a filter's first page); a timeline shown from memory does not.
+  const listRef = useRef<HTMLDivElement>(null);
+  useArrivals(
+    listRef,
+    items.map(({ snap }) => contentKey(snap.author.name, snap.permlink)),
+    restored,
+  );
+
+  // "New snaps" on the timeline (not a profile's tab): in the variant the reader sees; the fresh
+  // page replaces every page, as Load more continues in that variant.
+  const { fresh, loading: freshLoading, showFresh } = useFreshList<SnapTimelinePage>({
+    list: author ? null : { kind: "snaps", ...snapFilterParams(filter), hideAutomated: shown.hideAutomated },
+    known: {
+      keys: new Set(items.map(({ snap }) => contentKey(snap.author.name, snap.permlink))),
+      first: items[0] ? contentKey(items[0].snap.author.name, items[0].snap.permlink) : null,
+      asOf: pages[0].asOf,
+    },
+    onFresh: (page) => setTimeline({ hideAutomated: shown.hideAutomated, pages: [page] }, { fresh: true }),
+    errorMessage: freshText("error"),
+  });
 
   // Snaps by accounts the viewer mutes fold in place; a profile's own Snaps tab shows its author anyway.
   const isMuted = useMutedAuthors(author ? [] : items.map(({ snap }) => snap.author.name));
@@ -127,20 +152,22 @@ export function SnapTimeline({
   };
 
   return (
-    <div className="flex flex-col gap-3.5">
-      <SnapList>
-        {pending.map(({ snap, text, status }) => (
-          <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
-        ))}
-        {items.map(({ snap, reference }) =>
-          !author && isMuted(snap.author.name) ? (
-            <FoldedSnap key={snap.id} snap={snap} reference={reference} />
-          ) : (
-            <SnapCard key={snap.id} snap={snap} reference={reference} />
-          ),
-        )}
-      </SnapList>
-      <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+    <div ref={listRef}>
+      {/* Outside the column, so the pill takes no gap and nothing moves when it appears. */}
+      <FreshPill fresh={fresh} kind="snaps" loading={freshLoading} onPress={() => void showFresh()} />
+      <div className="flex flex-col gap-3.5">
+        <SnapList>
+          {pending.map(({ snap, text, status }) => (
+            <SnapCard key={snap.id} snap={snap} reference={snap.createdAt} pending={{ status, text }} />
+          ))}
+          {items.map(({ snap, reference }) => (
+            <div key={snap.id} data-arrival={contentKey(snap.author.name, snap.permlink)}>
+              {!author && isMuted(snap.author.name) ? <FoldedSnap snap={snap} reference={reference} /> : <SnapCard snap={snap} reference={reference} />}
+            </div>
+          ))}
+        </SnapList>
+        <LoadMore onLoadMore={loadMore} loading={loading} done={nextCursor === null} />
+      </div>
     </div>
   );
 }

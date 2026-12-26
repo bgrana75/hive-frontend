@@ -259,6 +259,107 @@
   }
 }
 
+/*
+ * MOTION (docs/UI_DESIGN.md "Interactions", built 2026-12-26). Animations run from script live in
+ * ONE module, src/lib/motion.ts (durations, easings, keyframes; nothing plays under reduced motion).
+ * What is here is what CSS owns: the layers those animations move (resting invisible, so an
+ * animation that never plays leaves nothing behind), and the few transitions of pressed states.
+ * Their tokens are the two below; the reduced-motion rule for all of them is the block at the end.
+ */
+:root {
+  /* A press: cards, pills and buttons settle back in this long. */
+  --motion-press: 120ms;
+  /* The posts view switch (Card / Compact) fading the feed back in. */
+  --motion-fade: 180ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/*
+ * The like's burst layer (LikeControl): a ring (::before, in the heart's own colour, so it shows on
+ * the filled pill) and six particles (::after, box-shadow dots in the like colour around the heart).
+ * Invisible at rest; `KEYFRAMES.burstRing` / `burstParticles` play them once per like.
+ */
+@utility like-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border: 2px solid currentColor;
+    border-radius: 9999px;
+    opacity: 0;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px 0 0 -2px;
+    border-radius: 9999px;
+    opacity: 0;
+    color: var(--like);
+    box-shadow:
+      0 -22px 0 0 currentColor,
+      19px -11px 0 -0.5px currentColor,
+      19px 11px 0 0 currentColor,
+      0 22px 0 -0.5px currentColor,
+      -19px 11px 0 0 currentColor,
+      -19px -11px 0 -0.5px currentColor;
+  }
+}
+
+/*
+ * A pressed pill sinks a little (0.985) while the finger or the button is down, and settles back.
+ * The `scale` property (not `transform`), so nothing around it moves and it never fights a
+ * transform of the element's own; its transition keeps the colour changes the pills already have.
+ * press-sink-card: a card sinks while one of its links (title, picture) is pressed, never for its
+ * buttons (like, vote, menus) nor for a touch that only scrolls past it.
+ */
+@utility press-sink {
+  transition-property: color, background-color, border-color, scale;
+  transition-duration: var(--motion-press);
+  transition-timing-function: var(--motion-ease-out);
+  &:active {
+    scale: 0.985;
+  }
+}
+@utility press-sink-card {
+  transition: scale var(--motion-press) var(--motion-ease-out);
+  &:has(a[href]:active) {
+    scale: 0.99;
+  }
+}
+
+/* A whole-page layout change (the compact / card switch, `crossFade` in src/lib/motion.ts) fades across. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-fade);
+  animation-timing-function: var(--motion-ease-out);
+}
+
+/*
+ * Pull to refresh in the installed app (PullToRefresh, docs/PWA.md): while it is armed the page's own
+ * overscroll (iOS rubber-banding, Android's glow) is off, so its passive listeners never compete.
+ */
+html[data-pull-refresh] {
+  overscroll-behavior-y: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-fade: 0ms;
+  }
+  .press-sink:active,
+  .press-sink-card:has(a[href]:active) {
+    scale: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;

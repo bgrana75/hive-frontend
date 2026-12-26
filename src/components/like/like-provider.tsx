@@ -70,6 +70,10 @@ export function useLike(target: LikeTarget, renderedCount: number) {
     liked: shown.liked,
     count: shown.count,
     pending: item?.phase === "sending",
+    /** The reader's presses on this heart; changes with each press's state (read with the item, which changes with it). */
+    taps: store.taps(key),
     toggle: (sender: LikeSender) => store.toggle(key, sender),
+    /** Only likes (a double tap): nothing when already liked. */
+    like: (sender: LikeSender) => store.like(key, sender),
   };
 }

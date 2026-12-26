@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { RenderedBody } from "@/components/content/rendered-body";
+import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { UserAvatar } from "@/components/user/user-avatar";
 import type { SnapSummary } from "@/domain/snap/snap";
 
@@ -35,7 +36,12 @@ export function SnapCard({ snap, reference, pending = null }: SnapCardProps) {
         <UserAvatar user={snap.author} size="md" decorative />
       </div>
       <SnapMeta snap={snap} reference={reference} status={pending ? t(pending.status) : null} />
-      {snap.bodyHtml ? (
+      {snap.bodyHtml && !pending ? (
+        // Text and pictures: a double tap likes; links, mentions and video facades keep their single tap.
+        <DoubleTapLike target={{ author: snap.author.name, permlink: snap.permlink }} count={snap.likeCount}>
+          <RenderedBody html={snap.bodyHtml} variant="snap" />
+        </DoubleTapLike>
+      ) : snap.bodyHtml ? (
         <RenderedBody html={snap.bodyHtml} variant="snap" />
       ) : (
         <p className="text-base leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">{pending?.text}</p>
