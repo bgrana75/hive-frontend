@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -13,6 +13,8 @@ import { InlineScript } from "@/components/theme/inline-script";
 import { DEFAULT_THEME } from "@/components/theme/theme";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
+import { PostViewSync } from "@/components/post/post-view-switch";
+import { postViewScript } from "@/components/post/post-view";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletActionsProvider } from "@/components/wallet/wallet-actions-provider";
@@ -30,6 +32,19 @@ import { manifestUrl } from "@/lib/pwa/manifest";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin", "latin-ext"],
+});
+
+/**
+ * The display face, for titles and headings only (`font-display` in globals.css): Bricolage
+ * Grotesque, self-hosted by Next. Two weights: 600 for post and page titles, 800 for the wordmark.
+ * Latin-ext with Latin for Portuguese and Spanish (ã, ç, ñ, ¿ are in the Latin file). `swap` with
+ * Next's size-adjusted fallback, so titles do not move when the face arrives.
+ */
+const display = Bricolage_Grotesque({
+  variable: "--font-display-face",
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "800"],
+  display: "swap",
 });
 
 /**
@@ -88,11 +103,13 @@ export function AppDocument({ lang, children }: { lang: string; children: ReactN
   return (
     // The head script sets data-theme from the stored choice before the first paint, so React must
     // accept the attribute differing from the server's default (Next.js "Preventing flash" guide).
-    <html lang={lang} data-theme={DEFAULT_THEME} className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang={lang} data-theme={DEFAULT_THEME} className={`${inter.variable} ${display.variable} h-full antialiased`} suppressHydrationWarning>
       {/* The App Router document's own <head> (next/head is for the Pages Router). */}
       {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>
         <ThemeScript />
+        {/* The posts feed's remembered view (Card / Compact), before the first paint like the theme. */}
+        <InlineScript html={postViewScript()} />
         <InlineScript html={INSTALL_CAPTURE_SCRIPT} />
         <InstallableHead lang={lang} />
       </head>
@@ -116,6 +133,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <NextIntlClientProvider>
       <TooltipProvider>
         <ThemeSync />
+        <PostViewSync />
         {/* The viewer (session, Google sign-in) is passed as a promise and never awaited here, so
             every page keeps its static shell; it resolves in the stream (SessionProvider). */}
         <SessionProvider viewerPromise={getViewerForClient()}>

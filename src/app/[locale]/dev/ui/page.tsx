@@ -32,6 +32,7 @@ import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
 import { PostCardSkeleton } from "@/components/post/post-card-skeleton";
+import { PostViewSwitch } from "@/components/post/post-view-switch";
 import { PendingPostCard } from "@/components/post/pending-post";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
@@ -40,6 +41,7 @@ import { FeedTabRows, NewUsersWindowTabs, PostSortTabs } from "@/components/post
 import { InstallDemo } from "@/components/pwa/install-demo";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapCard } from "@/components/snap/snap-card";
+import { SnapList } from "@/components/snap/snap-list";
 
 import { ShortsFeedSkeleton } from "@/components/video/shorts-feed-skeleton";
 import { VideoViewTabs } from "@/components/video/video-view-tabs";
@@ -131,6 +133,7 @@ import {
   VotersDemo,
   VoteWeightDemo,
 } from "./demos";
+import { IdentityDemo } from "./identity-demo";
 import { ShortSlideDemo } from "./short-slide-demo";
 
 /** Shown on the deployed server for design checks, never indexed. */
@@ -162,6 +165,10 @@ const CARD_VIDEOS = {
 /** A Google-linked session the app account does not sign for yet (the steps' third step). */
 const DEMO_SESSION = { method: "google", signing: "wallet", signingState: "no-authority", provider: null, custodial: false } as const;
 
+/** The action row's widths shown side by side: a 360 px phone's row, then the steps where actions join it. */
+const ACTION_ROW_WIDTHS = [336, 480, 600, 704] as const;
+const ACTION_ROW_WIDTH_CLASS: Record<(typeof ACTION_ROW_WIDTHS)[number], string> = { 336: "w-84", 480: "w-120", 600: "w-150", 704: "w-176 max-w-full" };
+
 const ICON_NAMES = Object.keys(Icons).filter((name) => name.endsWith("Icon")) as (keyof typeof Icons)[];
 
 const TOKENS = [
@@ -175,6 +182,11 @@ const TOKENS = [
   ["primary", "bg-primary"],
   ["like", "bg-like"],
   ["like-surface", "bg-like-surface"],
+  ["brand", "bg-brand"],
+  ["brand-muted", "bg-brand-muted"],
+  ["section-posts", "bg-section-posts"],
+  ["section-snaps", "bg-section-snaps"],
+  ["section-videos", "bg-section-videos"],
   ["payout", "bg-payout"],
   ["destructive", "bg-destructive"],
 ] as const;
@@ -251,6 +263,20 @@ export default function DevUiPage() {
     { ...toCommunityRef("hive-194913", s("community")), subscribers: 26_267 },
     { ...toCommunityRef("hive-140217", s("secondCommunity")), subscribers: 16_619 },
   ];
+  // A longer list for the navigation's "Show all" (titles of real communities: user content, never translated).
+  const joinedMany = [
+    ...joinedSample,
+    ...(
+      [
+        ["hive-167922", "LeoFinance"],
+        ["hive-13323", "Splinterlands"],
+        ["hive-174578", "OCD"],
+        ["hive-120586", "Cine TV"],
+        ["hive-148441", "GEMS"],
+        ["hive-181335", "Threespeak"],
+      ] as const
+    ).map(([name, title]) => ({ ...toCommunityRef(name, title), subscribers: 10_000 })),
+  ];
 
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-col gap-10 px-4 py-8 sm:px-6">
@@ -260,16 +286,51 @@ export default function DevUiPage() {
         <ThemeSwitcher />
       </header>
 
+      <Section title={t("sections.identity")} description={t("descriptions.identity")}>
+        <IdentityDemo />
+      </Section>
+
       <Section title={t("sections.composed")} description={t("descriptions.composed")}>
         <PostCard post={samplePost} reference={SAMPLE_NOW} />
         <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
-        <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
+        <Stack label={t("labels.snapTimeline")}>
+          {/* The Snaps page's look: one surface, a row per snap, its section accent on the order tab. */}
+          <div data-section="snaps" data-demo="snap-timeline" className="flex flex-col gap-3.5">
+            <Tabs value="latest">
+              <TabsList aria-label={t("labels.snapTimeline")}>
+                <TabsTrigger value="latest" tone="section">
+                  {t("labels.latest")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <SnapList label={t("labels.snapTimeline")}>
+              <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
+              <SnapCard snap={{ ...sampleSnap("cryptocoinkb", s("commentA")), id: 2, permlink: "wave-sample-2" }} reference={SAMPLE_NOW} />
+              <SnapCard snap={{ ...sampleSnap(s("postAuthor"), s("commentB")), id: 3, permlink: "wave-sample-3" }} reference={SAMPLE_NOW} />
+            </SnapList>
+          </div>
+        </Stack>
         <Stack label={t("labels.cardVideos")}>
           <div className="flex flex-col gap-2 sm:gap-3.5" data-demo="card-videos">
             <PostCard post={{ ...samplePost, id: 30, video: CARD_VIDEOS.threeSpeak?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.threeSpeakStill) }} reference={SAMPLE_NOW} />
             <PostCard post={{ ...samplePost, id: 31, video: CARD_VIDEOS.youtube?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.youtube?.still ?? "") }} reference={SAMPLE_NOW} />
             <PostCard post={{ ...samplePost, id: 32, video: CARD_VIDEOS.skatehive?.video ?? null, thumbnailUrl: null }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.postViews")} description={t("descriptions.postViews")}>
+        <Row label={t("labels.viewSwitch")}>
+          <PostViewSwitch />
+        </Row>
+        <Stack label={t("labels.compactView")}>
+          {/* The compact row, forced for this demo (the reader's choice sets the same attribute on <html>). */}
+          <div data-post-view="compact" data-demo="compact-view" className="flex flex-col gap-2 sm:gap-3.5">
+            <PostCard post={{ ...samplePost, id: 40 }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 41, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") } }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 42, video: CARD_VIDEOS.youtube?.video ?? null, thumbnailUrl: proxiedImageUrl(CARD_VIDEOS.youtube?.still ?? "") }} reference={SAMPLE_NOW} />
+            <PostCard post={{ ...samplePost, id: 43, title: s("longTitle") }} reference={SAMPLE_NOW} />
           </div>
         </Stack>
       </Section>
@@ -595,9 +656,9 @@ export default function DevUiPage() {
           <YourCommunitiesCardView communities={joinedSample} />
         </Stack>
         <Stack label={t("labels.joinedNav")}>
-          <div className="w-57">
+          <div className="w-57" data-demo="joined-nav">
             <NavList label={t("labels.joinedNav")}>
-              <JoinedCommunitiesNavView communities={joinedSample} pathname={joinedSample[0].url} />
+              <JoinedCommunitiesNavView communities={joinedMany} pathname={joinedSample[0].url} />
             </NavList>
           </div>
         </Stack>
@@ -924,6 +985,26 @@ export default function DevUiPage() {
             <ActionBarDemo variant="card" likes={112} replies={24} votes={128} reblogs={14} amount={s("postPayout")} />
           </div>
         </Stack>
+        <Stack label={t("labels.actionBarWidths")}>
+          <div className="flex flex-col gap-3" data-demo="action-bar-widths">
+            {ACTION_ROW_WIDTHS.map((width) => (
+              <div key={width} className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("labels.rowWidth", { width })}</span>
+                <div className={`rounded-lg border border-dashed border-border px-0 ${ACTION_ROW_WIDTH_CLASS[width]}`}>
+                  <ActionBarDemo variant="card" likes={112} replies={24} votes={128} reblogs={14} amount={s("postPayout")} />
+                </div>
+              </div>
+            ))}
+            {ACTION_ROW_WIDTHS.slice(0, 2).map((width) => (
+              <div key={`snap-${width}`} className="flex flex-col gap-1">
+                <span className="text-xs text-muted-foreground">{t("labels.snapRowWidth", { width })}</span>
+                <div className={`rounded-lg border border-dashed border-border ${ACTION_ROW_WIDTH_CLASS[width]}`}>
+                  <ActionBarDemo variant="snap" likes={31} replies={3} votes={14} amount={s("snapPayout")} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Stack>
         <Stack label={t("labels.actionBarPaidOut")}>
           <ActionBar
             variant="card"
@@ -970,8 +1051,17 @@ export default function DevUiPage() {
       <Section title={t("sections.navigation")} description={t("descriptions.navigation")}>
         <Row label={t("labels.navPills")}>
           <NavPills label={t("labels.navPills")}>
-            <NavPill href="/dev/ui" active>{t("labels.posts")}</NavPill>
-            <NavPill href={routes.snaps()}>{t("labels.snaps")}</NavPill>
+            <NavPill href="/dev/ui" active section="posts" icon={Icons.PostsIcon}>{t("labels.posts")}</NavPill>
+            <NavPill href={routes.snaps()} section="snaps" icon={Icons.SnapsIcon}>{t("labels.snaps")}</NavPill>
+          </NavPills>
+          <NavPills label={t("labels.navPillsSnaps")}>
+            <NavPill href="/dev/ui" section="posts" icon={Icons.PostsIcon}>{t("labels.posts")}</NavPill>
+            <NavPill href={routes.snaps()} active section="snaps" icon={Icons.SnapsIcon}>{t("labels.snaps")}</NavPill>
+            <NavPill href={routes.videos()} section="videos" icon={Icons.VideosIcon}>{t("labels.videos")}</NavPill>
+          </NavPills>
+          <NavPills label={t("labels.navPillsVideos")}>
+            <NavPill href="/dev/ui" section="posts" icon={Icons.PostsIcon}>{t("labels.posts")}</NavPill>
+            <NavPill href={routes.videos()} active section="videos" icon={Icons.VideosIcon}>{t("labels.videos")}</NavPill>
           </NavPills>
           <ThemeToggle />
         </Row>

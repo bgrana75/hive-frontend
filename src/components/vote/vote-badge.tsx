@@ -56,6 +56,12 @@ export type VoteBadgeProps = {
   onIntent?: () => void;
   /** Rendered after the badge (e.g. the downvote explanation dialog). */
   children?: ReactNode;
+  /**
+   * Set by the action bar only: the container-query class from which the down arrow shows in the
+   * badge (e.g. `@min-[23rem]:contents`); below it the arrow gives way to the bar's More menu
+   * (Downvote, the same weight control), so a narrow row never wraps.
+   */
+  downvoteShow?: string;
 };
 
 /**
@@ -88,6 +94,7 @@ export function VoteBadge({
   votersLabel,
   onIntent,
   children,
+  downvoteShow,
 }: VoteBadgeProps) {
   const t = useTranslations("Vote");
   const locale = useLocale();
@@ -142,7 +149,9 @@ export function VoteBadge({
     </Button>
   );
   return (
-    <ReactionControl {...shared} busy={pending} groupRef={groupRef} onIntent={onIntent} leading={arrowButton("up")} trailing={arrowButton("down")}>
+    <ReactionControl {...shared} busy={pending} groupRef={groupRef} onIntent={onIntent} leading={arrowButton("up")}
+      trailing={downvoteShow ? <span className={`hidden ${downvoteShow}`}>{arrowButton("down")}</span> : arrowButton("down")}
+    >
       {weightPanel ? (
         <PopoverSheet
           open={weightOpen}

@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <NavigationProgress />
       <TopBar />
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-start gap-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-5 md:px-6 lg:pb-12">
-        <div className="sticky top-21 hidden w-57 shrink-0 lg:block">
+        <div className="sticky top-21 -mx-1 hidden max-h-[calc(100dvh-6.25rem)] w-59 shrink-0 overflow-y-auto overscroll-contain px-1 pb-4 [scrollbar-width:thin] lg:block">
           <Suspense fallback={<SideNavView pathname={null} />}>
             <SideNav />
           </Suspense>

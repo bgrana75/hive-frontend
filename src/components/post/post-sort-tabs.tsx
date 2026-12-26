@@ -7,6 +7,7 @@ import { Suspense, type ReactNode } from "react";
 import type { ControlSize } from "@/components/ui/control";
 import { LinkTabs } from "@/components/ui/nav";
 import { Separator } from "@/components/ui/separator";
+import { PostViewSwitch } from "./post-view-switch";
 import { routes } from "@/config/routes";
 import { NEW_USERS_WINDOWS, parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
 import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_SOURCES, type FeedTab, type PostScope, type VideoSource } from "@/domain/post/post";
@@ -19,10 +20,11 @@ import { ALL_POSTS, feedTabsOf, isPostSort, parseFeedTab, scopeWithQuery, VIDEO_
  * left navigation's "For you" links to the same tab. `sort` null: none selected.
  */
 /** `size` sm: the sorts as a secondary control, beside a page's primary view switch (the Videos section). */
+/** The current sort wears the section's accent (`tone="section"`), except on the Videos view, which has its own look. */
 export function PostSortTabs({ sort, scope = ALL_POSTS, size = "md" }: { sort: FeedTab | null; scope?: PostScope; size?: ControlSize }) {
   const t = useTranslations("Feed");
   const tabs = feedTabsOf(scope).map((value) => ({ value, href: routes.scopedFeed(scope, value), label: t(`sorts.${value}`) }));
-  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} size={size} />;
+  return <LinkTabs label={t("sortLabel")} tabs={tabs} current={sort} size={size} tone={scope.kind === "videos" ? "neutral" : "section"} />;
 }
 
 /** The New users tab's account-age choice (month, 3 months, 6 months), in the URL (`routes.newUsersFeed`). */
@@ -48,11 +50,12 @@ export function VideoSourceTabs({ source, sort }: { source: VideoSource; sort: F
  * is known (the prerendered shell) the sorts show with none selected.
  *
  * `lead`: a page's primary view switch, put first in the same row (the Videos section's Videos /
- * Shorts); the sorts then become the secondary, smaller control after a divider.
+ * Shorts); the sorts then become the secondary, smaller control after a divider. At the row's end:
+ * the Videos view's source filter, or on every other posts feed the Card / Compact view switch.
  */
 export function FeedTabRows({ scope, lead }: { scope: PostScope; lead?: ReactNode }) {
   return (
-    <Suspense fallback={<SortRow sort={null} scope={scope} lead={lead} />}>
+    <Suspense fallback={<SortRow sort={null} scope={scope} lead={lead}>{scope.kind === "videos" ? null : <PostViewSwitch />}</SortRow>}>
       <FeedTabRowsFromUrl scope={scope} lead={lead} />
     </Suspense>
   );
@@ -65,7 +68,7 @@ function FeedTabRowsFromUrl({ scope: base, lead }: { scope: PostScope; lead?: Re
   return (
     <>
       <SortRow sort={sort} scope={scope} lead={lead}>
-        {scope.kind === "videos" ? <VideoSourceTabs source={scope.source} sort={sort} /> : null}
+        {scope.kind === "videos" ? <VideoSourceTabs source={scope.source} sort={sort} /> : <PostViewSwitch />}
       </SortRow>
       {sort === "new-users" ? (
         <div className="px-3 sm:px-0">

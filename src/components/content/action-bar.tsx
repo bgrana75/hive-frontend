@@ -1,22 +1,25 @@
+"use client";
+
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { LikeControl, type LikeControlProps } from "@/components/like/like-control";
 import { ReblogControl, type ReblogControlProps } from "@/components/reblog/reblog-control";
 import { Button } from "@/components/ui/button";
-import { CrossPostIcon, ReplyIcon, SaveIcon, ShareIcon } from "@/components/ui/icons";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CrossPostIcon, DownvoteIcon, MoreIcon, ReplyIcon, SaveIcon, ShareIcon, TipIcon } from "@/components/ui/icons";
+import { useElementWidth } from "@/components/ui/use-element-width";
 import { VoteBadge, type VoteBadgeProps } from "@/components/vote/vote-badge";
 import { TipButton } from "@/components/wallet/tip-button";
 import { formatCount } from "@/lib/format-count";
 
 /**
  * Where the bar is used. One component for every Hive "comment" (post, snap, reply):
- * - card: feed cards and the post page. Like, comments, reblog (not on the viewer's own posts),
- *   cross-post (icon only), tip, save, share, vote.
- * - snap: snaps. Like, replies, tip, share (icon only), vote. On phones tip is icon only and share
- *   is left out, so the row is one line (mobile-snaps mock-up).
- * - comment: replies in a thread. Compact like, Reply, Tip, compact vote.
+ * - card: feed cards and the post page. Like, comments, vote; reblog (not on the viewer's own
+ *   posts), tip, save, share, cross-post as room allows, the rest in More.
+ * - snap: snaps. Like, replies, vote; tip and share as room allows.
+ * - comment: replies in a thread. Compact like, Reply, compact vote; Tip as room allows.
  */
 export type ActionBarVariant = "card" | "snap" | "comment";
 
@@ -29,94 +32,186 @@ export type ActionBarProps = {
   onTip?: () => void;
   /** The Reblog control; card variant only (posts: snaps and comments are not reblogged), absent on the viewer's own posts. */
   reblog?: ReblogControlProps | null;
-  /** "Cross-post to community" (`useCrossPost`): an icon button next to Reblog and its dialog; card variant only. */
+  /** "Cross-post to community" (`useCrossPost`): its action and dialog; card variant only. */
   crossPost?: { onOpen: () => void; dialog: ReactNode };
   /** Bookmark state; card variant only. */
   save?: { saved: boolean; onToggle?: () => void };
   onShare?: () => void;
 };
 
+/** The actions that give way to the More menu when the row is narrow. */
+type SecondaryAction = "reblog" | "tip" | "save" | "share" | "crossPost";
+
 /**
- * The row of actions under a post, snap or comment. The three separate actions (heart, tip, Hive
- * vote) keep their places: the vote badge always sits at the far end. Wraps on narrow screens.
+ * THE overflow rule, one table per variant: in order, each secondary action and the row width (rem)
+ * from which it shows in the row; below that it is in More. `show` is the same width as a container
+ * query (Tailwind needs the literal class), `px` its pixels for the menu (which is portalled, so
+ * outside the container). `moreHiddenFrom`: the width from which every action fits and More goes.
+ * The widths were measured with the longest labels (pt-BR, es) and a long payout, so the row never
+ * wraps. `downvote`: below that width the vote badge's down arrow gives way to More too (the badge,
+ * its place, the amount and the up arrow stay): a 360 px phone's post row is like, comments, More
+ * and the badge with its up arrow; the snap row (under the avatar on phones) likewise.
+ */
+const OVERFLOW: Record<
+  ActionBarVariant,
+  { actions: readonly { action: SecondaryAction; show: string; px: number }[]; moreHidden: string; downvote: { show: string; px: number } }
+> = {
+  card: {
+    downvote: { show: "@min-[23rem]:contents", px: 368 },
+    actions: [
+      { action: "reblog", show: "@min-[30rem]:contents", px: 480 },
+      { action: "tip", show: "@min-[36rem]:contents", px: 576 },
+      { action: "save", show: "@min-[38.5rem]:contents", px: 616 },
+      { action: "share", show: "@min-[41rem]:contents", px: 656 },
+      { action: "crossPost", show: "@min-[44rem]:contents", px: 704 },
+    ],
+    moreHidden: "@min-[44rem]:hidden",
+  },
+  snap: {
+    downvote: { show: "@min-[22rem]:contents", px: 352 },
+    actions: [
+      { action: "tip", show: "@min-[30rem]:contents", px: 480 },
+      { action: "share", show: "@min-[33rem]:contents", px: 528 },
+    ],
+    moreHidden: "@min-[33rem]:hidden",
+  },
+  comment: {
+    downvote: { show: "@min-[18rem]:contents", px: 288 },
+    actions: [{ action: "tip", show: "@min-[24rem]:contents", px: 384 }],
+    moreHidden: "@min-[24rem]:hidden",
+  },
+};
+
+/**
+ * The row of actions under a post, snap or comment, always ONE line. Like, comments (Reply on
+ * comments) and the Hive vote are always in the row, the vote badge at the far end; the other
+ * actions show as the row's width allows (container queries, so the server's HTML is laid out right
+ * at once) and the rest are in one "More" menu, in the same order. Every action keeps its behaviour
+ * wherever it is: the Reblog control stays mounted when it gives way (its explainer still opens),
+ * Save and Reblog are checkable items with their state, the cross-post dialog is always mounted.
  */
 export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, crossPost, save, onShare }: ActionBarProps) {
   const t = useTranslations("ActionBar");
+  const tip = useTranslations("Tip");
+  const reblogText = useTranslations("Reblog");
+  const voteText = useTranslations("Vote");
+  const rowRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(rowRef);
   const compact = variant === "comment";
   const size = compact ? "sm" : "md";
+  const iconSize = compact ? "icon-sm" : "icon";
+
+  // What this bar has, in the table's order.
+  const available: Record<SecondaryAction, boolean> = {
+    reblog: variant === "card" && Boolean(reblog),
+    tip: true,
+    save: variant === "card" && Boolean(save),
+    share: variant !== "comment",
+    crossPost: variant === "card" && Boolean(crossPost),
+  };
+  const tiers = OVERFLOW[variant].actions.filter(({ action }) => available[action]);
+  // Before the row is measured (and on the server) every action is offered in the menu.
+  const inMenu = tiers.filter(({ px }) => width < px).map(({ action }) => action);
+  const { downvote } = OVERFLOW[variant];
+  // The badge has arrows until payout; below its width the down arrow is a menu item.
+  const downvoteInMenu = !vote.paidOut && Boolean(vote.onDownvote) && width < downvote.px;
+
+  const inline: Record<SecondaryAction, () => ReactNode> = {
+    reblog: () => (reblog ? <ReblogControl {...reblog} /> : null),
+    tip: () => <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />,
+    save: () =>
+      save ? (
+        <Button variant="ghost" size="icon" label={t("save")} aria-pressed={save.saved} onClick={save.onToggle}>
+          <SaveIcon className={save.saved ? "fill-current" : undefined} />
+        </Button>
+      ) : null,
+    share: () => (
+      <Button variant="ghost" size={iconSize} label={t("share")} onClick={onShare}>
+        <ShareIcon />
+      </Button>
+    ),
+    crossPost: () =>
+      crossPost ? (
+        <Button variant="ghost" size="icon" label={t("crossPost")} onClick={crossPost.onOpen} data-slot="cross-post-button">
+          <CrossPostIcon />
+        </Button>
+      ) : null,
+  };
+
+  const menuItem: Record<SecondaryAction, () => ReactNode> = {
+    reblog: () =>
+      reblog ? (
+        <DropdownMenuCheckboxItem key="reblog" checked={reblog.reblogged} disabled={reblog.pending} onCheckedChange={() => reblog.onToggle?.()}>
+          {reblogText("label")}
+        </DropdownMenuCheckboxItem>
+      ) : null,
+    tip: () => (
+      <DropdownMenuItem key="tip" onClick={onTip}>
+        <TipIcon aria-hidden />
+        {tip("label")}
+      </DropdownMenuItem>
+    ),
+    save: () =>
+      save ? (
+        <DropdownMenuCheckboxItem key="save" checked={save.saved} onCheckedChange={() => save.onToggle?.()}>
+          {t("save")}
+        </DropdownMenuCheckboxItem>
+      ) : null,
+    share: () => (
+      <DropdownMenuItem key="share" onClick={onShare}>
+        <ShareIcon aria-hidden />
+        {t("share")}
+      </DropdownMenuItem>
+    ),
+    crossPost: () =>
+      crossPost ? (
+        <DropdownMenuItem key="crossPost" onClick={crossPost.onOpen}>
+          <CrossPostIcon aria-hidden />
+          {t("crossPost")}
+        </DropdownMenuItem>
+      ) : null,
+  };
 
   return (
     <div
+      ref={rowRef}
       role="group"
       aria-label={t("label")}
       data-slot="action-bar"
       data-variant={variant}
-      className={`flex flex-wrap items-center ${variant === "card" ? "gap-1 sm:gap-2" : "gap-1"} ${compact ? "-ml-2.5" : variant === "snap" ? "-ml-3" : ""}`}
+      className={`@container flex flex-nowrap items-center gap-1 ${compact ? "-ml-2.5" : variant === "snap" ? "sm:-ml-3" : ""}`}
     >
       <LikeControl {...like} size={size} />
       {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
-      {variant === "card" && reblog ? <ReblogControl {...reblog} /> : null}
-      {variant === "card" && crossPost ? (
-        <>
-          <Button variant="ghost" size="icon" label={t("crossPost")} onClick={crossPost.onOpen} data-slot="cross-post-button">
-            <CrossPostIcon />
-          </Button>
-          {crossPost.dialog}
-        </>
-      ) : null}
-      <TipButton size={size} onTip={onTip} iconOnlyOnPhone={variant === "snap"} />
-      {variant === "card" && save ? (
-        <LabelledAction
-          icon={<SaveIcon aria-hidden className={save.saved ? "fill-current" : undefined} />}
-          label={t("save")}
-          pressed={save.saved}
-          onClick={save.onToggle}
-        />
-      ) : null}
-      {variant === "card" ? <LabelledAction icon={<ShareIcon aria-hidden />} label={t("share")} onClick={onShare} /> : null}
-      {variant === "snap" ? (
-        <span className="contents max-sm:hidden">
-          <Button variant="ghost" size="icon" label={t("share")} onClick={onShare}>
-            <ShareIcon />
-          </Button>
+      {tiers.map(({ action, show }) => (
+        <span key={action} className={`hidden ${show}`} data-action={action}>
+          {inline[action]()}
+        </span>
+      ))}
+      {tiers.length > 0 || !vote.paidOut ? (
+        // Shown while something is in it: below the last secondary action's width, or the down arrow's.
+        <span className={`flex ${tiers.length > 0 ? OVERFLOW[variant].moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size={iconSize} label={t("more")} data-slot="action-more" />}>
+              <MoreIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {inMenu.map((action) => menuItem[action]())}
+              {downvoteInMenu ? (
+                <DropdownMenuCheckboxItem key="downvote" checked={vote.vote === "down"} disabled={vote.pending} onCheckedChange={() => vote.onDownvote?.()}>
+                  <DownvoteIcon aria-hidden />
+                  {voteText("downvote")}
+                </DropdownMenuCheckboxItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </span>
       ) : null}
+      {crossPost?.dialog}
       <div className="ml-auto">
-        <VoteBadge {...vote} size={size} />
+        <VoteBadge {...vote} size={size} downvoteShow={vote.paidOut ? undefined : downvote.show} />
       </div>
     </div>
-  );
-}
-
-/**
- * A quiet action with icon and text from the sm breakpoint up, icon only (same accessible name) on
- * phones, so the card's action row fits one line at 390px with the vote badge on the next.
- */
-function LabelledAction({
-  icon,
-  label,
-  pressed,
-  onClick,
-}: {
-  icon: ReactNode;
-  label: string;
-  pressed?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <>
-      <span className="contents max-sm:hidden">
-        <Button variant="ghost" aria-pressed={pressed} onClick={onClick}>
-          {icon}
-          {label}
-        </Button>
-      </span>
-      <span className="contents sm:hidden">
-        <Button variant="ghost" size="icon" label={label} aria-pressed={pressed} onClick={onClick}>
-          {icon}
-        </Button>
-      </span>
-    </>
   );
 }
 

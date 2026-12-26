@@ -34,37 +34,60 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 };
 
 /**
- * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): author, then community or topic, and age;
- * title; excerpt; image, or the video the post leads with, playable in place (CardVideo); the
- * shared action row (PostActions). For a logged-in reader it reports one
- * impression when it has been on screen (ImpressionMarker; reading signals, docs/RECOMMENDER.md §12).
+ * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): the community (or the author, for a post in
+ * none), then age; title; excerpt; image, or the video the post leads with, playable in place
+ * (CardVideo); the shared action row (PostActions). For a logged-in reader it reports one impression
+ * when it has been on screen (ImpressionMarker; reading signals, docs/RECOMMENDER.md §12).
+ *
+ * Two views from the same HTML (the reader's choice, `post-view.ts`): the card, and the compact row
+ * (`compact:` styles): meta, a smaller title and the action row, with a small thumbnail on the right;
+ * no excerpt, no large picture. The DOM is the same in both, so the remembered list, the impression
+ * marker and the card's place on going back work alike.
  */
 export function PostCard({ post, reference, eagerImage = false, hideCommunity = false, hideAuthor = false, pinned = false }: PostCardProps) {
   const t = useTranslations("Post");
   const titleId = `post-${post.id}`;
+  const imageAlt = t("imageAlt", { title: post.title });
 
   return (
-    <Card as="article" flushOnPhone aria-labelledby={titleId} data-slot="post-card">
+    <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card">
       <ImpressionMarker author={post.author.name} permlink={post.permlink} />
-      <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} hideAuthor={hideAuthor} pinned={pinned} />
-      <h2 id={titleId} className="text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px]">
-        <Link href={post.url} className="focus-ring rounded-sm hover:underline">
-          {post.title}
-        </Link>
-      </h2>
-      {post.excerpt ? (
-        <p
-          className={`text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:line-clamp-2 ${EXCERPT_CLASS[post.mobileMedia]}`}
-        >
-          {post.excerpt}
-        </p>
-      ) : null}
-      {post.video ? (
-        <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
-      ) : post.thumbnailUrl ? (
-        <ContentImage src={post.thumbnailUrl} alt={t("imageAlt", { title: post.title })} eager={eagerImage} />
-      ) : null}
-      <PostActions post={post} />
+      <div className="flex gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5 compact:gap-1.5">
+          <PostMeta post={post} reference={reference} hideCommunity={hideCommunity} hideAuthor={hideAuthor} pinned={pinned} />
+          <h2
+            id={titleId}
+            className="font-display text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px] compact:text-base compact:sm:text-[17px]"
+          >
+            <Link href={post.url} className="focus-ring rounded-sm hover:underline">
+              {post.title}
+            </Link>
+          </h2>
+          {post.excerpt ? (
+            <p
+              className={`text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] compact:hidden sm:line-clamp-2 ${EXCERPT_CLASS[post.mobileMedia]}`}
+            >
+              {post.excerpt}
+            </p>
+          ) : null}
+          {post.video || post.thumbnailUrl ? (
+            <div className="compact:hidden">
+              {post.video ? (
+                <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
+              ) : post.thumbnailUrl ? (
+                <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+              ) : null}
+            </div>
+          ) : null}
+          <PostActions post={post} />
+        </div>
+        {post.thumbnailUrl ? (
+          // The compact row's thumbnail: decorative (the title is the link), out of the tab order.
+          <Link href={post.url} tabIndex={-1} aria-hidden className="hidden self-start compact:block">
+            <ContentImage src={post.thumbnailUrl} alt="" frame="thumb" />
+          </Link>
+        ) : null}
+      </div>
     </Card>
   );
 }

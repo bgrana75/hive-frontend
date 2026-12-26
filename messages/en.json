@@ -26,8 +26,9 @@
       "communities": "Communities",
       "snaps": "Snaps",
       "yourCommunities": "Your communities",
-      "allYourCommunities": "See all {count}",
-      "videos": "Videos"
+      "videos": "Videos",
+      "showAllCommunities": "Show all ({count})",
+      "showFewer": "Show fewer"
     },
     "tabs": {
       "label": "Main",
@@ -122,6 +123,11 @@
         "title": "The New users feed could not load",
         "description": "Something went wrong on our side. Try again in a moment."
       }
+    },
+    "view": {
+      "label": "Posts view",
+      "card": "Card",
+      "compact": "Compact"
     }
   },
   "Community": {
@@ -499,7 +505,8 @@
     "reply": "Reply",
     "save": "Save",
     "share": "Share",
-    "crossPost": "Cross-post to community"
+    "crossPost": "Cross-post to community",
+    "more": "More actions"
   },
   "DevUi": {
     "searchDemo": {
@@ -532,7 +539,9 @@
       "notifications": "Notifications",
       "profile": "Profile",
       "install": "Install the app",
-      "videos": "Videos"
+      "videos": "Videos",
+      "identity": "Identity",
+      "postViews": "Posts feed views"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -557,7 +566,9 @@
       "notifications": "Every notification kind and grouping on the real row and list components, the filter tabs, the empty, unavailable and loading states, the Alerts badges and the settings toggles. Sample data: logged-in behaviour is not faked against the live database.",
       "profile": "The profile header (with a cover, and a quiet new account without one), its button (Edit profile on your own profile, Follow otherwise), the tab bar, followers rows and the loading header.",
       "install": "The quiet install entry (docs/PWA.md §4): a one-time banner above the phone tab bar from the third visit, and the Settings card. Install opens the browser's own prompt where it has one; on iPhone and iPad it shows the Share → Add to Home Screen steps. Never shown in the installed app.",
-      "videos": "The Videos section: its two views as link tabs, the Videos view (posts that lead with a video, filter beside the sorts) and one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up."
+      "videos": "The Videos section: its two views as link tabs, the Videos view (posts that lead with a video, filter beside the sorts) and one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up.",
+      "identity": "The brand chosen by delegation (2026-12-26): the talking-heart mark and wordmark, the generated icons, the brand and section colours with their measured contrast, and the display type.",
+      "postViews": "Card (the default) and Compact, chosen with the switch at the end of a feed's control row and remembered on this device. Below, the compact row forced for the demo."
     },
     "labels": {
       "variants": "Variants",
@@ -729,7 +740,17 @@
       "crossPosts": "Cross-posts: the original's card with “Cross-posted by” (home, Following, a profile)",
       "crossPostOnCommunity": "A cross-post on its target community's page (the original's community stays on the line)",
       "pickerRequired": "A cross-post's target: no blog choice, nothing picked yet",
-      "crossPostDialog": "Cross-post dialog (demo: the check answers “already cross-posted”)"
+      "crossPostDialog": "Cross-post dialog (demo: the check answers “already cross-posted”)",
+      "viewSwitch": "View switch",
+      "compactView": "Compact view",
+      "actionBarWidths": "Action row at widths: what does not fit goes into More, never to a second line",
+      "rowWidth": "Post row, {width} px",
+      "snapRowWidth": "Snap row, {width} px",
+      "snapTimeline": "Snaps timeline: one surface, a row per snap",
+      "latest": "Latest",
+      "navPillsSnaps": "Section switch on Snaps",
+      "navPillsVideos": "Section switch on Videos",
+      "videos": "Videos"
     },
     "fields": {
       "searchLabel": "Search",
@@ -858,7 +879,8 @@
       "profileLocation": "Lisbon",
       "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
       "crossPostCommunity": "Travel Diaries",
-      "openCrossPost": "Open the cross-post dialog"
+      "openCrossPost": "Open the cross-post dialog",
+      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez"
     },
     "error": {
       "title": "The feed could not load",
@@ -883,6 +905,41 @@
         "google-only": "Google only: wallet required",
         "wallet-disconnected": "Wallet not connected / other account"
       }
+    },
+    "identity": {
+      "logo": "Logo: mark and wordmark (large, top bar, phone top bar, mark only)",
+      "mark": "The mark at 16, 24, 32, 48 and 96 px",
+      "oneColour": "In one colour: text, on the brand, reversed",
+      "appIcons": "Generated icons as served",
+      "icons": {
+        "favicon16": "Favicon, 16 px",
+        "favicon32": "Favicon, 32 px",
+        "apple180": "Apple touch icon, 180 px",
+        "manifest512": "Manifest icon, 512 px",
+        "maskable": "Maskable icon (512, shown at 192)"
+      },
+      "colours": "Brand and section colours, contrast ratio",
+      "pair": "Pair",
+      "night": "Night",
+      "light": "Light",
+      "sample": "Aa",
+      "pairs": {
+        "brandOnPage": "Brand on the page",
+        "brandOnCard": "Brand on a card (and the focus ring)",
+        "brandLabel": "Label on the brand button",
+        "brandOnMuted": "Text on the current navigation entry",
+        "likeOnCard": "Like on a card",
+        "postsOnMuted": "Posts accent on its surface",
+        "snapsOnMuted": "Snaps accent on its surface",
+        "videosOnMuted": "Videos accent on its surface",
+        "mutedOnPage": "Muted text on the page"
+      },
+      "type": "Display type (Bricolage Grotesque) and body (Inter)",
+      "typePage": "Fotografia de inverno: ação, coração e niño",
+      "typeCard": "¿Qué tal? Uma seleção de fotos da comunidade",
+      "typeCompact": "Compact title: Ótima seleção, açaí e mañana",
+      "typeWordmark": "HiveBR",
+      "typeBody": "Body text stays Inter: long posts, comments and every control read in the same calm face, with the display face only on titles."
     }
   },
   "Content": {

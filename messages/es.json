@@ -26,8 +26,9 @@
       "communities": "Comunidades",
       "snaps": "Snaps",
       "yourCommunities": "Tus comunidades",
-      "allYourCommunities": "Ver todas ({count})",
-      "videos": "Videos"
+      "videos": "Videos",
+      "showAllCommunities": "Mostrar todas ({count})",
+      "showFewer": "Mostrar menos"
     },
     "tabs": {
       "label": "Principal",
@@ -122,6 +123,11 @@
         "title": "No se pudo cargar el feed Usuarios nuevos",
         "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
       }
+    },
+    "view": {
+      "label": "Vista de las publicaciones",
+      "card": "Tarjeta",
+      "compact": "Compacta"
     }
   },
   "Community": {
@@ -499,7 +505,8 @@
     "reply": "Responder",
     "save": "Guardar",
     "share": "Compartir",
-    "crossPost": "Cross-post en comunidad"
+    "crossPost": "Cross-post en comunidad",
+    "more": "Más acciones"
   },
   "DevUi": {
     "searchDemo": {
@@ -532,7 +539,9 @@
       "notifications": "Notificaciones",
       "profile": "Perfil",
       "install": "Instalar la app",
-      "videos": "Videos"
+      "videos": "Videos",
+      "identity": "Identidad",
+      "postViews": "Vistas del feed de publicaciones"
     },
     "descriptions": {
       "composed": "El PostCard real de src/components/post con datos de ejemplo: en una comunidad con imagen, y en un tema después del pago. Texto de los mock-ups aprobados.",
@@ -557,7 +566,9 @@
       "notifications": "Cada tipo y agrupación de notificación en los componentes reales de fila y lista, las pestañas de filtro, los estados vacío, no disponible y de carga, las insignias de Alertas y las opciones de configuración. Datos de ejemplo: el comportamiento con sesión no se simula contra la base de datos real.",
       "profile": "El encabezado del perfil (con portada, y una cuenta nueva y discreta sin ella), su botón (Editar perfil en tu propio perfil, Seguir en los demás), la barra de pestañas, filas de seguidores y el encabezado cargando.",
       "install": "La entrada discreta para instalar (docs/PWA.md §4): un aviso de una sola vez sobre la barra de pestañas del teléfono desde la tercera visita, y la tarjeta de Configuración. Instalar abre el aviso propio del navegador donde existe; en iPhone y iPad muestra los pasos Compartir → Agregar a inicio. Nunca se muestra en la app instalada.",
-      "videos": "La sección Videos: sus dos vistas como pestañas de enlace, la de Videos (publicaciones que empiezan con un video, filtro junto a los órdenes) y un short de la vista Shorts con el reproductor sin montar (aquí no se carga nada de 3Speak), luego sus estados: cargando, degradado, 3Speak no disponible, al día."
+      "videos": "La sección Videos: sus dos vistas como pestañas de enlace, la de Videos (publicaciones que empiezan con un video, filtro junto a los órdenes) y un short de la vista Shorts con el reproductor sin montar (aquí no se carga nada de 3Speak), luego sus estados: cargando, degradado, 3Speak no disponible, al día.",
+      "identity": "La marca elegida por delegación (26/12/2026): el símbolo del corazón que habla y el logotipo, los iconos generados, los colores de la marca y de las secciones con su contraste medido, y la tipografía de títulos.",
+      "postViews": "Tarjeta (la predeterminada) y Compacta, elegidas con el selector al final de la fila de controles del feed y recordadas en este dispositivo. Abajo, la fila compacta forzada para la demostración."
     },
     "labels": {
       "variants": "Variantes",
@@ -729,7 +740,17 @@
       "crossPosts": "Cross-posts: la tarjeta de la original con “Cross-post de” (inicio, Siguiendo, un perfil)",
       "crossPostOnCommunity": "Un cross-post en la página de su comunidad de destino (la comunidad de la original sigue en la línea)",
       "pickerRequired": "El destino de un cross-post: sin opción de blog, nada elegido todavía",
-      "crossPostDialog": "Diálogo de cross-post (demo: la comprobación responde “ya hiciste cross-post”)"
+      "crossPostDialog": "Diálogo de cross-post (demo: la comprobación responde “ya hiciste cross-post”)",
+      "viewSwitch": "Selector de vista",
+      "compactView": "Vista compacta",
+      "actionBarWidths": "Fila de acciones en anchos: lo que no cabe va a Más, nunca a una segunda línea",
+      "rowWidth": "Fila de publicación, {width} px",
+      "snapRowWidth": "Fila de snap, {width} px",
+      "snapTimeline": "Cronología de Snaps: una superficie, una fila por snap",
+      "latest": "Recientes",
+      "navPillsSnaps": "Selector de sección en Snaps",
+      "navPillsVideos": "Selector de sección en Videos",
+      "videos": "Videos"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -858,7 +879,8 @@
       "profileLocation": "Lisbon",
       "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
       "crossPostCommunity": "Diarios de Viaje",
-      "openCrossPost": "Abrir el diálogo de cross-post"
+      "openCrossPost": "Abrir el diálogo de cross-post",
+      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez"
     },
     "error": {
       "title": "No se pudo cargar el feed",
@@ -883,6 +905,41 @@
         "google-only": "Solo Google: se necesita billetera",
         "wallet-disconnected": "Billetera no conectada / otra cuenta"
       }
+    },
+    "identity": {
+      "logo": "Logo: símbolo y nombre (grande, barra superior, barra en el móvil, solo el símbolo)",
+      "mark": "El símbolo en 16, 24, 32, 48 y 96 px",
+      "oneColour": "En un color: texto, sobre la marca, invertido",
+      "appIcons": "Iconos generados, tal como se sirven",
+      "icons": {
+        "favicon16": "Favicon, 16 px",
+        "favicon32": "Favicon, 32 px",
+        "apple180": "Icono de Apple, 180 px",
+        "manifest512": "Icono del manifiesto, 512 px",
+        "maskable": "Icono adaptable (512, mostrado a 192)"
+      },
+      "colours": "Colores de la marca y de las secciones, contraste",
+      "pair": "Par",
+      "night": "Noche",
+      "light": "Claro",
+      "sample": "Aa",
+      "pairs": {
+        "brandOnPage": "Marca sobre la página",
+        "brandOnCard": "Marca sobre una tarjeta (y el anillo de foco)",
+        "brandLabel": "Texto del botón de la marca",
+        "brandOnMuted": "Texto en la entrada actual de la navegación",
+        "likeOnCard": "Me gusta sobre una tarjeta",
+        "postsOnMuted": "Color de Publicaciones sobre su superficie",
+        "snapsOnMuted": "Color de Snaps sobre su superficie",
+        "videosOnMuted": "Color de Videos sobre su superficie",
+        "mutedOnPage": "Texto discreto sobre la página"
+      },
+      "type": "Tipografía de títulos (Bricolage Grotesque) y de texto (Inter)",
+      "typePage": "Fotografía de invierno: ação, coração y niño",
+      "typeCard": "¿Qué tal? Una selección de fotos de la comunidad",
+      "typeCompact": "Título compacto: Ótima seleção, açaí y mañana",
+      "typeWordmark": "HiveBR",
+      "typeBody": "El texto sigue en Inter: publicaciones largas, comentarios y todos los controles en la misma letra tranquila, con la de títulos solo en los títulos."
     }
   },
   "Content": {
