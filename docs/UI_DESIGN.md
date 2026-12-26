@@ -30,20 +30,67 @@
     communities and topics live under Communities.
   - Post page: back arrow and community name with Join in the top bar; replies indented with a thin line; the
     comment box pinned at the bottom. Snaps: a round "new snap" button.
-  - Open detail: the phone action row. As built, it wraps to two lines with the vote badge on the second; the
-    mock-up kept one line by moving Save and Share into a menu.
+  - The phone action row is one line (2026-12-26, as the mock-up intended): what does not fit goes into a More
+    menu (see "Identity and density" below).
 - **Remaining screens** (post composer, profile, wallet, notifications) are not mocked up: they are
   built in the same design and polished on the running site (owner, 2026-12-19). Record what gets agreed here.
 
-- **Author before community on posts (owner, 2026-12-23).** A post's meta line (cards and the post page) leads
-  with the author: small avatar and @name in the strong style, then "in <community>" (or "in #topic") in the
-  quiet muted style, then the age. It stays on one line: a long community name is truncated, the author never
-  is. On a community's own page the cards leave the community out (the header already says it).
+- ~~Author before community on posts (owner, 2026-12-23).~~ **Superseded 2026-12-26** by the layout brief
+  ("Posts: community leads card meta"): a post in a community leads with the community (avatar + name, strong),
+  then "· @author · age" (quiet); a post in none, and every card on a community's own page, leads with the
+  author as before. Flagged for the owner's confirmation, since it reverses the 2026-12-23 choice.
 
-## Visual language (owner, 2026-12-19)
+## Identity and density (2026-12-26, branch `feature/visual-identity`; the owner delegated the choice)
+
+The owner asked for the app to feel "a bit more modern/fun" without losing each section's format (Posts =
+Reddit, Snaps = X, Videos = YouTube), and delegated the logo and the brand colour ("go for it, I trust you").
+What was chosen, and why:
+
+- **Brand colour: the like's pink, made the brand.** The heart is the product's signature (likes drive the
+  feed), so the brand grows out of it instead of competing with it: Night `#FF6B95` (label `#110F15`), Light
+  `#C81E63` (label white), with a quiet `brand-muted` surface. It appears in few places: the logo, Create post
+  and the phone's New snap button, the current left-navigation entry and tab-bar icon, the focus ring and the
+  navigation progress bar. Primary buttons stay neutral, links stay text-coloured, content actions never use it,
+  payout green stays quiet text. Contrast: `docs/UI_COMPONENTS.md` "Themes".
+- **Logo: the talking heart.** One original shape: a heart whose point sweeps to the lower left into a
+  speech-bubble tail ("likes and conversation"), plus the wordmark HiveBR (`SITE.name`) in the display face at
+  800. No bee, honeycomb or hexagon, and not derived from Hive's or any other logo. It is one path, one colour,
+  readable at 16 px, and works in both themes and reversed; the app icons put it in the brand pink on a Night
+  tile (the maskable icon keeps it inside the safe zone). Geometry in `src/components/brand/brand-mark.ts`.
+  Rejected while sketching: a speech bubble with a heart cut out (busy at 16 px), a heart with three dots
+  (reads as "typing", too literal).
+- **Type: Bricolage Grotesque for titles and headings only** (600 for titles, 800 for the wordmark), Inter for
+  everything else. It has a friendly, slightly quirky grotesque voice without hurting legibility, and full
+  Portuguese and Spanish coverage (ã ç ñ ¿ verified). Rejected: Sora (geometric, clean, but colder and wider,
+  so long Portuguese titles wrapped sooner). Comparison: `docs/mockups/built/identity-type-options.png`.
+- **Surfaces: warm and calm.** Night stays the default and dark: a near-black with a faint plum tint, cards a
+  step lighter with a hairline top light; Light is a faint rose-grey page with white cards and a soft shadow.
+  Greys are calmer (a touch of the brand hue), hover is clearer, radii a little rounder (cards 15px, fields and
+  menus 11px), menus and popovers have a soft shadow. Edge-to-edge phone cards have no shadow.
+- **Section accents:** Posts orange, Snaps blue, Videos violet (each with a muted surface). The section switch's
+  current pill wears its section's accent with an icon; the section's own tab rows (feed sorts, Snaps' Latest,
+  the Videos views) wear it too. The page itself stays neutral.
+- **Snaps are X-like rows:** one continuous surface with hairline dividers, the avatar in a left column, one meta
+  line (author · age · via badge), the action row under the text (across the row on phones).
+- **Posts lead with their community** (see the superseded decision above).
+- **Compact posts view** ("Card" default / "Compact": meta, title, small thumbnail on the right, the action row),
+  a small icon switch at the end of the feed's control row, remembered per device (localStorage plus a head
+  script, like the theme: no flash, the public HTML stays cached).
+- **Action row: always one line.** Like, comments and the vote are always there (the badge at the far end);
+  reblog, tip, save, share and cross-post show as the width allows, the rest in one More menu. On the narrowest
+  rows the down arrow also moves into More and the vote count is read out instead of shown.
+- **Left navigation:** "Your communities" folds from its heading (remembered per device), lists five with Show
+  all, and the column scrolls on its own so Privacy · Terms are never pushed off screen.
+
+Screenshots (DB-less `/dev/ui` with recorded items, both themes, 1440 / 768 / 390):
+`docs/mockups/built/identity-*.png`; before/after of the home cards: `identity-before-home-*` and
+`identity-home-card-*`.
+
+## Visual language (owner, 2026-12-19; colours and type replaced 2026-12-26, above)
 
 **"Night" is the default theme; a light theme ships alongside it.** Both use the same type and shapes, so a theme
-is only a set of colour tokens (CLAUDE.md §5). Starting values, from the approved mock-ups:
+is only a set of colour tokens (CLAUDE.md §5). The current values and their contrast are in
+`docs/UI_COMPONENTS.md` "Themes"; the original values of 2026-12-19 were:
 
 | Token | Night (default) | Light |
 |---|---|---|
@@ -56,19 +103,10 @@ is only a set of colour tokens (CLAUDE.md §5). Starting values, from the approv
 | Payout amount | `#5BD08A` | `#166534` |
 | Primary button | text colour as background, page colour as label | same rule |
 
-Added when building the kit (task 0.3); all pass contrast, measured in `docs/UI_COMPONENTS.md` "Themes":
-
-| Token | Night | Light | Why |
-|---|---|---|---|
-| Hover / highlighted row (`accent`) | `#222834` | `#E9ECF0` | hover and menu highlight needed a surface between page and card |
-| Form-field boundary (`input`) | `#5F6878` | `#868D99` | the 1px border is 1.3:1; field edges need 3:1 (WCAG 1.4.11) |
-| Error (`destructive`) | `#FF8A80` | `#B91C1C` | error text and invalid borders |
-| Focus outline (`ring`) | `#9AA3B2` | `#555C69` | the muted text colour, ≥ 6:1 on page and card |
-
-- **Type:** Inter for everything. Card titles 19px semibold; post page title 30px; body 14–17px.
-- **Shapes:** cards 14px radius, pills and buttons fully rounded (20px), 1px borders, no shadows. Controls are
-  40px high (36px in comment rows); single-line inputs, selects and the search box are pills too, text areas and
-  menus use 10px.
+- **Type:** Inter for text, Bricolage Grotesque for titles (2026-12-26). Card titles 19px semibold; body 14–17px.
+- **Shapes:** cards 15px radius, pills and buttons fully rounded, 1px borders, soft shadows on cards and menus
+  (2026-12-26). Controls are 40px high (36px in comment rows); single-line inputs, selects and the search box
+  are pills too, text areas and menus use 11px.
 - The theme follows the user's choice and is remembered; first visit uses Night.
 - Every text/background pair must pass 4.5:1 contrast in both themes.
 

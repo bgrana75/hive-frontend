@@ -50,12 +50,14 @@ touch icon are written into `<head>` by `AppDocument` (`InstallableHead`), not t
   stored in the browser, so it uses the default theme; the theme-color meta follows the reader's theme: the head
   script sets it before paint and `useTheme` on a switch. `media` on theme-color is not used: the theme is the
   reader's choice, not the system's light or dark setting.
-- **Icons: a placeholder.** There is no logo. `src/components/brand/app-icon.tsx` draws a neutral mark (the
-  capitals of `SITE.name`, "HBR", on a tile in Night's card colour, with a short bar in the like colour; no bee,
-  no third-party or Hive logo) with `next/og`, and every icon comes from it: favicon 32, Apple 180 (full bleed),
-  192 and 512 (rounded), maskable 512 (the mark inside the central safe circle). Sizes and shapes are in
-  `src/components/brand/app-icons.ts`. **Replacing it with the owner's logo is a change to `AppMark` in that one
-  file** (for example an `<img>` of a checked-in PNG). Screens: `docs/mockups/built/pwa-icon-*.png`.
+- **Icons: the brand mark (2026-12-26, identity chosen by delegation; `docs/UI_DESIGN.md` "Identity and density").**
+  `src/components/brand/app-icon.tsx` draws the talking heart (`BRAND_MARK`, one path in
+  `src/components/brand/brand-mark.ts`) in the brand pink (`THEME_COLOURS.night.brand`) on a tile in Night's
+  page colour, with `next/og` (the mark goes in as an SVG data URL), and every icon comes from it: favicon 32,
+  Apple 180 (full bleed, mark at 66%), 192 and 512 (rounded, 74%), maskable 512 (56%: the mark stays inside the
+  central 80% safe circle). Sizes and shapes are in `src/components/brand/app-icons.ts`. A logo change is
+  `brand-mark.ts`. No bee, no third-party or Hive logo. The offline page shows the same mark beside the name.
+  Screens: `docs/mockups/built/identity-brand-*.png` (the generated icons at 16, 32, 180, 512 and the maskable).
 
 ## 3. Service worker
 
