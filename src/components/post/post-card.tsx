@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
 
 import { PostActions } from "./post-actions";
+import { notePostOpening } from "./post-layout-hint";
 import { PostMeta } from "./post-meta";
 
 export type PostCardProps = {
@@ -48,6 +49,8 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
   const t = useTranslations("Post");
   const titleId = `post-${post.id}`;
   const imageAlt = t("imageAlt", { title: post.title });
+  // The post page's skeleton takes the shape of the page this card opens (a watch page for a video).
+  const opening = () => notePostOpening(post.url, post.video !== null);
 
   return (
     <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card">
@@ -60,7 +63,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
               id={titleId}
               className="font-display text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-[19px] compact:text-base compact:sm:text-[17px]"
             >
-              <Link href={post.url} className="focus-ring rounded-sm hover:underline">
+              <Link href={post.url} onClick={opening} className="focus-ring rounded-sm hover:underline">
                 {post.title}
               </Link>
             </h2>
@@ -83,7 +86,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
           </div>
           {post.thumbnailUrl ? (
             // The compact row's thumbnail: decorative (the title is the link), out of the tab order.
-            <Link href={post.url} tabIndex={-1} aria-hidden className="hidden self-start compact:block">
+            <Link href={post.url} onClick={opening} tabIndex={-1} aria-hidden className="hidden self-start compact:block">
               <ContentImage src={post.thumbnailUrl} alt="" frame="thumb" />
             </Link>
           ) : null}

@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import { SnapTimeline } from "@/components/snap/snap-timeline";
-import { SnapTimelineSkeleton } from "@/components/snap/snap-timeline-skeleton";
+import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
 import { getAuthorSnaps } from "@/domain/snap/snap.data";
 
@@ -13,7 +13,7 @@ export const generateMetadata = ({ params }: Props) => profileMetadata(params, "
 export default async function ProfileSnapsPage({ params }: Props) {
   const t = await getTranslations("Snaps");
   return (
-    <ProfileTabFrame error={{ title: t("error.title"), description: t("error.description") }} fallback={<SnapTimelineSkeleton />}>
+    <ProfileTabFrame error={{ title: t("error.title"), description: t("error.description") }} fallback={<FeedSkeleton layout="snaps" />}>
       <Snaps params={params} />
     </ProfileTabFrame>
   );
