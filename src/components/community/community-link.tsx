@@ -10,13 +10,22 @@ export const QUIET_PLACE_LINK = "focus-ring rounded-sm hover:text-foreground hov
 /**
  * A community's title linking to its page.
  * - `chip` (default): with its picture, in the strong style (the phone post header).
- * - `quiet`: the title only, in the surrounding muted text ("in <community>" on a post's meta line).
+ * - `quiet`: the title only, in the surrounding muted text ("Cross-posted by @name to <community>").
+ * - `place`: a small picture and the title in muted text, truncating: the right end of a post's meta line.
  */
-export function CommunityLink({ community, variant = "chip" }: { community: CommunityRef; variant?: "chip" | "quiet" }) {
+export function CommunityLink({ community, variant = "chip" }: { community: CommunityRef; variant?: "chip" | "quiet" | "place" }) {
   if (variant === "quiet") {
     return (
       <Link href={community.url} className={QUIET_PLACE_LINK}>
         {community.title}
+      </Link>
+    );
+  }
+  if (variant === "place") {
+    return (
+      <Link href={community.url} className={`inline-flex min-w-0 items-center gap-1.5 ${QUIET_PLACE_LINK}`}>
+        <CommunityAvatar community={community} size="xs" decorative />
+        <span className="truncate">{community.title}</span>
       </Link>
     );
   }

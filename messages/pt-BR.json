@@ -191,7 +191,6 @@
     "separator": "·",
     "author": "@{name}",
     "topic": "#{tag}",
-    "in": "em",
     "imageAlt": "Imagem do post “{title}”",
     "community": "Comunidade: {title}",
     "edited": "editado",
