@@ -146,9 +146,17 @@ Screens: `docs/mockups/built/pwa-offline-*.jpg`.
 - **In-app navigation** works without browser chrome: the back arrow and list restore from `feature/back-and-restore`
   (`BackLink`, `usePagedList`) need nothing from the worker, which never answers pages or payloads. A cold start
   of the installed app has no earlier page of ours, so `BackLink` goes to its parent, as designed.
-- **Overscroll / pull-to-refresh**: left at the browser's default. Android's standalone window keeps Chrome's
-  pull-to-refresh where Chrome offers it; iOS home screen apps have none (a reload is a navigation, or closing
-  and reopening the app). Nothing else is overridden.
+- **Pull to refresh** (built 2026-12-26, owner approved item 3, `PullToRefresh` in `src/components/pwa`, mounted
+  once in `AppShell`): only in the installed app (`isStandalone()`) on a touch screen (`pointer: coarse`), and only
+  on a list that has the "New posts" pill (home Hot / New / New users, a community, a topic, Snaps, Following, For
+  you: `useFreshList` registers it, `fresh-registry.ts`). At the very top of the page, a clearly downward pull
+  (`readPull`: not sideways, not from below the top, not inside a dialog or the Shorts feed) brings the brand mark
+  down under the top bar with resistance; released past 56 px it reloads that list's first page through the same
+  path as the pill (`showFresh`: the fresh page replaces the list, the page stays at the top) and the mark pulses
+  until it is in. Rules in `pull-rules.ts` (pure, tested). The listeners are passive and never cancel a touch;
+  while armed, `html[data-pull-refresh]` sets `overscroll-behavior-y: none`, so the platform's own overscroll
+  (iOS rubber-banding, Chrome's pull-to-refresh in an Android standalone window) does not compete. Elsewhere
+  (pages without such a list, the browser) the default is left alone. No library.
 - **Safe areas**: with `viewport-fit=cover`, the top bar pads the notch, the tab bar the home indicator and the
   sides, the page leaves room above the taller tab bar, and the wallet approval bubble floats above it. Checked at
   390 px with Chrome's safe-area emulation (47 px top, 34 px bottom).
@@ -213,3 +221,5 @@ What web push would take here:
   Checked only in desktop Chromium (installability, worker, offline, update, recall, safe-area emulation, theme
   colour).
 - Samsung Internet and Firefox Android install flows.
+- Pull to refresh on a real installed app (iOS and Android): its rules and listeners are tested in jsdom only; the
+  feel (resistance, trigger distance) and the overscroll override need a device.
