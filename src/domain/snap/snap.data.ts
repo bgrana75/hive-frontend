@@ -226,7 +226,7 @@ async function cachedTimeline(
       WHERE ${publicSnapRule(hideAutomated)} ${snapFilterSql(container, community)} ${after}
       ORDER BY c.created_at DESC, c.id DESC
       LIMIT ${SNAP_PAGE_SIZE + 1}`,
-    getContentRenderer("comment"),
+    getContentRenderer("snap"),
   ]);
   const page = rows.slice(0, SNAP_PAGE_SIZE);
   const last = page.at(-1);
@@ -290,7 +290,7 @@ export async function mirroredSnapSummaries(
       FROM unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
       JOIN content c ON c.author = k.author AND c.permlink = k.permlink ${LIKE_COUNT_JOIN}
       WHERE ${IS_OWN_SNAP}`,
-    getContentRenderer("comment"),
+    getContentRenderer("snap"),
   ]);
   return new Map(
     rows
@@ -307,7 +307,7 @@ export async function chainSnapSummaries(
 ): Promise<Map<string, SnapSummary>> {
   const snaps = chains.filter((chain) => chain.record?.kind === "SNAP" && !chain.deleted);
   if (snaps.length === 0) return new Map();
-  const [rows, render] = await Promise.all([chainSnapRows(snaps), getContentRenderer("comment")]);
+  const [rows, render] = await Promise.all([chainSnapRows(snaps), getContentRenderer("snap")]);
   return new Map(
     rows
       .filter((row) => row.author === viewer || !isHiddenSnap(row))
@@ -338,7 +338,7 @@ async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, 
   const asOf = new Date();
   const visible = own ? IS_OWN_SNAP : IS_VISIBLE_SNAP;
   const [render, page] = await Promise.all([
-    getContentRenderer("comment"),
+    getContentRenderer("snap"),
     archivePage<SnapRow, SnapDetailRow>(cursor, SNAP_PAGE_SIZE, {
       mirror: (after, limit) => getDb().$queryRaw<SnapRow[]>`
         SELECT ${SNAP_COLUMNS}
@@ -381,7 +381,7 @@ async function cachedSnapPage(author: string, permlink: string): Promise<SnapPag
   cacheLife(SNAP_PAGE_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG, snapCacheTag(author, permlink));
   const asOf = new Date();
-  const render = await getContentRenderer("comment");
+  const render = await getContentRenderer("snap");
   const mirrored = await mirroredSnapRow(author, permlink);
   if (mirrored) return mirrored.deleted ? null : { snap: toSnapDetail(mirrored, asOf, render), focus: null };
 
@@ -569,7 +569,7 @@ export async function snapSummariesByIds(ids: readonly number[], asOf: Date): Pr
       SELECT ${SNAP_COLUMNS}
       FROM content c ${LIKE_COUNT_JOIN}
       WHERE ${IS_PUBLIC_SNAP} AND c.id IN (${Prisma.join(ids)})`,
-    getContentRenderer("comment"),
+    getContentRenderer("snap"),
   ]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   return ids.flatMap((id) => {

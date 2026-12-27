@@ -423,3 +423,24 @@ describe("renderBody: XSS vectors", () => {
     expect(html("a".repeat(200_000)).length).toBeLessThan(110_000);
   });
 });
+
+describe("short links in snaps", () => {
+  const long = "https://www.example.com/articles/2026/12/a-very-long-story-title?ref=snap&x=1";
+
+  it("shows a bare URL shortened in a snap, with the whole href and the full URL in the title", () => {
+    const html = renderBody(`look ${long}`, { variant: "snap" });
+    expect(html).toContain(">example.com/articles/2026/12/a-…</a>");
+    expect(html).toContain(`href="${long.replaceAll("&", "&amp;")}"`);
+    expect(html).toContain(`title="${long.replaceAll("&", "&amp;")}"`);
+  });
+
+  it("leaves a named link and a short URL as written", () => {
+    expect(renderBody(`[my video](${long})`, { variant: "snap" })).toContain(">my video</a>");
+    expect(renderBody("see https://peakd.com/x", { variant: "snap" })).toContain(">peakd.com/x</a>");
+  });
+
+  it("never shortens in posts and comments", () => {
+    expect(renderBody(long, { variant: "post" })).toContain(`>${long.replaceAll("&", "&amp;")}</a>`);
+    expect(renderBody(long, { variant: "comment" })).not.toContain("…");
+  });
+});

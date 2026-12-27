@@ -16,7 +16,7 @@ import { getContentRenderer } from "./content-render";
 import type { RenderVariant } from "./content-renderer";
 
 const bodySchema = z.string().refine((body) => utf8Length(body) <= MAX_COMMENT_BODY_BYTES);
-const variantSchema = z.enum(["post", "comment"]);
+const variantSchema = z.enum(["post", "comment", "snap"]);
 
 /**
  * A composer's preview: the body rendered by THE content renderer (the same sanitised HTML the

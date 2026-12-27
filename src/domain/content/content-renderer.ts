@@ -8,6 +8,7 @@ import sanitizeHtml from "sanitize-html";
 
 import { isHiveFrontendUrl, localPathOfHiveUrl, routes } from "@/config/routes";
 import { IMAGE_PROXY_ORIGIN, proxiedImageUrl, sizedImageUrl } from "@/domain/media/media";
+import { shortUrlText } from "@/lib/short-url";
 
 import { isImageUrl, scanMentionsAndTags } from "./content";
 import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
@@ -38,7 +39,7 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
  * Styling is the `.hive-content` block in src/app/globals.css (tokens only).
  */
 
-export type RenderVariant = "post" | "comment";
+export type RenderVariant = "post" | "comment" | "snap";
 
 /**
  * The output holds no words of the site's own: it is cached once for every reader whatever their
@@ -59,12 +60,19 @@ export interface RenderOptions {
   withoutLeadVideo?: boolean;
 }
 
-/** How the variants differ: heading levels (the page's own headings come first) and image sizes. */
-const VARIANTS: Readonly<Record<RenderVariant, { headingOffset: number; imageWidth: number; sizes: string }>> = {
+/**
+ * How the variants differ: heading levels (the page's own headings come first), image sizes, and
+ * `shortLinks`: a link whose text is its own URL shows it shortened like X (`shortUrlText`; the
+ * href stays whole, the full URL in the title). Snaps only: in posts and comments a URL written
+ * out is part of the text the author wrote.
+ */
+const VARIANTS: Readonly<Record<RenderVariant, { headingOffset: number; imageWidth: number; sizes: string; shortLinks: boolean }>> = {
   // The page title is the h1, so a body's h1 is an h2.
-  post: { headingOffset: 1, imageWidth: 724, sizes: "(max-width: 760px) 100vw, 724px" },
+  post: { headingOffset: 1, imageWidth: 724, sizes: "(max-width: 760px) 100vw, 724px", shortLinks: false },
   // Comments sit under the section's h2.
-  comment: { headingOffset: 2, imageWidth: 640, sizes: "(max-width: 760px) 100vw, 640px" },
+  comment: { headingOffset: 2, imageWidth: 640, sizes: "(max-width: 760px) 100vw, 640px", shortLinks: false },
+  // A snap: a comment's levels and sizes (its headings are styled at body size).
+  snap: { headingOffset: 2, imageWidth: 640, sizes: "(max-width: 760px) 100vw, 640px", shortLinks: true },
 };
 
 /** Characters rendered at most. Hive caps a body at 64 KiB, so this only stops abuse. */
@@ -494,6 +502,10 @@ function convertLink(node: Element, ctx: Context, settings: Settings): ChildNode
   if (target === null) return own.id ? [new Element("a", { id: own.id }, children)] : children;
   const attribs = { ...own, ...linkAttributes(target) };
   if (node.attribs.title) attribs.title = node.attribs.title.slice(0, MAX_ALT_LENGTH);
+  if (settings.shortLinks && isBare && target.kind === "external") {
+    const shown = shortUrlText(href);
+    if (shown !== href) return [new Element("a", { ...attribs, title: target.href }, [new Text(shown)])];
+  }
   return [new Element("a", attribs, children)];
 }
 

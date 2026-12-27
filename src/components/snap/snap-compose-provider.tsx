@@ -58,7 +58,7 @@ export type SnapComposeDeps = {
 };
 
 const renderBody = async (body: string) => {
-  const result = await previewBody(body);
+  const result = await previewBody(body, "snap");
   return result.success && result.data ? result.data.html : null;
 };
 
