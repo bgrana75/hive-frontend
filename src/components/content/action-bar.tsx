@@ -91,8 +91,10 @@ const OVERFLOW: Record<
     ],
     moreHidden: "@min-[21.5rem]:hidden",
   },
+  // Measured again 2026-12-27 with pt-BR's "US$ 0,003" and "Responder": below 22rem the down arrow
+  // goes to More, below 20rem Reply is its icon (ReplyAction), so a deep reply on a 320px phone fits.
   comment: {
-    downvote: { show: "@min-[18rem]:contents", px: 288 },
+    downvote: { show: "@min-[22rem]:contents", px: 352 },
     actions: [{ action: "tip", show: "@min-[24rem]:contents", px: 384 }],
     moreHidden: "@min-[24rem]:hidden",
   },
@@ -266,8 +268,8 @@ function ReplyAction({ href, onReply }: ActionBarProps["replies"]) {
   // On the narrowest rows (a deep reply on a phone) the word gives way to the icon; its name stays.
   const content = (
     <>
-      <ReplyIcon aria-hidden className="@min-[17rem]:hidden" />
-      <span className="sr-only @min-[17rem]:not-sr-only">{t("reply")}</span>
+      <ReplyIcon aria-hidden className="@min-[20rem]:hidden" />
+      <span className="sr-only @min-[20rem]:not-sr-only">{t("reply")}</span>
     </>
   );
   if (href && !onReply) {
