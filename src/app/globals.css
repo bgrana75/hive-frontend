@@ -375,29 +375,35 @@ html[data-pull-refresh] {
 /*
  * RENDERED HIVE CONTENT — the one style for bodies from the content renderer
  * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
- * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Long-form type
- * for posts; `data-variant="comment"` is the denser comment size; `data-variant="snap"` is a snap's
- * conversational 16px with comment spacing; `data-variant="compact"` the small sidebar size (a
- * community's description).
+ * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Every body size
+ * lives here (owner, 2026-12-27: denser reading, X for snaps):
+ * - post: 16px / 1.6 (25.6px), 12px between blocks, headings one step down from the old scale;
+ * - `data-variant="comment"`: 15px / 1.45 (about 22px), 8px between blocks: reads as secondary;
+ * - `data-variant="snap"`: 15px / 20px, 6px between blocks, headings flattened to bold at body
+ *   size (a snap is a message, not a document);
+ * - `data-variant="compact"`: the small sidebar size (a community's description).
  */
 @layer components {
   .hive-content {
-    @apply text-[17px] leading-[1.7] break-words text-foreground;
+    @apply text-base leading-[1.6] break-words text-foreground;
     overflow-wrap: anywhere;
     &[data-variant="comment"] {
-      @apply text-[15px] leading-[1.55];
+      @apply text-[15px] leading-[1.45];
     }
     &[data-variant="snap"] {
-      @apply text-base leading-normal;
+      @apply text-[15px] leading-5;
     }
     &[data-variant="compact"] {
       @apply text-[13px] leading-[1.55];
     }
     & > * + * {
-      @apply mt-4;
+      @apply mt-3;
     }
-    &:is([data-variant="comment"], [data-variant="snap"], [data-variant="compact"]) > * + * {
-      @apply mt-2.5;
+    &:is([data-variant="comment"], [data-variant="compact"]) > * + * {
+      @apply mt-2;
+    }
+    &[data-variant="snap"] > * + * {
+      @apply mt-1.5;
     }
     &::after {
       content: "";
@@ -405,22 +411,30 @@ html[data-pull-refresh] {
       clear: both;
     }
     & :where(h2, h3, h4, h5, h6) {
-      @apply mt-7 leading-snug font-semibold;
+      @apply mt-6 leading-snug font-semibold;
     }
     & :where(h2) {
-      @apply text-2xl;
-    }
-    & :where(h3) {
       @apply text-xl;
     }
-    & :where(h4) {
+    & :where(h3) {
       @apply text-lg;
     }
-    & :where(h5, h6) {
+    & :where(h4, h5, h6) {
       @apply text-base;
     }
-    &:is([data-variant="comment"], [data-variant="snap"], [data-variant="compact"]) :where(h3, h4, h5, h6) {
-      @apply mt-4 text-base;
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(h3, h4, h5, h6) {
+      @apply mt-3 text-base;
+    }
+    &[data-variant="snap"] :where(h2, h3, h4, h5, h6) {
+      @apply mt-1.5 text-[1em] leading-[inherit] font-bold;
+    }
+    &[data-variant="snap"] :where(li + li, li > ul, li > ol) {
+      @apply mt-0.5;
+    }
+    /* Nothing above the first block: the body starts right under its meta line, a heading too
+       (after the heading rules, so it wins over their top margin). */
+    & > :first-child {
+      @apply mt-0;
     }
     & :where(a) {
       @apply rounded-sm underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground;
@@ -454,14 +468,14 @@ html[data-pull-refresh] {
       @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.875em];
     }
     & :where(pre) {
-      @apply overflow-x-auto rounded-lg border border-border bg-muted p-4 text-sm leading-relaxed;
+      @apply overflow-x-auto rounded-lg border border-border bg-muted p-3.5 text-[13px] leading-relaxed;
       overflow-wrap: normal;
     }
     & :where(pre code) {
       @apply bg-transparent p-0 text-[inherit];
     }
     & :where(hr) {
-      @apply my-6 border-border;
+      @apply my-5 border-border;
     }
     /* A video facade's still is sized by .hc-embed-thumb, not as a picture in the text. */
     & :where(img:not(.hc-embed-thumb)) {

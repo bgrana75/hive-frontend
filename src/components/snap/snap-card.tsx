@@ -44,7 +44,10 @@ export function SnapCard({ snap, reference, pending = null }: SnapCardProps) {
       ) : snap.bodyHtml ? (
         <RenderedBody html={snap.bodyHtml} variant="snap" />
       ) : (
-        <p className="text-base leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">{pending?.text}</p>
+        // The one snap body style (`.hive-content` snap variant), for the text as it was typed.
+        <p className="hive-content whitespace-pre-wrap" data-variant="snap">
+          {pending?.text}
+        </p>
       )}
       {/* The action row: under the text column, across the whole row on phones (room for the vote badge). */}
       <div className="col-span-2 sm:col-span-1 sm:col-start-2">{pending?.status === "posting" ? <div className="h-2" /> : <SnapActions snap={snap} />}</div>
