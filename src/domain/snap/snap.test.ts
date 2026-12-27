@@ -21,6 +21,7 @@ import {
   snapMatchesFilter,
   snapOperation,
   snapSourceOf,
+  showsSnapSource,
 } from "./snap";
 
 const input = {
@@ -176,5 +177,14 @@ describe("timeline filters", () => {
     expect(parseSnapFilter(snapFilterParams(both))).toEqual(both);
     expect(isSnapFiltered(both)).toBe(true);
     expect(isSnapFiltered(NO_SNAP_FILTER)).toBe(false);
+  });
+});
+
+describe("showsSnapSource", () => {
+  it("leaves the default container unnamed and names every other app", () => {
+    expect(showsSnapSource(snapSourceOf(SNAP_COMPOSE_CONTAINER))).toBe(false);
+    expect(showsSnapSource(snapSourceOf("ecency.waves"))).toBe(true);
+    expect(showsSnapSource(snapSourceOf("leothreads"))).toBe(true);
+    expect(showsSnapSource({ container: "some.unknown" })).toBe(true);
   });
 });

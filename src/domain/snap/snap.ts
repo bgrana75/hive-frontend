@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { commentOperation, MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
 import { routes } from "@/config/routes";
-import { SNAP_CONTAINER_CONFIG } from "@/config/snaps";
+import { SNAP_COMPOSE_CONTAINER, SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { payoutDisplay, SNAP_CONTAINERS, withoutImages, type ContentVisibility, type PayoutDisplay } from "@/domain/content/content";
 import { isCommunityName, isPermlink } from "@/domain/content/hive-identifiers";
 import { isNewPermlink } from "@/domain/content/permlink";
@@ -60,6 +60,13 @@ export interface SnapSource {
 
 /** The ONE place a container becomes a SnapSource. */
 export const snapSourceOf = (container: string): SnapSource => ({ container, app: SNAP_APPS[container]?.name ?? container });
+
+/**
+ * Whether a snap names the app it was written in ("via Waves"): not for the container our own
+ * composer writes to (SNAP_COMPOSE_CONTAINER), the default most snaps here come from; every other
+ * app (Waves, Threads, Sportsbites …) still says so.
+ */
+export const showsSnapSource = (source: Pick<SnapSource, "container">): boolean => source.container !== SNAP_COMPOSE_CONTAINER;
 
 /** A snap in the timeline. Every derived value is computed once, in the DAL mapper. */
 export interface SnapSummary {

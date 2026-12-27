@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
-import { Badge } from "@/components/ui/badge";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
-import type { SnapSummary } from "@/domain/snap/snap";
+import { showsSnapSource, type SnapSummary } from "@/domain/snap/snap";
 
 export type SnapMetaProps = {
   snap: Pick<SnapSummary, "author" | "createdAt" | "url" | "source">;
@@ -18,8 +17,9 @@ export type SnapMetaProps = {
 
 /**
  * The line at the top of a snap (docs/mockups/snaps.light.dc.html), X's one line: @author in the
- * strong style (the avatar is the row's, beside it), age (linking to the snap), and the "via" badge
- * of the app it was written in at the end. Never wraps. Timeline and snap page.
+ * strong style (the avatar is the row's, beside it), age (linking to the snap), and at the end, in
+ * small muted text, "via" the app it was written in, except our own default container
+ * (`showsSnapSource`). Never wraps. Timeline and snap page.
  */
 export function SnapMeta({ snap, reference, editedAt = null, status = null }: SnapMetaProps) {
   const t = useTranslations("Snaps");
@@ -43,9 +43,11 @@ export function SnapMeta({ snap, reference, editedAt = null, status = null }: Sn
           <span role="status">{status}</span>
         </>
       ) : null}
-      <span className="ml-auto shrink-0">
-        <Badge>{t("via", { app: snap.source.app })}</Badge>
-      </span>
+      {showsSnapSource(snap.source) ? (
+        <span className="ml-auto min-w-0 truncate ps-2 text-[13px]" data-slot="snap-source">
+          {t("via", { app: snap.source.app })}
+        </span>
+      ) : null}
     </div>
   );
 }

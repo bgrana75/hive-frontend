@@ -94,7 +94,8 @@ describe("writing a snap", () => {
     await user.click(screen.getByRole("button", { name: "Snap" }));
     const cards = await screen.findAllByRole("article");
     expect(within(cards[0]).getByText("Hello Hive")).toBeTruthy();
-    expect(within(cards[0]).getByText("via Snaps")).toBeTruthy();
+    // Our own default container is not named ("via Snaps" would be on almost every snap).
+    expect(within(cards[0]).queryByText("via Snaps")).toBeNull();
     await waitFor(() => expect(send).toHaveBeenCalled());
     const [sender, action, input] = send.mock.calls[0];
     expect(sender).toEqual({ account: "alice", signing: "wallet" });
