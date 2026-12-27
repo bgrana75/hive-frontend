@@ -9,7 +9,8 @@ import { followingEmptyReason } from "@/domain/feed/following";
 import { getFollowingFeed } from "@/domain/feed/following.data";
 import { parseNewUsersWindow, type NewUsersWindow } from "@/domain/feed/new-users";
 import { getNewUsersFeed } from "@/domain/feed/new-users.data";
-import { parseFeedTab, scopeWithQuery, type PostScope, type PostSort } from "@/domain/post/post";
+import { isChainCursor } from "@/domain/content/content";
+import { continuesOnChain, parseFeedTab, POST_PAGE_SIZE, scopeWithQuery, type PostScope, type PostSort } from "@/domain/post/post";
 import { getPinnedPosts, getPostFeed } from "@/domain/post/post.data";
 
 import { FollowingFeedEmpty } from "./following-feed-empty";
@@ -71,12 +72,28 @@ async function SortedFeed({ scope: base, searchParams }: { scope: PostScope; sea
   );
 }
 
+/**
+ * The first page of a public feed. A community's or topic's New paints from the mirror at once;
+ * when the mirror holds less than a page, the next page (from the chain) is read now but not
+ * awaited, and streams into the list behind its own boundary (`PostFeed`'s `continuation`).
+ */
 async function FirstPage({ sort, scope }: { sort: PostSort; scope: PostScope }) {
   const [page, pinned] = await Promise.all([
     getPostFeed(sort, null, scope),
     scope.kind === "community" && sort === "hot" ? getPinnedPosts(scope.name).catch(() => []) : [],
   ]);
-  return <PostFeed key={scope.kind === "videos" ? `${sort}:${scope.source}` : sort} sort={sort} scope={scope} initialPage={page} pinned={pinned} />;
+  const short = sort === "new" && continuesOnChain(scope) && page.posts.length < POST_PAGE_SIZE && page.nextCursor !== null && isChainCursor(page.nextCursor);
+  const continuation = short && page.nextCursor ? getPostFeed(sort, page.nextCursor, scope).catch(() => null) : undefined;
+  return (
+    <PostFeed
+      key={scope.kind === "videos" ? `${sort}:${scope.source}` : sort}
+      sort={sort}
+      scope={scope}
+      initialPage={page}
+      pinned={pinned}
+      continuation={continuation}
+    />
+  );
 }
 
 /** New users (home only) is public and cached: the posts of the window (its choice is a tab row above, `FeedTabRows`). */

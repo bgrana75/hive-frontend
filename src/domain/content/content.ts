@@ -728,66 +728,100 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// One author's content, newest first (profile tabs): the mirror for the recent pages, then HafSQL.
+// A list that continues past the mirror, newest first: an author's profile tabs, a community's or a
+// topic's New. The mirror for the recent pages, then the chain (HafSQL, or the Hive API).
+
+/** A Hive comment's key, as a cursor carries it. */
+const keySchema = z.object({ author: z.string().min(1).max(16), permlink: z.string().min(1).max(256) });
 
 /**
- * Where a profile tab's next page starts. `mirror`: a keyset on our mirror's (createdAt, id), as
- * New uses. `chain`: past the mirror, before a hivemind post id, and on the first chain page also
- * before the oldest item the mirror showed (`createdBefore`), so nothing appears twice.
+ * Where an archive list's next page starts. `mirror`: a keyset on our mirror's (createdAt, id), as
+ * New uses. `chain`: past the mirror, before a hivemind post id (`beforeId`), and on the first chain
+ * page also before the oldest item the mirror showed (`createdBefore`), so nothing appears twice.
+ * `last` is the key of the last item shown: where the Hive API fallback continues
+ * (`bridge.get_ranked_posts` pages by key, not by id), and where HafSQL continues when the page
+ * before came from the fallback (no id then). Lists whose chain read has no fallback (an author's)
+ * leave it out.
  */
-const authorCursorSchema = z.discriminatedUnion("phase", [
+const archiveCursorSchema = z.discriminatedUnion("phase", [
   z.object({ phase: z.literal("mirror"), createdAt: z.iso.datetime(), id: z.number().int() }),
   z.object({
     phase: z.literal("chain"),
     beforeId: z.number().int().positive().nullable(),
     createdBefore: z.iso.datetime().nullable(),
+    last: keySchema.optional(),
   }),
 ]);
-export type AuthorCursor = z.infer<typeof authorCursorSchema>;
+export type ArchiveCursor = z.infer<typeof archiveCursorSchema>;
 
-/** Longest profile-tab cursor accepted. */
-export const AUTHOR_CURSOR_MAX_LENGTH = 200;
+/** Longest archive cursor accepted (a chain cursor with the longest key Hive allows). */
+export const ARCHIVE_CURSOR_MAX_LENGTH = 640;
 
-export const encodeAuthorCursor = (cursor: AuthorCursor): string => toBase64Url(JSON.stringify(cursor));
+export const encodeArchiveCursor = (cursor: ArchiveCursor): string => toBase64Url(JSON.stringify(cursor));
 
 /** The cursor, or null for anything malformed (= the first page). */
-export function decodeAuthorCursor(value: string | null | undefined): AuthorCursor | null {
-  if (!value || value.length > AUTHOR_CURSOR_MAX_LENGTH) return null;
+export function decodeArchiveCursor(value: string | null | undefined): ArchiveCursor | null {
+  if (!value || value.length > ARCHIVE_CURSOR_MAX_LENGTH) return null;
   try {
-    const parsed = authorCursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
+    const parsed = archiveCursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }
 }
 
-/** What an author page needs from the mirror and from the chain; each returns rows in newest-first order. */
-export interface AuthorPageSources<MirrorRow extends { created_at: Date; id: number }, ChainItem> {
+/** Whether a cursor (encoded) asks for a page past the mirror: what the archive's rate limit counts. */
+export const isChainCursor = (value: string): boolean => decodeArchiveCursor(value)?.phase === "chain";
+
+/** Where a chain page continues (`ArchiveCursor`'s chain phase, decoded). */
+export interface ChainAfter {
+  beforeId: number | null;
+  createdBefore: Date | null;
+  last?: { author: string; permlink: string } | null;
+}
+
+/** A chain source's "next": before a hivemind id, or the end (lists that page by id only). */
+export const afterId = (beforeId: number | null): ChainAfter | null => (beforeId === null ? null : { beforeId, createdBefore: null });
+
+/** What an archive page needs from the mirror and from the chain; each returns rows in newest-first order. */
+export interface ArchivePageSources<MirrorRow extends ArchiveMirrorRow, ChainItem> {
   /** Up to `limit` mirror rows after the keyset (null = from the newest). */
   mirror: (after: { createdAt: Date; id: number } | null, limit: number) => Promise<MirrorRow[]>;
-  /** One chain page of at most `limit` items before `beforeId` / `createdBefore`, and where the next starts. */
-  chain: (
-    after: { beforeId: number | null; createdBefore: Date | null },
-    limit: number,
-  ) => Promise<{ items: ChainItem[]; nextBeforeId: number | null }>;
+  /** One chain page of at most `limit` items after `after`, and where the next starts (null: the chain's end). */
+  chain: (after: ChainAfter, limit: number) => Promise<{ items: ChainItem[]; next: ChainAfter | null }>;
+}
+
+/** A mirror row as the archive pager reads it: its keyset, and its key when it has one. */
+export type ArchiveMirrorRow = { created_at: Date; id: number; author?: string; permlink?: string };
+
+export interface ArchivePageOptions {
+  /**
+   * Whether a first page with fewer mirror rows than a page is filled from the chain at once
+   * (default), or returned as it is with a chain cursor, so the page paints from the mirror and
+   * streams the chain's part in behind its own Suspense boundary (a community's or topic's New).
+   */
+  fillFirstPage?: boolean;
 }
 
 /**
- * The ONE pagination of a profile tab over the mirror and the chain. Recent pages come from the
- * mirror (bodies, counts and moderation already there, no HafSQL); when the author's mirrored
- * items run out, the same page is filled from the chain with what is older than the last one
- * shown, and later pages continue on the chain. A quiet author (nothing in the mirror's 30 days)
- * gets a first page from the chain at once, never an empty one.
+ * The ONE pagination of a list over the mirror and the chain (an author's posts, snaps and
+ * comments; a community's and a topic's New). Recent pages come from the mirror (bodies, counts
+ * and moderation already there, no HafSQL); when the list's mirrored items run out, the same page
+ * is filled from the chain with what is older than the last one shown, and later pages continue on
+ * the chain until the chain ends. A quiet author or community (nothing in the mirror's window) gets
+ * a first page from the chain at once, never an empty one (with `fillFirstPage: false`, a cursor to
+ * it).
  */
-export async function authorPage<MirrorRow extends { created_at: Date; id: number }, ChainItem>(
-  cursor: AuthorCursor | null,
+export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem>(
+  cursor: ArchiveCursor | null,
   size: number,
-  sources: AuthorPageSources<MirrorRow, ChainItem>,
-): Promise<{ mirror: MirrorRow[]; chain: ChainItem[]; nextCursor: AuthorCursor | null }> {
+  sources: ArchivePageSources<MirrorRow, ChainItem>,
+  { fillFirstPage = true }: ArchivePageOptions = {},
+): Promise<{ mirror: MirrorRow[]; chain: ChainItem[]; nextCursor: ArchiveCursor | null }> {
   if (cursor?.phase === "chain") {
     const createdBefore = cursor.createdBefore === null ? null : new Date(cursor.createdBefore);
-    const page = await sources.chain({ beforeId: cursor.beforeId, createdBefore }, size);
-    return { mirror: [], chain: page.items, nextCursor: chainCursor(page.nextBeforeId) };
+    const page = await sources.chain({ beforeId: cursor.beforeId, createdBefore, last: cursor.last ?? null }, size);
+    return { mirror: [], chain: page.items, nextCursor: chainCursor(page.next) };
   }
   const after = cursor ? { createdAt: new Date(cursor.createdAt), id: cursor.id } : null;
   const rows = await sources.mirror(after, size + 1);
@@ -795,13 +829,24 @@ export async function authorPage<MirrorRow extends { created_at: Date; id: numbe
     const last = rows[size - 1];
     return { mirror: rows.slice(0, size), chain: [], nextCursor: { phase: "mirror", createdAt: last.created_at.toISOString(), id: last.id } };
   }
-  const createdBefore = rows.at(-1)?.created_at ?? after?.createdAt ?? null;
-  if (rows.length === size) {
-    return { mirror: rows, chain: [], nextCursor: { phase: "chain", beforeId: null, createdBefore: createdBefore?.toISOString() ?? null } };
-  }
-  const page = await sources.chain({ beforeId: null, createdBefore }, size - rows.length);
-  return { mirror: rows, chain: page.items, nextCursor: chainCursor(page.nextBeforeId) };
+  // The mirror ends here: the chain continues below the oldest item shown.
+  const lastRow = rows.at(-1);
+  const handover: ChainAfter = {
+    beforeId: null,
+    createdBefore: lastRow?.created_at ?? after?.createdAt ?? null,
+    last: lastRow?.author && lastRow.permlink ? { author: lastRow.author, permlink: lastRow.permlink } : null,
+  };
+  if (rows.length === size || (cursor === null && !fillFirstPage)) return { mirror: rows, chain: [], nextCursor: chainCursor(handover) };
+  const page = await sources.chain(handover, size - rows.length);
+  return { mirror: rows, chain: page.items, nextCursor: chainCursor(page.next) };
 }
 
-const chainCursor = (beforeId: number | null): AuthorCursor | null =>
-  beforeId === null ? null : { phase: "chain", beforeId, createdBefore: null };
+function chainCursor(next: ChainAfter | null): ArchiveCursor | null {
+  if (next === null) return null;
+  return {
+    phase: "chain",
+    beforeId: next.beforeId,
+    createdBefore: next.createdBefore?.toISOString() ?? null,
+    ...(next.last ? { last: next.last } : {}),
+  };
+}

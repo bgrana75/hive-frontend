@@ -128,6 +128,12 @@
       "label": "Vista de las publicaciones",
       "card": "Tarjeta",
       "compact": "Compacta"
+    },
+    "hotEnd": {
+      "note": "Eso es lo de Populares esta semana. Las publicaciones más antiguas están en Nuevas.",
+      "action": "Ver publicaciones más antiguas",
+      "emptyTitle": "Nada en Populares esta semana",
+      "emptyDescription": "Populares ordena los últimos 7 días. Las publicaciones más antiguas están en Nuevas."
     }
   },
   "Community": {

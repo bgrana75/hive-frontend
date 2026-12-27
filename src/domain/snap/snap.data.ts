@@ -6,18 +6,19 @@ import { connection } from "next/server";
 import { routes } from "@/config/routes";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import {
-  authorPage,
+  afterId,
+  archivePage,
   contentKey,
-  decodeAuthorCursor,
+  decodeArchiveCursor,
   displayedEditTime,
-  encodeAuthorCursor,
+  encodeArchiveCursor,
   excerptOf,
   leadStillOf,
   payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   visibilityOf,
-  type AuthorCursor,
+  type ArchiveCursor,
 } from "@/domain/content/content";
 import { readBridgeAccountPosts, readBridgePost } from "@/domain/content/bridge.data";
 import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
@@ -318,8 +319,8 @@ export async function chainSnapSummaries(
 const isHiddenSnap = (row: SnapDetailRow) => row.deleted || visibilityOf(row.moderation, row.tags.includes("nsfw")).hidden;
 
 /**
- * One page of `account`'s snaps in every container, newest first, after `cursor` (`AuthorCursor`;
- * null for the first page): the mirror for the recent pages, then HafSQL by author (`authorPage`),
+ * One page of `account`'s snaps in every container, newest first, after `cursor` (`ArchiveCursor`;
+ * null for the first page): the mirror for the recent pages, then HafSQL by author (`archivePage`),
  * both mapped by `toSnapSummary`. Others see the snaps IS_VISIBLE_SNAP allows (the timeline's own
  * leaving-out of automated accounts and auto threads does not apply on a profile); with `own`
  * every snap that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
@@ -327,10 +328,10 @@ const isHiddenSnap = (row: SnapDetailRow) => row.deleted || visibilityOf(row.mod
 export async function getAuthorSnaps(account: string, cursor: string | null, own = false): Promise<SnapTimelinePage> {
   await connection();
   if (!isAccountName(account)) return { snaps: [], nextCursor: null, asOf: new Date().toISOString() };
-  return cachedAuthorSnaps(account, decodeAuthorCursor(cursor), own);
+  return cachedAuthorSnaps(account, decodeArchiveCursor(cursor), own);
 }
 
-async function cachedAuthorSnaps(account: string, cursor: AuthorCursor | null, own: boolean): Promise<SnapTimelinePage> {
+async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, own: boolean): Promise<SnapTimelinePage> {
   "use cache";
   cacheLife(cursor?.phase === "chain" ? AUTHOR_ARCHIVE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG);
@@ -338,7 +339,7 @@ async function cachedAuthorSnaps(account: string, cursor: AuthorCursor | null, o
   const visible = own ? IS_OWN_SNAP : IS_VISIBLE_SNAP;
   const [render, page] = await Promise.all([
     getContentRenderer("comment"),
-    authorPage<SnapRow, SnapDetailRow>(cursor, SNAP_PAGE_SIZE, {
+    archivePage<SnapRow, SnapDetailRow>(cursor, SNAP_PAGE_SIZE, {
       mirror: (after, limit) => getDb().$queryRaw<SnapRow[]>`
         SELECT ${SNAP_COLUMNS}
         FROM content c ${LIKE_COUNT_JOIN}
@@ -350,13 +351,13 @@ async function cachedAuthorSnaps(account: string, cursor: AuthorCursor | null, o
         const { items, nextBeforeId } = await authorChainPage(account, "snap", after, limit);
         shortenOnFallback(...items.map(({ content }) => content.source));
         const rows = await chainSnapRows(items.map(({ content }) => content));
-        return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), nextBeforeId };
+        return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), next: afterId(nextBeforeId) };
       },
     }),
   ]);
   return {
     snaps: [...page.mirror, ...page.chain].map((row) => toSnapSummary(row, asOf, render)),
-    nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
+    nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
     asOf: asOf.toISOString(),
   };
 }

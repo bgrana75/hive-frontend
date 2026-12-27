@@ -400,7 +400,11 @@ Rules:
   communities, community posts the author reblogged (`ON_AUTHORS_BLOG`) and others' posts they reblogged, `getAuthorBlog` over
   `entriesPage`, the mirror's 30 days). An author's posts and snaps are the author scope of the one feed (`PostScope` kind `author`) and
   of the snap DAL: recent pages from the mirror, older ones from HafSQL by key, joined by the one pagination
-  `authorPage` (`content.ts`) over `authorChainPage` (`content.data.ts`). Comments: `getAuthorComments`
+  `archivePage` (`content.ts`) over `authorChainPage` (`content.data.ts`). A community's and a topic's New go on past
+  the mirror the same way (`archivePage` over `scopeChainPage`, `getPostFeed` → `cachedScopeArchive` in `post.data.ts`,
+  `continuesOnChain(scope)` in `post.ts`): the first page is the mirror's alone, a short one streams the next page in
+  (`ScopedPostFeed` → `PostFeed` `continuation`), chain pages keep the public rule (`scopeChainRows`), and Load more
+  past the mirror is rate-limited per requester (`feedArchive`); Hot stays on the mirror and ends with a link to New. Comments: `getAuthorComments`
   (`comment/author-comments.data.ts`). Likes: `getLikedContent` (`like/liked.data.ts`, our `like` table read-only,
   mirror cards then HafSQL by key). Communities: `getAccountCommunities` over the shared `readSubscriptions`.
   Followers / following: `getUserList`. Wallet: the wallet entity's page. Page helpers:
@@ -474,7 +478,7 @@ Rules:
   `LegalDocument`; effective date and contact in `src/config/legal.ts`; links through `LegalLinks` / `LegalNote`. When a change alters what we store or who we share it with, update the notice in the same change.
 - **Rate limit for whoever is asking** (the account, else the IP): `hitRequesterRateLimit(bucket)` in
   `src/domain/rate-limit/requester.data.ts`. Used for search (60/min), suggestions (240/min), preview, the
-  community picker and the voters list. Search queries are never logged.
+  community picker, the voters list and feed pages past the mirror (`feedArchive`, 30/min). Search queries are never logged.
 
 ---
 
@@ -545,7 +549,9 @@ Rules:
   `docs/INGEST.md`) mirrors recent posts, snaps, communities and likes into our database; feeds read the mirror.
   Small, keyed, cached reads at request time are allowed where the mirror has nothing: a post outside the
   mirror, comment threads, the viewer's own state, and a community's rules, team and pinned post keys
-  (`getCommunityExtras`, one indexed query per community, cached 15 minutes).
+  (`getCommunityExtras`, one indexed query per community, cached 15 minutes). Lists that continue past the
+  mirror's window (an author's posts and snaps, a community's and a topic's New) read one keyed page from HafSQL
+  per Load more, cached per scope and cursor, never a backfill (`docs/HAFSQL_NOTES.md` §13, §18).
 - **Nothing the mirror can answer waits on HafSQL.** A page renders what our database has first and streams
   HafSQL extras in behind their own Suspense boundaries (community rules and team, the snap composer's target,
   comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).

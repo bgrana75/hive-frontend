@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { AUTHOR_CURSOR_MAX_LENGTH } from "@/domain/content/content";
+import { ARCHIVE_CURSOR_MAX_LENGTH } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { getSession } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
@@ -13,7 +13,7 @@ import { getAuthorSnaps, getSnapTimeline } from "./snap.data";
 const log = createLogger("snap.actions");
 
 const cursorSchema = z.string().min(1).max(SNAP_CURSOR_MAX_LENGTH);
-const authorInputSchema = z.object({ cursor: z.string().min(1).max(AUTHOR_CURSOR_MAX_LENGTH), author: z.string().refine(isAccountName) });
+const authorInputSchema = z.object({ cursor: z.string().min(1).max(ARCHIVE_CURSOR_MAX_LENGTH), author: z.string().refine(isAccountName) });
 
 const timelineInputSchema = z.object({ cursor: cursorSchema.nullable(), hideAutomated: z.boolean() });
 

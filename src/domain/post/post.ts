@@ -85,6 +85,15 @@ export function postLayoutOf(post: { video: PostVideo | null; visibility: Conten
 export const capsCommunities = (scope: PostScope) => scope.kind !== "community" && scope.kind !== "videos";
 
 /**
+ * The scopes whose New continues past the mirror's window on the chain (`archivePage`, as an
+ * author's posts do): a community's and a topic's. Home New, Videos and Hot stay on the mirror
+ * (Hot ranks with our own inputs; docs/RECOMMENDER.md "Past the mirror").
+ */
+export type ArchiveScope = Extract<PostScope, { kind: "community" } | { kind: "topic" }>;
+
+export const continuesOnChain = (scope: PostScope): scope is ArchiveScope => scope.kind === "community" || scope.kind === "topic";
+
+/**
  * A page's scope with the part its query chooses: the Videos view's filter (`?source=`). Other
  * scopes are named by their path alone.
  */

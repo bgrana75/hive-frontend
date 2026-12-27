@@ -6,9 +6,9 @@ import { connection } from "next/server";
 import { routes } from "@/config/routes";
 import {
   contentKey,
-  decodeAuthorCursor,
+  decodeArchiveCursor,
   displayedEditTime,
-  encodeAuthorCursor,
+  encodeArchiveCursor,
   payoutDisplay,
   visibilityOf,
 } from "@/domain/content/content";
@@ -66,7 +66,7 @@ export function toAuthorComment(
 export async function getAuthorComments(account: string, cursor: string | null): Promise<AuthorCommentPage> {
   await connection();
   if (!isAccountName(account)) return { comments: [], nextCursor: null, asOf: new Date().toISOString() };
-  const decoded = decodeAuthorCursor(cursor);
+  const decoded = decodeArchiveCursor(cursor);
   return cachedAuthorComments(account, decoded?.phase === "chain" ? decoded.beforeId : null);
 }
 
@@ -84,7 +84,7 @@ async function cachedAuthorComments(account: string, beforeId: number | null): P
   return {
     comments: page.items.flatMap(({ content, root }) => (root ? [toAuthorComment(content, root, { asOf, render, likes })] : [])),
     nextCursor:
-      page.nextBeforeId === null ? null : encodeAuthorCursor({ phase: "chain", beforeId: page.nextBeforeId, createdBefore: null }),
+      page.nextBeforeId === null ? null : encodeArchiveCursor({ phase: "chain", beforeId: page.nextBeforeId, createdBefore: null }),
     asOf: asOf.toISOString(),
   };
 }

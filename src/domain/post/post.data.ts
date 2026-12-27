@@ -8,11 +8,12 @@ import { toCommunityRef } from "@/domain/community/community";
 import type { CrossPostHeader } from "@/domain/cross-post/cross-post";
 import { getCommunityExtras } from "@/domain/community/community.data";
 import {
-  authorPage,
+  afterId,
+  archivePage,
   contentKey,
-  decodeAuthorCursor,
+  decodeArchiveCursor,
   displayedEditTime,
-  encodeAuthorCursor,
+  encodeArchiveCursor,
   excerptOf,
   leadStillOf,
   payoutDaysLeft,
@@ -20,9 +21,16 @@ import {
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   visibilityOf,
-  type AuthorCursor,
+  type ArchiveCursor,
 } from "@/domain/content/content";
-import { authorChainPage, chainContentByKey, chainContentByKeys, type ChainContent, type ContentRecord } from "@/domain/content/content.data";
+import {
+  authorChainPage,
+  chainContentByKey,
+  chainContentByKeys,
+  scopeChainPage,
+  type ChainContent,
+  type ContentRecord,
+} from "@/domain/content/content.data";
 import { getContentRenderer, type BodyRender } from "@/domain/content/content-render";
 import { threeSpeakUrlPattern } from "@/domain/content/embed";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
@@ -56,12 +64,14 @@ import { getDb } from "@/server/db";
 import {
   ALL_POSTS,
   capsCommunities,
+  continuesOnChain,
   decodeCursor,
   encodeCursor,
   HOT_WINDOW_DAYS,
   mobileMediaOf,
   POST_PAGE_SIZE,
   postLayoutOf,
+  type ArchiveScope,
   type FeedCursor,
   type PostDetail,
   type PostFeedPage,
@@ -153,7 +163,7 @@ export function scopeFilter(scope: PostScope): Prisma.Sql {
 export const NOT_CROSS_POST = Prisma.sql`c.cross_post_author IS NULL`;
 
 /** A feed row: the columns the card needs, already joined. */
-interface PostRow {
+export interface PostRow {
   id: number;
   author: string;
   permlink: string;
@@ -321,7 +331,7 @@ function withRebloggedBy(row: PostRow): { rebloggedBy?: PostSummary["rebloggedBy
 }
 
 /** A post page's row: a feed row plus what only the page needs. */
-interface PostDetailRow extends PostRow {
+export interface PostDetailRow extends PostRow {
   source_body: string;
   tags: string[];
   edited_at: Date | null;
@@ -494,7 +504,8 @@ async function chainPostRows(posts: readonly { chain: ChainContent; record: Cont
   return posts.map(({ chain, record }) => toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes));
 }
 
-function toChainPostRow(
+/** A post read from the chain as the row the mirror would give (the ONE such mapper; exported for its parity test). */
+export function toChainPostRow(
   chain: ChainContent,
   record: ContentRecord,
   community: { title: string; isNsfw: boolean } | undefined,
@@ -537,7 +548,71 @@ function toChainPostRow(
 export async function getPostFeed(sort: PostSort, cursor: string | null, scope: PostScope = ALL_POSTS): Promise<PostFeedPage> {
   await connection();
   if (scope.kind === "author") return getAuthorPosts(scope.name, cursor);
+  if (sort === "new" && continuesOnChain(scope)) return cachedScopeArchive(scope, decodeArchiveCursor(cursor));
   return cachedPostFeed(sort, decodeCursor(sort, cursor), scope);
+}
+
+// ---------------------------------------------------------------------------------------------
+// A community's or a topic's New: the mirror, then the chain
+
+/**
+ * One page of a community's or a topic's New after `cursor` (`ArchiveCursor`; null for the first
+ * page), through the one pager the author's posts use (`archivePage`): the mirror's posts first
+ * (New's query and rule), then, past the mirror's window, HafSQL by key (`scopeChainPage`, the Hive
+ * API when HafSQL cannot answer), mapped to the same rows and cards. The first page is the mirror's
+ * alone (`fillFirstPage: false`), so a page never waits on HafSQL: when it holds less than a page,
+ * the feed streams the next one in (`ScopedPostFeed`). Rules on chain rows (the pure form of
+ * IS_PUBLIC_POST and the scope's filter): `scopeChainRows`. Mirror pages are cached like New;
+ * chain pages, which change only by an edit, a payout or a moderator, like an author's older pages.
+ */
+async function cachedScopeArchive(scope: ArchiveScope, cursor: ArchiveCursor | null): Promise<PostFeedPage> {
+  "use cache";
+  // A page that starts in the mirror moves like New; one wholly past it hardly changes.
+  cacheLife(cursor?.phase === "chain" ? CHAIN_PAGE_CACHE_LIFE : NEW_FEED_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG);
+  const asOf = new Date();
+  const page = await archivePage<PostRow, PostDetailRow>(
+    cursor,
+    POST_PAGE_SIZE,
+    {
+      mirror: (after, limit) => getDb().$queryRaw<PostRow[]>`
+        SELECT ${POST_COLUMNS}
+        FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
+        WHERE ${IS_PUBLIC_POST} ${scopeFilter(scope)}
+          ${after ? Prisma.sql`AND (c.created_at, c.id) < (${after.createdAt}, ${after.id})` : Prisma.empty}
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT ${limit}`,
+      chain: async (after, limit) => {
+        const { items, next } = await scopeChainPage(scope, after, limit);
+        shortenOnFallback(...items.map(({ source }) => source));
+        return { items: scopeChainRows(scope, await chainPostRows(chainPosts(items))), next };
+      },
+    },
+    { fillFirstPage: cursor !== null },
+  );
+  return {
+    posts: (await withCrossPostOriginals([...page.mirror, ...page.chain])).map((row) => toPostSummary(row, asOf)),
+    nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
+    asOf: asOf.toISOString(),
+  };
+}
+
+/** The root posts among chain reads, with their records (what `chainPostRows` maps). */
+const chainPosts = (items: readonly ChainContent[]) =>
+  items.flatMap((chain) => (chain.parentAuthor === "" && chain.record?.kind === "POST" && !chain.deleted ? [{ chain, record: chain.record }] : []));
+
+/**
+ * A scope's chain rows as its mirror query would keep them: the public rule (`isHiddenPost`: deleted,
+ * NSFW by tag or community, every moderation reason hivemind reports), the scope itself checked on
+ * the post's own record (its community; its normalised tags, as `c.tags @>`), and, on a topic, no
+ * cross-posts (NOT_CROSS_POST; a community keeps them, shown as their originals). Pure.
+ */
+export function scopeChainRows<Row extends PostDetailRow>(scope: ArchiveScope, rows: readonly Row[]): Row[] {
+  return rows.filter(
+    (row) =>
+      !isHiddenPost(row) &&
+      (scope.kind === "community" ? row.community === scope.name : row.tags.includes(scope.tag) && row.cross_post_author === null),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -545,15 +620,16 @@ export async function getPostFeed(sort: PostSort, cursor: string | null, scope: 
 
 /**
  * Recent pages (from the mirror) revalidate like New; pages past the mirror read HafSQL, change
- * only by an edit or a payout, and are cached longer, so paging back through a busy profile costs
+ * only by an edit, a payout or a moderator, and are cached longer (`CHAIN_PAGE_CACHE_LIFE`, also a
+ * community's and a topic's older pages), so paging back through a busy profile or community costs
  * the shared node two indexed queries per page per 10 minutes.
  */
 const AUTHOR_RECENT_CACHE_LIFE = { stale: 30, revalidate: 60, expire: 600 } as const;
-const AUTHOR_ARCHIVE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
+const CHAIN_PAGE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
 
 /**
- * One page of `account`'s root posts, newest first, after `cursor` (`AuthorCursor`; null for the
- * first page): our mirror for the recent pages, then HafSQL by author past it (`authorPage`), both
+ * One page of `account`'s root posts, newest first, after `cursor` (`ArchiveCursor`; null for the
+ * first page): our mirror for the recent pages, then HafSQL by author past it (`archivePage`), both
  * mapped by `toPostSummary`. Others see what the public feeds would show (IS_PUBLIC_POST, or its
  * pure form `visibilityOf` for posts read from the chain); with `own` (the profile's owner, from the
  * session) every post that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
@@ -561,16 +637,16 @@ const AUTHOR_ARCHIVE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } 
 export async function getAuthorPosts(account: string, cursor: string | null, own = false): Promise<PostFeedPage> {
   await connection();
   if (!isAccountName(account)) return { posts: [], nextCursor: null, asOf: new Date().toISOString() };
-  return cachedAuthorPosts(account, decodeAuthorCursor(cursor), own);
+  return cachedAuthorPosts(account, decodeArchiveCursor(cursor), own);
 }
 
-async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, own: boolean): Promise<PostFeedPage> {
+async function cachedAuthorPosts(account: string, cursor: ArchiveCursor | null, own: boolean): Promise<PostFeedPage> {
   "use cache";
-  cacheLife(cursor?.phase === "chain" ? AUTHOR_ARCHIVE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
+  cacheLife(cursor?.phase === "chain" ? CHAIN_PAGE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
   const asOf = new Date();
   const visible = own ? IS_OWN_POST : IS_PUBLIC_POST;
-  const page = await authorPage<PostRow, PostDetailRow>(cursor, POST_PAGE_SIZE, {
+  const page = await archivePage<PostRow, PostDetailRow>(cursor, POST_PAGE_SIZE, {
     mirror: (after, limit) => getDb().$queryRaw<PostRow[]>`
       SELECT ${POST_COLUMNS}
       FROM ${POSTS_WITH_COMMUNITY} ${LIKE_COUNT_JOIN}
@@ -582,12 +658,12 @@ async function cachedAuthorPosts(account: string, cursor: AuthorCursor | null, o
       const { items, nextBeforeId } = await authorChainPage(account, "post", after, limit);
       shortenOnFallback(...items.map(({ content }) => content.source));
       const rows = await chainPostRows(items.flatMap(({ content }) => (content.record ? [{ chain: content, record: content.record }] : [])));
-      return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), nextBeforeId };
+      return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), next: afterId(nextBeforeId) };
     },
   });
   return {
     posts: (await withCrossPostOriginals([...page.mirror, ...page.chain])).map((row) => toPostSummary(row, asOf)),
-    nextCursor: page.nextCursor && encodeAuthorCursor(page.nextCursor),
+    nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
     asOf: asOf.toISOString(),
   };
 }

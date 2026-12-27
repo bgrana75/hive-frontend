@@ -44,6 +44,8 @@ import {
   bridgeSourceId,
   bridgeTags,
   readBridgePosts,
+  BRIDGE_RANKED_MAX,
+  readBridgeRankedPosts,
   type BridgePost,
 } from "./bridge.data";
 import {
@@ -71,6 +73,7 @@ import {
   titleFingerprint,
   toMilliHbd,
   wordCount,
+  type ChainAfter,
   type ContentKind,
 } from "./content";
 
@@ -1298,16 +1301,6 @@ export async function chainContentPresence(author: string, permlink: string): Pr
 /** What a profile tab lists: root posts, snaps, or replies outside snaps. */
 export type AuthorContentKind = "post" | "snap" | "comment";
 
-/**
- * Where an author page continues: before a hivemind post id (`hive_posts.id` grows with chain
- * order), and, on the first chain page after the mirror's, before a time (the oldest item the
- * mirror page showed).
- */
-export interface AuthorChainAfter {
-  beforeId: number | null;
-  createdBefore: Date | null;
-}
-
 /** The thread a reply belongs to, for "on <title> by @author". */
 export interface ThreadRoot {
   author: string;
@@ -1398,6 +1391,12 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
 
 /** Largest hivemind id: "before" for the first page. */
 const MAX_HIVEMIND_ID = 2_147_483_647;
+const MAX_HIVEMIND_ID_SQL = String(MAX_HIVEMIND_ID);
+/** The hivemind id of the key `$5/$6` (unique (author_id, permlink_id, counter_deleted)); NULL when absent. */
+const LAST_KEY_ID_SQL = `SELECT lp.id FROM hivemind_app.hive_posts lp
+      JOIN hivemind_app.hive_accounts la ON la.id = lp.author_id
+      JOIN hivemind_app.hive_permlink_data lpd ON lpd.id = lp.permlink_id
+      WHERE la.name = $5 AND lpd.permlink = $6 AND lp.counter_deleted = 0`;
 
 /**
  * One page of `author`'s posts, snaps or replies from the chain, newest first: the keys from
@@ -1409,7 +1408,7 @@ const MAX_HIVEMIND_ID = 2_147_483_647;
 export async function authorChainPage(
   author: string,
   kind: AuthorContentKind,
-  after: AuthorChainAfter,
+  after: ChainAfter,
   limit: number,
 ): Promise<AuthorChainPage> {
   const keyRows = await hafsql.query<HafsqlAuthorKeyRow>(
@@ -1449,4 +1448,128 @@ export function nextBeforeId(
 ): number | null {
   if (matches.length > limit) return matches[limit - 1].id;
   return window && Number(window.scanned ?? 0) >= AUTHOR_SCAN_BUDGET ? window.scanned_to : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// A community's or a topic's root posts from the chain, newest first (their New past the mirror)
+
+/** A list of root posts the chain can continue: a community's, or a topic's (a tag in stored form). */
+export type ChainListScope = { kind: "community"; name: string } | { kind: "topic"; tag: string };
+
+/**
+ * The keys of one page, from hivemind's indexes (measured 2026-12-27, docs/HAFSQL_NOTES.md §18):
+ * - a community: `hive_posts (community_id, id DESC) WHERE NOT is_pinned AND depth = 0 AND
+ *   counter_deleted = 0`, a partial index of the community's unpinned root posts (pinned ones are the
+ *   page's pinned row, as on Hive front-ends);
+ * - a topic: `hive_post_tags (tag_id, post_id DESC)`, then the post by its primary key (root posts,
+ *   not deleted).
+ * 0.17–0.28 s round trip whatever the community's or tag's size. `$2` is the hivemind id to continue
+ * before; when the page before came from the Hive API fallback (no id), the id of `$5/$6`, the last
+ * key shown, by hive_posts' unique (author, permlink) index; else from the newest. `$3` bounds the
+ * first chain page below the oldest post the mirror showed (zone-less UTC column, so converted).
+ */
+const SCOPE_KEYS_SQL: Readonly<Record<ChainListScope["kind"], string>> = {
+  community: `SELECT hp.id, ha.name::text AS author, pd.permlink::text AS permlink
+    FROM hivemind_app.hive_posts hp
+    JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
+    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+    WHERE hp.community_id = (SELECT id FROM hivemind_app.hive_communities WHERE name = $1)
+      AND NOT hp.is_pinned AND hp.depth = 0 AND hp.counter_deleted = 0
+      AND hp.id < COALESCE($2::int, (${LAST_KEY_ID_SQL}), ${MAX_HIVEMIND_ID_SQL})
+      AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
+    ORDER BY hp.id DESC LIMIT $4`,
+  topic: `SELECT hp.id, ha.name::text AS author, pd.permlink::text AS permlink
+    FROM hivemind_app.hive_post_tags pt
+    JOIN hivemind_app.hive_posts hp ON hp.id = pt.post_id
+    JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
+    JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
+    WHERE pt.tag_id = (SELECT id FROM hivemind_app.hive_tag_data WHERE tag = $1)
+      AND pt.post_id < COALESCE($2::int, (${LAST_KEY_ID_SQL}), ${MAX_HIVEMIND_ID_SQL})
+      AND hp.depth = 0 AND hp.counter_deleted = 0
+      AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
+    ORDER BY pt.post_id DESC LIMIT $4`,
+};
+
+export interface ChainListPage {
+  items: ChainContent[];
+  /** Where the next page starts, or null at the chain's end. */
+  next: ChainAfter | null;
+}
+
+/**
+ * One page of a community's or a topic's root posts from the chain, newest first, after `after`:
+ * the keys from hivemind (SCOPE_KEYS_SQL), then the posts by key (`chainContentByKeys`, two round
+ * trips, about 0.2 s each); when HafSQL is unavailable or slow, one `bridge.get_ranked_posts`
+ * (sort `created`, the community or tag, after the last key shown) mapped by the same lookup
+ * mapper. At most `limit` posts, deleted ones left out; visibility is the caller's (the public
+ * rule). Throws when both sources fail.
+ */
+export async function scopeChainPage(scope: ChainListScope, after: ChainAfter, limit: number): Promise<ChainListPage> {
+  const name = scope.kind === "community" ? scope.name : scope.tag;
+  const { value } = await readWithFallback<{ keys: HafsqlScopeKeyRow[] } | { posts: BridgePost[] }>({
+    name: `content.${scope.kind}Page`,
+    budget: "list",
+    primary: async () => ({
+      keys: await hafsql.query<HafsqlScopeKeyRow>(
+        SCOPE_KEYS_SQL[scope.kind],
+        [name, after.beforeId, after.createdBefore?.toISOString() ?? null, limit + 1, after.last?.author ?? null, after.last?.permlink ?? null],
+        { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+      ),
+    }),
+    // Always a full batch (hivemind's cap is a page, so "one more" cannot be asked): a full answer
+    // means there may be more, and the next page starts after its last post.
+    fallback: async () => ({ posts: await readBridgeRankedPosts(name, after.last ?? null, BRIDGE_RANKED_MAX) }),
+  });
+  if ("keys" in value) {
+    const shown = value.keys.slice(0, limit);
+    const contents = await chainContentByKeys(shown);
+    const items = shown.flatMap(({ author, permlink }) => {
+      const content = contents.get(contentKey(author, permlink));
+      return content && !content.deleted ? [content] : [];
+    });
+    const last = shown.at(-1);
+    return { items, next: value.keys.length > limit && last ? { beforeId: last.id, createdBefore: null, last: { author: last.author, permlink: last.permlink } } : null };
+  }
+  const posts = bridgeListPage(value.posts, after, scope.kind === "community");
+  const shown = posts.slice(0, limit);
+  const items = shown.map((post) => toChainContent(bridgeLookupRow(post, null), "fallback")).filter((content) => !content.deleted);
+  return { items, next: bridgeListNext(value.posts, posts, after, limit) };
+}
+
+/**
+ * Where a fallback page's list goes on (pure): after its last shown post when more passed the
+ * filters than a page holds; else, when the node gave a full batch, after the batch's last post
+ * (everything in it was looked at); else the list has ended.
+ */
+export function bridgeListNext(batch: readonly BridgePost[], kept: readonly BridgePost[], after: ChainAfter, limit: number): ChainAfter | null {
+  if (kept.length > limit) {
+    const last = kept[limit - 1];
+    return { beforeId: null, createdBefore: last.created, last: { author: last.author, permlink: last.permlink } };
+  }
+  const end = batch.at(-1);
+  if (batch.length < BRIDGE_RANKED_MAX || !end) return null;
+  return { beforeId: null, createdBefore: after.createdBefore, last: { author: end.author, permlink: end.permlink } };
+}
+
+interface HafsqlScopeKeyRow {
+  id: number;
+  author: string;
+  permlink: string;
+}
+
+/**
+ * What a `bridge.get_ranked_posts` "created" answer holds for this page, newest first: root posts
+ * only, without the key it started after (nodes differ on whether they repeat it), older than the
+ * mirror's oldest when the page starts below it, and, in a community read from the top, without the
+ * pinned posts hivemind puts first (the feed's pinned row shows them; HafSQL's read leaves them out
+ * too). Pure.
+ */
+export function bridgeListPage(posts: readonly BridgePost[], after: ChainAfter, community: boolean): BridgePost[] {
+  return posts.filter(
+    (post) =>
+      post.depth === 0 &&
+      !(after.last && post.author === after.last.author && post.permlink === after.last.permlink) &&
+      (after.createdBefore === null || post.created.getTime() < after.createdBefore.getTime()) &&
+      !(community && !after.last && post.stats.is_pinned === true),
+  );
 }

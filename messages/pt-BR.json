@@ -128,6 +128,12 @@
       "label": "Exibição das publicações",
       "card": "Cartão",
       "compact": "Compacta"
+    },
+    "hotEnd": {
+      "note": "Esse é o Em alta desta semana. Posts mais antigos estão em Novos.",
+      "action": "Ver posts mais antigos",
+      "emptyTitle": "Nada em alta esta semana",
+      "emptyDescription": "Em alta classifica os últimos 7 dias. Posts mais antigos estão em Novos."
     }
   },
   "Community": {

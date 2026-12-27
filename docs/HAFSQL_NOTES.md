@@ -688,3 +688,37 @@ Cached repeats stayed at 20–55 ms before and after.
 **Budgets (§16):** unchanged. A warm keyed read is now ~0.34 s, but a first-use connection plus a cold
 `content.byKeys` measured 1.4 s, and lowering `lookup` below ~2 s would send those to the Hive API.
 
+## 18. A community's or a topic's New past the mirror (measured 2026-12-27, `feature/scope-history`)
+
+The mirror keeps 30 days (`RETENTION_DAYS`; on 2026-12-27 it held 14 days, 2026-12-13 onward, 16,257 posts). A
+community or topic with few root posts in that window (SkateHive, hive-173115: 1 post, 14 snaps; monthly root posts
+on the chain 2026: 52, 29, 35, 24, 30, 23, 26, 34, 31, 9, 17, 3) used to end its New after that. Its New now
+continues on the chain (`scopeChainPage`, `content.data.ts`), one page per Load more, through the same pager as an
+author's posts (`archivePage`, `content.ts`).
+
+| Need | Query | Timing (round trip, 21 keys, two runs) |
+|---|---|---|
+| A community's unpinned root posts, newest first | `hivemind_app.hive_posts` partial index `hive_posts_community_id_not_is_pinned_idx (community_id, id DESC) WHERE NOT is_pinned AND depth = 0 AND counter_deleted = 0`, `id < $2`, `created_at < $3`, `LIMIT 21`; author and permlink joined by primary key | hive-173115 175/171 ms, hive-167922 194/170 ms, hive-194913 206/172 ms |
+| A topic's root posts, newest first | `hive_post_tags (tag_id, post_id DESC)` (unique `hive_post_tags_tag_id_post_id_idx`), then `hive_posts` by primary key with `depth = 0 AND counter_deleted = 0` | photography 228/278 ms, skateboarding 180/191 ms, hive-engine 189/177 ms |
+| The page's posts | `chainContentByKeys` (`comments_table` by key, §13) | ~1 ms node time |
+
+- **Trap:** `hive_posts_community_id_id_idx (community_id, id DESC) WHERE counter_deleted = 0` holds replies too:
+  without `NOT is_pinned AND depth = 0` the planner takes it and walks every reply of the community (12.7 s for
+  hive-173115). Keep the predicate exactly as the partial index's.
+- **The boundary:** the first chain page starts strictly below the oldest post the mirror showed (`created_at <`
+  its time) and, when the mirror's last key is known, below that post's hivemind id (resolved by
+  `hive_posts_ux1 (author_id, permlink_id, counter_deleted)`). Every later page continues below the last id shown.
+  No post is shown twice and none is skipped (test: `archive-page.test.ts`, "walks the whole list once").
+- **Fallback:** `bridge.get_ranked_posts {sort: "created", tag, start_author, start_permlink}` (the cursor carries the
+  last key for it). Hivemind refuses `limit` above 20 (`Assert Exception: limit = 21 outside valid range [1:20]`), so
+  it reads a full batch of 20 and goes on after the batch's last post when the answer is full (`bridgeListNext`).
+  api.hive.blog leaves the start post out, other nodes may not; `bridgeListPage` drops it either way, plus replies,
+  posts not older than the mirror's oldest, and a community's pinned posts on a read from the top. No `post_id`
+  in the answer: cards get the stand-in id, as other fallback reads.
+- **Cost:** two queries per page (keys, then posts by key), only on a Load more press or when the mirror's first
+  page holds less than a page (the next page streams in). Pages are cached per scope and cursor: a page that
+  starts in the mirror like New (`NEW_FEED_CACHE_LIFE`), one wholly past it 10 min revalidate, 1 h expiry
+  (`CHAIN_PAGE_CACHE_LIFE`, shared with an author's older pages); fallback answers 30 s (`shortenOnFallback`).
+  Load more past the mirror counts against `feedArchive` (30 per minute per account or IP,
+  `hitRequesterRateLimit`), for an author's posts too; no background backfill.
+

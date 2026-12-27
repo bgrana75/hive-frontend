@@ -138,7 +138,9 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
   accounts that already have a profile row are rebuilt (a row is created on the first For-you request). No HafSQL
   query. Not measured: the tables are not on the live database yet.
 - **Retention** deletes content older than `RETENTION_DAYS` (30) and raw reading events (impressions, opens,
-  dwell) older than 90 days; the interest profiles built from them are kept. Likes are kept: a like never expires.
+  dwell) older than 90 days. Lists that go on past that window read the chain by key at request time, one page
+  per Load more (an author's posts and snaps, a community's and a topic's New: `archivePage`,
+  docs/HAFSQL_NOTES.md §13, §18); the mirror is never backfilled for them; the interest profiles built from them are kept. Likes are kept: a like never expires.
   Signing and image upload audit rows go after 90 days, expired pending actions at once. Each part runs on its own:
   when one fails (say a table not migrated yet), the others still delete and the run is recorded, then the stream
   fails naming the part (`retention: failed after …ms: retention part(s) failed (the others ran): reading events: …`).

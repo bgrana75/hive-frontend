@@ -73,4 +73,49 @@ describe("PostFeed", () => {
     await renderWithApp(<PostFeed sort="new" scope={community} initialPage={page([])} />);
     expect(screen.getByText(/No public posts here recently/)).toBeTruthy();
   });
+
+  it("streams a short first page's next page in: mirror cards at once, the chain's after them, then Load more", async () => {
+    let resolve: (value: PostFeedPage | null) => void = () => {};
+    const continuation = new Promise<PostFeedPage | null>((done) => (resolve = done));
+    await renderWithApp(<PostFeed sort="new" scope={community} initialPage={page([post(1, "From the mirror")], "chain-1")} continuation={continuation} />);
+    expect(screen.getByRole("link", { name: "From the mirror" })).toBeTruthy();
+    // While the chain is read: no Load more (it would ask for the same page), no end note.
+    expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+    resolve(page([post(2, "From the chain")], "chain-2"));
+    expect(await screen.findByRole("link", { name: "From the chain" })).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /load more/i })).toBeTruthy();
+  });
+
+  it("an empty first page waits for the streamed page instead of saying the community is empty", async () => {
+    let resolve: (value: PostFeedPage | null) => void = () => {};
+    const continuation = new Promise<PostFeedPage | null>((done) => (resolve = done));
+    await renderWithApp(<PostFeed sort="new" scope={community} initialPage={page([], "chain-1")} continuation={continuation} />);
+    expect(screen.queryByText(/No public posts here recently/)).toBeNull();
+    resolve(page([post(7, "Older post")]));
+    expect(await screen.findByRole("link", { name: "Older post" })).toBeTruthy();
+    // The chain ended: now, and only now, the list is caught up.
+    expect(screen.getByText("You're all caught up.")).toBeTruthy();
+  });
+
+  it("a streamed page that failed leaves Load more to ask again", async () => {
+    await renderWithApp(<PostFeed sort="new" scope={community} initialPage={page([post(1, "First")], "chain-1")} continuation={Promise.resolve(null)} />);
+    expect(await screen.findByRole("button", { name: /load more/i })).toBeTruthy();
+  });
+
+  it("ends a community's or topic's Hot with the way to its older posts in New, not \"all caught up\"", async () => {
+    const { unmount } = await renderWithApp(<PostFeed sort="hot" scope={community} initialPage={page([post(1, "Hot one")])} />);
+    expect(screen.queryByText("You're all caught up.")).toBeNull();
+    expect(screen.getByText(/Older posts are in New/)).toBeTruthy();
+    expect(screen.getByText("See older posts").closest("a")?.getAttribute("href")).toBe("/c/hive-194913?sort=new");
+    unmount();
+    await renderWithApp(<PostFeed sort="hot" scope={{ kind: "topic", tag: "skate" }} initialPage={page([])} />);
+    expect(screen.getByText("Nothing in Hot this week")).toBeTruthy();
+    expect(screen.getByText("See older posts").closest("a")).toBeTruthy();
+  });
+
+  it("home Hot still ends with \"all caught up\"", async () => {
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([post(1, "Hot one")])} />);
+    expect(screen.getByText("You're all caught up.")).toBeTruthy();
+  });
 });

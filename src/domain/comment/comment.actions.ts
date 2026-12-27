@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { AUTHOR_CURSOR_MAX_LENGTH } from "@/domain/content/content";
+import { ARCHIVE_CURSOR_MAX_LENGTH } from "@/domain/content/content";
 import { ACCOUNT_NAME_MAX_LENGTH, isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import type { ActionResult } from "@/domain/session/session";
@@ -60,7 +60,7 @@ export async function loadCommentSource(permlink: string): Promise<ActionResult<
 
 const authorInputSchema = z.object({
   author: z.string().refine(isAccountName),
-  cursor: z.string().min(1).max(AUTHOR_CURSOR_MAX_LENGTH),
+  cursor: z.string().min(1).max(ARCHIVE_CURSOR_MAX_LENGTH),
 });
 
 /**

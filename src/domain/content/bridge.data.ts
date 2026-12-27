@@ -118,6 +118,34 @@ export async function readBridgeAccountPosts(account: string, sort: "posts" | "c
   return hiveRpc.call("bridge.get_account_posts", { account, sort, limit: Math.min(limit, 20) }, z.array(bridgePostSchema), BRIDGE_OPTIONS);
 }
 
+/** The most posts one `bridge.get_ranked_posts` answer may hold (hivemind asserts `limit` in [1, 20]). */
+export const BRIDGE_RANKED_MAX = 20;
+
+/**
+ * A community's or a tag's root posts, newest first (`bridge.get_ranked_posts`, sort "created"),
+ * starting after `start` (the last key shown; null from the newest), at most `limit`. One call:
+ * the fallback of a community's or topic's New past the mirror. An unknown community or tag is
+ * an empty list.
+ */
+export async function readBridgeRankedPosts(
+  tag: string,
+  start: { author: string; permlink: string } | null,
+  limit: number,
+): Promise<BridgePost[]> {
+  const params = {
+    sort: "created",
+    tag,
+    limit: Math.min(limit, BRIDGE_RANKED_MAX),
+    ...(start ? { start_author: start.author, start_permlink: start.permlink } : {}),
+  };
+  try {
+    return await hiveRpc.call("bridge.get_ranked_posts", params, z.array(bridgePostSchema), BRIDGE_OPTIONS);
+  } catch (error) {
+    if (isUnknownOnChain(error)) return [];
+    throw error;
+  }
+}
+
 /** Ids of hivemind's muted reasons that are stored on the post (MODERATION bits 1, 2, 4). */
 const STORED_REASON_IDS = [0, 1, 2];
 const GRAY_REASON_ID = 3;

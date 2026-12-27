@@ -98,6 +98,12 @@ export const RATE_LIMITS = {
   votePower: { limit: 60, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */
   communitySearch: { limit: 120, windowMs: 60_000 },
+  /**
+   * Feed pages past the mirror (a community's or topic's New, an author's posts: one HafSQL read
+   * each unless cached), per account or IP. A reader presses Load more a few times a minute; this
+   * keeps a crawler from walking every community's history through us.
+   */
+  feedArchive: { limit: 30, windowMs: 60_000 },
   /** Search result pages, per account or IP (src/domain/search). A person reads far fewer. */
   search: { limit: 60, windowMs: 60_000 },
   /** As-you-type search suggestions, per account or IP (debounced, so a few per typed word). */

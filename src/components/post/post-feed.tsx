@@ -1,22 +1,26 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { FreshPill } from "@/components/list/fresh-pill";
 import { useArrivals } from "@/components/list/use-arrivals";
 import { useFreshList } from "@/components/list/use-fresh-list";
 import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
+import { routes } from "@/config/routes";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
 import { freshListOf, type FreshList } from "@/domain/feed/fresh";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
 import { VideoCard, VideoGrid } from "@/components/video/video-card";
-import { ALL_POSTS, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
+import { ALL_POSTS, continuesOnChain, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { PostCard } from "./post-card";
+import { PostCardSkeleton } from "./post-card-skeleton";
 
 /** A scope in a list key: "all", "community:hive-123", "topic:photography", "author:name", "videos:3speak". */
 function scopeKey(scope: PostScope): string {
@@ -41,6 +45,12 @@ export type PostFeedProps = {
   /** Posts the community's moderators pinned, shown first with a "Pinned" badge and not repeated below. */
   pinned?: PostSummary[];
   /**
+   * The page after `initialPage`, streamed in by the server when the first page is short (a
+   * community's or topic's New: the mirror held less than a page, the chain continues it). Null when
+   * it could not be read: Load more then offers it again.
+   */
+  continuation?: Promise<PostFeedPage | null>;
+  /**
    * A list that is not a feed tab (the Saved page, New users, a profile's Blog view): its own
    * Load-more Server Action, used instead of the tab's, and its key in the list memory (`personal`:
    * per user).
@@ -64,10 +74,10 @@ export type PostFeedProps = {
  * Remount it (`key={sort}`) to start over in another order. The loaded pages are a remembered list
  * (`usePagedList`): going back to the feed brings them back as they were.
  */
-export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], source, empty, fresh: freshList }: PostFeedProps) {
+export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], continuation, source, empty, fresh: freshList }: PostFeedProps) {
   const t = useTranslations("Feed");
   const freshText = useTranslations("Fresh");
-  const { pages, loading, done, loadMore, restored, startOverWith } = usePagedList({
+  const { pages, loading, done, loadMore, restored, startOverWith, appendAfter } = usePagedList({
     listKey: source?.key ?? `posts:${sort}:${scopeKey(scope)}`,
     initialPage,
     nextCursor: (page) => page.nextCursor,
@@ -84,6 +94,12 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
   });
   const hideCommunity = scope.kind === "community";
   const hideAuthor = scope.kind === "author";
+  // The streamed second page is awaited only on the first page the server gave, and only once.
+  const [continuationFailed, setContinuationFailed] = useState(false);
+  const after = initialPage.nextCursor;
+  const awaiting = continuation !== undefined && after !== null && !restored && pages.length === 1 && pages[0] === initialPage && !continuationFailed;
+  // Hot on a community or topic ranks this week only; older posts are in New.
+  const olderInNew = sort === "hot" && continuesOnChain(scope) && !source;
 
   // Pinned posts may come from HafSQL (another id space), so they are matched by URL.
   const pinnedUrls = new Set(pinned.map((post) => post.url));
@@ -112,7 +128,14 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
     errorMessage: freshText("error"),
   });
 
-  if (items.length === 0 && pinned.length === 0) {
+  if (items.length === 0 && pinned.length === 0 && awaiting) {
+    return <StreamedPage promise={continuation} onPage={(page) => appendAfter(after, page)} onFail={() => setContinuationFailed(true)} />;
+  }
+
+  if (items.length === 0 && pinned.length === 0 && (done || !continuesOnChain(scope))) {
+    if (olderInNew) {
+      return <EmptyState title={t("hotEnd.emptyTitle")} description={t("hotEnd.emptyDescription")} action={<OlderPostsLink scope={scope} />} />;
+    }
     if (!empty && scope.kind === "author") {
       return <EmptyState title={t("empty.author.title")} description={t("empty.author.description", { name: scope.name })} />;
     }
@@ -166,8 +189,66 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], so
             />
           </div>
         ))}
-        <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+        {awaiting ? (
+          <StreamedPage promise={continuation} onPage={(page) => appendAfter(after, page)} onFail={() => setContinuationFailed(true)} />
+        ) : (
+          <LoadMore
+            onLoadMore={loadMore}
+            loading={loading}
+            done={done}
+            doneNote={
+              olderInNew ? (
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <p className="text-sm text-muted-foreground">{t("hotEnd.note")}</p>
+                  <OlderPostsLink scope={scope} />
+                </div>
+              ) : undefined
+            }
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The page the server streams in after a short first page: card skeletons while it is read, then
+ * handed to the list (as if Load more had read it). Renders nothing of its own once it arrives.
+ */
+function StreamedPage({
+  promise,
+  onPage,
+  onFail,
+}: {
+  promise: Promise<PostFeedPage | null>;
+  onPage: (page: PostFeedPage) => void;
+  onFail: () => void;
+}) {
+  return (
+    <Suspense fallback={<PostCardSkeleton />}>
+      <StreamedPageReader promise={promise} onPage={onPage} onFail={onFail} />
+    </Suspense>
+  );
+}
+
+function StreamedPageReader({ promise, onPage, onFail }: { promise: Promise<PostFeedPage | null>; onPage: (page: PostFeedPage) => void; onFail: () => void }) {
+  const page = use(promise);
+  const handed = useRef(false);
+  useEffect(() => {
+    if (handed.current) return;
+    handed.current = true;
+    if (page) onPage(page);
+    else onFail();
+  }, [page, onPage, onFail]);
+  return <PostCardSkeleton />;
+}
+
+/** The way from a community's or topic's Hot to its New, where the older posts are. */
+function OlderPostsLink({ scope }: { scope: PostScope }) {
+  const t = useTranslations("Feed");
+  return (
+    <Button variant="secondary" nativeButton={false} render={<Link href={routes.scopedFeed(scope, "new")} />}>
+      {t("hotEnd.action")}
+    </Button>
   );
 }

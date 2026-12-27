@@ -186,6 +186,21 @@ comment never folds), timeline snaps each fold in place (`FoldedSnap`); a profil
 Logged out: nothing is asked or folded. Degraded graph (Hive API fallback) whose list mutes could not be read: only the
 own mutes apply; an unreadable graph: nothing is hidden, nothing errors.
 
+**Past the mirror** (built 2026-12-27): a community's and a topic's **New** go on past the mirror's 30 days on
+the chain, as an author's posts do (`archivePage`; queries, cost and limits in docs/HAFSQL_NOTES.md §18). The first
+page is the mirror's alone, so it never waits on HafSQL; when it holds less than a page, the next page is read at
+once and streams in behind it. "You're all caught up" then means the chain has no more. Chain rows keep the
+mirror's public rule in its pure form (`isHiddenPost`: deleted, NSFW by tag or community, every moderation reason
+hivemind reports) and the scope's own filter (the community; the topic's normalised tag and no cross-posts), and
+community cross-posts show as their originals, as in the mirror. What differs on old rows: reblog counts are
+not shown (our index keeps 180 days and is not read for them), likes come from our index (0 when none), read
+stats and Hot inputs do not apply (New is unranked); on the Hive API fallback, posts hidden only by a shared mute
+list cannot be known (`listed` unknown) and stay; pinned posts are the page's own row, not repeated. Viewer mutes
+are applied in the browser as on every card. **Hot** stays on the mirror (it ranks this week with our own
+inputs); when a community's or topic's Hot ends, its last line says older posts are in New and links there
+(`Feed.hotEnd`), and an empty Hot says the same instead of "No posts yet". Home New, Videos and the profile Blog
+view still end at the mirror's window.
+
 **A profile's Posts tab** has two views (built 2026-12-27, `?view=blog`, `ProfilePostViewTabs`): Posts (the
 account's own root posts, the default, with the archive past the mirror) and Blog (its posts and reblogs, as Hive
 front-ends' profile blog, through the same `entriesPage`; the mirror's 30 days only). A filter on the one tab, not
