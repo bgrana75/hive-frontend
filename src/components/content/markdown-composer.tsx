@@ -66,6 +66,11 @@ export type MarkdownComposerProps = {
   /** Fields shown between the text and the submit row (a post's tags). */
   beforeActions?: ReactNode;
   /**
+   * A small control in the submit row, just before the buttons (the snap's community chip). It may
+   * shrink (truncate) but never pushes the submit button out of the row.
+   */
+  besideSubmit?: ReactNode;
+  /**
    * A limit in characters on top of the byte limit (snaps): `measure` counts the text, and the
    * counter "used / max" shows all the time. Over the limit, posting is refused.
    */
@@ -130,6 +135,7 @@ export function MarkdownComposer({
   maxBytes = MAX_COMMENT_BODY_BYTES,
   variant = "comment",
   beforeActions = null,
+  besideSubmit = null,
   characterLimit,
   uploadImage,
   video = null,
@@ -364,7 +370,8 @@ export function MarkdownComposer({
         <p className={`text-xs ${tooLong || note ? "text-destructive" : "text-muted-foreground"}`} role={note || tooLong ? "alert" : undefined}>
           {note ?? sizeNote()}
         </p>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex max-w-full min-w-0 items-center gap-2">
+          {besideSubmit}
           {onCancel ? (
             <Button variant="ghost" size={variant === "post" ? "md" : "sm"} onClick={onCancel} disabled={pending}>
               {t("cancel")}

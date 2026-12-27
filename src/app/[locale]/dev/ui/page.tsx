@@ -658,7 +658,7 @@ export default function DevUiPage() {
           </div>
         </Stack>
         <Stack label={t("labels.pickerSnapCommunity")}>
-          <div data-demo="picker-snap-community" className="max-w-72">
+          <div data-demo="picker-snap-community">
             <JoinedCommunitiesPickerDemo account={s("postAuthor")} joined={6} snap />
           </div>
         </Stack>
@@ -1040,10 +1040,17 @@ export default function DevUiPage() {
           </div>
         </Stack>
         <Stack label={t("labels.snapComposer")}>
-          <SnapComposerDemo />
+          <div data-demo="snap-composer">
+            <SnapComposerDemo account={s("postAuthor")} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.snapComposerLongCommunity")}>
+          <div data-demo="snap-composer-long-community">
+            <SnapComposerDemo account={s("postAuthor")} community={toCommunityRef("hive-100099", s("longCommunityName"))} />
+          </div>
         </Stack>
         <Stack label={t("labels.snapComposerTooLong")}>
-          <SnapComposerDemo initial={s("snapText").repeat(2)} />
+          <SnapComposerDemo account={s("postAuthor")} initial={s("snapText").repeat(2)} />
         </Stack>
         <Stack label={t("labels.inlineReply")}>
           <div className="ml-4 border-l border-border pl-5 max-sm:pl-3" data-demo="inline-reply">

@@ -40,7 +40,7 @@ function renderPicker(joined: readonly CommunitySummary[] | null | undefined, va
 }
 
 /** The picker as forms use it: the chosen community kept in the parent's state. */
-function Controlled({ onChange, snap = false }: { onChange: (community: CommunityRef | null) => void; snap?: boolean }) {
+function Controlled({ onChange, snap = false, compact = false }: { onChange: (community: CommunityRef | null) => void; snap?: boolean; compact?: boolean }) {
   const [value, setValue] = useState<CommunityRef | null>(null);
   return (
     <CommunityPicker
@@ -53,6 +53,7 @@ function Controlled({ onChange, snap = false }: { onChange: (community: Communit
         onChange(next);
       }}
       aria-label="Community"
+      compact={compact ? { label: (name) => `Community: ${name}`, note: value ? "Posts to Snaps, so it shows there too." : null } : undefined}
     />
   );
 }
@@ -216,5 +217,28 @@ describe("CommunityPicker as a filter", () => {
     expect(input.value).toBe("writ");
     await user.click(await screen.findByRole("option", { name: /Writers Guild/ }));
     expect(onChange).toHaveBeenCalledWith(toCommunityRef("hive-200001", "Writers Guild"));
+  });
+});
+
+describe("CommunityPicker as a compact chip (the snap composer)", () => {
+  it("opens from the keyboard, searches inside the list, and picks with arrows and Enter; the note follows the choice", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithIntl(<Controlled onChange={onChange} snap compact />);
+    const chip = screen.getByLabelText("Community: No snap community");
+    expect(screen.queryByRole("combobox", { name: "Search communities" })).toBeNull();
+    chip.focus();
+    await user.keyboard("{Enter}");
+    const search = await screen.findByRole("combobox", { name: "Search communities" });
+    expect((await optionTitles())[0]).toBe("No snap community");
+    expect(screen.queryByText("Posts to Snaps, so it shows there too.")).toBeNull();
+    await user.click(search);
+    await user.keyboard("writ");
+    await screen.findByRole("option", { name: /Writers Guild/ });
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(screen.getByLabelText("Community: Writers Guild").getAttribute("title")).toBe("Writers Guild"));
+    expect(onChange).toHaveBeenLastCalledWith(toCommunityRef("hive-200001", "Writers Guild"));
+    await user.click(screen.getByLabelText("Community: Writers Guild"));
+    expect(await screen.findByText("Posts to Snaps, so it shows there too.")).toBeTruthy();
   });
 });

@@ -43,6 +43,9 @@ const TRAVEL = toCommunityRef("hive-193552", "Travel Hive");
 const BIRDS = toCommunityRef("hive-100001", "Bird Watchers");
 const fetchJoined = async () => [{ ...BIRDS, subscribers: 20 }];
 
+/** The community chip beside the Snap button. */
+const chip = () => screen.getByLabelText(/^Community: /);
+
 async function renderTimeline(composeTarget: SnapComposeTarget | null = target, filter: SnapFilter = NO_SNAP_FILTER) {
   const community = filter.community === null ? null : filter.community === TRAVEL.name ? TRAVEL : toCommunityRef(filter.community, null);
   return renderWithApp(
@@ -116,8 +119,11 @@ describe("writing a snap", () => {
   it("names no community by default; a picked one is sent, remembered for the account, and offered next time", async () => {
     const user = userEvent.setup();
     const { unmount } = await renderTimeline();
-    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("No community");
-    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    expect(chip().getAttribute("title")).toBe("No community");
+    await user.click(chip());
+    // The search is inside the opened list; the note about where the snap goes waits for a community.
+    expect(await screen.findByRole("combobox", { name: "Search communities" })).toBeTruthy();
+    expect(screen.queryByText("Posts to Snaps, so it shows there too.")).toBeNull();
     await waitFor(async () =>
       expect((await screen.findAllByRole("option")).map((option) => option.querySelector(".font-medium")?.textContent)).toEqual(["No community", "Bird Watchers"]),
     );
@@ -128,7 +134,20 @@ describe("writing a snap", () => {
     expect(send.mock.calls[0][2]).toMatchObject({ community: "hive-100001" });
     unmount();
     await renderTimeline();
-    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Bird Watchers"));
+    await waitFor(() => expect(chip().getAttribute("title")).toBe("Bird Watchers"));
+    expect(chip().getAttribute("aria-label")).toBe("Community: Bird Watchers");
+    await user.click(chip());
+    expect(await screen.findByText("Posts to Snaps, so it shows there too.")).toBeTruthy();
+  });
+
+  it("the community chip sits in the row of the Snap button, named by what it chooses", async () => {
+    await renderTimeline();
+    const row = screen.getByRole("button", { name: "Snap" }).parentElement;
+    expect(row?.contains(chip())).toBe(true);
+    expect(chip().getAttribute("aria-label")).toBe("Community: No community");
+    expect(chip().getAttribute("title")).toBe("No community");
+    // The helper line is no longer under the box.
+    expect(screen.queryByText("Posts to Snaps, so it shows there too.")).toBeNull();
   });
 
   it("a snap with no community is sent with none", async () => {
@@ -144,7 +163,7 @@ describe("writing a snap", () => {
     window.localStorage.setItem("snap-community:alice", JSON.stringify({ name: BIRDS.name, title: BIRDS.title }));
     const user = userEvent.setup();
     await renderTimeline(target, { container: null, community: TRAVEL.name });
-    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Travel Hive"));
+    await waitFor(() => expect(chip().getAttribute("title")).toBe("Travel Hive"));
     await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Beach day");
     await user.click(screen.getByRole("button", { name: "Snap" }));
     const cards = await screen.findAllByRole("article");
@@ -155,8 +174,8 @@ describe("writing a snap", () => {
   it("a new snap in another community (or none) stays out of a timeline filtered to one", async () => {
     const user = userEvent.setup();
     await renderTimeline(target, { container: null, community: TRAVEL.name });
-    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Community" }).value).toBe("Travel Hive"));
-    await user.click(screen.getByRole("button", { name: "Show communities" }));
+    await waitFor(() => expect(chip().getAttribute("title")).toBe("Travel Hive"));
+    await user.click(chip());
     await user.click(await screen.findByRole("option", { name: /No community/ }));
     await user.type(screen.getByRole("textbox", { name: "Write a snap" }), "Elsewhere");
     await user.click(screen.getByRole("button", { name: "Snap" }));

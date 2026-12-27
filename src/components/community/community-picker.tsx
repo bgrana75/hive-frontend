@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Combobox, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
-import { CommunitiesIcon, SpinnerIcon } from "@/components/ui/icons";
+import { Combobox, ComboboxChip, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem } from "@/components/ui/combobox";
+import { CommunitiesIcon, SearchIcon, SpinnerIcon } from "@/components/ui/icons";
 import { sortCommunitiesByTitle, type CommunityRef, type CommunitySummary } from "@/domain/community/community";
 import { findCommunities } from "@/domain/community/community.actions";
 
@@ -42,6 +42,12 @@ type CommonProps = {
   disabled?: boolean;
   "aria-describedby"?: string;
   "aria-label"?: string;
+  /**
+   * A small chip instead of the field (a choice in a row of actions: the snap composer), with the
+   * search inside the list. `label` names the chip from the chosen label ("Community: …"); `note`
+   * shows under the list.
+   */
+  compact?: { label: (choice: string) => string; note?: string | null };
 };
 
 export type CommunityPickerProps = CommonProps &
@@ -93,7 +99,7 @@ export type CommunityPickerProps = CommonProps &
  *   choice: only communities.
  * - A filter (`all`): "All communities" first; before typing, `suggestions` (or the most subscribed).
  */
-export function CommunityPicker({ account, joined, all, none, required = false, suggestions, value, onChange, id, disabled, ...aria }: CommunityPickerProps) {
+export function CommunityPicker({ account, joined, all, none, required = false, suggestions, value, onChange, id, disabled, compact, ...aria }: CommunityPickerProps) {
   const t = useTranslations("PostComposer");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<CommunitySummary[] | null>(null);
@@ -181,6 +187,18 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
     t("noJoined")
   ) : null;
 
+  const labelOf = (choice: Choice) => (choice.kind === "none" ? (none?.label ?? "") : choice.kind === "all" ? (all?.label ?? "") : choice.title);
+  const field = (
+    <ComboboxInput
+      id={compact ? undefined : id}
+      placeholder={t("pickerPlaceholder")}
+      triggerLabel={compact ? undefined : t("pickerOpen")}
+      leading={compact ? <SearchIcon aria-hidden className="size-4 text-muted-foreground" /> : <ChoicePicture choice={selected ?? ALL_CHOICE} size="xs" />}
+      {...(compact ? { "aria-label": t("pickerPlaceholder") } : aria)}
+    />
+  );
+  const chosenLabel = selected ? labelOf(selected) : t("pickerPlaceholder");
+
   const groupLabel = (group: ChoiceGroup["value"]) => (group === "joined" ? t("yourCommunities") : group === "popular" ? t("popularCommunities") : undefined);
 
   return (
@@ -189,7 +207,7 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
       value={selected}
       filter={null}
       disabled={disabled}
-      itemToStringLabel={(choice) => (choice.kind === "none" ? (none?.label ?? "") : choice.kind === "all" ? (all?.label ?? "") : choice.title)}
+      itemToStringLabel={labelOf}
       isItemEqualToValue={(item, current) => choiceKey(item) === choiceKey(current)}
       onOpenChange={(open) => {
         if (open && !opened.current) {
@@ -208,14 +226,21 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
         onChange(choice.kind === "community" ? { name: choice.name, title: choice.title, url: choice.url, avatarUrl: choice.avatarUrl } : null);
       }}
     >
-      <ComboboxInput
-        id={id}
-        placeholder={t("pickerPlaceholder")}
-        triggerLabel={t("pickerOpen")}
-        leading={<ChoicePicture choice={selected ?? ALL_CHOICE} size="xs" />}
-        {...aria}
-      />
-      <ComboboxContent<ChoiceGroup> busy={searching || joinedLoading} status={status} empty={typing && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}>
+      {compact ? (
+        <ComboboxChip id={id} leading={<ChoicePicture choice={selected ?? ALL_CHOICE} size="chip" />} aria-label={compact.label(chosenLabel)}>
+          {chosenLabel}
+        </ComboboxChip>
+      ) : (
+        field
+      )}
+      <ComboboxContent<ChoiceGroup>
+        busy={searching || joinedLoading}
+        status={status}
+        empty={typing && !searching && !failed ? t("noMatches", { query: query.trim() }) : null}
+        header={compact ? field : undefined}
+        footer={compact?.note ?? undefined}
+        width={compact ? "wide" : "anchor"}
+      >
         {(group) => (
           <ComboboxGroup key={group.value} label={groupLabel(group.value)} items={group.items}>
             {(choice: Choice) => (
@@ -240,12 +265,12 @@ export function CommunityPicker({ account, joined, all, none, required = false, 
   );
 }
 
-/** A choice's picture: the communities icon (all, none), the community's. */
-function ChoicePicture({ choice, size }: { choice: Choice; size: "xs" | "sm" }) {
-  if (choice.kind === "community") return <CommunityAvatar community={choice} size={size} decorative />;
+/** A choice's picture: the communities icon (all, none), the community's. `chip`: the compact trigger's (22px avatar, 16px icon). */
+function ChoicePicture({ choice, size }: { choice: Choice; size: "chip" | "xs" | "sm" }) {
+  if (choice.kind === "community") return <CommunityAvatar community={choice} size={size === "sm" ? "sm" : "xs"} decorative />;
   return (
-    <span aria-hidden className={size === "xs" ? "grid size-[22px] shrink-0 place-items-center text-muted-foreground" : "grid size-8 shrink-0 place-items-center text-muted-foreground"}>
-      <CommunitiesIcon className={size === "xs" ? "size-4" : "size-5"} />
+    <span aria-hidden className={size === "sm" ? "grid size-8 shrink-0 place-items-center text-muted-foreground" : size === "chip" ? "grid size-5 shrink-0 place-items-center text-muted-foreground" : "grid size-[22px] shrink-0 place-items-center text-muted-foreground"}>
+      <CommunitiesIcon className={size === "sm" ? "size-5" : "size-4"} />
     </span>
   );
 }

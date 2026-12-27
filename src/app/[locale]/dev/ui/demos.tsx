@@ -555,13 +555,26 @@ export function ComposerToolbarDemo({ set }: { set: ToolSet }) {
 
 /**
  * Create post's community picker ("No community" first) with a given number of joined communities (A to Z, the list scrolls),
- * still loading (undefined), or none (0); typing searches all. `snap`: the snap composer's picker (its own "No community" line).
+ * still loading (undefined), or none (0); typing searches all. `snap`: the snap composer's compact chip (its own "No community"
+ * line; the note in the list once a community is chosen), starting on `initial` if given.
  */
-export function JoinedCommunitiesPickerDemo({ account, joined, snap = false, required = false }: { account: string; joined: number | undefined; snap?: boolean; required?: boolean }) {
+export function JoinedCommunitiesPickerDemo({
+  account,
+  joined,
+  snap = false,
+  required = false,
+  initial = null,
+}: {
+  account: string;
+  joined: number | undefined;
+  snap?: boolean;
+  required?: boolean;
+  initial?: CommunityRef | null;
+}) {
   const s = useTranslations("DevUi.sample");
   const composer = useTranslations("Snaps.composer");
   const post = useTranslations("PostComposer");
-  const [value, setValue] = useState<CommunityRef | null>(null);
+  const [value, setValue] = useState<CommunityRef | null>(initial);
   const topics = s("pickerTopics").split("|");
   // Made-up communities, newest subscription first (as the joined store delivers them), not by title.
   const communities: CommunitySummary[] | undefined =
@@ -576,12 +589,23 @@ export function JoinedCommunitiesPickerDemo({ account, joined, snap = false, req
   return required ? (
     <CommunityPicker account={account} joined={communities} required value={value} onChange={setValue} aria-label={label} />
   ) : (
-    <CommunityPicker account={account} joined={communities} none={none} value={value} onChange={setValue} aria-label={label} />
+    <CommunityPicker
+      account={account}
+      joined={communities}
+      none={none}
+      value={value}
+      onChange={setValue}
+      aria-label={label}
+      compact={snap ? { label: (name) => composer("communityChip", { name }), note: value ? composer("destination", { app: s("composerApp") }) : null } : undefined}
+    />
   );
 }
 
-/** The snap composer's text field: the always-visible character counter, and over the limit (posting refused). */
-export function SnapComposerDemo({ initial = "" }: { initial?: string }) {
+/**
+ * The snap composer's text field: the always-visible character counter, over the limit (posting
+ * refused), and the community chip beside Snap (`community`: the chip's starting choice).
+ */
+export function SnapComposerDemo({ initial = "", account, community = null }: { initial?: string; account: string; community?: CommunityRef | null }) {
   const t = useTranslations("Snaps.composer");
   const toasts = useTranslations("DevUi.toasts");
   const [value, setValue] = useState(initial);
@@ -594,6 +618,7 @@ export function SnapComposerDemo({ initial = "" }: { initial?: string }) {
       placeholder={t("placeholder")}
       label={t("label")}
       characterLimit={{ max: SNAP_MAX_LENGTH, measure: snapLength }}
+      besideSubmit={<JoinedCommunitiesPickerDemo account={account} joined={6} snap initial={community} />}
     />
   );
 }

@@ -672,6 +672,7 @@
       "ownerMenu": "Menu do seu comentário (Apagar permitido, não permitido)",
       "snapComposer": "Editor de snap: o contador de caracteres aparece o tempo todo",
       "snapComposerTooLong": "Editor de snap acima de 280 caracteres: Snap fica desativado",
+      "snapComposerLongCommunity": "Editor de snap: o chip de comunidade com um nome longo (cortado, o botão Snap fica na linha)",
       "postComposer": "Editor de post: post novo (comunidade pré-selecionada; experimente o seletor, as tags e Visualizar)",
       "postComposerEdit": "Editor de post: editando um post (o lugar dele é fixo)",
       "pickerManyJoined": "Comunidade: 36 comunidades (“Nenhuma comunidade” primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
@@ -864,6 +865,8 @@
     },
     "sample": {
       "pickerTopics": "Photography|Travel|Cooking|Music|Gaming|Books|Art|Science|Hiking|Coffee|Cycling|Gardening",
+      "longCommunityName": "Fotografia de Rua Brasileira e Exploração Urbana Coletiva",
+      "composerApp": "Snaps",
       "pickerCommunity": "{topic} circle {n}",
       "dot": "·",
       "author": "@{name}",
@@ -1625,6 +1628,7 @@
       "unavailable": "Não dá para publicar snaps agora: o banco de dados da Hive não respondeu. Tente de novo daqui a alguns minutos.",
       "open": "Novo snap",
       "community": "Comunidade",
+      "communityChip": "Comunidade: {name}",
       "noCommunity": "Sem comunidade",
       "noCommunityDetail": "Aparece em toda linha do tempo de snaps"
     },

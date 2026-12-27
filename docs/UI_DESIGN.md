@@ -434,11 +434,13 @@ Screens: `docs/mockups/built/snaps-*.jpg` (Night, 1280 and 390).
   badge at the end of the line, the body (trailing hashtag runs hidden), the snap action row (on phones tip is an
   icon and share is left out, so the row is one line). Long snaps are not clamped. Accounts marked automated and
   Sportsbites match threads are left out; app-generated snaps (games) are shown.
-- Snap composer: a compact card above the timeline (avatar, Write / Preview, "n / 280" counter always visible,
-  "Posts to Snaps, so it shows there too."); on phones a round floating button opens it in a sheet. A new snap
+- Snap composer: a compact card above the timeline (avatar, Write / Preview, "n / 280" counter always visible); on phones a round floating button opens it in a sheet. A new snap
   appears at once at the top with "Posting…", then "Posted".
-  Community choice (2026-12-23, built, not yet approved): logged in, a compact community picker under the editor
-  ("No community" first, then the joined communities, typing searches all). Default "No community"; on /snaps
+  Community choice (2026-12-23; moved 2026-12-27, built, not yet approved): logged in, a small chip (people icon or
+  the community's picture, its name, chevron) in the submit row, between the "n / 280" counter and the Snap button,
+  only as wide as its name (long names truncate, full name as tooltip); there is no row under the box. It opens the
+  same list with its search inside ("No community" first, then the joined communities, typing searches all); once
+  a community is chosen the list notes "Posts to Snaps, so it shows there too.". Default "No community"; on /snaps
   filtered to a community, that community; otherwise the author's last choice on this device. The new snap shows at
   once in the timelines it belongs to (all, its community's).
 - Snap page: `/@author/permlink` shows a snap (not a post) when the content is a snap, with the replies below in
