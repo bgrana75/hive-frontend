@@ -1642,7 +1642,7 @@
     },
     "about": {
       "title": "Una línea de tiempo, todas las apps",
-      "text": "Las publicaciones de Snaps, Waves, Threads y Sportsbites aparecen juntas. La insignia muestra dónde se escribió cada una."
+      "text": "Las publicaciones de Snaps, Waves, Threads y Sportsbites aparecen juntas. Cada una que viene de otra app que no sea Snaps dice dónde se escribió."
     },
     "filters": {
       "label": "Filtrar snaps",
