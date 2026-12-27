@@ -3,13 +3,23 @@
  * height, type size, border and focus style (CLAUDE.md §5). Change a control dimension here.
  *
  * md = 40px: default and the action row (touch target ≥ 40px). sm = 36px: comments, dense rows.
+ * quiet = 32px: the snaps' quiet action row (plain icons, X-like); on phones each target reaches
+ * 44px tall through `TOUCH_TARGET`, without making the row taller.
  */
 export const CONTROL_SIZE = {
   md: { height: "h-10", text: "text-sm", square: "size-10" },
   sm: { height: "h-9", text: "text-[13px]", square: "size-9" },
+  quiet: { height: "h-8", text: "text-[13px]", square: "size-8" },
 } as const;
 
-export type ControlSize = keyof typeof CONTROL_SIZE;
+/**
+ * An invisible hit area 6px above and below a 32px control on phones (44px in all), for the quiet
+ * action row. The row keeps its 32px height; neighbours side by side do not overlap.
+ */
+export const TOUCH_TARGET = "relative max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1.5 max-sm:after:content-['']";
+
+/** The sizes of general controls (tabs, fields); `quiet` is the snaps' action row only. */
+export type ControlSize = Exclude<keyof typeof CONTROL_SIZE, "quiet">;
 
 /**
  * The surface of a text-entry control. 16px text on phones (iOS zooms into smaller inputs on

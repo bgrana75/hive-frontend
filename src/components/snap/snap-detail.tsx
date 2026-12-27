@@ -26,7 +26,7 @@ export function SnapDetail({ snap, repliesId }: { snap: SnapDetailDto; repliesId
       </h1>
       <div className="flex gap-3 max-sm:gap-2.5">
         <UserAvatar user={snap.author} size="lg" decorative />
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <SnapMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
@@ -38,7 +38,7 @@ export function SnapDetail({ snap, repliesId }: { snap: SnapDetailDto; repliesId
               <RenderedBody html={snap.bodyHtml} variant="snap" />
             </DoubleTapLike>
           </HiddenContent>
-          <div className="border-t border-border pt-2.5">
+          <div className="mt-1 border-t border-border pt-1.5">
             <SnapActions snap={snap} repliesHref={`#${repliesId}`} />
           </div>
         </div>

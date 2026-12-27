@@ -2,7 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { CONTROL_SIZE } from "@/components/ui/control";
+import { CONTROL_SIZE, TOUCH_TARGET } from "@/components/ui/control";
 import { SpinnerIcon } from "@/components/ui/icons";
 
 export const buttonVariants = cva(
@@ -44,6 +44,10 @@ export const buttonVariants = cva(
         /** Text with little padding, inside a group that already has its own edge (a reaction's count). */
         tight: `${CONTROL_SIZE.md.height} ${CONTROL_SIZE.md.text} px-2`,
         "tight-sm": `${CONTROL_SIZE.sm.height} ${CONTROL_SIZE.sm.text} px-1.5`,
+        /** The quiet action row (snaps): 32px, small counts, a 44px touch target on phones. */
+        quiet: `${CONTROL_SIZE.quiet.height} ${CONTROL_SIZE.quiet.text} ${TOUCH_TARGET} px-2 [&_svg]:size-[18px]`,
+        "icon-quiet": `${CONTROL_SIZE.quiet.square} ${TOUCH_TARGET} [&_svg]:size-[18px]`,
+        "tight-quiet": `${CONTROL_SIZE.quiet.height} ${CONTROL_SIZE.quiet.text} ${TOUCH_TARGET} px-1`,
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -51,8 +55,8 @@ export const buttonVariants = cva(
 );
 
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
-type TextSize = "md" | "md-snug" | "sm" | "tight" | "tight-sm";
-type IconSize = "icon" | "icon-sm" | "icon-lg";
+type TextSize = "md" | "md-snug" | "sm" | "tight" | "tight-sm" | "quiet" | "tight-quiet";
+type IconSize = "icon" | "icon-sm" | "icon-lg" | "icon-quiet";
 
 type BaseProps = Omit<ButtonPrimitive.Props, "className"> & {
   variant?: ButtonVariant;
@@ -76,7 +80,7 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg";
+  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg" || size === "icon-quiet";
 
   return (
     <ButtonPrimitive

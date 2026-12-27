@@ -19,7 +19,9 @@ import { formatCount } from "@/lib/format-count";
  * Where the bar is used. One component for every Hive "comment" (post, snap, reply):
  * - card: feed cards and the post page. Like, comments, vote; reblog (not on the viewer's own
  *   posts), tip, save, share, cross-post as room allows, the rest in More.
- * - snap: snaps. Like, replies, vote; tip and share as room allows.
+ * - snap: snaps. Like, replies, vote; tip and share as room allows. With `quiet` (the timeline and
+ *   the snap page, X-like): plain muted icons and small counts, no pills, 32px (44px touch targets
+ *   on phones), colour only on hover and once liked or voted.
  * - comment: replies in a thread. Compact like, Reply, compact vote; Tip as room allows.
  */
 export type ActionBarVariant = "card" | "snap" | "comment";
@@ -38,6 +40,8 @@ export type ActionBarProps = {
   /** Bookmark state; card variant only. */
   save?: { saved: boolean; onToggle?: () => void };
   onShare?: () => void;
+  /** The quiet look (snap variant only): plain icons, no pills. */
+  quiet?: boolean;
 };
 
 /** The actions that give way to the More menu when the row is narrow. */
@@ -55,7 +59,7 @@ type SecondaryAction = "reblog" | "tip" | "save" | "share" | "crossPost";
  * snap row (under the avatar on phones) likewise.
  */
 const OVERFLOW: Record<
-  ActionBarVariant,
+  ActionBarVariant | "quiet",
   { actions: readonly { action: SecondaryAction; show: string; px: number }[]; moreHidden: string; downvote: { show: string; px: number } }
 > = {
   card: {
@@ -77,6 +81,15 @@ const OVERFLOW: Record<
     ],
     moreHidden: "@min-[33rem]:hidden",
   },
+  // The snaps' quiet row: icons only, 32px each, so everything fits sooner.
+  quiet: {
+    downvote: { show: "@min-[18rem]:contents", px: 288 },
+    actions: [
+      { action: "tip", show: "@min-[20rem]:contents", px: 320 },
+      { action: "share", show: "@min-[22rem]:contents", px: 352 },
+    ],
+    moreHidden: "@min-[22rem]:hidden",
+  },
   comment: {
     downvote: { show: "@min-[18rem]:contents", px: 288 },
     actions: [{ action: "tip", show: "@min-[24rem]:contents", px: 384 }],
@@ -92,7 +105,7 @@ const OVERFLOW: Record<
  * wherever it is: the Reblog control stays mounted when it gives way (its explainer still opens),
  * Save and Reblog are checkable items with their state, the cross-post dialog is always mounted.
  */
-export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, crossPost, save, onShare }: ActionBarProps) {
+export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, crossPost, save, onShare, quiet: wantsQuiet = false }: ActionBarProps) {
   const t = useTranslations("ActionBar");
   const tip = useTranslations("Tip");
   const reblogText = useTranslations("Reblog");
@@ -100,8 +113,9 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
   const rowRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(rowRef);
   const compact = variant === "comment";
-  const size = compact ? "sm" : "md";
-  const iconSize = compact ? "icon-sm" : "icon";
+  const quiet = wantsQuiet && variant === "snap";
+  const size = compact ? "sm" : quiet ? "quiet" : "md";
+  const iconSize = compact ? "icon-sm" : quiet ? "icon-quiet" : "icon";
 
   // What this bar has, in the table's order.
   const available: Record<SecondaryAction, boolean> = {
@@ -111,10 +125,11 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
     share: variant !== "comment",
     crossPost: variant === "card" && Boolean(crossPost),
   };
-  const tiers = OVERFLOW[variant].actions.filter(({ action }) => available[action]);
+  const overflow = OVERFLOW[quiet ? "quiet" : variant];
+  const tiers = overflow.actions.filter(({ action }) => available[action]);
   // Before the row is measured (and on the server) every action is offered in the menu.
   const inMenu = tiers.filter(({ px }) => width < px).map(({ action }) => action);
-  const { downvote } = OVERFLOW[variant];
+  const { downvote } = overflow;
   // The badge has arrows until payout; below its width the down arrow is a menu item.
   const downvoteInMenu = !vote.paidOut && Boolean(vote.onDownvote) && width < downvote.px;
 
@@ -179,12 +194,13 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
       aria-label={t("label")}
       data-slot="action-bar"
       data-variant={variant}
-      className={`@container ${compact ? "-ml-2.5" : variant === "snap" ? "sm:-ml-3" : ""}`}
+      data-look={quiet ? "quiet" : undefined}
+      className={`@container ${compact ? "-ml-2.5" : quiet ? "-ml-2" : variant === "snap" ? "sm:-ml-3" : ""}`}
     >
       {/* The row itself (the root is the container its queries read): tighter gaps on the narrowest rows. */}
       <div className="flex flex-nowrap items-center gap-0 @min-[22rem]:gap-1">
         <LikeControl {...like} size={size} />
-        {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} />}
+        {compact ? <ReplyAction {...replies} /> : <RepliesCount {...replies} size={quiet ? "quiet" : "md-snug"} />}
         {tiers.map(({ action, show }) => (
           <span key={action} className={`hidden ${show}`} data-action={action}>
             {inline[action]()}
@@ -192,7 +208,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
         ))}
         {tiers.length > 0 || !vote.paidOut ? (
           // Shown while something is in it: below the last secondary action's width, or the down arrow's.
-          <span className={`flex ${tiers.length > 0 ? OVERFLOW[variant].moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
+          <span className={`flex ${tiers.length > 0 ? overflow.moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size={iconSize} label={t("more")} data-slot="action-more" />}>
                 <MoreIcon />
@@ -219,7 +235,7 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
 }
 
 /** Comment count with the speech-bubble icon. An empty count shows the icon only. */
-function RepliesCount({ count, href, onReply }: ActionBarProps["replies"]) {
+function RepliesCount({ count, href, onReply, size }: ActionBarProps["replies"] & { size: "md-snug" | "quiet" }) {
   const t = useTranslations("ActionBar");
   const locale = useLocale();
   const content = (
@@ -231,13 +247,13 @@ function RepliesCount({ count, href, onReply }: ActionBarProps["replies"]) {
   );
   if (href) {
     return (
-      <Button variant="ghost" size="md-snug" nativeButton={false} render={<Link href={href} />}>
+      <Button variant="ghost" size={size} nativeButton={false} render={<Link href={href} />}>
         {content}
       </Button>
     );
   }
   return (
-    <Button variant="ghost" size="md-snug" onClick={onReply}>
+    <Button variant="ghost" size={size} onClick={onReply}>
       {content}
     </Button>
   );

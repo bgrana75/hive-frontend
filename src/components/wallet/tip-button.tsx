@@ -5,8 +5,8 @@ import { TipIcon } from "@/components/ui/icons";
 
 export type TipButtonProps = {
   onTip?: () => void;
-  /** md: icon and label (posts, snaps). sm: label only (comments). */
-  size?: "md" | "sm";
+  /** md: icon and label (posts, snaps). sm: label only (comments). quiet: the icon alone (the snaps' quiet row). */
+  size?: "md" | "sm" | "quiet";
   /** md only: icon without the label on phones, same accessible name (the snap row, mobile-snaps mock-up). */
   iconOnlyOnPhone?: boolean;
 };
@@ -14,6 +14,13 @@ export type TipButtonProps = {
 /** Send the author HIVE or HBD. Always available, before and after payout. */
 export function TipButton({ onTip, size = "md", iconOnlyOnPhone = false }: TipButtonProps) {
   const t = useTranslations("Tip");
+  if (size === "quiet") {
+    return (
+      <Button variant="ghost" size="icon-quiet" label={t("label")} onClick={onTip} data-slot="tip-button">
+        <TipIcon />
+      </Button>
+    );
+  }
   if (size === "md" && iconOnlyOnPhone) {
     return (
       <>

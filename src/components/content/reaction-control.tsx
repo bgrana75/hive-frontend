@@ -13,6 +13,8 @@ import { PopoverSheet } from "@/components/ui/popover";
  * - vote: the vote badge's card pill; a voted arrow is a filled circle (upvote: payout green,
  *   downvote: destructive red, icon in the matching foreground; 6.5:1 or more in both themes).
  * - quiet: the reblog; the action row's ghost colour, the text colour once done (`active`).
+ * - like-plain, vote-plain: the snaps' quiet action row (size `quiet`): no surface, muted until
+ *   hovered or done.
  */
 const TONES = {
   like:
@@ -24,13 +26,23 @@ const TONES = {
     "[&_[data-direction=up][aria-pressed=true]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
     "[&_[data-direction=down][aria-pressed=true]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground",
   quiet: "rounded-full text-muted-foreground data-active:text-foreground",
+  /** The snaps' quiet row: a plain muted heart and count, the like colour on hover and once liked. */
+  "like-plain": "text-muted-foreground transition-colors hover:text-like data-active:text-like [&_[aria-pressed=true]_svg]:fill-current",
+  /**
+   * The snaps' quiet row: plain muted arrows, each in its colour on hover and once voted (upvote:
+   * payout green, downvote: destructive red); the payout keeps its colour.
+   */
+  "vote-plain":
+    "text-muted-foreground " +
+    "[&_[data-direction=up]:hover]:text-payout [&_[data-direction=up][aria-pressed=true]]:text-payout " +
+    "[&_[data-direction=down]:hover]:text-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive",
 } as const;
 
 export type ReactionTone = keyof typeof TONES;
 
 export type ReactionControlProps = {
   tone: ReactionTone;
-  size?: "md" | "sm";
+  size?: "md" | "sm" | "quiet";
   /** The group's accessible name ("Likes", "Hive vote"). */
   label: string;
   /** Liked: the like pill is filled. */
@@ -103,7 +115,7 @@ export function ReactionControl({
         <Button
           ref={countRef}
           variant="reaction"
-          size={size === "md" ? "tight" : "tight-sm"}
+          size={size === "md" ? "tight" : size === "sm" ? "tight-sm" : "tight-quiet"}
           aria-label={countLabel}
           aria-haspopup="dialog"
           aria-expanded={list.open}

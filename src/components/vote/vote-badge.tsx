@@ -30,8 +30,8 @@ export type VoteBadgeProps = {
   onDownvote?: () => void;
   /** True while a vote is being broadcast. */
   pending?: boolean;
-  /** md: posts and snaps. sm: comments. */
-  size?: "md" | "sm";
+  /** md: posts. sm: comments. quiet: the snaps' quiet row (plain arrows, no pill). */
+  size?: "md" | "sm" | "quiet";
   /**
    * The vote weight control (approved, owner 2026-12-23: it opens for every vote). Shown next to
    * the badge (a bottom sheet on phones) while `weightOpen`; the arrows open it.
@@ -128,7 +128,7 @@ export function VoteBadge({
     </>
   );
   const shared = {
-    tone: "vote" as const,
+    tone: size === "quiet" ? ("vote-plain" as const) : ("vote" as const),
     size,
     label: t("group"),
     count: content,
@@ -138,7 +138,7 @@ export function VoteBadge({
 
   if (paidOut) return <ReactionControl {...shared} title={t("paidOutHint")} />;
 
-  const arrow = size === "md" ? "icon" : "icon-sm";
+  const arrow = size === "md" ? "icon" : size === "sm" ? "icon-sm" : "icon-quiet";
   const pressedLabel = (direction: VoteDirection) =>
     vote === direction && votePercent !== null ? t(direction === "up" ? "upvoted" : "downvoted", { percent: votePercent }) : undefined;
   const popup = weightPanel ? { "aria-haspopup": "dialog" as const, "aria-expanded": weightOpen } : {};

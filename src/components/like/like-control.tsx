@@ -20,8 +20,8 @@ export type LikeControlProps = {
   onToggle?: () => void;
   /** True while the like is being broadcast: the heart ignores clicks, focus stays. */
   pending?: boolean;
-  /** md: posts and snaps (tinted pill). sm: comments (no surface). */
-  size?: "md" | "sm";
+  /** md: posts (tinted pill). sm: comments (no surface). quiet: the snaps' quiet row (plain, muted until liked). */
+  size?: "md" | "sm" | "quiet";
   /**
    * The reader's own presses on this heart (the like store's `taps`): when it changes with the new
    * state, the heart pops and bursts (a like) and the count rolls (`likeMotion`). Without it nothing moves.
@@ -49,16 +49,16 @@ export function LikeControl({ liked, count, onToggle, pending = false, size = "m
   const roll: CountRoll | null = motion.roll ? { direction: motion.roll, from: formatCount(motion.from, locale), id: motion.id } : null;
   return (
     <ReactionControl
-      tone={size === "md" ? "like" : "like-quiet"}
+      tone={size === "md" ? "like" : size === "sm" ? "like-quiet" : "like-plain"}
       size={size}
       label={t("group")}
-      active={liked && size === "md"}
+      active={liked && size !== "sm"}
       busy={pending}
       divider={size === "md"}
       leading={
         <Button
           variant="reaction"
-          size={size === "md" ? "icon" : "icon-sm"}
+          size={size === "md" ? "icon" : size === "sm" ? "icon-sm" : "icon-quiet"}
           label={t("label")}
           aria-pressed={liked}
           aria-busy={pending || undefined}

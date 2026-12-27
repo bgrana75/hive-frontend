@@ -96,7 +96,7 @@ export function ShortSlide({ short, reference, active, mounted, muted, onToggleS
               </Link>
             </p>
           ) : null}
-          {short.kind === "post" ? <PostActions post={short} /> : <SnapActions snap={short} />}
+          {short.kind === "post" ? <PostActions post={short} /> : <SnapActions snap={short} quiet={false} />}
         </div>
       </div>
     </article>
