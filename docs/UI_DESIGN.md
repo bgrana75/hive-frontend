@@ -17,7 +17,7 @@
 - **Posts that are not in a community get topic pages** built from tags, so they still have a subreddit-like home.
 - **Snaps section follows X's layout** (owner approved the first mock-up 2026-12-19): left navigation, composer
   and one timeline in the centre, right sidebar. Snaps from every microblog app share the timeline, each with a
-  "via" badge. Same actions as posts (heart, replies, tip, share, separate vote badge).
+  "via" app (muted text; none for our own container). Same actions as posts (heart, replies, tip, share, separate vote badge).
   - Auto-generated threads (e.g. Sportsbites match threads) are grouped in the sidebar, not in the timeline.
   - Trailing runs of hashtags are stripped from the displayed text.
   - Composer limit of 280 characters is provisional.
@@ -76,7 +76,17 @@ What was chosen, and why:
   current pill wears its section's accent with an icon; the section's own tab rows (feed sorts, Snaps' Latest,
   the Videos views) wear it too. The page itself stays neutral.
 - **Snaps are X-like rows:** one continuous surface with hairline dividers, the avatar in a left column, one meta
-  line (author · age · via badge), the action row under the text (across the row on phones).
+  line (author · age · "via" app), the action row under the text (across the row on phones).
+- **Reading density (owner, 2026-12-27; X for snaps):** post bodies 16px / 1.6 (25.6px) with 12px between blocks,
+  headings one step down (20/18/16px), page titles 24px from `sm` (22px on phones); comments 15px / 1.45 with 8px
+  between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
+  to bold at body size. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
+  cut at ten lines with "Show more" (never on the snap's own page), a link written as its URL shown shortened like X
+  (host and the start of the path, about 32 characters; href unchanged, full URL on hover; snaps only), "via" the
+  app as small muted text and left out for our own default container (PeakD Snaps), and a quiet action row: plain
+  muted icons with small counts, no pills, 32px (44px touch targets on phones), colour only on hover and once liked
+  (like colour) or voted (green / red); the payout keeps its green. Post cards, the compact view and comments keep
+  their action rows. Screens: `docs/mockups/built/density-{post,comments,snaps}-{night,light}-{1440,360}.png`.
 - **Posts lead with their author**, the community quiet at the line's right end (see the decision above).
 - **Compact posts view** ("Card" default / "Compact": meta, title, small thumbnail on the right, the action row),
   a small icon switch at the end of the feed's control row, remembered per device (localStorage plus a head
@@ -108,7 +118,7 @@ is only a set of colour tokens (CLAUDE.md §5). The current values and their con
 | Payout amount | `#5BD08A` | `#166534` |
 | Primary button | text colour as background, page colour as label | same rule |
 
-- **Type:** Inter for text, Bricolage Grotesque for titles (2026-12-26). Card titles 19px semibold; body 14–17px.
+- **Type:** Inter for text, Bricolage Grotesque for titles (2026-12-26). Card titles 19px semibold; body 13–16px (reading sizes below, "Reading density").
 - **Shapes:** cards 15px radius, pills and buttons fully rounded, 1px borders, soft shadows on cards and menus
   (2026-12-26). Controls are 40px high (36px in comment rows); single-line inputs, selects and the search box
   are pills too, text areas and menus use 11px.
@@ -200,7 +210,7 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   under it the checkbox "Also show on my blog" (owner request 2026-12-25, as PeakD offers it: checked by default
   with a community; on and disabled with none, with the hint that such a post is always on the blog; not shown
   when editing); title;
-  the comment composer's Write / Preview body at post size (a 320px field, the post page's 17px preview); tags as
+  the comment composer's Write / Preview body at post size (a 320px field, the post page's 16px preview); tags as
   chips under the body (Enter, comma or space adds; a refused tag stays in the entry with the reason); Cancel and
   Post bottom right. Checks show only after the first Post press, each under its field, plus "Check the
   highlighted fields." and focus on the first one. The place of a post being edited is shown as text ("A post
