@@ -80,7 +80,7 @@ import { UserRows } from "@/components/user/user-row";
 import { VoteBadge } from "@/components/vote/vote-badge";
 import { VoteWeightSettings } from "@/components/vote/vote-weight-settings";
 import { routes } from "@/config/routes";
-import { buildCommentTree, pageOfThreads, type Comment } from "@/domain/comment/comment";
+import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import { communityRules, toCommunityRef, type CommunityExtras, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
 import { proxiedImageUrl } from "@/domain/media/media";
@@ -97,7 +97,8 @@ import { WalletHistorySkeleton } from "@/components/wallet/wallet-history-skelet
 import { WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
 import { QrCode } from "@/components/ui/qr-code";
 
-import { CONTENT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
+import { sampleThread } from "./thread-sample";
+import { CONTENT_SAMPLE, SNAP_LINK_SAMPLE, SNAP_LONG_SAMPLE, SNAP_SHORT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
 import { SHORTS_SAMPLE_PAGE } from "./shorts-sample";
 import { VIDEO_SAMPLE_NO_STILL, VIDEO_SAMPLE_NOW, VIDEO_SAMPLES, WATCH_SAMPLE } from "./video-sample";
 import { sampleHistory, sampleWallet } from "./wallet-sample";
@@ -156,6 +157,12 @@ const SAMPLE_NOW = "2026-12-19T12:00:00.000Z";
 function sampleSnap(author: string, text: string): SnapSummary {
   const base = pendingSnapSummary({ author, permlink: "wave-sample", container: "ecency.waves", bodyHtml: `<p>${text}</p>` }, new Date("2026-12-18T22:00:00.000Z"));
   return { ...base, id: 1, replyCount: 3, likeCount: 12, payout: { paidOut: false, milliHbd: 420 } };
+}
+
+/** A snap from our own default container (no "via"), its body through the renderer's snap variant. */
+function sampleRenderedSnap(author: string, permlink: string, id: number, body: string): SnapSummary {
+  const base = pendingSnapSummary({ author, permlink, container: SNAP_COMPOSE_CONTAINER, bodyHtml: renderBody(body, { variant: "snap" }) }, new Date("2026-12-19T09:30:00.000Z"));
+  return { ...base, id, replyCount: 5, likeCount: 48, payout: { paidOut: false, milliHbd: 1234 } };
 }
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
@@ -320,6 +327,15 @@ export default function DevUiPage() {
               <SnapCard snap={sampleSnap(s("snapAuthor"), s("snapText"))} reference={SAMPLE_NOW} />
               <SnapCard snap={{ ...sampleSnap("cryptocoinkb", s("commentA")), id: 2, permlink: "wave-sample-2" }} reference={SAMPLE_NOW} />
               <SnapCard snap={{ ...sampleSnap(s("postAuthor"), s("commentB")), id: 3, permlink: "wave-sample-3" }} reference={SAMPLE_NOW} />
+            </SnapList>
+          </div>
+        </Stack>
+        <Stack label={t("labels.snapDensity")}>
+          <div data-section="snaps" data-demo="snap-density">
+            <SnapList label={t("labels.snapDensity")}>
+              <SnapCard snap={sampleRenderedSnap("photographylover", "long-snap", 4, SNAP_LONG_SAMPLE)} reference={SAMPLE_NOW} />
+              <SnapCard snap={sampleRenderedSnap("cryptocoinkb", "link-snap", 5, SNAP_LINK_SAMPLE)} reference={SAMPLE_NOW} />
+              <SnapCard snap={sampleRenderedSnap("erikah", "short-snap", 6, SNAP_SHORT_SAMPLE)} reference={SAMPLE_NOW} />
             </SnapList>
           </div>
         </Stack>
@@ -601,7 +617,7 @@ export default function DevUiPage() {
             <Card padding="lg">
               <RenderedBody
                 variant="snap"
-                html={renderBody(VIDEO_SAMPLE, { variant: "comment" })}
+                html={renderBody(VIDEO_SAMPLE, { variant: "snap" })}
               />
             </Card>
           </div>
@@ -621,7 +637,7 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.commentThread")}>
           <Card padding="lg">
-            <CommentList comments={sampleThread(s)} reference={SAMPLE_NOW} />
+            <CommentList comments={sampleThread(s, SAMPLE_CREATED, SAMPLE_NOW)} reference={SAMPLE_NOW} />
           </Card>
         </Stack>
         <Stack label={t("labels.sidebarBoxes")}>
@@ -1396,40 +1412,6 @@ export default function DevUiPage() {
       </Section>
     </main>
   );
-}
-
-/** A small thread for the catalogue: nesting, a reply cut at the depth limit, a hidden and an automated comment. */
-function sampleThread(s: (key: "commentA" | "commentB" | "commentC" | "commentBot" | "postAuthor") => string) {
-  const op = s("postAuthor");
-  const base = (author: string, permlink: string, parentKey: string, body: string, extra: Partial<Comment> = {}): Comment => ({
-    key: `${author}/${permlink}`,
-    parentKey,
-    author: toUserRef(author),
-    permlink,
-    url: routes.post(author, permlink),
-    bodyHtml: renderBody(body, { variant: "comment" }),
-    createdAt: SAMPLE_CREATED,
-    editedAt: null,
-    depth: 1,
-    replyCount: 0,
-    likeCount: 9,
-    payout: { paidOut: false, milliHbd: 3 },
-    visibility: { hidden: false, reasons: [] },
-    automated: false,
-    canDelete: false,
-    ...extra,
-  });
-  const root = `${op}/almost-winter`;
-  const { roots } = buildCommentTree(
-    [
-      base("cryptocoinkb", "c1", root, s("commentA"), { replyCount: 3 }),
-      base(op, "c2", "cryptocoinkb/c1", s("commentB"), { depth: 2, replyCount: 1, editedAt: SAMPLE_NOW }),
-      base("fairymist", "c3", root, s("commentC"), { visibility: { hidden: true, reasons: ["lowReputation"] } }),
-      base("curation-bot", "c4", root, s("commentBot"), { automated: true }),
-    ],
-    root,
-  );
-  return pageOfThreads(roots, { offset: 0, threads: 20, budget: 80, threadBudget: 10, maxDepth: 6 }).threads;
 }
 
 function Section({ title, description, children }: { title: string; description: string; children: ReactNode }) {

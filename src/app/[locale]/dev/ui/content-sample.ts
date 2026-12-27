@@ -106,3 +106,75 @@ https://ipfs.skatehive.app/ipfs/bafybeibv5kyztus3tlnlku7yole7aruaj3lsw2ajzsnitl5
 
 <iframe src="https://gateway.pinata.cloud/ipfs/bafybeiexample"></iframe>
 `;
+
+/**
+ * Snaps for the density checks (fixture data, not UI text): a long formatted one, as some apps
+ * write them (a heading, a list, several paragraphs: cut at ten lines in lists, flattened headings),
+ * one with a long bare URL (shortened like X) and a named link (left as written), and a short one.
+ */
+export const SNAP_LONG_SAMPLE = `## Weekend ride report
+
+Took the old coast road this morning, 64 km in total, mostly flat with one nasty climb near the lighthouse.
+
+- Start: 6:10, still dark
+- Coffee stop at km 30
+- Headwind for the last 15 km, of course
+
+The new tyres were great on the wet patches. Next week I want to try the mountain loop if the weather holds.
+
+Anyone else riding on Sunday? Drop a reply and we can meet at the bridge.
+
+#cycling #hive`;
+
+export const SNAP_LINK_SAMPLE = `Great read on how Hive's resource credits work: https://www.example.com/articles/2026/12/how-resource-credits-really-work-on-hive?ref=snaps
+
+Also my [notes from the meetup](https://example.org/notes/meetup-december-2026-long-address).`;
+
+export const SNAP_SHORT_SAMPLE = "Morning everyone ☀️ coffee first, then code.";
+
+/**
+ * A long post for the reading-density check (/dev/ui/post): the usual shape of a Hive post, with
+ * sections, a list, a quote, code and a picture. Fixture data, not UI text.
+ */
+export const LONG_POST_SAMPLE = `Winter came early this year, and with it the question every hobby painter dreads: how do you paint snow without it looking like a sheet of paper? I spent the last three weekends on one small canvas, and these are my notes.
+
+## Start with the shadows
+
+Snow is never white. In the morning light the shadows go blue, almost violet, and the lit parts take a warm cream from the low sun. I mixed three greys before touching any white at all.
+
+- A cold grey: ultramarine, burnt umber, a little white
+- A warm grey: yellow ochre, a touch of red, white
+- A neutral grey to tie the two together
+
+Once those were down, the white only had to go where the light actually hits.
+
+## The squirrel problem
+
+> Paint what you see, not what you know.
+
+I knew squirrels are brown. What I saw, against the snow, was almost black on the shadow side and a bright copper edge where the sun caught the fur. Painting the copper edge first made the whole animal sit in the scene.
+
+### Brushes and settings
+
+For anyone who asked in the comments last time, this is the whole kit:
+
+\`\`\`
+Flat 12   – sky and large snow areas
+Round 4   – branches
+Rigger 1  – fur edge, twigs
+Medium    – 1 part linseed, 2 parts solvent
+\`\`\`
+
+![The finished canvas](https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image)
+
+## What I would do differently
+
+I would block in the background trees much darker. They ended up the same value as the snow shadows, so the depth flattens out halfway up the canvas. Next time I will squint more and trust the values over the colours.
+
+Thanks for reading, and if you paint snow too, tell me how you handle the whites. I read every comment.`;
+
+export const LONG_COMMENT_SAMPLE = `This is so helpful, thank you for writing the brush list down.
+
+I had the same problem with the background trees last winter. What worked for me was painting them in one pass with a single dark mix, then knocking back the farthest ones with a thin glaze of the sky colour.
+
+Also +1 on the warm cream for lit snow, it changes everything.`;

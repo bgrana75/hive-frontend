@@ -28,7 +28,8 @@ export function SnapMeta({ snap, reference, editedAt = null, status = null }: Sn
     <div className="flex min-w-0 items-center gap-x-1.5 text-sm whitespace-nowrap text-muted-foreground">
       <UserLink user={snap.author} variant="strong" />
       <span aria-hidden>{p("separator")}</span>
-      <Link href={snap.url} className="focus-ring rounded-sm hover:text-foreground hover:underline">
+      {/* The age gives way last, on the narrowest rows, after the app line. */}
+      <Link href={snap.url} className="focus-ring min-w-0 truncate rounded-sm hover:text-foreground hover:underline">
         <RelativeTime date={snap.createdAt} reference={reference} />
       </Link>
       {editedAt ? (

@@ -228,7 +228,7 @@ export type ActionBarDemoProps = {
   reblogs?: number;
 };
 
-/** A working action bar: heart, save and vote toggle; tip and share show a toast. */
+/** A working action bar: heart, save and vote toggle; tip and share show a toast. Snaps get the quiet look, as SnapActions does. */
 export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes, reblogs }: ActionBarDemoProps) {
   const t = useTranslations("DevUi.toasts");
   const [liked, setLiked] = useState(false);
@@ -251,6 +251,7 @@ export function ActionBarDemo({ variant, likes, replies, amount, paidOut, votes,
       onTip={() => toast(t("tip"))}
       save={{ saved, onToggle: () => setSaved((value) => !value) }}
       onShare={() => toast(t("share"))}
+      quiet={variant === "snap"}
     />
   );
 }

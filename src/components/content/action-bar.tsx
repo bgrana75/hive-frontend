@@ -81,14 +81,15 @@ const OVERFLOW: Record<
     ],
     moreHidden: "@min-[33rem]:hidden",
   },
-  // The snaps' quiet row: icons only, 32px each, so everything fits sooner.
+  // The snaps' quiet row: icons only, 32px each, so everything fits sooner (all inline measured at
+  // 306px with a $1.23 payout; a 360px phone's row, 344px, keeps them all).
   quiet: {
     downvote: { show: "@min-[18rem]:contents", px: 288 },
     actions: [
       { action: "tip", show: "@min-[20rem]:contents", px: 320 },
-      { action: "share", show: "@min-[22rem]:contents", px: 352 },
+      { action: "share", show: "@min-[21.5rem]:contents", px: 344 },
     ],
-    moreHidden: "@min-[22rem]:hidden",
+    moreHidden: "@min-[21.5rem]:hidden",
   },
   comment: {
     downvote: { show: "@min-[18rem]:contents", px: 288 },

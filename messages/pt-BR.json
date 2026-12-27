@@ -776,7 +776,8 @@
       "skeletonWatch": "Esqueleto: página do vídeo",
       "pressedStates": "Pílulas e cartões pressionados",
       "postMetaPlaces": "Linha de metadados: o autor primeiro em negrito, o lugar discreto no fim (uma comunidade longa, um tópico, nada), cartão e depois compacta",
-      "shellLoggedIn": "O shell, com login (um leitor de exemplo)"
+      "shellLoggedIn": "O shell, com login (um leitor de exemplo)",
+      "snapDensity": "Snaps no tamanho de leitura: um snap longo formatado cortado em dez linhas, um link longo encurtado, um snap curto (nosso próprio contêiner: sem \"via\")"
     },
     "fields": {
       "searchLabel": "Buscar",
