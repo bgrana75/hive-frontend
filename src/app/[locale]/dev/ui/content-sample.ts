@@ -178,3 +178,27 @@ export const LONG_COMMENT_SAMPLE = `This is so helpful, thank you for writing th
 I had the same problem with the background trees last winter. What worked for me was painting them in one pass with a single dark mix, then knocking back the farthest ones with a thin glaze of the sky colour.
 
 Also +1 on the warm cream for lit snow, it changes everything.`;
+
+/** One line and a tall picture, as Threads and Waves often post: never cut (the picture does not count). */
+export const SNAP_PICTURE_SAMPLE = `Sunset from the pier tonight, no filter.
+
+![](https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg)`;
+
+/** Long text with a picture at the end: the text is cut at ten lines, the picture stays whole under it. */
+export const SNAP_LONG_PICTURE_SAMPLE = `Quick update from the garden project, since a few of you asked last week.
+
+The tomatoes finally came in. We planted them late because of the rain in October, so I had given up on them, but the last three weeks of sun did the trick.
+
+The beans were a disaster: something ate every single leaf in two nights. My neighbour swears it was snails, I think it was the rabbits.
+
+Next season I want to try raised beds along the fence, with a proper drip line so I stop forgetting to water on weekends.
+
+The compost bin is the one thing that worked from day one. Kitchen scraps, dry leaves from the street, a turn every Sunday, and after two months it already looks like soil. I am almost proud of it.
+
+I also tried growing basil indoors on the kitchen window. It grew fast, then the cat discovered it. We now have a cat that smells of pesto and no basil.
+
+For the winter I will keep it simple: garlic in the long bed, a cover crop everywhere else, and a lot of reading about soil.
+
+If anyone has a cheap drip kit they like, tell me which one.
+
+![](https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image)`;

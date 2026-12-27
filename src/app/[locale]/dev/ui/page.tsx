@@ -98,7 +98,7 @@ import { WalletOverviewSkeleton } from "@/components/wallet/wallet-overview";
 import { QrCode } from "@/components/ui/qr-code";
 
 import { sampleThread } from "./thread-sample";
-import { CONTENT_SAMPLE, SNAP_LINK_SAMPLE, SNAP_LONG_SAMPLE, SNAP_SHORT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
+import { CONTENT_SAMPLE, SNAP_LINK_SAMPLE, SNAP_LONG_PICTURE_SAMPLE, SNAP_LONG_SAMPLE, SNAP_PICTURE_SAMPLE, SNAP_SHORT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
 import { SHORTS_SAMPLE_PAGE } from "./shorts-sample";
 import { VIDEO_SAMPLE_NO_STILL, VIDEO_SAMPLE_NOW, VIDEO_SAMPLES, WATCH_SAMPLE } from "./video-sample";
 import { sampleHistory, sampleWallet } from "./wallet-sample";
@@ -336,6 +336,8 @@ export default function DevUiPage() {
               <SnapCard snap={sampleRenderedSnap("photographylover", "long-snap", 4, SNAP_LONG_SAMPLE)} reference={SAMPLE_NOW} />
               <SnapCard snap={sampleRenderedSnap("cryptocoinkb", "link-snap", 5, SNAP_LINK_SAMPLE)} reference={SAMPLE_NOW} />
               <SnapCard snap={sampleRenderedSnap("erikah", "short-snap", 6, SNAP_SHORT_SAMPLE)} reference={SAMPLE_NOW} />
+              <SnapCard snap={sampleRenderedSnap("nearstats", "picture-snap", 7, SNAP_PICTURE_SAMPLE)} reference={SAMPLE_NOW} />
+              <SnapCard snap={sampleRenderedSnap("photographylover", "long-picture-snap", 8, SNAP_LONG_PICTURE_SAMPLE)} reference={SAMPLE_NOW} />
             </SnapList>
           </div>
         </Stack>

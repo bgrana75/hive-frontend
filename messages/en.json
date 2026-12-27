@@ -777,7 +777,7 @@
       "pressedStates": "Pressed pills and cards",
       "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact",
       "shellLoggedIn": "The shell, logged in (a sample viewer)",
-      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap (our own container: no \"via\")"
+      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap, one line with a tall picture (never cut), long text with a picture (the text cut, the picture whole); our own container: no \"via\""
     },
     "fields": {
       "searchLabel": "Search",
