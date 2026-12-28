@@ -332,7 +332,8 @@
     "loadMore": {
       "label": "Load more",
       "loading": "Loading…",
-      "done": "You're all caught up."
+      "done": "You're all caught up.",
+      "retry": "Try again"
     },
     "toast": {
       "region": "Notifications",
