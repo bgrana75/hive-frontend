@@ -9,6 +9,8 @@ import { useArrivals } from "@/components/list/use-arrivals";
 import { useFreshList } from "@/components/list/use-fresh-list";
 import { useRememberedState } from "@/components/list/use-remembered-state";
 import { EmptyState } from "@/components/ui/empty";
+import type { LoadOutcome } from "@/components/list/use-auto-load";
+import { loadOutcomeOf } from "@/components/list/use-paged-list";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { contentKey } from "@/domain/content/content";
@@ -141,13 +143,16 @@ export function SnapTimeline({
     return <EmptyState title={t("empty.title")} description={t("empty.description")} />;
   }
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor, snapFilterParams(filter), shown.hideAutomated);
-      const page = result.data;
-      if (result.success && page) setTimeline({ hideAutomated: shown.hideAutomated, pages: [...shown.pages, page] });
-      else toast.error(t("loadMoreError"));
+  const loadMore = (): Promise<LoadOutcome> => {
+    if (nextCursor === null) return Promise.resolve("loaded");
+    return new Promise((resolve) => {
+      startLoading(async () => {
+        const result = author ? await loadMoreAuthorSnaps(author, nextCursor) : await loadMoreSnaps(nextCursor, snapFilterParams(filter), shown.hideAutomated);
+        const page = result.data;
+        if (result.success && page) setTimeline({ hideAutomated: shown.hideAutomated, pages: [...shown.pages, page] });
+        else toast.error(t("loadMoreError"));
+        resolve(loadOutcomeOf(result));
+      });
     });
   };
 

@@ -80,7 +80,8 @@ What was chosen, and why:
 - **Reading density (owner, 2026-12-27; X for snaps):** post bodies 16px / 1.6 (25.6px) with 12px between blocks,
   headings one step down (20/18/16px), page titles 24px from `sm` (22px on phones); comments 15px / 1.45 with 8px
   between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
-  to bold at body size. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
+  to bold at body size. The gap between blocks is the same inside a wrapper (`<div class="text-justify">`, `<center>`:
+  PeakD and others often wrap a whole body), for block children only. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
   cut at ten lines of TEXT with "Show more" (pictures and videos never count, are never sliced and stay visible under the cut, as on X; never on the snap's own page), a link written as its URL shown shortened like X
   (host and the start of the path, about 32 characters; href unchanged, full URL on hover; snaps only), "via" the
   app as small muted text and left out for our own default container (PeakD Snaps), and a quiet action row: plain
@@ -705,6 +706,12 @@ All of it is transform and opacity (no layout shift, no canvas, no library), tim
   count's changed digits roll up (240 ms). Unliking rolls the count down, no burst. Keyed off the optimistic state
   and the reader's own presses, so the viewer batch, server state and a rollback move nothing (a rollback is
   quiet). One implementation in `LikeControl`, so every heart (cards, snaps, comments, post page, watch page) has it.
+- **Feeds load on by themselves.** Every page-level list (posts feeds and grids, profile tabs, Saved, Likes,
+  Snaps timelines, followers lists, notifications, wallet history, a post's top-level comments) reads its next page
+  as the reader comes within about a screen of its end, and the new cards are appended below (nothing above moves).
+  "Load more" remains as the fallback: shown while a page loads, after a failure as "Try again", after a rate
+  limit, and when nothing seems to come; keyboard users reach it by Tab. The end notes are unchanged. Sheets (who
+  voted, who reblogged) and in-thread "more replies" stay buttons; Shorts page one at a time.
 - **Cards arrive softly.** New cards from Load more, and the first page after a tab or sort change, fade and rise
   8 px, 35 ms apart, all started within 200 ms. A restored list (back / forward) does not animate. The server's HTML
   at first load does not animate either: it is already painted, and fading it in would flash and delay the largest

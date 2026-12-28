@@ -263,8 +263,16 @@ export const HIVE_FRONTEND_HOSTS: readonly string[] = [
   "liketu.com",
 ];
 
-/** Whether an absolute URL is on one of the Hive front-ends above (a leading "www." ignored). */
-export const isHiveFrontendUrl = (url: URL): boolean => HIVE_FRONTEND_HOSTS.includes(url.hostname.toLowerCase().replace(/^www\./, ""));
+const OWN_HOST = new URL(SITE.url).hostname;
+
+/**
+ * Whether an absolute URL is on one of the Hive front-ends above, or on this site itself (a body
+ * written here links to our own pages by their full URL), a leading "www." ignored.
+ */
+export const isHiveFrontendUrl = (url: URL): boolean => {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  return host === OWN_HOST || HIVE_FRONTEND_HOSTS.includes(host);
+};
 
 /** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
 const HIVE_PROFILE_TABS = new Set([

@@ -334,7 +334,8 @@
     "loadMore": {
       "label": "Carregar mais",
       "loading": "Carregando…",
-      "done": "Você está em dia."
+      "done": "Você está em dia.",
+      "retry": "Tentar novamente"
     },
     "toast": {
       "region": "Notificações",

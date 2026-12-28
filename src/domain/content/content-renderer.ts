@@ -21,7 +21,8 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
  *
  * Every body is hostile. The pipeline:
  * 1. `prepareSource`: NUL and HTML comments removed, length capped, `<center>` / `<div>` wrappers
- *    put on their own lines so the markdown inside them is parsed (CommonMark would keep it raw).
+ *    put on their own lines so the markdown inside them is parsed (CommonMark would keep it raw),
+ *    end tags typed with a backslash (`<\a>`) read as end tags.
  * 2. markdown-it (raw HTML on, bare URLs linked, single newlines as line breaks: Hive's dialect).
  * 3. The HTML is parsed (htmlparser2) and REBUILT element by element from an allow-list
  *    (`convert`): unknown elements are unwrapped, dangerous ones dropped with their content, every
@@ -136,6 +137,16 @@ markdown.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
 /** A `<center>` or `<div …>` opening or closing tag. */
 const BLOCK_WRAPPER = /<\/?(?:center|div)(?:\s[^<>]*)?>/gi;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/**
+ * A closing tag typed with a backslash (`<\a>`, `<\b>`). Browsers and HTML parsers read it as
+ * text, so the element stays open: a link would run on to the end of its paragraph with `<\a>`
+ * shown in it. The author meant `</a>`; nothing but an end tag can come of reading it so. Only the
+ * elements we keep or rename (`<\path>` stays text).
+ */
+const BACKSLASH_END_TAG = new RegExp(
+  `<\\\\(${["a", "h[1-6]", ...KEPT, ...Object.keys(RENAMED)].join("|")})\\s*>`,
+  "gi",
+);
 
 /**
  * The source as markdown-it should see it. CommonMark keeps everything after `<center>` or
@@ -164,7 +175,7 @@ export function prepareSource(body: string): string {
         return line;
       }
       if (/^(?: {4}|\t)/.test(line) || line.includes("`")) return line;
-      return line.replace(BLOCK_WRAPPER, (tag) => `\n\n${tag}\n\n`);
+      return line.replace(BACKSLASH_END_TAG, "</$1>").replace(BLOCK_WRAPPER, (tag) => `\n\n${tag}\n\n`);
     })
     .join("\n");
 }
