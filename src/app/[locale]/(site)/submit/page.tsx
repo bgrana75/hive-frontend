@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Create a post (`/submit`, `?community=hive-NNN` preselects where), or edit one of the viewer's
- * posts (`/submit?edit=<permlink>`), or continue one of the viewer's drafts (`/submit?draft=<id>`). Login required (proxy.ts redirects optimistically; the page
+ * posts (`/submit?edit=<permlink>`), or continue one of the viewer's drafts (`/submit?draft=<id>`), or start from one of their templates (`?template=<id>`). Login required (proxy.ts redirects optimistically; the page
  * checks again and comes back here after login). Static shell; the form streams in.
  */
 export default function SubmitPage({ searchParams }: Props) {
@@ -54,12 +54,25 @@ async function Composer({ searchParams }: Pick<Props, "searchParams">) {
   }
 
   // A draft that is gone (deleted, or its post published) opens a blank composer.
+  // A template (`?template=`) starts a new post from it.
   const draftId = draftIdSchema.safeParse(single(params.draft));
-  const [community, draft] = await Promise.all([
+  const templateId = draftIdSchema.safeParse(single(params.template));
+  const [community, draft, template] = await Promise.all([
     communityName ? getCommunity(communityName).catch(() => null) : null,
     draftId.success ? getDraft(session.account, draftId.data).catch(() => null) : null,
+    templateId.success ? getDraft(session.account, templateId.data).catch(() => null) : null,
   ]);
   const ref = communityName ? toCommunityRef(communityName, community?.title ?? null) : null;
   const opened = draft?.kind === "draft" ? draft : null;
-  return <PostComposer key={`create:${communityName ?? ""}:${opened?.id ?? ""}`} mode="create" account={session.account} community={ref} draft={opened} />;
+  const startFrom = opened === null && template?.kind === "template" ? template : null;
+  return (
+    <PostComposer
+      key={`create:${communityName ?? ""}:${opened?.id ?? ""}:${startFrom?.id ?? ""}`}
+      mode="create"
+      account={session.account}
+      community={ref}
+      draft={opened}
+      template={startFrom}
+    />
+  );
 }

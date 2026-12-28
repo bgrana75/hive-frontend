@@ -48,6 +48,12 @@ describe("saveDraft", () => {
     expect((await saveDraft("bob", input(999), at(1))).status).toBe("saved");
   });
 
+  it("caps templates on their own (drafts do not count)", async () => {
+    for (let n = 0; n < DRAFT_LIMITS.template; n++) await saveDraft("alice", input(n, { kind: "template", name: `T${n}` }), at(0));
+    expect(await saveDraft("alice", input(500, { kind: "template", name: "One more" }), at(1))).toEqual({ status: "full", limit: DRAFT_LIMITS.template });
+    expect((await saveDraft("alice", input(501), at(1))).status).toBe("saved");
+  });
+
   it("refuses to turn a draft into a template by its id", async () => {
     await saveDraft("alice", input(1), at(0));
     expect(await saveDraft("alice", input(1, { kind: "template", name: "Weekly" }), at(1))).toEqual({ status: "invalid" });

@@ -13,7 +13,7 @@ import { useSyncedPostDraft, type DraftServer, type PostDraft } from "./use-post
  * own draft), device copies the server never got, emptying a saved draft, and New post.
  */
 
-vi.mock("@/domain/draft/draft.actions", () => ({ saveDraftAction: vi.fn(), loadDraft: vi.fn(), deleteDraftAction: vi.fn() }));
+vi.mock("@/domain/draft/draft.actions", () => ({ saveDraftAction: vi.fn(), loadDraft: vi.fn(), deleteDraftAction: vi.fn(), loadDraftList: vi.fn() }));
 
 const BLANK: PostDraft = { title: "", body: "", tags: [], community: null, cover: null, showOnBlog: true };
 const ID = "0b8f7c1e-3f55-4a51-9d0e-6f1c2b7a9e10";
@@ -29,6 +29,7 @@ function fakeServer(remote: Draft | null = null) {
     }),
     load: vi.fn(async () => ({ success: true as const, data: remote })),
     remove: vi.fn(async () => ({ success: true as const, data: undefined })),
+    list: vi.fn(async () => ({ success: true as const, data: [] })),
   };
   return { server: server as unknown as DraftServer & typeof server, saved };
 }
@@ -121,6 +122,22 @@ describe("opening", () => {
     const { server, saved } = fakeServer();
     renderHook(() => useSyncedPostDraft({ account: "alice", initial: BLANK, server }));
     await waitFor(() => expect(saved).toMatchObject([{ title: "Written offline" }]));
+  });
+
+  it("a template starts a new draft with its fields, saved only from the first change", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { server, saved } = fakeServer();
+    const template = remoteDraft({ kind: "template", name: "Weekly", title: "Week #", body: "## Photos" });
+    const { result } = renderHook(() => useSyncedPostDraft({ account: "alice", initial: BLANK, open: template, server }));
+    expect(result.current.id).not.toBe(ID);
+    expect(result.current.draft).toMatchObject({ title: "Week #", body: "## Photos" });
+    expect(result.current.status).toBe("idle");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
+    expect(saved).toHaveLength(0);
+    expect(server.load).not.toHaveBeenCalled();
+    act(() => result.current.update({ title: "Week 52" }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_100)));
+    await waitFor(() => expect(saved).toMatchObject([{ id: result.current.id, kind: "draft", title: "Week 52", body: "## Photos" }]));
   });
 
   it("New post keeps the draft being left and starts a blank one", async () => {

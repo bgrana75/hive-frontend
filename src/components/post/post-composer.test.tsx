@@ -32,6 +32,8 @@ const drafts = vi.hoisted(() => ({
   saveDraftAction: vi.fn(),
   loadDraft: vi.fn(async () => ({ success: true, data: null })),
   deleteDraftAction: vi.fn(async () => ({ success: true, data: undefined })),
+  loadDraftList: vi.fn(async () => ({ success: true, data: [] })),
+  renameTemplateAction: vi.fn(),
 }));
 vi.mock("@/domain/draft/draft.actions", () => drafts);
 
@@ -199,6 +201,14 @@ describe("creating a post", () => {
     await user.tab();
     await waitFor(() => expect(screen.getByText("Couldn't save to your account — kept on this device")).toBeTruthy());
     expect(deviceCopies()).toMatchObject([{ content: { title: "Offline" }, savedAt: null }]);
+  });
+
+  it("starts a new post from a template in the URL: its fields, nothing saved until a change", async () => {
+    const template = { id: "0b8f7c1e-3f55-4a51-9d0e-6f1c2b7a9e10", kind: "template" as const, name: "Weekly", title: "Week #", body: "## Photos", tags: ["photography"], community: null, cover: null, showOnBlog: true, updatedAt: new Date().toISOString() };
+    await renderWithApp(<PostComposer mode="create" account="alice" template={template} />, { session: testSession() });
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("Week #");
+    expect(screen.getByText("photography")).toBeTruthy();
+    expect(drafts.saveDraftAction).not.toHaveBeenCalled();
   });
 
   it("opens a draft chosen from the drafts list", async () => {

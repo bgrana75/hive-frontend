@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { useDraft } from "@/components/content/use-draft";
 import { DRAFT_SAVE_DELAY_MS, draftContentOf, isBlankDraft, reconcileDrafts, type Draft, type DraftContent } from "@/domain/draft/draft";
-import { deleteDraftAction, loadDraft, saveDraftAction } from "@/domain/draft/draft.actions";
+import { deleteDraftAction, loadDraft, loadDraftList, saveDraftAction } from "@/domain/draft/draft.actions";
 
 import {
   currentDraftId,
@@ -96,14 +96,15 @@ function parseDraft(text: string): PostDraft | null {
  */
 export type DraftSaveStatus = "idle" | "saving" | "saved" | "device" | "full";
 
-/** The server side of the auto-save (the Server Actions; replaced in tests and on /dev/ui). */
+/** The drafts' and templates' server side (the Server Actions; replaced in tests and on /dev/ui). */
 export interface DraftServer {
   save: typeof saveDraftAction;
   load: typeof loadDraft;
   remove: typeof deleteDraftAction;
+  list: typeof loadDraftList;
 }
 
-const SERVER: DraftServer = { save: saveDraftAction, load: loadDraft, remove: deleteDraftAction };
+export const DRAFT_SERVER: DraftServer = { save: saveDraftAction, load: loadDraft, remove: deleteDraftAction, list: loadDraftList };
 
 const newDraftId = () => crypto.randomUUID();
 
@@ -127,8 +128,12 @@ export interface SyncedPostDraft {
   replace: (content: PostDraft) => void;
 }
 
-function startingCopy(account: string, initial: PostDraft, open: Draft | null): { copy: DeviceCopy; restored: boolean } {
+function startingCopy(account: string, initial: PostDraft, open: Draft | null): { copy: DeviceCopy; restored: boolean; fresh?: boolean } {
   const now = Date.now();
+  if (open?.kind === "template") {
+    // A new post from a template: not a draft until the author changes something.
+    return { copy: { id: newDraftId(), content: { ...draftContentOf(open), cover: null }, editedAt: now, savedAt: now }, restored: false, fresh: true };
+  }
   if (open) {
     const opened: DeviceCopy = { id: open.id, content: draftContentOf(open), editedAt: Date.parse(open.updatedAt), savedAt: Date.parse(open.updatedAt) };
     return { copy: readDeviceCopy(account, open.id) ?? opened, restored: false };
@@ -145,7 +150,8 @@ function startingCopy(account: string, initial: PostDraft, open: Draft | null): 
  * A NEW post's fields as a draft kept on the server (src/domain/draft) with a device copy under it:
  * every change is written to the device at once and to the server about 2 s after typing stops
  * (and at once on `flush`: leaving the field, hiding the page). Opening the composer resumes the
- * draft this device was on, or `open` (a draft chosen from the drafts list), reconciled with the
+ * draft this device was on, or `open` (a draft chosen from the drafts list; a template starts a new
+ * draft with its fields, saved from the first change), reconciled with the
  * other copy by `reconcileDrafts` (the last edited wins; a different losing version is kept as a
  * draft of its own); it also sends any device copy the server never got. An empty form saves
  * nothing; emptying a saved draft deletes it. Mount only in the browser.
@@ -154,7 +160,7 @@ export function useSyncedPostDraft({
   account,
   initial,
   open = null,
-  server = SERVER,
+  server = DRAFT_SERVER,
 }: {
   account: string;
   initial: PostDraft;
@@ -164,7 +170,7 @@ export function useSyncedPostDraft({
   const [start] = useState(() => startingCopy(account, initial, open));
   const [copy, setCopy] = useState<DeviceCopy>(start.copy);
   const [restored, setRestored] = useState(start.restored);
-  const [status, setStatus] = useState<DraftSaveStatus>(isBlank(start.copy.content) ? "idle" : isUnsynced(start.copy) ? "device" : "saved");
+  const [status, setStatus] = useState<DraftSaveStatus>(isBlank(start.copy.content) || start.fresh ? "idle" : isUnsynced(start.copy) ? "device" : "saved");
   const [keptCopy, setKeptCopy] = useState(false);
   const latest = useRef(copy);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,6 +254,7 @@ export function useSyncedPostDraft({
         if (other.id === start.copy.id || isBlank(other.content)) continue;
         if ((await send(other)) === "saved") writeDeviceCopy(account, { ...other, savedAt: other.editedAt });
       }
+      if (start.fresh) return;
       const result = await server.load(start.copy.id).catch(() => null);
       if (!live || !result?.success || result.data === null) {
         // A resumed copy the server never got goes now (an edit made since is on its own timer).

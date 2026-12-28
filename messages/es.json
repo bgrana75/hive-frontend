@@ -673,7 +673,7 @@
       "snapComposer": "Editor de snaps: el contador de caracteres se muestra siempre",
       "snapComposerTooLong": "Editor de snaps con más de 280 caracteres: Snap queda deshabilitado",
       "snapComposerLongCommunity": "Editor de snap: el chip de comunidad con un nombre largo (recortado, el botón Snap sigue en la fila)",
-      "postComposer": "Editor de publicaciones: publicación nueva (comunidad preseleccionada; prueba el selector, las etiquetas y Vista previa)",
+      "postComposer": "Editor de post: nuevo post (comunidad preseleccionada; escribe para ver cómo se guarda el borrador; Plantillas muestra dos ejemplos)",
       "postComposerOffline": "Editor de post: el servidor no acepta el borrador (escribe: queda guardado en este dispositivo)",
       "draftSaveStatus": "Línea del guardado automático: guardando, guardado, en este dispositivo, borradores llenos",
       "draftList": "Página de borradores: la lista (abre una fila; Borrar pide confirmación)",
@@ -782,7 +782,9 @@
       "pressedStates": "Píldoras y tarjetas presionadas",
       "postMetaPlaces": "Línea de metadatos: el autor primero en negrita, el lugar discreto al final (una comunidad larga, un tema, nada), tarjeta y luego compacta",
       "shellLoggedIn": "El shell, con sesión iniciada (un lector de ejemplo)",
-      "snapDensity": "Snaps a su tamaño de lectura: un snap largo con formato cortado en diez líneas, un enlace largo acortado, un snap corto, una línea con una imagen alta (nunca se corta), texto largo con imagen (el texto cortado, la imagen entera); nuestro propio contenedor: sin \"via\""
+      "snapDensity": "Snaps a su tamaño de lectura: un snap largo con formato cortado en diez líneas, un enlace largo acortado, un snap corto, una línea con una imagen alta (nunca se corta), texto largo con imagen (el texto cortado, la imagen entera); nuestro propio contenedor: sin \"via\"",
+      "templateList": "Página de borradores: plantillas (abre una para empezar un post; Renombrar, Borrar)",
+      "templateListEmpty": "Página de borradores: sin plantillas"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -915,7 +917,11 @@
       "crossPostCommunity": "Diarios de Viaje",
       "openCrossPost": "Abrir el diálogo de cross-post",
       "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
-      "draftExcerpt": "Notas del mercado del sábado por la mañana, antes de que llegara la lluvia"
+      "draftExcerpt": "Notas del mercado del sábado por la mañana, antes de que llegara la lluvia",
+      "templateName": "Resumen semanal de fotos",
+      "templateName2": "Crónica de viaje",
+      "templateTitle": "Resumen semanal de fotos #",
+      "templateBody": "## Esta semana\n\nUnas palabras sobre la semana.\n\n## Fotos\n\n## Equipo\n\nCámara:\nLente:"
     },
     "error": {
       "title": "No se pudo cargar el feed",
@@ -2076,7 +2082,50 @@
     "error": {
       "title": "No se pudieron cargar tus borradores",
       "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
+    },
+    "draftsHeading": "Borradores",
+    "templatesHeading": "Plantillas",
+    "templatesDescription": "Puntos de partida para posts que escribes a menudo. Abre una para empezar un nuevo post desde ella.",
+    "templates": {
+      "rename": "Renombrar {name}",
+      "listLabel": "Tus plantillas",
+      "empty": {
+        "title": "No hay plantillas",
+        "description": "En Crear post, elige Plantillas → Guardar como plantilla para guardar un post como punto de partida."
+      },
+      "confirmTitle": "¿Borrar esta plantilla?",
+      "confirmBody": "“{name}” se borrará de tu cuenta. Los posts escritos desde ella siguen como están.",
+      "deleted": "Plantilla borrada.",
+      "deleteFailed": "No se pudo borrar la plantilla. Inténtalo de nuevo."
     }
+  },
+  "Templates": {
+    "menu": "Plantillas",
+    "start": "Empezar desde una plantilla",
+    "save": "Guardar como plantilla",
+    "pickTitle": "Empezar desde una plantilla",
+    "pickDescription": "Una plantilla rellena el título, el texto, las etiquetas y la comunidad. Después puedes cambiarlo todo.",
+    "none": "Aún no hay plantillas. Escribe un post y elige Plantillas → Guardar como plantilla para tenerlo como punto de partida.",
+    "loadFailed": "No se pudieron cargar tus plantillas",
+    "retry": "Intentar de nuevo",
+    "openFailed": "No se pudo abrir la plantilla. Inténtalo de nuevo.",
+    "replaceTitle": "¿Empezar un nuevo post desde esta plantilla?",
+    "replaceBody": "“{name}” empieza un nuevo post. Lo que escribiste queda en tus borradores.",
+    "startNew": "Empezar nuevo post",
+    "back": "Volver",
+    "cancel": "Cancelar",
+    "saveTitle": "Guardar como plantilla",
+    "saveDescription": "Guarda el título, el texto, las etiquetas y la comunidad de este post como punto de partida para nuevos posts. El post sigue como está.",
+    "name": "Nombre de la plantilla",
+    "namePlaceholder": "Resumen semanal de fotos",
+    "nameRequired": "Ponle un nombre a la plantilla.",
+    "saveConfirm": "Guardar plantilla",
+    "saved": "Plantilla “{name}” guardada.",
+    "saveFailed": "No se pudo guardar la plantilla. Inténtalo de nuevo.",
+    "full": "Tienes {max} plantillas, el máximo que puedes guardar. Borra una en tu página de Borradores para guardar otra.",
+    "renameTitle": "Renombrar plantilla",
+    "renameConfirm": "Renombrar",
+    "renameFailed": "No se pudo renombrar la plantilla. Inténtalo de nuevo."
   },
   "Notifications": {
     "title": "Notificaciones",
@@ -2559,7 +2608,7 @@
           "body": {
             "list": {
               "saved": "Tus publicaciones guardadas. Son privadas: solo tú las ves.",
-              "drafts": "Borradores de los posts que escribes en Crear post: título, texto, etiquetas, comunidad y opciones, guardados en tu cuenta mientras escribes, para terminarlos después en cualquier dispositivo. Son privados: solo tú los ves, y nunca los escribimos en nuestros registros. Un borrador se borra cuando su post se publica, o cuando lo borras en tu página de <drafts>Borradores</drafts>; hasta entonces se guarda.",
+              "drafts": "Borradores de los posts que escribes en Crear post, y las plantillas que guardas allí: título, texto, etiquetas, comunidad y opciones, guardados en tu cuenta para terminarlos o reutilizarlos en cualquier dispositivo. Son privados: solo tú los ves, y nunca los escribimos en nuestros registros. Un borrador se borra cuando su post se publica, o cuando lo borras en tu página de <drafts>Borradores</drafts>; una plantilla, cuando la borras allí. Hasta entonces se guardan.",
               "choices": "Tus preferencias: idioma, contenido automatizado oculto, ajustes de notificaciones y qué notificaciones ya leíste, y la fuerza predeterminada de tu voto.",
               "pending": "Una nota breve de una acción que acabas de enviar (un voto, seguir a alguien, un me gusta), para que la veas antes de que la blockchain se actualice. Caduca en minutos."
             }

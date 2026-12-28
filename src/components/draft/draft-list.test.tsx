@@ -10,7 +10,7 @@ import { DraftList } from "./draft-list";
 
 /** The drafts list: rows that open the composer, an untitled draft's label, Delete after a confirmation, the empty state. */
 
-vi.mock("@/domain/draft/draft.actions", () => ({ deleteDraftAction: vi.fn() }));
+vi.mock("@/domain/draft/draft.actions", () => ({ deleteDraftAction: vi.fn(), renameTemplateAction: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 
 const NOW = "2026-12-28T12:00:00.000Z";
@@ -49,6 +49,26 @@ describe("DraftList", () => {
     await waitFor(() => expect(remove).toHaveBeenCalled());
     // The dialog stays open (the list behind it is hidden from the accessibility tree meanwhile).
     expect(screen.getByRole("link", { name: /My trip/, hidden: true })).toBeTruthy();
+  });
+
+  it("templates: a row starts a new post from it, and Rename changes its name", async () => {
+    const user = userEvent.setup();
+    const rename = vi.fn(async () => ({ success: true as const, data: undefined }));
+    await renderWithIntl(<DraftList kind="template" initial={[row(A, { kind: "template", label: "Weekly" })]} reference={NOW} rename={rename} />);
+    expect(screen.getByRole("link", { name: /Weekly/ }).getAttribute("href")).toBe(`/submit?template=${A}`);
+    await user.click(screen.getByRole("button", { name: "Rename Weekly" }));
+    const field = screen.getByRole("textbox", { name: /Template name/ });
+    await user.clear(field);
+    await user.type(field, "Monthly");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => expect(rename).toHaveBeenCalledWith({ id: A, name: "Monthly" }));
+    expect(await screen.findByRole("link", { name: /Monthly/ })).toBeTruthy();
+  });
+
+  it("templates: none yet says how to make one", async () => {
+    await renderWithIntl(<DraftList kind="template" initial={[]} reference={NOW} />);
+    expect(screen.getByText("No templates")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New post" })).toBeNull();
   });
 
   it("says there are none and offers New post", async () => {

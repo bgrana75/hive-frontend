@@ -673,7 +673,7 @@
       "snapComposer": "Snap composer: the character counter shows all the time",
       "snapComposerTooLong": "Snap composer over 280 characters: Snap is disabled",
       "snapComposerLongCommunity": "Snap composer: the community chip with a long community name (truncated, the Snap button stays in the row)",
-      "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
+      "postComposer": "Post composer: new post (community preselected; type to see the draft save; Templates lists two samples)",
       "postComposerOffline": "Post composer: the server cannot take the draft (type: it is kept on this device)",
       "draftSaveStatus": "Draft auto-save line: saving, saved, kept on this device, drafts full",
       "draftList": "Drafts page: the list (open a row; Delete asks first)",
@@ -782,7 +782,9 @@
       "pressedStates": "Pressed pills and cards",
       "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact",
       "shellLoggedIn": "The shell, logged in (a sample viewer)",
-      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap, one line with a tall picture (never cut), long text with a picture (the text cut, the picture whole); our own container: no \"via\""
+      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap, one line with a tall picture (never cut), long text with a picture (the text cut, the picture whole); our own container: no \"via\"",
+      "templateList": "Drafts page: templates (open one to start a post; Rename, Delete)",
+      "templateListEmpty": "Drafts page: no templates"
     },
     "fields": {
       "searchLabel": "Search",
@@ -915,7 +917,11 @@
       "crossPostCommunity": "Travel Diaries",
       "openCrossPost": "Open the cross-post dialog",
       "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
-      "draftExcerpt": "Notes from the market on Saturday morning, before the rain came in"
+      "draftExcerpt": "Notes from the market on Saturday morning, before the rain came in",
+      "templateName": "Weekly photo roundup",
+      "templateName2": "Trip report",
+      "templateTitle": "Weekly photo roundup #",
+      "templateBody": "## This week\n\nA few words about the week.\n\n## Photos\n\n## Gear\n\nCamera:\nLens:"
     },
     "error": {
       "title": "The feed could not load",
@@ -2076,7 +2082,50 @@
     "error": {
       "title": "Your drafts could not load",
       "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "draftsHeading": "Drafts",
+    "templatesHeading": "Templates",
+    "templatesDescription": "Starting points for posts you write often. Open one to start a new post from it.",
+    "templates": {
+      "rename": "Rename {name}",
+      "listLabel": "Your templates",
+      "empty": {
+        "title": "No templates",
+        "description": "In Create post, choose Templates → Save as template to keep a post as a starting point."
+      },
+      "confirmTitle": "Delete this template?",
+      "confirmBody": "“{name}” will be deleted from your account. Posts written from it stay as they are.",
+      "deleted": "Template deleted.",
+      "deleteFailed": "The template could not be deleted. Try again."
     }
+  },
+  "Templates": {
+    "menu": "Templates",
+    "start": "Start from a template",
+    "save": "Save as template",
+    "pickTitle": "Start from a template",
+    "pickDescription": "A template fills in the title, text, tags and community. You can change everything after.",
+    "none": "No templates yet. Write a post and choose Templates → Save as template to keep it as a starting point.",
+    "loadFailed": "Your templates could not load",
+    "retry": "Try again",
+    "openFailed": "The template could not be opened. Try again.",
+    "replaceTitle": "Start a new post from this template?",
+    "replaceBody": "“{name}” starts a new post. What you wrote stays in your drafts.",
+    "startNew": "Start new post",
+    "back": "Back",
+    "cancel": "Cancel",
+    "saveTitle": "Save as template",
+    "saveDescription": "Keeps this post's title, text, tags and community as a starting point for new posts. The post itself stays as it is.",
+    "name": "Template name",
+    "namePlaceholder": "Weekly photo roundup",
+    "nameRequired": "Give the template a name.",
+    "saveConfirm": "Save template",
+    "saved": "Template “{name}” saved.",
+    "saveFailed": "The template could not be saved. Try again.",
+    "full": "You have {max} templates, the most you can keep. Delete one on your Drafts page to save another.",
+    "renameTitle": "Rename template",
+    "renameConfirm": "Rename",
+    "renameFailed": "The template could not be renamed. Try again."
   },
   "Notifications": {
     "title": "Notifications",
@@ -2559,7 +2608,7 @@
           "body": {
             "list": {
               "saved": "Your saved posts. They are private: only you see them.",
-              "drafts": "Drafts of posts you write in Create post: their title, text, tags, community and options, saved to your account as you write, so you can finish them later on any device. They are private: only you see them, and we never write them to our logs. A draft is deleted when its post is published, or when you delete it on your <drafts>Drafts</drafts> page; until then it is kept.",
+              "drafts": "Drafts of posts you write in Create post, and the templates you save there: their title, text, tags, community and options, saved to your account so you can finish or reuse them on any device. They are private: only you see them, and we never write them to our logs. A draft is deleted when its post is published, or when you delete it on your <drafts>Drafts</drafts> page; a template when you delete it there. Until then they are kept.",
               "choices": "Your choices: language, hidden automated content, notification settings and which notifications you have read, and your default vote strength.",
               "pending": "A short note of an action you just sent (a vote, a follow, a like), so you see it before the blockchain catches up. It expires within minutes."
             }

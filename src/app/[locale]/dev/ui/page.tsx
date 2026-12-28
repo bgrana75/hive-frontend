@@ -662,7 +662,14 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.postComposer")}>
           <div data-demo="post-composer">
-            <PostComposerDemo account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+            <PostComposerDemo
+              account={s("postAuthor")}
+              community={toCommunityRef("hive-194913", s("community"))}
+              templates={[
+                { id: "t1", kind: "template", name: s("templateName"), title: s("templateTitle"), body: s("templateBody"), tags: ["photography"], community: { name: "hive-194913", title: s("community") }, cover: null, showOnBlog: true, updatedAt: SAMPLE_CREATED },
+                { id: "t2", kind: "template", name: s("templateName2"), title: "", body: s("templateBody"), tags: ["travel"], community: null, cover: null, showOnBlog: true, updatedAt: SAMPLE_OLDER },
+              ]}
+            />
           </div>
         </Stack>
         <Stack label={t("labels.postComposerOffline")}>
@@ -685,6 +692,23 @@ export default function DevUiPage() {
                 { id: "d3", kind: "draft", label: "", community: toCommunityRef("hive-100001", s("longCommunityName")), words: 0, updatedAt: SAMPLE_OLDER },
               ]}
             />
+          </div>
+        </Stack>
+        <Stack label={t("labels.templateList")}>
+          <div data-demo="template-list" className="max-w-2xl">
+            <DraftListDemo
+              kind="template"
+              reference={SAMPLE_NOW}
+              drafts={[
+                { id: "t1", kind: "template", label: s("templateName"), community: toCommunityRef("hive-194913", s("community")), words: 64, updatedAt: SAMPLE_CREATED },
+                { id: "t2", kind: "template", label: s("templateName2"), community: null, words: 120, updatedAt: SAMPLE_OLDER },
+              ]}
+            />
+          </div>
+        </Stack>
+        <Stack label={t("labels.templateListEmpty")}>
+          <div className="max-w-2xl">
+            <DraftListDemo kind="template" reference={SAMPLE_NOW} drafts={[]} />
           </div>
         </Stack>
         <Stack label={t("labels.draftListEmpty")}>

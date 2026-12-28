@@ -42,8 +42,11 @@ import type { Draft } from "@/domain/draft/draft";
 
 import { savePendingPost } from "./pending-post-store";
 import { CoverChooser } from "./cover-chooser";
+import { ComposerTemplatesMenu } from "@/components/draft/template-dialogs";
+import { isBlankDraft } from "@/domain/draft/draft";
+
 import { DraftSaveStatusLine } from "./draft-save-status";
-import { SHOW_ON_BLOG_DEFAULT, usePostDraft, useSyncedPostDraft, type DraftServer, type DraftSaveStatus, type PostDraft } from "./use-post-draft";
+import { DRAFT_SERVER, SHOW_ON_BLOG_DEFAULT, usePostDraft, useSyncedPostDraft, type DraftServer, type DraftSaveStatus, type PostDraft } from "./use-post-draft";
 
 export type PostComposerProps = {
   /** The session's account (the author). */
@@ -55,10 +58,12 @@ export type PostComposerProps = {
       community?: CommunityRef | null;
       /** A draft chosen from the drafts list (`?draft=`), read for the session's account. */
       draft?: Draft | null;
+      /** A template to start a new post from (`?template=`), read for the session's account. */
+      template?: Draft | null;
       /** The drafts' server side (tests and /dev/ui replace it). */
       draftServer?: DraftServer;
     }
-  | { mode: "edit"; post: EditablePost; community?: undefined; draft?: undefined; draftServer?: undefined }
+  | { mode: "edit"; post: EditablePost; community?: undefined; draft?: undefined; template?: undefined; draftServer?: undefined }
 );
 
 const noSubscription = () => () => {};
@@ -109,21 +114,31 @@ interface ComposerDraft {
     keptCopy: boolean;
     flush: () => void;
     newPost: () => void;
+    /** Puts a template's fields in (`asNewPost`: in a new post, the current one stays a draft). */
+    startFrom: (content: PostDraft, asNewPost: boolean) => void;
+    server: DraftServer;
   } | null;
 }
 
 function CreateComposer(props: Extract<PostComposerProps, { mode: "create" }>) {
   const router = useRouter();
-  const synced = useSyncedPostDraft({ account: props.account, initial: initialDraft(props), open: props.draft ?? null, server: props.draftServer });
+  const server = props.draftServer ?? DRAFT_SERVER;
+  const synced = useSyncedPostDraft({ account: props.account, initial: initialDraft(props), open: props.draft ?? props.template ?? null, server });
+  const newPost = () => {
+    synced.newPost();
+    // An opened draft or template is in the URL: the new post gets the plain composer address.
+    if (props.draft || props.template) router.replace(routes.createPost());
+  };
   const composer: ComposerDraft = {
     ...synced,
     synced: {
       ...synced,
-      newPost: () => {
-        synced.newPost();
-        // An opened draft is in the URL: the blank post gets the plain composer address.
-        if (props.draft) router.replace(routes.createPost());
+      newPost,
+      startFrom: (content, asNewPost) => {
+        if (asNewPost) newPost();
+        synced.replace(content);
       },
+      server,
     },
   };
   return <PostComposerForm props={props} composer={composer} />;
@@ -249,6 +264,7 @@ function PostComposerForm({ props, composer }: { props: PostComposerProps; compo
             <Button variant="ghost" size="sm" disabled={pending} onClick={synced.newPost}>
               {t("drafts.newPost")}
             </Button>
+            <ComposerTemplatesMenu content={draft} blank={isBlankDraft(draft)} disabled={pending} server={synced.server} onStart={synced.startFrom} />
           </div>
         ) : null}
       </div>

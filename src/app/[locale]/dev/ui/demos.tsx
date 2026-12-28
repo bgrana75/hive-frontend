@@ -79,7 +79,7 @@ import { NO_VIEWER } from "@/domain/session/session";
 import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
-import type { DraftSummary } from "@/domain/draft/draft";
+import { draftSummaryOf, type Draft, type DraftKind, type DraftSummary } from "@/domain/draft/draft";
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
 import {
   estimateVoteMilliHbd,
@@ -629,8 +629,8 @@ export function SnapComposerDemo({ initial = "", account, community = null }: { 
   );
 }
 
-/** A drafts server for the demos: answers `outcome` to every save after a short wait; nothing leaves the browser. */
-function demoDraftServer(outcome: "saved" | "device" | "full"): DraftServer {
+/** A drafts server for the demos: answers `outcome` to every save after a short wait, lists `templates`; nothing leaves the browser. */
+function demoDraftServer(outcome: "saved" | "device" | "full", templates: Draft[]): DraftServer {
   const wait = () => new Promise((resolve) => setTimeout(resolve, 700));
   return {
     save: async () => {
@@ -638,8 +638,12 @@ function demoDraftServer(outcome: "saved" | "device" | "full"): DraftServer {
       if (outcome === "saved") return { success: true, data: { updatedAt: new Date().toISOString() } };
       return { success: false, error: outcome === "full" ? "full" : "failed" };
     },
-    load: async () => ({ success: true, data: null }),
+    load: async (id) => ({ success: true, data: templates.find((template) => template.id === id) ?? null }),
     remove: async () => ({ success: true, data: undefined }),
+    list: async (kind) => {
+      await wait();
+      return { success: true, data: kind === "template" ? templates.map(draftSummaryOf) : [] };
+    },
   };
 }
 
@@ -647,8 +651,19 @@ function demoDraftServer(outcome: "saved" | "device" | "full"): DraftServer {
  * Create post with its drafts on a demo server (`outcome` for every save): type and the status line
  * says Saving…, then Draft saved (or kept on this device). Device copies go under the demo account.
  */
-export function PostComposerDemo({ account, community, outcome = "saved" }: { account: string; community: CommunityRef | null; outcome?: "saved" | "device" | "full" }) {
-  const [server] = useState(() => demoDraftServer(outcome));
+export function PostComposerDemo({
+  account,
+  community,
+  outcome = "saved",
+  templates = [],
+}: {
+  account: string;
+  community: CommunityRef | null;
+  outcome?: "saved" | "device" | "full";
+  /** What Templates → Start from a template lists. */
+  templates?: Draft[];
+}) {
+  const [server] = useState(() => demoDraftServer(outcome, templates));
   return <PostComposer mode="create" account={account} community={community} draftServer={server} />;
 }
 
@@ -663,13 +678,13 @@ export function DraftSaveStatusDemo() {
   );
 }
 
-/** The drafts list (Delete asks, then removes the row after a short wait); empty with `drafts` []. */
-export function DraftListDemo({ drafts, reference }: { drafts: DraftSummary[]; reference: string }) {
-  const remove = async () => {
+/** The drafts or templates list (Delete asks, Rename for templates; both succeed after a short wait); empty with `drafts` []. */
+export function DraftListDemo({ drafts, reference, kind = "draft" }: { drafts: DraftSummary[]; reference: string; kind?: DraftKind }) {
+  const done = async () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     return { success: true as const, data: undefined };
   };
-  return <DraftList initial={drafts} reference={reference} remove={remove} />;
+  return <DraftList initial={drafts} reference={reference} kind={kind} remove={done} rename={done} />;
 }
 
 /** The author's comment menu (Edit, Delete; Delete disabled with the reason when the chain would refuse). */

@@ -673,7 +673,7 @@
       "snapComposer": "Editor de snap: o contador de caracteres aparece o tempo todo",
       "snapComposerTooLong": "Editor de snap acima de 280 caracteres: Snap fica desativado",
       "snapComposerLongCommunity": "Editor de snap: o chip de comunidade com um nome longo (cortado, o botão Snap fica na linha)",
-      "postComposer": "Editor de post: post novo (comunidade pré-selecionada; experimente o seletor, as tags e Visualizar)",
+      "postComposer": "Editor de post: novo post (comunidade pré-selecionada; digite para ver o rascunho ser salvo; Modelos lista dois exemplos)",
       "postComposerOffline": "Editor de post: o servidor não aceita o rascunho (digite: ele fica guardado neste aparelho)",
       "draftSaveStatus": "Linha do salvamento automático: salvando, salvo, guardado neste aparelho, rascunhos cheios",
       "draftList": "Página de rascunhos: a lista (abra uma linha; Apagar pede confirmação)",
@@ -782,7 +782,9 @@
       "pressedStates": "Pílulas e cartões pressionados",
       "postMetaPlaces": "Linha de metadados: o autor primeiro em negrito, o lugar discreto no fim (uma comunidade longa, um tópico, nada), cartão e depois compacta",
       "shellLoggedIn": "O shell, com login (um leitor de exemplo)",
-      "snapDensity": "Snaps no tamanho de leitura: um snap longo formatado cortado em dez linhas, um link longo encurtado, um snap curto, uma linha com uma imagem alta (nunca cortado), texto longo com imagem (o texto cortado, a imagem inteira); nosso próprio contêiner: sem \"via\""
+      "snapDensity": "Snaps no tamanho de leitura: um snap longo formatado cortado em dez linhas, um link longo encurtado, um snap curto, uma linha com uma imagem alta (nunca cortado), texto longo com imagem (o texto cortado, a imagem inteira); nosso próprio contêiner: sem \"via\"",
+      "templateList": "Página de rascunhos: modelos (abra um para começar um post; Renomear, Apagar)",
+      "templateListEmpty": "Página de rascunhos: nenhum modelo"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -915,7 +917,11 @@
       "crossPostCommunity": "Diários de Viagem",
       "openCrossPost": "Abrir o diálogo de cross-post",
       "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
-      "draftExcerpt": "Anotações da feira de sábado de manhã, antes de a chuva chegar"
+      "draftExcerpt": "Anotações da feira de sábado de manhã, antes de a chuva chegar",
+      "templateName": "Resumo semanal de fotos",
+      "templateName2": "Relato de viagem",
+      "templateTitle": "Resumo semanal de fotos #",
+      "templateBody": "## Esta semana\n\nAlgumas palavras sobre a semana.\n\n## Fotos\n\n## Equipamento\n\nCâmera:\nLente:"
     },
     "error": {
       "title": "Não foi possível carregar o feed",
@@ -2076,7 +2082,50 @@
     "error": {
       "title": "Não foi possível carregar seus rascunhos",
       "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    },
+    "draftsHeading": "Rascunhos",
+    "templatesHeading": "Modelos",
+    "templatesDescription": "Pontos de partida para posts que você escreve com frequência. Abra um para começar um novo post a partir dele.",
+    "templates": {
+      "rename": "Renomear {name}",
+      "listLabel": "Seus modelos",
+      "empty": {
+        "title": "Nenhum modelo",
+        "description": "Em Criar post, escolha Modelos → Salvar como modelo para guardar um post como ponto de partida."
+      },
+      "confirmTitle": "Apagar este modelo?",
+      "confirmBody": "“{name}” será apagado da sua conta. Os posts escritos a partir dele continuam como estão.",
+      "deleted": "Modelo apagado.",
+      "deleteFailed": "Não foi possível apagar o modelo. Tente de novo."
     }
+  },
+  "Templates": {
+    "menu": "Modelos",
+    "start": "Começar de um modelo",
+    "save": "Salvar como modelo",
+    "pickTitle": "Começar de um modelo",
+    "pickDescription": "Um modelo preenche título, texto, tags e comunidade. Depois você pode mudar tudo.",
+    "none": "Nenhum modelo ainda. Escreva um post e escolha Modelos → Salvar como modelo para guardá-lo como ponto de partida.",
+    "loadFailed": "Não foi possível carregar seus modelos",
+    "retry": "Tentar de novo",
+    "openFailed": "Não foi possível abrir o modelo. Tente de novo.",
+    "replaceTitle": "Começar um novo post a partir deste modelo?",
+    "replaceBody": "“{name}” começa um novo post. O que você escreveu fica nos seus rascunhos.",
+    "startNew": "Começar novo post",
+    "back": "Voltar",
+    "cancel": "Cancelar",
+    "saveTitle": "Salvar como modelo",
+    "saveDescription": "Guarda o título, o texto, as tags e a comunidade deste post como ponto de partida para novos posts. O post continua como está.",
+    "name": "Nome do modelo",
+    "namePlaceholder": "Resumo semanal de fotos",
+    "nameRequired": "Dê um nome ao modelo.",
+    "saveConfirm": "Salvar modelo",
+    "saved": "Modelo “{name}” salvo.",
+    "saveFailed": "Não foi possível salvar o modelo. Tente de novo.",
+    "full": "Você tem {max} modelos, o máximo que pode guardar. Apague um na sua página de Rascunhos para salvar outro.",
+    "renameTitle": "Renomear modelo",
+    "renameConfirm": "Renomear",
+    "renameFailed": "Não foi possível renomear o modelo. Tente de novo."
   },
   "Notifications": {
     "title": "Notificações",
@@ -2559,7 +2608,7 @@
           "body": {
             "list": {
               "saved": "Seus posts salvos. Eles são privados: só você os vê.",
-              "drafts": "Rascunhos dos posts que você escreve em Criar post: título, texto, tags, comunidade e opções, salvos na sua conta enquanto você escreve, para terminar depois em qualquer aparelho. São privados: só você os vê, e nunca os gravamos nos nossos logs. Um rascunho é apagado quando o post é publicado, ou quando você o apaga na sua página de <drafts>Rascunhos</drafts>; até lá, ele é guardado.",
+              "drafts": "Rascunhos dos posts que você escreve em Criar post, e os modelos que você salva lá: título, texto, tags, comunidade e opções, salvos na sua conta para terminar ou reutilizar em qualquer aparelho. São privados: só você os vê, e nunca os gravamos nos nossos logs. Um rascunho é apagado quando o post é publicado, ou quando você o apaga na sua página de <drafts>Rascunhos</drafts>; um modelo, quando você o apaga lá. Até lá, eles são guardados.",
               "choices": "Suas escolhas: idioma, conteúdo automatizado oculto, configurações de notificações e quais notificações você já leu, e a força padrão do seu voto.",
               "pending": "Uma nota curta de uma ação que você acabou de enviar (um voto, um seguir, uma curtida), para você vê-la antes que a blockchain se atualize. Ela expira em minutos."
             }

@@ -9,6 +9,7 @@ import { PageLayout, PageTitle } from "@/components/shell/page-layout";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
+import type { DraftKind } from "@/domain/draft/draft";
 import { listDrafts } from "@/domain/draft/draft.data";
 import { verifySession } from "@/domain/session/session.data";
 
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title"), robots: { index: false } };
 }
 
-/** The logged-in user's drafts of posts (private). Static frame; the list streams in with the session. */
+/** The logged-in user's drafts and templates of posts (private). Static frame; the lists stream in with the session. */
 export default async function DraftsPage() {
   const t = await getTranslations("Drafts");
   return (
@@ -31,17 +32,35 @@ export default async function DraftsPage() {
           {t("newPost")}
         </Button>
       </div>
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense fallback={<DraftListSkeleton />}>
-          <Drafts />
-        </Suspense>
-      </ErrorBoundary>
+      <section aria-labelledby="drafts-heading" className="flex flex-col gap-2">
+        <h2 id="drafts-heading" className="px-3 text-base font-semibold sm:px-0">
+          {t("draftsHeading")}
+        </h2>
+        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+          <Suspense fallback={<DraftListSkeleton />}>
+            <DraftRows kind="draft" />
+          </Suspense>
+        </ErrorBoundary>
+      </section>
+      <section aria-labelledby="templates-heading" className="flex flex-col gap-2">
+        <div className="flex flex-col gap-0.5 px-3 sm:px-0">
+          <h2 id="templates-heading" className="text-base font-semibold">
+            {t("templatesHeading")}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t("templatesDescription")}</p>
+        </div>
+        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
+          <Suspense fallback={<DraftListSkeleton rows={2} />}>
+            <DraftRows kind="template" />
+          </Suspense>
+        </ErrorBoundary>
+      </section>
     </PageLayout>
   );
 }
 
-async function Drafts() {
+async function DraftRows({ kind }: { kind: DraftKind }) {
   const session = await verifySession(routes.drafts());
-  const drafts = await listDrafts(session.account, "draft");
-  return <DraftList initial={drafts} reference={new Date().toISOString()} />;
+  const drafts = await listDrafts(session.account, kind);
+  return <DraftList initial={drafts} reference={new Date().toISOString()} kind={kind} />;
 }
