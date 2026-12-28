@@ -80,7 +80,8 @@ What was chosen, and why:
 - **Reading density (owner, 2026-12-27; X for snaps):** post bodies 16px / 1.6 (25.6px) with 12px between blocks,
   headings one step down (20/18/16px), page titles 24px from `sm` (22px on phones); comments 15px / 1.45 with 8px
   between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
-  to bold at body size. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
+  to bold at body size. The gap between blocks is the same inside a wrapper (`<div class="text-justify">`, `<center>`:
+  PeakD and others often wrap a whole body), for block children only. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
   cut at ten lines of TEXT with "Show more" (pictures and videos never count, are never sliced and stay visible under the cut, as on X; never on the snap's own page), a link written as its URL shown shortened like X
   (host and the start of the path, about 32 characters; href unchanged, full URL on hover; snaps only), "via" the
   app as small muted text and left out for our own default container (PeakD Snaps), and a quiet action row: plain
