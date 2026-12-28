@@ -46,9 +46,8 @@ describe("saveNotificationSettings", () => {
   it("stores the choice with the kinds, defaulting it for an older page", async () => {
     await saveNotificationSettings({ ...NOTIFICATION_DEFAULTS, autoRead: false });
     expect(m.store).toHaveBeenLastCalledWith("me", { ...NOTIFICATION_DEFAULTS, autoRead: false });
-    const kinds: Partial<typeof NOTIFICATION_DEFAULTS> = { ...NOTIFICATION_DEFAULTS };
-    delete kinds.autoRead;
-    await saveNotificationSettings(kinds as typeof NOTIFICATION_DEFAULTS);
+    const kinds = Object.fromEntries(Object.entries(NOTIFICATION_DEFAULTS).filter(([key]) => key !== "autoRead"));
+    await saveNotificationSettings(kinds as unknown as typeof NOTIFICATION_DEFAULTS);
     expect(m.store).toHaveBeenLastCalledWith("me", NOTIFICATION_DEFAULTS);
     expect(await saveNotificationSettings({ ...NOTIFICATION_DEFAULTS, autoRead: "off" as unknown as boolean })).toEqual({ success: false, error: "invalid-input" });
   });
