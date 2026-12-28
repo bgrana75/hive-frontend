@@ -563,6 +563,30 @@ model ReadingEvent {
   @@map("reading_event")
 }
 
+/// Drafts and templates of posts (Create post; src/domain/draft): private and off-chain, shown only to
+/// their owner, never logged. `kind` is "draft" (a post in progress, deleted when its post is
+/// confirmed on chain or by its owner) or "template" (a named starting point, kept until deleted).
+/// The id is made by the browser that started the draft, so its device copy and this row share it.
+model PostDraft {
+  account        String
+  id             String   @db.Uuid
+  kind           String
+  name           String?
+  title          String
+  body           String
+  tags           String[]
+  communityName  String?  @map("community_name")
+  communityTitle String?  @map("community_title")
+  cover          String?
+  showOnBlog     Boolean  @map("show_on_blog")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @map("updated_at") @db.Timestamptz(3)
+
+  @@id([account, id])
+  @@index([account, kind, updatedAt(sort: Desc)])
+  @@map("post_draft")
+}
+
 /// Posts a user saved (the Save button). Private and off-chain: shown only to that user (the Saved
 /// page), a strong interest signal (+4, docs/RECOMMENDER.md §2). Unsaving deletes the row.
 model Bookmark {

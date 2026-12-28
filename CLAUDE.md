@@ -339,7 +339,13 @@ Rules:
   rate limit, preference), `reading.actions.ts` (Settings → Privacy). The browser side is `src/components/reading`
   (one batching queue; `ImpressionMarker` in PostCard, `ReadingTracker` on the post page). Bookmarks are
   `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
-  batch; the Saved page `getSavedPage`). Reblogs are `src/domain/reblog/`: `reblog.ts` (pure: the operation
+  batch; the Saved page `getSavedPage`). Drafts and templates of posts are `src/domain/draft/`: `draft.ts` (pure: content schema with the post's caps,
+  `DRAFT_LIMITS` 50 drafts / 20 templates per account, the list row `draftSummaryOf`, the reconcile rule
+  `reconcileDrafts`: the last edited copy wins, a different losing text is kept as its own draft), `draft.data.ts`
+  (table `post_draft`, keyed (account, id), the id made by the browser), `draft.actions.ts`; the browser side is
+  `useSyncedPostDraft` (`src/components/post/use-post-draft.ts`, over the device copies in `draft-device-store.ts`),
+  the draft deleted only once its post is confirmed on chain (`settlePendingPost`). An edit of a published post
+  is not a server draft. Reblogs are `src/domain/reblog/`: `reblog.ts` (pure: the operation
   under custom_json id `follow`, the index's parser and planner, "Reblogged by", the shown count, the
   rebloggers cursor), `reblog.data.ts` (the `reblog` table: the `reblogs` ingest stream, the block source's
   writer, retention, and the SQL feeds join: `REBLOG_COUNT_COLUMN`, `reblogEntries`), `rebloggers(.data|.actions).ts`
@@ -557,7 +563,7 @@ Rules:
   comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).
   Timings and the method to measure a cold load per read: `docs/HAFSQL_NOTES.md` §17.
 - **Our PostgreSQL** holds: the post mirror, likes index, reblogs index (`reblog`, 180 days), events (impressions, views, dwell: `reading_event`, 90
-  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), the personalisation choice
+  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), drafts and templates of posts (`post_draft`), the personalisation choice
   (`reading_preference`), content choices (`content_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
   the **fallback** for request-time HafSQL reads (content, threads, follows, profiles, voters, viewer state,

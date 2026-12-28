@@ -36,6 +36,8 @@ export const pendingPostSchema = contentTargetSchema.extend({
   digest: postDigestSchema,
   /** When it was sent (ms since the epoch). */
   sentAt: z.number(),
+  /** The draft it was written in (src/domain/draft): deleted once the post is confirmed on chain. */
+  draftId: z.string().optional(),
 });
 export type PendingPost = z.infer<typeof pendingPostSchema>;
 

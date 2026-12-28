@@ -674,6 +674,11 @@
       "snapComposerTooLong": "Editor de snaps con más de 280 caracteres: Snap queda deshabilitado",
       "snapComposerLongCommunity": "Editor de snap: el chip de comunidad con un nombre largo (recortado, el botón Snap sigue en la fila)",
       "postComposer": "Editor de publicaciones: publicación nueva (comunidad preseleccionada; prueba el selector, las etiquetas y Vista previa)",
+      "postComposerOffline": "Editor de post: el servidor no acepta el borrador (escribe: queda guardado en este dispositivo)",
+      "draftSaveStatus": "Línea del guardado automático: guardando, guardado, en este dispositivo, borradores llenos",
+      "draftList": "Página de borradores: la lista (abre una fila; Borrar pide confirmación)",
+      "draftListEmpty": "Página de borradores: sin borradores",
+      "draftListLoading": "Página de borradores: cargando",
       "postComposerEdit": "Editor de publicaciones: editando una publicación (su lugar es fijo)",
       "pickerManyJoined": "Comunidad: 36 comunidades unidas (“Ninguna comunidad” primero, después todas de la A a la Z; la lista se desplaza; escribe para buscar cualquier comunidad)",
       "pickerJoinedLoading": "Comunidad: comunidades unidas todavía cargando",
@@ -909,7 +914,8 @@
       "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
       "crossPostCommunity": "Diarios de Viaje",
       "openCrossPost": "Abrir el diálogo de cross-post",
-      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez"
+      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
+      "draftExcerpt": "Notas del mercado del sábado por la mañana, antes de que llegara la lluvia"
     },
     "error": {
       "title": "No se pudo cargar el feed",
@@ -1171,7 +1177,8 @@
     "logoutFailed": "No se pudo salir. Inténtalo de nuevo.",
     "settings": "Configuración",
     "finishSignIn": "Termina de entrar",
-    "saved": "Guardados"
+    "saved": "Guardados",
+    "drafts": "Borradores"
   },
   "Wallet": {
     "names": {
@@ -1571,6 +1578,17 @@
       "hint": "La imagen que se muestra en la tarjeta de la publicación.",
       "hintVideo": "Tu publicación empieza con un video, así que su tarjeta reproduce el video. Esta imagen se muestra antes de que empiece, y en las apps que no reproducen videos.",
       "image": "Imagen {number} de {count}"
+    },
+    "drafts": {
+      "list": "Borradores",
+      "newPost": "Nuevo post",
+      "keptCopy": "Este borrador también se cambió en otro lugar. Se guardaron las dos versiones: la otra está en tus borradores.",
+      "status": {
+        "saving": "Guardando…",
+        "saved": "Borrador guardado",
+        "device": "No se pudo guardar en tu cuenta — guardado en este dispositivo",
+        "full": "Tus borradores están llenos — guardado en este dispositivo. Borra borradores antiguos para guardar nuevos."
+      }
     }
   },
   "PendingPost": {
@@ -2032,6 +2050,31 @@
     },
     "error": {
       "title": "No se pudieron cargar tus publicaciones guardadas",
+      "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
+    }
+  },
+  "Drafts": {
+    "title": "Borradores",
+    "description": "Posts que empezaste. Se guardan mientras escribes y solo tú puedes verlos.",
+    "newPost": "Nuevo post",
+    "listLabel": "Tus borradores",
+    "untitled": "Borrador sin título",
+    "noCommunity": "Tu blog",
+    "edited": "editado <time></time>",
+    "words": "{count, plural, one {# palabra} other {# palabras}}",
+    "delete": "Borrar {name}",
+    "confirmTitle": "¿Borrar este borrador?",
+    "confirmBody": "“{name}” se borrará de tu cuenta. No se puede deshacer.",
+    "confirmDelete": "Borrar",
+    "cancel": "Cancelar",
+    "deleted": "Borrador borrado.",
+    "deleteFailed": "No se pudo borrar el borrador. Inténtalo de nuevo.",
+    "empty": {
+      "title": "No hay borradores",
+      "description": "Empieza un post y se guarda aquí mientras escribes, para terminarlo después en cualquier dispositivo."
+    },
+    "error": {
+      "title": "No se pudieron cargar tus borradores",
       "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
     }
   },
@@ -2516,6 +2559,7 @@
           "body": {
             "list": {
               "saved": "Tus publicaciones guardadas. Son privadas: solo tú las ves.",
+              "drafts": "Borradores de los posts que escribes en Crear post: título, texto, etiquetas, comunidad y opciones, guardados en tu cuenta mientras escribes, para terminarlos después en cualquier dispositivo. Son privados: solo tú los ves, y nunca los escribimos en nuestros registros. Un borrador se borra cuando su post se publica, o cuando lo borras en tu página de <drafts>Borradores</drafts>; hasta entonces se guarda.",
               "choices": "Tus preferencias: idioma, contenido automatizado oculto, ajustes de notificaciones y qué notificaciones ya leíste, y la fuerza predeterminada de tu voto.",
               "pending": "Una nota breve de una acción que acabas de enviar (un voto, seguir a alguien, un me gusta), para que la veas antes de que la blockchain se actualice. Caduca en minutos."
             }
@@ -2571,7 +2615,7 @@
               "session": "Una cookie de sesión, mientras estás conectado.",
               "login": "Cookies de corta duración (5 a 10 minutos) mientras entras con una billetera o con Google.",
               "language": "Una cookie de idioma, solo si eliges un idioma (se guarda un año).",
-              "local": "En el almacenamiento de tu navegador: tu tema, borradores de lo que estás escribiendo, el último nombre de cuenta con el que entraste, la conexión de tu billetera, tu lugar en una lista (para el botón Atrás) y si cerraste un consejo o el aviso para instalar la app.",
+              "local": "En el almacenamiento de tu navegador: tu tema, borradores de lo que estás escribiendo (una copia de cada borrador de post queda aquí hasta 30 días, por si no llegó a tu cuenta), el último nombre de cuenta con el que entraste, la conexión de tu billetera, tu lugar en una lista (para el botón Atrás) y si cerraste un consejo o el aviso para instalar la app.",
               "app": "La caché de la app instalada: los archivos propios del sitio, iconos y la página sin conexión; nunca tus páginas ni tus datos."
             }
           }

@@ -124,6 +124,13 @@ export const RATE_LIMITS = {
   readingReport: { limit: 60, windowMs: 60_000 },
   /** Saves and unsaves per account. */
   bookmark: { limit: 60, windowMs: 60_000 },
+  /**
+   * Draft and template writes per account (auto-save, delete, rename). The composer saves at most
+   * once every 2 s while the author types, plus on leaving the page: about 30 a minute at most.
+   */
+  draftWrite: { limit: 60, windowMs: 60_000 },
+  /** Draft and template reads from the composer (open one, the templates list), per account. */
+  draftRead: { limit: 60, windowMs: 60_000 },
   /** Reading-privacy changes (personalisation on / off, clearing the history) per account. */
   readingPrivacy: { limit: 20, windowMs: 60_000 },
   /** Content choices (Settings → Content: automated comments and snaps) per account. */

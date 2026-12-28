@@ -674,6 +674,11 @@
       "snapComposerTooLong": "Editor de snap acima de 280 caracteres: Snap fica desativado",
       "snapComposerLongCommunity": "Editor de snap: o chip de comunidade com um nome longo (cortado, o botão Snap fica na linha)",
       "postComposer": "Editor de post: post novo (comunidade pré-selecionada; experimente o seletor, as tags e Visualizar)",
+      "postComposerOffline": "Editor de post: o servidor não aceita o rascunho (digite: ele fica guardado neste aparelho)",
+      "draftSaveStatus": "Linha do salvamento automático: salvando, salvo, guardado neste aparelho, rascunhos cheios",
+      "draftList": "Página de rascunhos: a lista (abra uma linha; Apagar pede confirmação)",
+      "draftListEmpty": "Página de rascunhos: nenhum rascunho",
+      "draftListLoading": "Página de rascunhos: carregando",
       "postComposerEdit": "Editor de post: editando um post (o lugar dele é fixo)",
       "pickerManyJoined": "Comunidade: 36 comunidades (“Nenhuma comunidade” primeiro, depois todas de A a Z; a lista rola; digite para buscar qualquer comunidade)",
       "pickerJoinedLoading": "Comunidade: comunidades ainda carregando",
@@ -909,7 +914,8 @@
       "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
       "crossPostCommunity": "Diários de Viagem",
       "openCrossPost": "Abrir o diálogo de cross-post",
-      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez"
+      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
+      "draftExcerpt": "Anotações da feira de sábado de manhã, antes de a chuva chegar"
     },
     "error": {
       "title": "Não foi possível carregar o feed",
@@ -1171,7 +1177,8 @@
     "logoutFailed": "Não foi possível sair. Tente de novo.",
     "settings": "Configurações",
     "finishSignIn": "Termine de entrar",
-    "saved": "Salvos"
+    "saved": "Salvos",
+    "drafts": "Rascunhos"
   },
   "Wallet": {
     "names": {
@@ -1571,6 +1578,17 @@
       "hint": "A imagem mostrada no card do post.",
       "hintVideo": "Seu post começa com um vídeo, então o card toca o vídeo. Esta imagem aparece antes de ele começar e nos apps que não tocam vídeos.",
       "image": "Imagem {number} de {count}"
+    },
+    "drafts": {
+      "list": "Rascunhos",
+      "newPost": "Novo post",
+      "keptCopy": "Este rascunho também foi alterado em outro lugar. As duas versões foram guardadas: a outra está nos seus rascunhos.",
+      "status": {
+        "saving": "Salvando…",
+        "saved": "Rascunho salvo",
+        "device": "Não foi possível salvar na sua conta — guardado neste aparelho",
+        "full": "Seus rascunhos estão cheios — guardado neste aparelho. Apague rascunhos antigos para salvar novos."
+      }
     }
   },
   "PendingPost": {
@@ -2032,6 +2050,31 @@
     },
     "error": {
       "title": "Não foi possível carregar seus posts salvos",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    }
+  },
+  "Drafts": {
+    "title": "Rascunhos",
+    "description": "Posts que você começou. Eles são salvos enquanto você escreve, e só você pode vê-los.",
+    "newPost": "Novo post",
+    "listLabel": "Seus rascunhos",
+    "untitled": "Rascunho sem título",
+    "noCommunity": "Seu blog",
+    "edited": "editado <time></time>",
+    "words": "{count, plural, one {# palavra} other {# palavras}}",
+    "delete": "Apagar {name}",
+    "confirmTitle": "Apagar este rascunho?",
+    "confirmBody": "“{name}” será apagado da sua conta. Isso não pode ser desfeito.",
+    "confirmDelete": "Apagar",
+    "cancel": "Cancelar",
+    "deleted": "Rascunho apagado.",
+    "deleteFailed": "Não foi possível apagar o rascunho. Tente de novo.",
+    "empty": {
+      "title": "Nenhum rascunho",
+      "description": "Comece um post e ele é salvo aqui enquanto você escreve, para terminar depois em qualquer aparelho."
+    },
+    "error": {
+      "title": "Não foi possível carregar seus rascunhos",
       "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
     }
   },
@@ -2516,6 +2559,7 @@
           "body": {
             "list": {
               "saved": "Seus posts salvos. Eles são privados: só você os vê.",
+              "drafts": "Rascunhos dos posts que você escreve em Criar post: título, texto, tags, comunidade e opções, salvos na sua conta enquanto você escreve, para terminar depois em qualquer aparelho. São privados: só você os vê, e nunca os gravamos nos nossos logs. Um rascunho é apagado quando o post é publicado, ou quando você o apaga na sua página de <drafts>Rascunhos</drafts>; até lá, ele é guardado.",
               "choices": "Suas escolhas: idioma, conteúdo automatizado oculto, configurações de notificações e quais notificações você já leu, e a força padrão do seu voto.",
               "pending": "Uma nota curta de uma ação que você acabou de enviar (um voto, um seguir, uma curtida), para você vê-la antes que a blockchain se atualize. Ela expira em minutos."
             }
@@ -2571,7 +2615,7 @@
               "session": "Um cookie de sessão, enquanto você está conectado.",
               "login": "Cookies de curta duração (5 a 10 minutos) enquanto você entra com uma carteira ou com o Google.",
               "language": "Um cookie de idioma, só se você escolher um idioma (guardado por um ano).",
-              "local": "No armazenamento do seu navegador: seu tema, rascunhos do que você está escrevendo, o último nome de conta com que você entrou, a conexão da sua carteira, o seu lugar numa lista (para o botão Voltar) e se você dispensou uma dica ou o aviso de instalar o app.",
+              "local": "No armazenamento do seu navegador: seu tema, rascunhos do que você está escrevendo (uma cópia de cada rascunho de post fica aqui por até 30 dias, caso não tenha chegado à sua conta), o último nome de conta com que você entrou, a conexão da sua carteira, o seu lugar numa lista (para o botão Voltar) e se você dispensou uma dica ou o aviso de instalar o app.",
               "app": "O cache do app instalado: os arquivos do próprio site, ícones e a página offline; nunca as suas páginas nem os seus dados."
             }
           }

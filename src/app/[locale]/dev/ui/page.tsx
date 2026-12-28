@@ -37,6 +37,7 @@ import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { PostWatchSkeleton } from "@/components/post/post-watch-skeleton";
 import { PostViewSwitch } from "@/components/post/post-view-switch";
 import { PendingPostCard } from "@/components/post/pending-post";
+import { DraftListSkeleton } from "@/components/draft/draft-list-skeleton";
 import { PostComposer } from "@/components/post/post-composer";
 import { PostDetailSkeleton } from "@/components/post/post-detail-skeleton";
 import { PostPageHeader } from "@/components/post/post-page-header";
@@ -114,6 +115,9 @@ import {
 import {
   ActionBarDemo,
   ComposerDemo,
+  DraftListDemo,
+  DraftSaveStatusDemo,
+  PostComposerDemo,
   ComposerToolbarDemo,
   SuggestionListDemo,
   ComposerUploadDemo,
@@ -165,6 +169,7 @@ function sampleRenderedSnap(author: string, permlink: string, id: number, body: 
   return { ...base, id, replyCount: 5, likeCount: 48, payout: { paidOut: false, milliHbd: 1234 } };
 }
 const SAMPLE_CREATED = "2026-12-18T12:00:00.000Z";
+const SAMPLE_OLDER = "2026-12-02T09:30:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
 /** A second picture for the cover chooser demo (a real post's picture). */
 const SAMPLE_IMAGE_2 = "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image";
@@ -657,7 +662,39 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.postComposer")}>
           <div data-demo="post-composer">
-            <PostComposer mode="create" account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+            <PostComposerDemo account={s("postAuthor")} community={toCommunityRef("hive-194913", s("community"))} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.postComposerOffline")}>
+          <div data-demo="post-composer-offline">
+            <PostComposerDemo account={`${s("postAuthor")}.offline`} community={null} outcome="device" />
+          </div>
+        </Stack>
+        <Stack label={t("labels.draftSaveStatus")}>
+          <div data-demo="draft-save-status">
+            <DraftSaveStatusDemo />
+          </div>
+        </Stack>
+        <Stack label={t("labels.draftList")}>
+          <div data-demo="draft-list" className="max-w-2xl">
+            <DraftListDemo
+              reference={SAMPLE_NOW}
+              drafts={[
+                { id: "d1", kind: "draft", label: s("postTitle"), community: toCommunityRef("hive-194913", s("community")), words: 412, updatedAt: SAMPLE_CREATED },
+                { id: "d2", kind: "draft", label: s("draftExcerpt"), community: null, words: 38, updatedAt: SAMPLE_OLDER },
+                { id: "d3", kind: "draft", label: "", community: toCommunityRef("hive-100001", s("longCommunityName")), words: 0, updatedAt: SAMPLE_OLDER },
+              ]}
+            />
+          </div>
+        </Stack>
+        <Stack label={t("labels.draftListEmpty")}>
+          <div className="max-w-2xl">
+            <DraftListDemo reference={SAMPLE_NOW} drafts={[]} />
+          </div>
+        </Stack>
+        <Stack label={t("labels.draftListLoading")}>
+          <div className="max-w-2xl">
+            <DraftListSkeleton rows={3} />
           </div>
         </Stack>
         <Stack label={t("labels.pickerManyJoined")}>

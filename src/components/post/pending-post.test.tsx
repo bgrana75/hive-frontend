@@ -22,6 +22,9 @@ vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVot
 vi.mock("@/domain/content/content.actions", () => ({ previewBody: vi.fn(async (body: string) => ({ success: true, data: { html: `<p>${body}</p>` } })) }));
 vi.mock("@/domain/post/post-publish.actions", () => ({ checkPostPublished: check }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
+const deleteDraft = vi.hoisted(() => vi.fn(async () => ({ success: true, data: undefined })));
+vi.mock("@/domain/draft/draft.actions", () => ({ deleteDraftAction: deleteDraft }));
+const DRAFT_ID = "0b8f7c1e-3f55-4a51-9d0e-6f1c2b7a9e10";
 
 const URL = "/@alice/my-trip-x1";
 const pending = async (mode: PendingPost["mode"]): Promise<PendingPost> => ({
@@ -39,6 +42,7 @@ const pending = async (mode: PendingPost["mode"]): Promise<PendingPost> => ({
 beforeEach(() => {
   window.sessionStorage.clear();
   check.mockReset();
+  deleteDraft.mockClear();
   check.mockResolvedValue({ success: true, data: { published: false } });
   router.refresh.mockReset();
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -46,8 +50,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("PendingPostSwitch", () => {
-  it("shows the just-sent post instead of 'not found', then refreshes once the server has it", async () => {
-    savePendingPost(URL, await pending("create"));
+  it("shows the just-sent post instead of 'not found', then refreshes once the server has it and deletes its draft", async () => {
+    savePendingPost(URL, { ...(await pending("create")), draftId: DRAFT_ID });
     await renderWithApp(<PendingPostSwitch state="missing"><p>Not found</p></PendingPostSwitch>, { session: testSession() });
     expect(screen.queryByText("Not found")).toBeNull();
     expect(screen.getByRole("heading", { name: "My trip" })).toBeTruthy();
@@ -56,10 +60,12 @@ describe("PendingPostSwitch", () => {
     await act(async () => vi.advanceTimersByTimeAsync(3_000));
     expect(check).toHaveBeenCalledWith("my-trip-x1", expect.stringMatching(/^[0-9a-f]{64}$/));
     expect(router.refresh).not.toHaveBeenCalled();
+    expect(deleteDraft).not.toHaveBeenCalled();
     check.mockResolvedValue({ success: true, data: { published: true } });
     await act(async () => vi.advanceTimersByTimeAsync(3_000));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     await waitFor(() => expect(window.sessionStorage.length).toBe(0));
+    expect(deleteDraft).toHaveBeenCalledWith(DRAFT_ID);
   });
 
   it("shows the page's own content when this tab sent nothing", async () => {
@@ -68,10 +74,11 @@ describe("PendingPostSwitch", () => {
   });
 
   it("on a page that has the post, forgets a pending new post and shows an edit until it is on chain", async () => {
-    savePendingPost(URL, await pending("create"));
+    savePendingPost(URL, { ...(await pending("create")), draftId: DRAFT_ID });
     await renderWithApp(<PendingPostSwitch state="found" url={URL}><p>Real post</p></PendingPostSwitch>);
     expect(screen.getByText("Real post")).toBeTruthy();
     await waitFor(() => expect(window.sessionStorage.length).toBe(0));
+    expect(deleteDraft).toHaveBeenCalledWith(DRAFT_ID);
 
     savePendingPost(URL, { ...(await pending("edit")), title: "My trip (edited)" });
     expect(await screen.findByText("Saving your edit…")).toBeTruthy();

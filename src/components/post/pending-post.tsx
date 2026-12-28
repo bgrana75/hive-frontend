@@ -19,7 +19,7 @@ import { checkPostPublished } from "@/domain/post/post-publish.actions";
 import { toTopicRef } from "@/domain/post/topic";
 import { toUserRef } from "@/domain/user/user";
 
-import { clearPendingPost, usePendingPost } from "./pending-post-store";
+import { settlePendingPost, usePendingPost } from "./pending-post-store";
 import { PostMeta } from "./post-meta";
 import { PageTitle } from "@/components/shell/page-title";
 
@@ -42,8 +42,8 @@ export function PendingPostSwitch({ url, state, children }: { url?: string; stat
   const stale = pending !== null && state === "found" && pending.mode === "create";
 
   useEffect(() => {
-    // The page has the new post: the pending copy has done its job.
-    if (stale) clearPendingPost(key);
+    // The page has the new post: the pending copy (and the draft it was written in) has done its job.
+    if (stale) settlePendingPost(key);
   }, [stale, key]);
 
   // The tab says what is on its way, not the server's "Post not found" (or the old title of an edit).
@@ -110,9 +110,9 @@ export function PendingPostCard({ url, pending, watch = true }: { url: string; p
     };
   }, [pending, published, attempt, router, watch]);
 
-  // The refreshed page has the post: forget the pending copy.
+  // The refreshed page has the post: forget the pending copy and its draft.
   useEffect(() => {
-    if (published && !refreshing) clearPendingPost(url);
+    if (published && !refreshing) settlePendingPost(url);
   }, [published, refreshing, url]);
 
   const html = usePreview(pending.body);

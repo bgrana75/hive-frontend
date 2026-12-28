@@ -26,7 +26,7 @@ export const robotsHeaderOf = (indexingEnabled: boolean): string | null => (inde
 
 /**
  * Paths crawlers need not fetch once indexing is on: API routes, developer pages, and per-user pages
- * no public page links to (settings, the composer, search results, saved posts, notifications, your
+ * no public page links to (settings, the composer, search results, saved posts, drafts, notifications, your
  * own wallet, the Following / For you entries and tabs). Pages that public pages DO link to (login,
  * a profile's wallet, followers lists) are not blocked: they carry noindex in their metadata, which
  * a crawler can only read if it may fetch them.
@@ -37,6 +37,7 @@ const PAGE_PATHS_NOT_CRAWLED: readonly string[] = [
   routes.createPost(),
   routes.search(),
   routes.saved(),
+  routes.drafts(),
   routes.alerts(),
   routes.wallet(),
   routes.forYou(),

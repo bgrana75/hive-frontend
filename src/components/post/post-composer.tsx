@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
@@ -37,15 +38,28 @@ import {
 } from "@/domain/post/post-operation";
 import { postDigest } from "@/domain/post/post-publish";
 import { videoBody } from "@/domain/media/video-upload";
+import type { Draft } from "@/domain/draft/draft";
 
 import { savePendingPost } from "./pending-post-store";
 import { CoverChooser } from "./cover-chooser";
-import { SHOW_ON_BLOG_DEFAULT, usePostDraft, type PostDraft } from "./use-post-draft";
+import { DraftSaveStatusLine } from "./draft-save-status";
+import { SHOW_ON_BLOG_DEFAULT, usePostDraft, useSyncedPostDraft, type DraftServer, type DraftSaveStatus, type PostDraft } from "./use-post-draft";
 
 export type PostComposerProps = {
   /** The session's account (the author). */
   account: string;
-} & ({ mode: "create"; post?: undefined; community?: CommunityRef | null } | { mode: "edit"; post: EditablePost; community?: undefined });
+} & (
+  | {
+      mode: "create";
+      post?: undefined;
+      community?: CommunityRef | null;
+      /** A draft chosen from the drafts list (`?draft=`), read for the session's account. */
+      draft?: Draft | null;
+      /** The drafts' server side (tests and /dev/ui replace it). */
+      draftServer?: DraftServer;
+    }
+  | { mode: "edit"; post: EditablePost; community?: undefined; draft?: undefined; draftServer?: undefined }
+);
 
 const noSubscription = () => () => {};
 
@@ -67,7 +81,8 @@ export function PostComposer(props: PostComposerProps) {
     () => true,
     () => false,
   );
-  return inBrowser ? <PostComposerForm {...props} /> : <PostComposerSkeleton />;
+  if (!inBrowser) return <PostComposerSkeleton />;
+  return props.mode === "create" ? <CreateComposer {...props} /> : <EditComposer {...props} />;
 }
 
 const toDraftCommunity = (community: CommunityRef | null | undefined) => (community ? { name: community.name, title: community.title } : null);
@@ -80,15 +95,53 @@ function initialDraft(props: PostComposerProps): PostDraft {
   return { title: "", body: "", tags: [], community: toDraftCommunity(props.community), cover: null, showOnBlog: SHOW_ON_BLOG_DEFAULT };
 }
 
-function PostComposerForm(props: PostComposerProps) {
+/** What the form needs from its draft, kept on the server with a device copy (a new post) or on the device only (an edit). */
+interface ComposerDraft {
+  draft: PostDraft;
+  update: (change: Partial<PostDraft>) => void;
+  /** After sending. */
+  clear: () => void;
+  restored: boolean;
+  /** A new post's draft: its id, save status and controls. */
+  synced: {
+    id: string;
+    status: DraftSaveStatus;
+    keptCopy: boolean;
+    flush: () => void;
+    newPost: () => void;
+  } | null;
+}
+
+function CreateComposer(props: Extract<PostComposerProps, { mode: "create" }>) {
+  const router = useRouter();
+  const synced = useSyncedPostDraft({ account: props.account, initial: initialDraft(props), open: props.draft ?? null, server: props.draftServer });
+  const composer: ComposerDraft = {
+    ...synced,
+    synced: {
+      ...synced,
+      newPost: () => {
+        synced.newPost();
+        // An opened draft is in the URL: the blank post gets the plain composer address.
+        if (props.draft) router.replace(routes.createPost());
+      },
+    },
+  };
+  return <PostComposerForm props={props} composer={composer} />;
+}
+
+function EditComposer(props: Extract<PostComposerProps, { mode: "edit" }>) {
+  const local = usePostDraft(`post-edit:${props.account}/${props.post.permlink}`, initialDraft(props));
+  return <PostComposerForm props={props} composer={{ ...local, synced: null }} />;
+}
+
+function PostComposerForm({ props, composer }: { props: PostComposerProps; composer: ComposerDraft }) {
   const { account, mode } = props;
   const t = useTranslations("PostComposer");
   const router = useRouter();
   const requireLogin = useRequireLogin();
   const messageOf = usePostingErrorMessage();
   const bodyId = useId();
-  const draftKey = props.mode === "edit" ? `post-edit:${account}/${props.post.permlink}` : `post:new:${account}`;
-  const { draft, update, clear, restored } = usePostDraft(draftKey, initialDraft(props));
+  const { draft, update, clear, restored, synced } = composer;
   const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +215,7 @@ function PostComposerForm(props: PostComposerProps) {
       community: toDraftCommunity(community),
       digest: await postDigest(title, sentBody),
       sentAt: Date.now(),
+      ...(synced ? { draftId: synced.id } : {}),
     });
     clear();
     upload.reset();
@@ -183,10 +237,28 @@ function PostComposerForm(props: PostComposerProps) {
 
   return (
     <Card ref={form} as="section" padding="lg" flushOnPhone aria-labelledby="composer-title" data-slot="post-composer">
-      <h1 id="composer-title" className="font-display text-xl font-semibold">
-        {mode === "create" ? t("titleCreate") : t("titleEdit")}
-      </h1>
-      {restored ? (
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h1 id="composer-title" className="font-display text-xl font-semibold">
+          {mode === "create" ? t("titleCreate") : t("titleEdit")}
+        </h1>
+        {synced ? (
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={routes.drafts()} />}>
+              {t("drafts.list")}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={pending} onClick={synced.newPost}>
+              {t("drafts.newPost")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {synced ? <DraftSaveStatusLine status={synced.status} /> : null}
+      {synced?.keptCopy ? (
+        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground">
+          {t("drafts.keptCopy")}
+        </p>
+      ) : null}
+      {restored && synced === null ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground" role="status">
           {t("draftRestored")}
           <Button variant="ghost" size="sm" disabled={pending} onClick={clear}>
@@ -194,7 +266,7 @@ function PostComposerForm(props: PostComposerProps) {
           </Button>
         </div>
       ) : null}
-      <div className="flex flex-col gap-4 pt-1">
+      <div className="flex flex-col gap-4 pt-1" onBlur={synced?.flush}>
         {props.mode === "edit" ? (
           <div className="flex flex-col gap-2">
             <Label>{t("community")}</Label>

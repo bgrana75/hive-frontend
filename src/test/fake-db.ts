@@ -1,8 +1,8 @@
 /**
  * A tiny in-memory stand-in for the Prisma client, for unit tests of DAL code that uses plain model
- * methods (create, upsert, findFirst, findUnique, findMany, update, updateMany, deleteMany). Supports
+ * methods (create, upsert, findFirst, findUnique, findMany, count, update, updateMany, deleteMany). Supports
  * the `where` shapes the DAL uses: equality (null included), `{ gt | gte | lt | lte }` on dates, and
- * `OR`. Unique columns (`unique`) refuse a duplicate with Prisma's P2002, as the database does;
+ * `OR`; `findMany` honours a one-field `orderBy` and `take`. Unique columns (`unique`) refuse a duplicate with Prisma's P2002, as the database does;
  * `autoId` numbers rows as an identity column does.
  * Raw SQL is not supported; DAL functions built on `$queryRaw` are covered by integration tests.
  */
@@ -79,8 +79,17 @@ function fakeModel(defaults: () => Row = () => ({}), { unique = [], autoId = fal
       const row = rows.find((candidate) => matches(candidate, where));
       return row ? { ...row } : null;
     },
-    async findMany({ where }: { where?: Where } = {}) {
-      return rows.filter((candidate) => matches(candidate, where)).map((row) => ({ ...row }));
+    async findMany({ where, orderBy, take }: { where?: Where; orderBy?: Record<string, "asc" | "desc">; take?: number } = {}) {
+      const found = rows.filter((candidate) => matches(candidate, where)).map((row) => ({ ...row }));
+      const [field, direction] = Object.entries(orderBy ?? {})[0] ?? [];
+      if (field) {
+        const sign = direction === "desc" ? -1 : 1;
+        found.sort((a, b) => ((comparable(a[field]) as number) > (comparable(b[field]) as number) ? sign : (comparable(a[field]) as number) < (comparable(b[field]) as number) ? -sign : 0));
+      }
+      return take === undefined ? found : found.slice(0, take);
+    },
+    async count({ where }: { where?: Where } = {}) {
+      return rows.filter((candidate) => matches(candidate, where)).length;
     },
     async updateMany({ where, data }: { where?: Where; data: Row }) {
       const hit = rows.filter((candidate) => matches(candidate, where));
@@ -105,6 +114,7 @@ export function createFakeDb() {
     authChallenge: fakeModel(() => ({ subject: null, usedAt: null })),
     pendingLike: fakeModel(),
     like: fakeModel(),
+    postDraft: fakeModel(() => ({ createdAt: new Date() })),
   };
 }
 

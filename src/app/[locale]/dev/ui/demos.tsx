@@ -16,6 +16,10 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
 import { CommunityPicker } from "@/components/community/community-picker";
 import { CrossPostDialog, type CrossPostTarget } from "@/components/cross-post/cross-post-dialog";
+import { DraftList } from "@/components/draft/draft-list";
+import { DraftSaveStatusLine } from "@/components/post/draft-save-status";
+import { PostComposer } from "@/components/post/post-composer";
+import type { DraftServer } from "@/components/post/use-post-draft";
 import { ActionBar, type ActionBarVariant } from "@/components/content/action-bar";
 import { ComposerToolbar } from "@/components/content/composer-toolbar";
 import { FoldRow } from "@/components/content/fold-row";
@@ -75,6 +79,7 @@ import { NO_VIEWER } from "@/domain/session/session";
 import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
+import type { DraftSummary } from "@/domain/draft/draft";
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
 import {
   estimateVoteMilliHbd,
@@ -622,6 +627,49 @@ export function SnapComposerDemo({ initial = "", account, community = null }: { 
       besideSubmit={<JoinedCommunitiesPickerDemo account={account} joined={6} snap initial={community} />}
     />
   );
+}
+
+/** A drafts server for the demos: answers `outcome` to every save after a short wait; nothing leaves the browser. */
+function demoDraftServer(outcome: "saved" | "device" | "full"): DraftServer {
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 700));
+  return {
+    save: async () => {
+      await wait();
+      if (outcome === "saved") return { success: true, data: { updatedAt: new Date().toISOString() } };
+      return { success: false, error: outcome === "full" ? "full" : "failed" };
+    },
+    load: async () => ({ success: true, data: null }),
+    remove: async () => ({ success: true, data: undefined }),
+  };
+}
+
+/**
+ * Create post with its drafts on a demo server (`outcome` for every save): type and the status line
+ * says Saving…, then Draft saved (or kept on this device). Device copies go under the demo account.
+ */
+export function PostComposerDemo({ account, community, outcome = "saved" }: { account: string; community: CommunityRef | null; outcome?: "saved" | "device" | "full" }) {
+  const [server] = useState(() => demoDraftServer(outcome));
+  return <PostComposer mode="create" account={account} community={community} draftServer={server} />;
+}
+
+/** The composer's auto-save line in each state. */
+export function DraftSaveStatusDemo() {
+  return (
+    <div className="flex flex-col gap-1">
+      {(["saving", "saved", "device", "full"] as const).map((status) => (
+        <DraftSaveStatusLine key={status} status={status} />
+      ))}
+    </div>
+  );
+}
+
+/** The drafts list (Delete asks, then removes the row after a short wait); empty with `drafts` []. */
+export function DraftListDemo({ drafts, reference }: { drafts: DraftSummary[]; reference: string }) {
+  const remove = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return { success: true as const, data: undefined };
+  };
+  return <DraftList initial={drafts} reference={reference} remove={remove} />;
 }
 
 /** The author's comment menu (Edit, Delete; Delete disabled with the reason when the chain would refuse). */

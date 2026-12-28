@@ -9,6 +9,8 @@ import { routes } from "@/config/routes";
 import { getCommunity } from "@/domain/community/community.data";
 import { toCommunityRef } from "@/domain/community/community";
 import { communityOf } from "@/domain/content/content";
+import { draftIdSchema } from "@/domain/draft/draft";
+import { getDraft } from "@/domain/draft/draft.data";
 import { getEditablePost } from "@/domain/post/post-source.data";
 import { verifySession } from "@/domain/session/session.data";
 
@@ -21,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Create a post (`/submit`, `?community=hive-NNN` preselects where), or edit one of the viewer's
- * posts (`/submit?edit=<permlink>`). Login required (proxy.ts redirects optimistically; the page
+ * posts (`/submit?edit=<permlink>`), or continue one of the viewer's drafts (`/submit?draft=<id>`). Login required (proxy.ts redirects optimistically; the page
  * checks again and comes back here after login). Static shell; the form streams in.
  */
 export default function SubmitPage({ searchParams }: Props) {
@@ -51,7 +53,13 @@ async function Composer({ searchParams }: Pick<Props, "searchParams">) {
     return <PostComposer key={`edit:${edit}`} mode="edit" account={session.account} post={post} />;
   }
 
-  const community = communityName ? await getCommunity(communityName).catch(() => null) : null;
+  // A draft that is gone (deleted, or its post published) opens a blank composer.
+  const draftId = draftIdSchema.safeParse(single(params.draft));
+  const [community, draft] = await Promise.all([
+    communityName ? getCommunity(communityName).catch(() => null) : null,
+    draftId.success ? getDraft(session.account, draftId.data).catch(() => null) : null,
+  ]);
   const ref = communityName ? toCommunityRef(communityName, community?.title ?? null) : null;
-  return <PostComposer key={`create:${communityName ?? ""}`} mode="create" account={session.account} community={ref} />;
+  const opened = draft?.kind === "draft" ? draft : null;
+  return <PostComposer key={`create:${communityName ?? ""}:${opened?.id ?? ""}`} mode="create" account={session.account} community={ref} draft={opened} />;
 }
