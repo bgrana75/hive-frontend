@@ -16,6 +16,8 @@ export const badgeVariants = cva(
         primary: "border-transparent bg-primary text-primary-foreground",
       },
       size: {
+        /** The quietest pill, set inside a line of text (a reputation score after a name): no taller than the line. */
+        xs: "h-[18px] px-1.5 text-[11px] leading-none",
         sm: "h-6 px-2.5 text-xs",
         md: "h-7 px-2.5 text-[13px]",
       },

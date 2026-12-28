@@ -99,9 +99,10 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
           </span>
         ) : null}
         {place ? (
-          // The place, quiet at the far end: it gives way (ellipsis) before anything on the left, and is
-          // left out of a line too narrow to show it readably (a compact row beside its thumbnail on a phone).
-          <span className="ml-auto hidden min-w-12 shrink-[100] justify-end ps-2 @min-[18rem]:flex" data-slot="post-place">
+          // The place, quiet at the far end, in the room the left part leaves: it gives way (ellipsis, then
+          // the community's picture alone, then nothing) before anything on the left, and is left out of a
+          // line too narrow to show it readably (a compact row beside its thumbnail on a phone).
+          <span className="hidden min-w-0 flex-1 justify-end ps-2 @min-[18rem]:flex" data-slot="post-place">
             {place === "community" && post.community ? (
               <CommunityLink community={post.community} variant="place" />
             ) : post.topic ? (

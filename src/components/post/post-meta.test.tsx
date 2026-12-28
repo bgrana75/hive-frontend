@@ -19,14 +19,17 @@ const reference = "2026-12-19T12:00:00.000Z";
 const line = () => document.querySelector('[data-slot="post-meta"] > div');
 
 describe("PostMeta", () => {
-  it("shows the author's reputation after the name: a quiet number, not part of the link, labelled for readers", () => {
+  it("shows the author's reputation after the name: a quiet pill, not part of the link, labelled for readers", () => {
     renderWithIntl(<PostMeta post={post} reference={reference} />);
     const author = screen.getByRole("link", { name: "@storicious" });
     const score = document.querySelector('[data-slot="reputation"]');
     expect(score?.textContent).toBe("72Reputation 72");
     expect(score?.getAttribute("title")).toBe("Reputation 72");
     expect(score?.querySelector("[aria-hidden]")?.textContent).toBe("72");
+    // The smallest muted Badge: a quiet pill no taller than the 22px line.
     expect(score?.className).toContain("text-muted-foreground");
+    expect(score?.className).toContain("bg-muted");
+    expect(score?.className).toContain("h-[18px]");
     expect(author.contains(score)).toBe(false);
     expect(author.compareDocumentPosition(score as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -48,5 +51,14 @@ describe("PostMeta", () => {
     const place = screen.getByRole("link", { name: "Photography Lovers" });
     expect(place.className).not.toContain("inline-flex");
     expect(place.querySelector("span")?.className).toContain("align-middle");
+  });
+
+  it("lets the place give way to its picture alone, still named, and steps the score aside on a narrow line", () => {
+    renderWithIntl(<PostMeta post={post} reference={reference} />);
+    const place = screen.getByRole("link", { name: "Photography Lovers" });
+    expect(place.getAttribute("title")).toBe("Photography Lovers");
+    expect(place.parentElement?.className).toContain("@container/place");
+    expect(place.lastElementChild?.className).toContain("@min-[4.5rem]/place:inline");
+    expect(document.querySelector('[data-slot="reputation"]')?.parentElement?.className).toContain("@min-[18rem]:inline");
   });
 });

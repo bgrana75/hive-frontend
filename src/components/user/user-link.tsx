@@ -12,7 +12,7 @@ import { UserAvatar } from "./user-avatar";
  * - `byline`: the small avatar and the name in the strong style, never shrinking: who wrote a
  *   post, leading its meta line (PostMeta). `avatarNeedsRoom`: inside a container (PostMeta's
  *   line) narrower than 15rem, a compact row beside its thumbnail on a small phone, the avatar
- *   steps aside so the name fits.
+ *   steps aside so the name fits (the reputation already under 18rem).
  * - `strong`: the byline's strong name without the avatar, for a layout that already shows the
  *   avatar large beside the text (SnapMeta).
  *
@@ -52,9 +52,15 @@ export function UserLink({
       </Link>
     );
   if (reputation === undefined) return link;
+  // With `avatarNeedsRoom`, the score steps aside on a line under 18rem (a compact row beside its
+  // thumbnail on a phone; measured: a 16-letter name, the pill and "hace 1 sem" need about 17rem).
   return (
     <>
-      {link} <ReputationScore score={reputation} />
+      {link}
+      <span className={avatarNeedsRoom ? "hidden @min-[18rem]:inline" : undefined}>
+        {" "}
+        <ReputationScore score={reputation} />
+      </span>
     </>
   );
 }

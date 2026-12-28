@@ -71,6 +71,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ReputationScore } from "@/components/user/reputation-score";
 import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
@@ -1211,6 +1212,8 @@ export default function DevUiPage() {
           <Badge size="md" render={<a href="#display" />}>{s("tag")}</Badge>
           <Badge variant="outline">{t("labels.outline")}</Badge>
           <Badge variant="primary">{t("labels.new")}</Badge>
+          {/* The xs pill: an author's reputation after their name (ReputationScore). */}
+          <ReputationScore score={72} />
         </Row>
         <Row label={t("labels.avatars")}>
           <Avatar name={s("community")} size="xs" />

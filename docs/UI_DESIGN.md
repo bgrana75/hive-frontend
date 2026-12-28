@@ -45,9 +45,11 @@
   (a compact row on a phone) the place is left out, and below 15rem the byline's avatar too. Video cards
   (`PostWatch`) and Snaps keep their own lines. Screenshots: `docs/mockups/built/identity-post-meta-*.png`.
 - **The author's reputation and one baseline** (owner, 2026-12-28): the post byline shows the author's Hive
-  reputation right after the name, "@name 72" as other Hive front-ends do: a small (12px) muted number, not bold,
-  not a link, no parentheses, "Reputation 72" as its tooltip and for screen readers, in the reader's number
-  format; nothing when we hold no score (never a placeholder). On post cards (both views), the post page and a
+  reputation right after the name, "@name 72" as other Hive front-ends do: in a small quiet pill (owner, same
+  day: "put the reputation in a badge"; the `xs` muted Badge, 11px), not a link, "Reputation 72" as its tooltip and for screen readers, in the reader's number
+  format; nothing when we hold no score (never a placeholder). On a line under 18rem (a compact row on a phone)
+  the pill steps aside so the name fits; the community at the far end gives way first (ellipsis, then its picture
+  alone, then nothing). On post cards (both views), the post page and a
   video post's page (beside the large avatar). Not on snaps (X's quiet one-line meta, where a number
   crowds a 360px row, and the reputation store covers post authors only), comments (the 360px nested rows
   are already at their limit) or video cards (the title leads there, as on video sites). Every word of a meta
