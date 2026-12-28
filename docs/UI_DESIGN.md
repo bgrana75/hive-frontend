@@ -96,6 +96,10 @@ What was chosen, and why:
   rows the down arrow also moves into More and the vote count is read out instead of shown.
 - **Left navigation:** "Your communities" folds from its heading (remembered per device), lists five with Show
   all, and the column scrolls on its own so Privacy · Terms are never pushed off screen.
+- **Wallet, one press away** (owner feedback, 2026-12-28): logged in, a "You" group under Explore holds
+  "Wallet" (current on your own wallet page), and the account menu lists it after Your profile. Logged out it is
+  in neither, as Saved. Phones (no left navigation, no account menu below `md`, a full tab bar) reach it through
+  the Profile tab, whose own row has the Wallet tab; the Profile tab stays current there.
 
 Screenshots (DB-less `/dev/ui` with recorded items, both themes, 1440 / 768 / 390):
 `docs/mockups/built/identity-*.png`; before/after of the home cards: `identity-before-home-*` and

@@ -28,7 +28,9 @@
       "yourCommunities": "Suas comunidades",
       "videos": "Vídeos",
       "showAllCommunities": "Mostrar todas ({count})",
-      "showFewer": "Mostrar menos"
+      "showFewer": "Mostrar menos",
+      "wallet": "Carteira",
+      "you": "Você"
     },
     "tabs": {
       "label": "Principal",

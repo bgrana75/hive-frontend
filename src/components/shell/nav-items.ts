@@ -13,6 +13,7 @@ import {
   ProfileIcon,
   SnapsIcon,
   VideosIcon,
+  WalletPageIcon,
   type IconComponent,
 } from "@/components/ui/icons";
 import type { Section } from "@/components/ui/nav";
@@ -34,6 +35,7 @@ export interface NavItem {
     | "nav.communities"
     | "nav.snaps"
     | "nav.videos"
+    | "nav.wallet"
     | "tabs.home"
     | "tabs.communities"
     | "tabs.videos"
@@ -105,6 +107,16 @@ export const EXPLORE_ITEMS: readonly NavItem[] = [
   { href: routes.snaps(), label: "nav.snaps", icon: SnapsIcon, matches: isSnaps },
   { href: routes.videos(), label: "nav.videos", icon: VideosIcon, matches: isVideos },
 ];
+
+/**
+ * The logged-in reader's own destinations in the left navigation (none when logged out, like the
+ * account menu's Saved): their wallet, current on their own wallet page whatever its history filter.
+ */
+export function personalItems(account: string | null): NavItem[] {
+  if (!account) return [];
+  const wallet = routes.userWallet(account);
+  return [{ href: wallet, label: "nav.wallet", icon: WalletPageIcon, matches: (pathname) => pathname === wallet }];
+}
 
 export const TAB_ITEMS: readonly NavItem[] = [
   { href: routes.home(), label: "tabs.home", icon: HomeIcon, matches: (pathname) => pathname === routes.home() },

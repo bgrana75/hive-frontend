@@ -10,7 +10,7 @@ import { routes } from "@/config/routes";
 import { PROFILE_SEGMENTS } from "@/domain/user/profile-tabs";
 import { NavList, NavListGroup, NavListItem, NavPill, NavPills, TabBar, TabBarItem } from "@/components/ui/nav";
 
-import { EXPLORE_ITEMS, FEED_ITEMS, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
+import { EXPLORE_ITEMS, FEED_ITEMS, personalItems, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
 import { useNavPathname } from "./nav-location";
 
 /**
@@ -39,9 +39,13 @@ export function SectionSwitchView({ pathname }: { pathname: string | null }) {
   );
 }
 
-/** The left navigation; `sort` is the page's `?sort=`, which tells the home feed's entries apart. */
-export function SideNavView({ pathname, sort = null }: { pathname: string | null; sort?: string | null }) {
+/**
+ * The left navigation; `sort` is the page's `?sort=`, which tells the home feed's entries apart.
+ * `account` (the session's) adds the reader's own group (their wallet).
+ */
+export function SideNavView({ pathname, sort = null, account = null }: { pathname: string | null; sort?: string | null; account?: string | null }) {
   const t = useTranslations("Shell");
+  const personal = personalItems(account);
   const item = (entry: (typeof FEED_ITEMS)[number]) => (
     <NavListItem key={entry.label} href={entry.href} icon={entry.icon} active={pathname !== null && entry.matches(pathname, sort)}>
       {t(entry.label)}
@@ -51,6 +55,7 @@ export function SideNavView({ pathname, sort = null }: { pathname: string | null
     <NavList label={t("nav.label")}>
       <NavListGroup heading={t("nav.feeds")}>{FEED_ITEMS.map(item)}</NavListGroup>
       <NavListGroup heading={t("nav.explore")}>{EXPLORE_ITEMS.map(item)}</NavListGroup>
+      {personal.length > 0 ? <NavListGroup heading={t("nav.you")}>{personal.map(item)}</NavListGroup> : null}
       <JoinedCommunitiesNav pathname={pathname} />
     </NavList>
   );
@@ -80,7 +85,8 @@ export function SectionSwitch() {
 }
 
 export function SideNav() {
-  return <SideNavView pathname={useNavPathname()} sort={useSearchParams().get("sort")} />;
+  const session = useSession();
+  return <SideNavView pathname={useNavPathname()} sort={useSearchParams().get("sort")} account={session?.account ?? null} />;
 }
 
 /**
