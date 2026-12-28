@@ -80,7 +80,7 @@ export function WalletActionDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       {open && custodial ? (
-        <CustodialKeysRequired title={requestTitle(request)} onClose={onClose} />
+        <CustodialKeysRequired title={requestTitle(request)} governance={isGovernanceRequest(request)} onClose={onClose} />
       ) : open ? (
         <WalletActionDialogView
           request={request}
@@ -277,7 +277,16 @@ export function WalletRequired({
  * The ONE "claim your keys first" gate of money actions (docs/AUTH.md §10): the account was created
  * by this site, which holds its keys, so nothing can move money until the owner claims them.
  */
-export function CustodialKeysRequired({ title, onClose }: { title: ReturnType<typeof requestTitle>; onClose: () => void }) {
+export function CustodialKeysRequired({
+  title,
+  governance = false,
+  onClose,
+}: {
+  title: ReturnType<typeof requestTitle>;
+  /** A governance vote: the sentence says votes, not money. */
+  governance?: boolean;
+  onClose: () => void;
+}) {
   const t = useTranslations("WalletActions");
   const c = useTranslations("AccountKeys");
   return (
@@ -287,7 +296,7 @@ export function CustodialKeysRequired({ title, onClose }: { title: ReturnType<ty
       </DialogHeader>
       <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5" data-slot="custodial-keys-required">
         <p className="text-sm font-semibold">{c("walletGate.title")}</p>
-        <p className="text-sm text-muted-foreground">{c("walletGate.body", { siteName: SITE.name })}</p>
+        <p className="text-sm text-muted-foreground">{c(governance ? "walletGate.bodyGovernance" : "walletGate.body", { siteName: SITE.name })}</p>
       </div>
       <DialogFooter>
         <Button nativeButton={false} render={<Link href={routes.settings()} />} onClick={onClose}>

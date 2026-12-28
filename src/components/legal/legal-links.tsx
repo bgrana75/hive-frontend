@@ -35,6 +35,7 @@ export function legalTags(linkClass?: string) {
     privacy: link(routes.privacy()),
     terms: link(routes.terms()),
     settings: link(routes.settings()),
+    drafts: link(routes.drafts()),
     contact: link(routes.user(LEGAL.contactAccount)),
   };
 }

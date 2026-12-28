@@ -396,13 +396,20 @@ html[data-pull-refresh] {
     &[data-variant="compact"] {
       @apply text-[13px] leading-[1.55];
     }
-    & > * + * {
+    /* The gap between blocks, at the top level and inside a wrapper: Hive front-ends often wrap a
+       whole body, or a part, in <div class="text-justify"> or <center> (a div here), and its
+       paragraphs need the same gap. Inside a wrapper only blocks take it, so inline pictures and
+       links side by side stay on one line. */
+    & > * + *,
+    & :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
       @apply mt-3;
     }
-    &:is([data-variant="comment"], [data-variant="compact"]) > * + * {
+    &:is([data-variant="comment"], [data-variant="compact"]) > * + *,
+    &:is([data-variant="comment"], [data-variant="compact"]) :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
       @apply mt-2;
     }
-    &[data-variant="snap"] > * + * {
+    &[data-variant="snap"] > * + *,
+    &[data-variant="snap"] :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
       @apply mt-1.5;
     }
     &::after {
@@ -432,8 +439,9 @@ html[data-pull-refresh] {
       @apply mt-0.5;
     }
     /* Nothing above the first block: the body starts right under its meta line, a heading too
-       (after the heading rules, so it wins over their top margin). */
-    & > :first-child {
+       (after the heading rules, so it wins over their top margin), also inside a body-wide wrapper. */
+    & > :first-child,
+    & > div:first-child > :first-child {
       @apply mt-0;
     }
     & :where(a) {

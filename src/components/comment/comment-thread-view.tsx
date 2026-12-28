@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 
+import type { LoadOutcome } from "@/components/list/use-auto-load";
+import { loadOutcomeOf } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
@@ -47,13 +49,16 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
     prune(keys);
   }, [pages, prune]);
 
-  const loadMore = () => {
-    if (nextOffset === null) return;
-    startLoading(async () => {
-      const result = await loadMoreComments(anchor.author, anchor.permlink, sort, nextOffset);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(t("loadMoreError"));
+  const loadMore = (): Promise<LoadOutcome> => {
+    if (nextOffset === null) return Promise.resolve("loaded");
+    return new Promise((resolve) => {
+      startLoading(async () => {
+        const result = await loadMoreComments(anchor.author, anchor.permlink, sort, nextOffset);
+        const page = result.data;
+        if (result.success && page) setPages((current) => [...current, page]);
+        else toast.error(t("loadMoreError"));
+        resolve(loadOutcomeOf(result));
+      });
     });
   };
 

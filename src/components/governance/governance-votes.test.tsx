@@ -192,7 +192,9 @@ describe("who may vote", () => {
   it("a custodial account is asked to claim its keys first", async () => {
     const user = await renderGovernance(viewer({ account: "newbie" }), { ...testServerSession("newbie"), custodial: true });
     await user.click(await screen.findByRole("button", { name: "Vote for @gtg" }));
-    expect(await within(await screen.findByRole("dialog")).findByText("Claim your keys first")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Claim your keys first")).toBeTruthy();
+    expect(within(dialog).getByText(/Governance votes need your own keys/)).toBeTruthy();
     expect(chainMock.isWalletConnected).not.toHaveBeenCalled();
     expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
   });

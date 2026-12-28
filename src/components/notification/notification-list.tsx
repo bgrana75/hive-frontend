@@ -12,7 +12,7 @@ import { AlertsIcon, MarkReadIcon } from "@/components/ui/icons";
 import { LoadMore } from "@/components/ui/load-more";
 import { StatusNote } from "@/components/ui/status-note";
 import { formatPayout } from "@/domain/content/content";
-import { isUnread, VOTE_MIN_USD, type NotificationFilter, type NotificationPage } from "@/domain/notification/notification";
+import { autoReadUpTo, isUnread, offersMarkAllRead, VOTE_MIN_USD, type NotificationFilter, type NotificationPage } from "@/domain/notification/notification";
 import { loadMoreNotifications, markNotificationsRead } from "@/domain/notification/notification.actions";
 
 import { NotificationRow, NotificationRowSkeleton } from "./notification-row";
@@ -26,9 +26,10 @@ const SERVER_ACTIONS: NotificationListActions = { loadMore: loadMoreNotification
 
 /**
  * The notifications list for one filter: rows newest first, Load more through the cursor, the
- * unread marks of the moment the page opened. Opening "All" marks everything shown as read (the
- * marks stay until the page is left, so the user still sees what is new) and clears the badge;
- * "Mark all as read" does it for every filter at once. When a Hive source could not be read the
+ * unread marks of the moment the page opened. With the user's "mark read when I open them" choice on
+ * (the default), opening "All" marks everything shown as read (the marks stay until the page is left,
+ * so the user still sees what is new) and clears the badge, and "Mark all as read" shows only where it
+ * still does something (a filter tab). With it off nothing moves until "Mark all as read". When a Hive source could not be read the
  * list shows what it has (our likes) and a notice. `actions` replaces the Server Actions on /dev/ui.
  */
 export function NotificationList({
@@ -53,7 +54,7 @@ export function NotificationList({
   });
   const [allRead, setAllRead] = useState(false);
   const marked = useRef(false);
-  const { lastReadAt, asOf } = initialPage;
+  const { lastReadAt, asOf, autoRead } = initialPage;
   const items = pages.flatMap((page, index) => page.items.map((item) => ({ item, key: `${index}:${item.key}` })));
   const anyUnread = !allRead && items.some(({ item }) => isUnread(item.createdAt, lastReadAt));
 
@@ -61,13 +62,13 @@ export function NotificationList({
   const { clear } = unreadBadge;
   const newest = initialPage.items[0]?.createdAt;
   useEffect(() => {
-    // Opening "All" reads everything up to the newest row shown (never further: a newer one stays unread).
-    if (marked.current || filter !== "all" || !newest || !isUnread(newest, lastReadAt)) return;
+    const upTo = marked.current ? null : autoReadUpTo(filter, autoRead, newest, lastReadAt);
+    if (!upTo) return;
     marked.current = true;
-    void markRead(newest).then((result) => {
+    void markRead(upTo).then((result) => {
       if (result.success) clear();
     });
-  }, [filter, newest, lastReadAt, markRead, clear]);
+  }, [filter, autoRead, newest, lastReadAt, markRead, clear]);
 
   const markAll = async () => {
     setAllRead(true);
@@ -78,7 +79,7 @@ export function NotificationList({
 
   return (
     <div className="flex flex-col gap-3" data-slot="notification-list">
-      {anyUnread ? (
+      {offersMarkAllRead(filter, autoRead, anyUnread) ? (
         <Button variant="ghost" size="sm" className="self-end" onClick={() => void markAll()}>
           <MarkReadIcon aria-hidden />
           {t("markAllRead")}

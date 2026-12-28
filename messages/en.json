@@ -29,7 +29,9 @@
       "videos": "Videos",
       "showAllCommunities": "Show all ({count})",
       "showFewer": "Show fewer",
-      "governance": "Governance"
+      "governance": "Governance",
+      "wallet": "Wallet",
+      "you": "You"
     },
     "tabs": {
       "label": "Main",
@@ -335,7 +337,8 @@
     "loadMore": {
       "label": "Load more",
       "loading": "Loading…",
-      "done": "You're all caught up."
+      "done": "You're all caught up.",
+      "retry": "Try again"
     },
     "toast": {
       "region": "Notifications",
@@ -678,7 +681,12 @@
       "snapComposer": "Snap composer: the character counter shows all the time",
       "snapComposerTooLong": "Snap composer over 280 characters: Snap is disabled",
       "snapComposerLongCommunity": "Snap composer: the community chip with a long community name (truncated, the Snap button stays in the row)",
-      "postComposer": "Post composer: new post (community preselected; try the picker, tags and Preview)",
+      "postComposer": "Post composer: new post (community preselected; type to see the draft save; Templates lists two samples)",
+      "postComposerOffline": "Post composer: the server cannot take the draft (type: it is kept on this device)",
+      "draftSaveStatus": "Draft auto-save line: saving, saved, kept on this device, drafts full",
+      "draftList": "Drafts page: the list (open a row; Delete asks first)",
+      "draftListEmpty": "Drafts page: no drafts",
+      "draftListLoading": "Drafts page: loading",
       "postComposerEdit": "Post composer: editing a post (its place is fixed)",
       "pickerManyJoined": "Community: 36 joined communities (“No community” first, then all of them A to Z; the list scrolls; type to search any community)",
       "pickerJoinedLoading": "Community: joined communities still loading",
@@ -715,6 +723,7 @@
       "privacySettings": "Settings → Privacy",
       "privacySettingsOff": "Settings → Privacy, personalisation off",
       "notificationsList": "List with every kind (unread first rows)",
+      "notificationsManualRead": "List with “Mark notifications as read when I open them” off (Mark all as read shows on All too)",
       "notificationsEmpty": "Empty (Replies tab)",
       "notificationsUnavailable": "Hive data unavailable: likes only, with the notice",
       "notificationsLoading": "Loading",
@@ -791,7 +800,9 @@
       "governanceWitnesses": "Witnesses (one disabled, one voted; search filters)",
       "governanceProposals": "Funding card (read and unreadable) and proposals with the funding line",
       "governanceEmpty": "Empty lists and a failed list",
-      "governanceLoadingLists": "Loading"
+      "governanceLoadingLists": "Loading",
+      "templateList": "Drafts page: templates (open one to start a post; Rename, Delete)",
+      "templateListEmpty": "Drafts page: no templates"
     },
     "fields": {
       "searchLabel": "Search",
@@ -923,7 +934,12 @@
       "composerPostText": "## A walk by the river\n\nThe **light** this morning was _soft_ and ~~cold~~ golden.\n\n- Coffee first\n- Then the long way round\n\n> Almost winter\n\n| Time | Place |\n| --- | --- |\n| 7:10 | Bridge |\n\nRun `npm start` and see you there.",
       "crossPostCommunity": "Travel Diaries",
       "openCrossPost": "Open the cross-post dialog",
-      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez"
+      "longTitle": "Ótima seleção de fotografias de inverno: o que aprendi fotografando a neve pela primeira vez",
+      "draftExcerpt": "Notes from the market on Saturday morning, before the rain came in",
+      "templateName": "Weekly photo roundup",
+      "templateName2": "Trip report",
+      "templateTitle": "Weekly photo roundup #",
+      "templateBody": "## This week\n\nA few words about the week.\n\n## Photos\n\n## Gear\n\nCamera:\nLens:"
     },
     "error": {
       "title": "The feed could not load",
@@ -1185,7 +1201,8 @@
     "logoutFailed": "Logging out failed. Try again.",
     "settings": "Settings",
     "finishSignIn": "Finish signing in",
-    "saved": "Saved"
+    "saved": "Saved",
+    "drafts": "Drafts"
   },
   "Wallet": {
     "names": {
@@ -1353,6 +1370,8 @@
     "notifications": {
       "title": "Notifications",
       "description": "Choose what shows under All and counts on the Alerts badge. Each tab on the notifications page still lists its own kind.",
+      "autoRead": "Mark notifications as read when I open them",
+      "autoReadHint": "On: opening Alerts clears the badge. Off: notifications stay unread until you press “Mark all as read”.",
       "kinds": {
         "reply": "Replies to your posts, snaps and comments",
         "mention": "Mentions of you",
@@ -1585,6 +1604,17 @@
       "hint": "The picture shown on the post's card.",
       "hintVideo": "Your post starts with a video, so its card plays the video. This picture shows before it starts, and in apps that do not play videos.",
       "image": "Image {number} of {count}"
+    },
+    "drafts": {
+      "list": "Drafts",
+      "newPost": "New post",
+      "keptCopy": "This draft was also changed somewhere else. Both versions are kept: the other one is in your drafts.",
+      "status": {
+        "saving": "Saving…",
+        "saved": "Draft saved",
+        "device": "Couldn't save to your account — kept on this device",
+        "full": "Your drafts are full — kept on this device. Delete old drafts to save new ones."
+      }
     }
   },
   "PendingPost": {
@@ -2067,6 +2097,74 @@
       "description": "Something went wrong on our side. Try again in a moment."
     }
   },
+  "Drafts": {
+    "title": "Drafts",
+    "description": "Posts you started. They save as you write, and only you can see them.",
+    "newPost": "New post",
+    "listLabel": "Your drafts",
+    "untitled": "Untitled draft",
+    "noCommunity": "Your blog",
+    "edited": "edited <time></time>",
+    "words": "{count, plural, one {# word} other {# words}}",
+    "delete": "Delete {name}",
+    "confirmTitle": "Delete this draft?",
+    "confirmBody": "“{name}” will be deleted from your account. This cannot be undone.",
+    "confirmDelete": "Delete",
+    "cancel": "Cancel",
+    "deleted": "Draft deleted.",
+    "deleteFailed": "The draft could not be deleted. Try again.",
+    "empty": {
+      "title": "No drafts",
+      "description": "Start a post and it saves here as you write, so you can finish it later on any device."
+    },
+    "error": {
+      "title": "Your drafts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    },
+    "draftsHeading": "Drafts",
+    "templatesHeading": "Templates",
+    "templatesDescription": "Starting points for posts you write often. Open one to start a new post from it.",
+    "templates": {
+      "rename": "Rename {name}",
+      "listLabel": "Your templates",
+      "empty": {
+        "title": "No templates",
+        "description": "In Create post, choose Templates → Save as template to keep a post as a starting point."
+      },
+      "confirmTitle": "Delete this template?",
+      "confirmBody": "“{name}” will be deleted from your account. Posts written from it stay as they are.",
+      "deleted": "Template deleted.",
+      "deleteFailed": "The template could not be deleted. Try again."
+    }
+  },
+  "Templates": {
+    "menu": "Templates",
+    "start": "Start from a template",
+    "save": "Save as template",
+    "pickTitle": "Start from a template",
+    "pickDescription": "A template fills in the title, text, tags and community. You can change everything after.",
+    "none": "No templates yet. Write a post and choose Templates → Save as template to keep it as a starting point.",
+    "loadFailed": "Your templates could not load",
+    "retry": "Try again",
+    "openFailed": "The template could not be opened. Try again.",
+    "replaceTitle": "Start a new post from this template?",
+    "replaceBody": "“{name}” starts a new post. What you wrote stays in your drafts.",
+    "startNew": "Start new post",
+    "back": "Back",
+    "cancel": "Cancel",
+    "saveTitle": "Save as template",
+    "saveDescription": "Keeps this post's title, text, tags and community as a starting point for new posts. The post itself stays as it is.",
+    "name": "Template name",
+    "namePlaceholder": "Weekly photo roundup",
+    "nameRequired": "Give the template a name.",
+    "saveConfirm": "Save template",
+    "saved": "Template “{name}” saved.",
+    "saveFailed": "The template could not be saved. Try again.",
+    "full": "You have {max} templates, the most you can keep. Delete one on your Drafts page to save another.",
+    "renameTitle": "Rename template",
+    "renameConfirm": "Rename",
+    "renameFailed": "The template could not be renamed. Try again."
+  },
   "Notifications": {
     "title": "Notifications",
     "link": "Notifications",
@@ -2438,7 +2536,8 @@
     "walletGate": {
       "title": "Claim your keys first",
       "body": "{siteName} created this account for you and still holds its keys. Moving money needs your own keys; claiming them is coming soon.",
-      "settings": "Account keys"
+      "settings": "Account keys",
+      "bodyGovernance": "{siteName} created this account for you and still holds its keys. Governance votes need your own keys; claiming them is coming soon."
     }
   },
   "Videos": {
@@ -2548,6 +2647,7 @@
           "body": {
             "list": {
               "saved": "Your saved posts. They are private: only you see them.",
+              "drafts": "Drafts of posts you write in Create post, and the templates you save there: their title, text, tags, community and options, saved to your account so you can finish or reuse them on any device. They are private: only you see them, and we never write them to our logs. A draft is deleted when its post is published, or when you delete it on your <drafts>Drafts</drafts> page; a template when you delete it there. Until then they are kept.",
               "choices": "Your choices: language, hidden automated content, notification settings and which notifications you have read, and your default vote strength.",
               "pending": "A short note of an action you just sent (a vote, a follow, a like), so you see it before the blockchain catches up. It expires within minutes."
             }
@@ -2603,7 +2703,7 @@
               "session": "A session cookie, while you are logged in.",
               "login": "Short-lived cookies (5 to 10 minutes) while you log in with a wallet or with Google.",
               "language": "A language cookie, only if you pick a language (kept a year).",
-              "local": "In your browser's storage: your theme, drafts of what you are writing, the last account name you logged in with, your wallet connection, your place in a list (for the Back button), and whether you dismissed a tip or the install banner.",
+              "local": "In your browser's storage: your theme, drafts of what you are writing (a copy of each post draft stays here up to 30 days, in case it could not reach your account), the last account name you logged in with, your wallet connection, your place in a list (for the Back button), and whether you dismissed a tip or the install banner.",
               "app": "The installed app's cache: the site's own files, icons and the offline page; never your pages or your data."
             }
           }

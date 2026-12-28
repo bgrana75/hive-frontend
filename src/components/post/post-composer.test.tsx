@@ -28,6 +28,20 @@ vi.mock("@/domain/community/community.actions", () => ({
   findCommunities: vi.fn(async () => ({ success: true, data: [{ ...toCommunityRef("hive-193552", "Travel Hive"), subscribers: 1200 }] })),
 }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
+const drafts = vi.hoisted(() => ({
+  saveDraftAction: vi.fn(),
+  loadDraft: vi.fn(async () => ({ success: true, data: null })),
+  deleteDraftAction: vi.fn(async () => ({ success: true, data: undefined })),
+  loadDraftList: vi.fn(async () => ({ success: true, data: [] })),
+  renameTemplateAction: vi.fn(),
+}));
+vi.mock("@/domain/draft/draft.actions", () => drafts);
+
+/** The device copies of new-post drafts for alice (draft-device-store.ts). */
+const deviceCopies = () =>
+  Object.keys(window.localStorage)
+    .filter((key) => key.startsWith("post-draft:alice:"))
+    .map((key) => JSON.parse(window.localStorage.getItem(key) ?? "null"));
 
 const OK: ChainResult<SentTransaction> = { ok: true, value: { txId: "a".repeat(40), recorded: true } };
 
@@ -37,6 +51,8 @@ beforeEach(() => {
   submit.mockReset();
   submit.mockResolvedValue(OK);
   router.push.mockReset();
+  drafts.saveDraftAction.mockReset();
+  drafts.saveDraftAction.mockResolvedValue({ success: true, data: { updatedAt: new Date().toISOString() } });
 });
 
 async function fill(user: ReturnType<typeof userEvent.setup>, { title = "My trip", body = "Day one", tags = ["Travel"] } = {}) {
@@ -86,8 +102,11 @@ describe("creating a post", () => {
     expect(input.permlink).toMatch(/^my-trip-[a-z0-9]+$/);
     const url = `/@alice/${input.permlink}`;
     expect(router.push).toHaveBeenCalledWith(url);
-    expect(JSON.parse(window.sessionStorage.getItem(`pending-post:${url}`) ?? "null")).toMatchObject({ mode: "create", title: "My trip", digest: expect.stringMatching(/^[0-9a-f]{64}$/) });
-    expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
+    const pending = JSON.parse(window.sessionStorage.getItem(`pending-post:${url}`) ?? "null");
+    expect(pending).toMatchObject({ mode: "create", title: "My trip", digest: expect.stringMatching(/^[0-9a-f]{64}$/), draftId: expect.any(String) });
+    // The device copy goes at once; the server copy is deleted only once the post is on chain (pending-post.tsx).
+    expect(deviceCopies()).toEqual([]);
+    expect(drafts.deleteDraftAction).not.toHaveBeenCalled();
   });
 
   it("Community lists the author's joined communities (from the joined store) after No community, and keeps a preselected one", async () => {
@@ -157,17 +176,47 @@ describe("creating a post", () => {
     expect(submit.mock.calls[1][2].permlink).toBe(submit.mock.calls[0][2].permlink);
   });
 
-  it("restores a draft and can discard it", async () => {
+  it("moves the draft kept before server drafts into a draft, saves it, and New post starts blank without losing it", async () => {
     window.localStorage.setItem(
       "draft:post:new:alice",
       JSON.stringify({ body: JSON.stringify({ title: "Half done", body: "Some text", tags: ["travel"], community: null }), at: Date.now() }),
     );
     const user = userEvent.setup();
     await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
-    expect(screen.getByText("Your draft was restored.")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("Half done");
-    await user.click(screen.getByRole("button", { name: "Discard draft" }));
+    expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
+    await waitFor(() => expect(drafts.saveDraftAction).toHaveBeenCalledWith(expect.objectContaining({ kind: "draft", title: "Half done", body: "Some text" })));
+    await waitFor(() => expect(screen.getByText("Draft saved")).toBeTruthy());
+    await user.click(screen.getByRole("button", { name: "New post" }));
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("");
+    expect(deviceCopies()).toMatchObject([{ content: { title: "Half done" } }]);
+    expect(drafts.deleteDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("a failed save says the draft is kept on this device", async () => {
+    drafts.saveDraftAction.mockResolvedValue({ success: false, error: "not-logged-in" });
+    const user = userEvent.setup();
+    await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
+    await user.type(screen.getByRole("textbox", { name: /Title/ }), "Offline");
+    await user.tab();
+    await waitFor(() => expect(screen.getByText("Couldn't save to your account — kept on this device")).toBeTruthy());
+    expect(deviceCopies()).toMatchObject([{ content: { title: "Offline" }, savedAt: null }]);
+  });
+
+  it("starts a new post from a template in the URL: its fields, nothing saved until a change", async () => {
+    const template = { id: "0b8f7c1e-3f55-4a51-9d0e-6f1c2b7a9e10", kind: "template" as const, name: "Weekly", title: "Week #", body: "## Photos", tags: ["photography"], community: null, cover: null, showOnBlog: true, updatedAt: new Date().toISOString() };
+    await renderWithApp(<PostComposer mode="create" account="alice" template={template} />, { session: testSession() });
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("Week #");
+    expect(screen.getByText("photography")).toBeTruthy();
+    expect(drafts.saveDraftAction).not.toHaveBeenCalled();
+  });
+
+  it("opens a draft chosen from the drafts list", async () => {
+    const draft = { id: "0b8f7c1e-3f55-4a51-9d0e-6f1c2b7a9e10", kind: "draft" as const, name: null, title: "From the list", body: "Text", tags: ["travel"], community: null, cover: null, showOnBlog: true, updatedAt: new Date().toISOString() };
+    drafts.loadDraft.mockResolvedValueOnce({ success: true, data: draft } as never);
+    await renderWithApp(<PostComposer mode="create" account="alice" draft={draft} />, { session: testSession() });
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("From the list");
+    expect(screen.getByText("Draft saved")).toBeTruthy();
   });
 });
 
@@ -219,13 +268,12 @@ describe("Also show on my blog", () => {
     await user.click(checkbox());
     expect(checked()).toBe(false);
     // Nothing written: nothing stored, but the form keeps the choice.
-    expect(window.localStorage.getItem("draft:post:new:alice")).toBeNull();
+    expect(deviceCopies()).toEqual([]);
     await user.type(screen.getByRole("textbox", { name: /Title/ }), "Half");
-    const stored = JSON.parse(JSON.parse(window.localStorage.getItem("draft:post:new:alice") ?? "{}").body);
-    expect(stored).toMatchObject({ title: "Half", community: { name: "hive-193552" }, showOnBlog: false });
+    expect(deviceCopies()).toMatchObject([{ content: { title: "Half", community: { name: "hive-193552" }, showOnBlog: false } }]);
     unmount();
     await renderWithApp(<PostComposer mode="create" account="alice" />, { session: testSession() });
-    expect(screen.getByText("Your draft was restored.")).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Title/ }).value).toBe("Half");
     expect(checked()).toBe(false);
   });
 

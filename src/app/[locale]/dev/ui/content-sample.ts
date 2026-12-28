@@ -130,6 +130,15 @@ export const SNAP_LINK_SAMPLE = `Great read on how Hive's resource credits work:
 
 Also my [notes from the meetup](https://example.org/notes/meetup-december-2026-long-address).`;
 
+/** A snap from an app that wraps its text in a block: its paragraphs keep the snap's 6px gap. */
+export const SNAP_WRAPPED_SAMPLE = `<div class="text-justify">
+
+First paragraph of a snap written in a front-end that wraps the text in a block.
+
+Second paragraph: the gap above it is the same as in any other snap.
+
+</div>`;
+
 export const SNAP_SHORT_SAMPLE = "Morning everyone ☀️ coffee first, then code.";
 
 /**
@@ -172,6 +181,47 @@ Medium    – 1 part linseed, 2 parts solvent
 I would block in the background trees much darker. They ended up the same value as the snow shadows, so the depth flattens out halfway up the canvas. Next time I will squint more and trust the values over the colours.
 
 Thanks for reading, and if you paint snow too, tell me how you handle the whites. I read every comment.`;
+
+/**
+ * A post as PeakD and other front-ends often write it (reader report, 2026-12-28): the whole text in
+ * a `<div class="text-justify">`, paragraphs as `<p>&emsp; …</p>` (an indent), pictures in
+ * `<center>` with a `<sub>` caption and an empty `<p></p>` spacer, a link closed with a typed
+ * `<\a>`, a linked banner and a centred footer. /dev/ui/post shows it after LONG_POST_SAMPLE: its
+ * paragraphs must have the same gap as the ones above and normal size after the captions.
+ * Fixture data, not UI text.
+ */
+export const WRAPPED_POST_SAMPLE = `<div class = "text-justify">
+
+<p>&emsp; The second half of these notes I wrote on my phone, in another app, so it comes wrapped the way those apps write a post: every paragraph its own HTML block, with an indent.</p>
+
+<p>&emsp; The gap between these paragraphs must be the same as above, and the text after the caption below must be the normal size, not the caption's.</p>
+
+<center>
+![](https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image)
+</center>
+
+<div class="text-center"><sub><a href="https://hivebr.app/@hiveio">The same canvas, a week later.</a></sub> </div>
+<p></p>
+
+<p>&emsp; A link closed by mistake with a backslash, like this <a href="https://peakd.com/@hiveio"> post <\\a> still ends where the author meant, and the rest of the sentence is plain text.</p>
+
+<p>&emsp; Thanks again for reading. @hiveio</p>
+
+<center>[![](https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image)](https://example.org/gallery)</center>
+<center><sub> Banner made in my notebook </sub> </center>
+<p></p>
+
+____
+
+<center><div>
+
+**Let's connect:** [My gallery](https://example.org/gallery) | [Discord](https://example.org/discord)
+
+**Elsewhere:** [Notes](https://example.org/notes) | [Shop](https://example.org/shop)
+
+</div></center>
+
+</div>`;
 
 export const LONG_COMMENT_SAMPLE = `This is so helpful, thank you for writing the brush list down.
 

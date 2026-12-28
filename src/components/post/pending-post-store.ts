@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { deleteDraftAction } from "@/domain/draft/draft.actions";
 import { isPendingPostFresh, pendingPostSchema, type PendingPost } from "@/domain/post/post-publish";
 
 /**
@@ -40,6 +41,16 @@ export function clearPendingPost(url: string): void {
     // Nothing stored.
   }
   notify();
+}
+
+/**
+ * The post at `url` is confirmed on chain: its draft, if it was written in one, is deleted (only
+ * now, never at sending: a failed or lost post keeps its draft), and the pending copy is forgotten.
+ */
+export function settlePendingPost(url: string): void {
+  const draftId = parse(readRaw(url))?.draftId;
+  if (draftId) void deleteDraftAction(draftId).catch(() => null);
+  clearPendingPost(url);
 }
 
 /** Parsed entries by their raw text, so the snapshot is stable between renders. */

@@ -102,8 +102,15 @@ export const routes = {
   /** The login page; `next` is where to go afterwards (a local path, checked by `safeNextPath`). */
   login: (next?: string) => (next && safeNextPath(next) !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login"),
   /** The post composer; `community` preselects where to post (`/submit?community=hive-123`). */
-  createPost: (options: { community?: string } = {}) =>
-    options.community ? `/submit?community=${encodeURIComponent(options.community)}` : "/submit",
+  /** The composer for a new post: `community` preselects where, `draft` opens one of the viewer's drafts, `template` starts from one of their templates. */
+  createPost: (options: { community?: string; draft?: string; template?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (options.community) query.set("community", options.community);
+    if (options.draft) query.set("draft", options.draft);
+    if (options.template) query.set("template", options.template);
+    const text = query.toString();
+    return text ? `/submit?${text}` : "/submit";
+  },
   /** The composer editing one of the viewer's own posts (the author is the session's account). */
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
   /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
@@ -116,6 +123,8 @@ export const routes = {
   following: () => "/following",
   /** The logged-in user's saved posts (bookmarks). Private: only their own. */
   saved: () => "/saved",
+  /** The logged-in user's drafts and templates of posts. Private: only their own. */
+  drafts: () => "/drafts",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */
   settings: () => "/settings",
   /** Editing the logged-in user's own profile (display name, about, pictures …). */
@@ -175,7 +184,7 @@ const splitQuery = (path: string): [string, string] => {
 export const absoluteUrl = (path: string): string => new URL(path, SITE.url).href;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.newAccount(), routes.saved(), routes.wallet()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.newAccount(), routes.saved(), routes.drafts(), routes.wallet()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.
@@ -267,8 +276,16 @@ export const HIVE_FRONTEND_HOSTS: readonly string[] = [
   "liketu.com",
 ];
 
-/** Whether an absolute URL is on one of the Hive front-ends above (a leading "www." ignored). */
-export const isHiveFrontendUrl = (url: URL): boolean => HIVE_FRONTEND_HOSTS.includes(url.hostname.toLowerCase().replace(/^www\./, ""));
+const OWN_HOST = new URL(SITE.url).hostname;
+
+/**
+ * Whether an absolute URL is on one of the Hive front-ends above, or on this site itself (a body
+ * written here links to our own pages by their full URL), a leading "www." ignored.
+ */
+export const isHiveFrontendUrl = (url: URL): boolean => {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  return host === OWN_HOST || HIVE_FRONTEND_HOSTS.includes(host);
+};
 
 /** Second path segments that are profile tabs on Hive front-ends, not permlinks (`/@alice/posts`). */
 const HIVE_PROFILE_TABS = new Set([
@@ -367,11 +384,8 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
 }
 
 /**
- * Our path for an absolute URL on a Hive front-end (HIVE_FRONTEND_HOSTS) or on this site, or null
+ * Our path for an absolute URL on a Hive front-end or on this site (`isHiveFrontendUrl`), or null
  * when it is elsewhere or not a page we show: the search box's direct jumps, a witness's
  * announcement link.
  */
-export function localPathOfUrl(url: URL): string | null {
-  if (!isHiveFrontendUrl(url) && url.origin !== SITE.url) return null;
-  return localPathOfHiveUrl(url.pathname, url.hash);
-}
+export const localPathOfUrl = (url: URL): string | null => (isHiveFrontendUrl(url) ? localPathOfHiveUrl(url.pathname, url.hash) : null);

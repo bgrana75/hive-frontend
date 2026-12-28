@@ -4,10 +4,16 @@ import { useCallback, useTransition } from "react";
 
 import { toast } from "@/components/ui/toast";
 
+import type { LoadOutcome } from "./use-auto-load";
 import { useRememberedState } from "./use-remembered-state";
 
 /** What a Load-more Server Action answers. */
-export type PageResult<P> = { success: boolean; data?: P };
+export type PageResult<P> = { success: boolean; data?: P; error?: string };
+
+/** A failed Load-more answer as auto-loading sees it: over a rate limit (`"rate-limited"`), or failed. */
+export function loadOutcomeOf(result: { success: boolean; error?: string }): LoadOutcome {
+  return result.success ? "loaded" : result.error === "rate-limited" ? "rate-limited" : "failed";
+}
 
 export type PagedListOptions<P> = {
   /** The list within its page: kind, scope, sort, filters (see `useRememberedState`). */
@@ -36,13 +42,21 @@ export function usePagedList<P>({ listKey, initialPage, nextCursor: cursorOf, lo
   const [loading, startLoading] = useTransition();
   const nextCursor = cursorOf(pages[pages.length - 1]);
 
-  const loadMore = () => {
-    if (nextCursor === null) return;
-    startLoading(async () => {
-      const result = await load(nextCursor);
-      const page = result.data;
-      if (result.success && page) setPages((current) => [...current, page]);
-      else toast.error(errorMessage);
+  // Resolves once the page is in (or not): what auto-loading needs to go on or stop (`LoadMore`).
+  const loadMore = (): Promise<LoadOutcome> => {
+    if (nextCursor === null) return Promise.resolve("loaded");
+    return new Promise((resolve) => {
+      startLoading(async () => {
+        const result = await load(nextCursor).catch((): PageResult<P> => ({ success: false }));
+        const page = result.data;
+        if (result.success && page) {
+          setPages((current) => [...current, page]);
+          resolve("loaded");
+          return;
+        }
+        toast.error(errorMessage);
+        resolve(loadOutcomeOf(result));
+      });
     });
   };
 
