@@ -722,3 +722,29 @@ author's posts (`archivePage`, `content.ts`).
   Load more past the mirror counts against `feedArchive` (30 per minute per account or IP,
   `hitRequesterRateLimit`), for an author's posts too; no background backfill.
 
+
+## 19. Governance: witnesses, proposals, the viewer's votes (measured 2026-12-28, `feature/governance`)
+
+`src/domain/governance/governance.data.ts`. Single runs from this machine against api.hive.blog and the public
+HafSQL node; read them as "fast" or "slow".
+
+| Need | Source | Timing | Notes |
+|---|---|---|---|
+| Witnesses by votes, 100 a page | `condenser_api.get_witnesses_by_vote [from, limit]` | 0.51–0.55 s, 97 KB | Starts AT `from` (inclusive): later pages ask 101 and drop the first. `votes` is micro-VESTS (a string) |
+| One witness by name | `condenser_api.get_witness_by_account [name]` | 0.24 s | `null` for an account that is not a witness |
+| Head block for "last block" ages | `condenser_api.get_dynamic_global_properties` | 0.24 s | Read in the same cached function as the page |
+| Proposals of a status, by votes | `database_api.list_proposals { start: [votes, id], order: "by_total_votes", order_direction: "descending", status }` | 0.31–0.33 s | Status `active`, `inactive` (= upcoming), `expired`, `all`, `votable`. `start: []` for the first page; `[votes, id]` is inclusive (drop the first row). All 336 proposals in one call: 0.57 s, 128 KB |
+| The treasury's HBD (daily budget) | `condenser_api.get_accounts [["hive.fund"]]` | 0.27 s | 2026-12-28: 23,236,824.483 HBD, so 232,368.244 HBD a day at 1 % (the 1 % rule is from memory of hived's `sps_processor`, not re-checked against the source: the fetch failed) |
+| The viewer's witness votes and proxy | `condenser_api.get_accounts [[viewer]]` | 0.27 s | `witness_votes` (A to Z), `proxy` ("" for none) |
+| The viewer's proposal votes | `SELECT proposal_id FROM hafsql.proposal_approvals WHERE voter = $1` | ~170 ms | A view over `hafbe_app.current_proposal_votes` joined to `hafd.accounts`; 149 rows for blocktrades |
+| … fallback | `database_api.list_proposal_votes { start: [viewer], order: "by_voter_proposal", status: "votable", limit: 100 }` | 0.47–0.50 s, 40 KB | Returns rows past the viewer too: keep `voter === viewer`. `status: "all"` with limit 1000 is 420 KB, so the fallback reads only votable proposals |
+
+- **No current-witness or current-proposal view in `hafsql`.** The only tables are the block explorer's own
+  (`hafbe_app.current_witnesses`, `current_witness_votes`, `current_proposals`), an app installed on that node,
+  not part of HafSQL: not used. The lists come from Hive RPC, which carries every field shown.
+- **Caching:** public lists 3 min revalidate, 4 min expiry (tags `governance:witnesses`, `governance:proposals`);
+  the viewer 30 s per account (`governance:viewer:<account>`), expired by their own votes (`refreshGovernance`).
+  Load more and witness lookups are rate-limited per requester (`governanceRead`, 60 / min).
+- **The funding line:** proposals are paid in order of votes (ties by id) from the day's budget; the return
+  proposal (id 0, receiver `steem.dao`) asks for more than any budget, so everything below it is unfunded
+  (`fundingOf`, `governance.ts`).

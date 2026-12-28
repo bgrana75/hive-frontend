@@ -593,6 +593,30 @@ dialog state from `/dev/ui`, a busy account and a near-empty one).
 - Tip on posts, snaps and comments opens the same Send dialog with the author filled in, quick amounts
   (0.100, 0.500, 1.000, 5.000) and a memo linking to the content.
 
+## Governance (built 2026-12-28, branch `feature/governance`)
+
+Screens: `docs/mockups/built/governance-*.jpg` (Witnesses, Proposals and the funding line; Night and Light at 1440
+and 360). Every state is in `/dev/ui` → Governance.
+
+**Built, not yet approved** (raise with the owner):
+- One page, two tabs: the title "Governance", a line on what it is, Witnesses / Proposals as `LinkTabs`
+  (`/witnesses`, `/proposals`). The left navigation's Explore group has a Governance entry (landmark icon).
+- **New pattern:** below `lg` (no left navigation, and no room in the phone tab bar) a quiet "Governance"
+  button sits beside the Communities directory's title. The owner may prefer another way in (the account
+  menu, a Profile page link).
+- Witnesses: "Your witness votes" card (log in / n of 30 and votes left with Set a proxy / the proxy, why voting
+  is off and Clear proxy), then one card: a name search over the rows shown (with "Look up @name" for a name
+  outside them), and rows at every width (never a table): rank, avatar, name, Disabled / Inactive / Your vote
+  badges, Vote or Remove vote; a small facts line: votes in HP (compact, exact on hover), version, last block
+  (relative), missed blocks, price feed, the announcement (our page for a Hive post, else the site, nofollow).
+- Proposals: a card with the daily budget and the funding line, the status pills (Active, Upcoming, Expired,
+  All; `?status=`), then rows: #id and title (its post here), Funded / Partly funded / Not funded (or "Starts" /
+  "Ended"), Your support, by @creator to @receiver, daily pay · period (UTC dates) · total · votes, Support or
+  Remove support. The return proposal is drawn where it falls as a tinted, dashed band, "Funding line: return
+  proposal", as other Hive front-ends show the threshold.
+- Every vote opens the one wallet dialog (review of exactly what is signed, then the wallet); the row changes at
+  once, and the lists are read again after the next blocks.
+
 ## Back arrow and going back to a list (built 2026-12-27, branch `feature/back-and-restore`)
 
 Screens: `docs/mockups/built/back-*.jpg` (Night, 1280 and 390).

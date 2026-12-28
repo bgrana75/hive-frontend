@@ -58,11 +58,14 @@ describe("sitemap entries", () => {
       "https://hivebr.app/videos",
       "https://hivebr.app/videos/shorts",
       "https://hivebr.app/communities",
+      "https://hivebr.app/witnesses",
+      "https://hivebr.app/proposals",
       "https://hivebr.app/privacy",
       "https://hivebr.app/terms",
     ]);
-    expect(entries[5].lastModified).toBe(`${LEGAL.effectiveDate}T00:00:00.000Z`);
-    expect(entries[6].alternates?.languages).toMatchObject({ es: "https://hivebr.app/es/terms", "x-default": "https://hivebr.app/terms" });
+    expect(entries[7].lastModified).toBe(`${LEGAL.effectiveDate}T00:00:00.000Z`);
+    expect(entries[5]).not.toHaveProperty("lastModified");
+    expect(entries[8].alternates?.languages).toMatchObject({ es: "https://hivebr.app/es/terms", "x-default": "https://hivebr.app/terms" });
     expect(entries[0].lastModified).toBe("2026-12-24T00:00:00.000Z");
     expect(entries[2]).not.toHaveProperty("lastModified");
     expect(entries[1].alternates?.languages).toMatchObject({ "pt-BR": "https://hivebr.app/pt-BR/snaps", "x-default": "https://hivebr.app/snaps" });

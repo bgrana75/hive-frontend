@@ -740,6 +740,31 @@ moves nothing out of the account: it is the registry action `claimRewards` (inpu
 texts of the wallet DTO's `rewards.claim`), signed by the server for a Google session that granted the app
 account authority, else by the wallet; its after-broadcast effect expires the account's wallet cache.
 
+### Governance votes (2026-12-28)
+
+Witness votes (`account_witness_vote`), the witness proxy (`account_witness_proxy`) and proposal votes
+(`update_proposal_votes`) need the **active** key, as money does. They are built only by the pure builders in
+`src/domain/governance/governance-operation.ts` (`witnessVoteOperation`, `witnessProxyOperation`,
+`proposalVoteOperation`: one proposal id per operation, empty `extensions`) and sent only from the one wallet
+dialog: `useWalletActions().open({ kind: "witness-vote" | "witness-proxy" | "witness-proxy-clear" |
+"proposal-vote", … }, null, { onDone })`. They are not in `SIGNING_BUILDERS` nor in the signer's allow-list
+(signer.test.ts asserts all six shapes are refused).
+
+The dialog's flow is the money flow with no balances (`needsBalances: false`): `ensureWalletFor(session account)`
+→ the proxy form (only for "Set a proxy": the wallet's recipient check, then the chain's account check) → the
+review read from the exact operation (`governanceReviewOf`, `governance-review.ts`: account, witness / proxy /
+"#id title", what it does, "needs your active key") → `broadcastWithActiveKey` → the transaction id. A Google
+session without a wallet sees the same "This needs your Hive wallet" view with a governance sentence; a custodial
+account sees "Claim your keys first". After a send, `onDone` updates the page at once (optimistic, the pure
+`withWitnessVote` / `withProxy` / `withProposalVote`) and the Server Action `refreshGovernance(list)` (session
+account, rate-limited `governanceRefresh` 20 / min) expires the viewer's tag and the changed public list after
+3.5 s and 10 s, then the page refreshes.
+
+Chain rules the UI applies (`witnessVoteBlock`): at most 30 witness approvals (removing one is always allowed);
+no witness vote while a proxy is set (the chain refuses it); setting a proxy clears the account's own witness
+votes (hived's proxy evaluator), which the review says. Proposal votes are not blocked by a proxy (to confirm
+live: see the owner's test list in the report).
+
 ### Profile updates (2026-12-23)
 
 Editing one's own profile (`/settings/profile`, "Edit profile" on one's own profile) is the registry action

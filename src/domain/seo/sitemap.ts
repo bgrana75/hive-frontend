@@ -67,7 +67,7 @@ const landing = (path: string, changed: string | null): Entry => ({
   alternates: { languages: languageAlternates(path) },
 });
 
-/** The `static` child: home, Snaps, Videos, Shorts, the communities directory, and the privacy notice and terms (dated by their effective date). */
+/** The `static` child: home, Snaps, Videos, Shorts, the communities directory, the governance pages, and the privacy notice and terms (dated by their effective date). */
 export function landingEntries(activity: LandingActivity): MetadataRoute.Sitemap {
   return [
     landing(routes.home(), activity.posts),
@@ -76,6 +76,9 @@ export function landingEntries(activity: LandingActivity): MetadataRoute.Sitemap
     // Shorts are 3Speak's list, not our mirror: no date of our own to give.
     landing(routes.shorts(), null),
     landing(routes.communities(), activity.posts),
+    // Governance lists come from the chain, not our mirror: no date of our own.
+    landing(routes.witnesses(), null),
+    landing(routes.proposals(), null),
     ...LEGAL_DOCUMENTS.map((document) => landing(legalPath(document), `${LEGAL.effectiveDate}T00:00:00.000Z`)),
   ];
 }

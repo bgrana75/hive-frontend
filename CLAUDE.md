@@ -392,6 +392,18 @@ Rules:
   after `ensureWalletFor(session account)`, and are never in the signing registry or the signer's allow-list.
   The only wallet action the server may sign is `claimRewards` (`docs/AUTH.md` §9). Amount text input is parsed
   only by `parseAmountInput`, asset texts written only by `formatAsset` (`src/domain/asset/asset.ts`).
+- **Governance** is `src/domain/governance/` (`/witnesses`, `/proposals`, one Explore entry): `governance.ts`
+  (DTOs, `GOVERNANCE` chain constants, tags, witness status and feed, the DHF's funding line and daily budget
+  `fundingOf` / `dailyBudgetOf`, the viewer's rules `witnessVoteBlock` (30 votes, none under a proxy) and the
+  optimistic `withWitnessVote` / `withProxy` / `withProposalVote`), `governance-operation.ts` (the ONE builder of
+  `account_witness_vote`, `account_witness_proxy`, `update_proposal_votes`), `governance-review.ts` (the review
+  from the exact operation), `governance.data.ts` (witnesses and proposals from Hive RPC, cached 3 min and tagged;
+  the viewer's witness votes and proxy from RPC, proposal votes from HafSQL `proposal_approvals` with the RPC
+  fallback, cached 30 s per account; `invalidateGovernance`) and `governance.actions.ts` (Load more, lookup,
+  `refreshGovernance`). The viewer's state is its own per-user read, `/api/viewer/governance`, used only by these
+  pages. These votes need the ACTIVE key: they go only through the one wallet dialog (`WalletActionsProvider`,
+  `needsBalances: false`), never the signer (`docs/AUTH.md` §9 "Governance votes"). The UI is
+  `src/components/governance`.
 - **Profiles** (`/@account`, `src/app/[locale]/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
