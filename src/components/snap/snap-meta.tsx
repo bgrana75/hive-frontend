@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { META_LINE } from "@/components/content/meta-line";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { UserLink } from "@/components/user/user-link";
 import { showsSnapSource, type SnapSummary } from "@/domain/snap/snap";
@@ -25,7 +26,7 @@ export function SnapMeta({ snap, reference, editedAt = null, status = null }: Sn
   const t = useTranslations("Snaps");
   const p = useTranslations("Post");
   return (
-    <div className="flex min-w-0 items-center gap-x-1.5 text-sm whitespace-nowrap text-muted-foreground">
+    <div className={`${META_LINE} text-sm`}>
       <UserLink user={snap.author} variant="strong" />
       <span aria-hidden>{p("separator")}</span>
       {/* The age gives way last, on the narrowest rows, after the app line. */}

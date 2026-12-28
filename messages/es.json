@@ -789,7 +789,7 @@
       "skeletonVideos": "Esqueleto: cuadrícula de vídeos",
       "skeletonWatch": "Esqueleto: página del vídeo",
       "pressedStates": "Píldoras y tarjetas presionadas",
-      "postMetaPlaces": "Línea de metadatos: el autor primero en negrita, el lugar discreto al final (una comunidad larga, un tema, nada), tarjeta y luego compacta",
+      "postMetaPlaces": "Línea de metadatos: el autor primero en negrita con su reputación, todas las palabras en la misma línea base, el lugar discreto al final (nombre y comunidad largos, un tema, nada; el último sin reputación conocida), tarjeta y luego compacta",
       "shellLoggedIn": "El shell, con sesión iniciada (un lector de ejemplo)",
       "snapDensity": "Snaps a su tamaño de lectura: un snap largo con formato cortado en diez líneas, un enlace largo acortado, un snap corto, una línea con una imagen alta (nunca se corta), texto largo con imagen (el texto cortado, la imagen entera); nuestro propio contenedor: sin \"via\"",
       "governanceLoggedOut": "Tarjeta del usuario, sin sesión",

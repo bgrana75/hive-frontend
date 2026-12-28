@@ -26,6 +26,7 @@ const row: Row = {
   payout_hbd: BigInt(0),
   cross_post_author: null,
   cross_post_permlink: null,
+  author_reputation: null,
 };
 
 describe("toPostSummary", () => {
@@ -56,6 +57,18 @@ describe("toPostSummary", () => {
       payout: { paidOut: false, milliHbd: 14990 },
       mobileMedia: "image",
       video: null,
+    });
+  });
+
+  describe("the author's reputation", () => {
+    it("is the usual score of the stored raw value", () => {
+      expect(toPostSummary({ ...row, author_reputation: BigInt("372116842935476") }, asOf).authorReputation).toBe(75);
+      expect(toPostSummary({ ...row, author_reputation: BigInt(0) }, asOf).authorReputation).toBe(25);
+      expect(toPostSummary({ ...row, author_reputation: BigInt("-12000000000") }, asOf).authorReputation).toBe(15);
+    });
+
+    it("is absent when we hold none, never a placeholder", () => {
+      expect(toPostSummary(row, asOf)).not.toHaveProperty("authorReputation");
     });
   });
 

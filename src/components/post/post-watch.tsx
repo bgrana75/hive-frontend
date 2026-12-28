@@ -42,7 +42,7 @@ export function PostWatch({ post, more }: { post: PostDetailDto & { video: PostV
             <div className="flex min-w-0 items-center gap-3">
               <UserAvatar user={post.author} size="md" decorative />
               <span className="min-w-0 truncate text-sm">
-                <UserLink user={post.author} variant="strong" />
+                <UserLink user={post.author} variant="strong" reputation={post.authorReputation} />
               </span>
               <FollowButton account={post.author.name} />
             </div>

@@ -66,6 +66,7 @@ const CAHLEN_BODY =
 /** A watch page's post, its body rendered by the one renderer as the mapper does for a watch page. */
 export const WATCH_SAMPLE: PostDetail = {
   ...VIDEO_SAMPLES[1],
+  authorReputation: 68,
   bodyHtml: renderBody(CAHLEN_BODY, { variant: "post", withoutLeadVideo: true }),
   tags: ["music", "art", "christmas", "culture"].map(toTopicRef),
   editedAt: null,

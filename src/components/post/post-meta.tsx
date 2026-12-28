@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { CommunityLink } from "@/components/community/community-link";
+import { META_LINE } from "@/components/content/meta-line";
 import { TopicLink } from "@/components/topic/topic-link";
 import { Badge } from "@/components/ui/badge";
 import { CrossPostIcon, NewUsersIcon, PinnedIcon, ReblogIcon } from "@/components/ui/icons";
@@ -9,7 +10,7 @@ import { UserLink } from "@/components/user/user-link";
 import type { PostSummary } from "@/domain/post/post";
 
 export type PostMetaProps = {
-  post: Pick<PostSummary, "community" | "topic" | "author" | "createdAt" | "newAuthorDays" | "rebloggedBy" | "crossPost">;
+  post: Pick<PostSummary, "community" | "topic" | "author" | "authorReputation" | "createdAt" | "newAuthorDays" | "rebloggedBy" | "crossPost">;
   /** ISO "now" the data was computed at: the server's reference for the time label. */
   reference: string;
   /** ISO time of the last edit, when the post shows "edited". */
@@ -37,7 +38,9 @@ export function postMetaPlace(post: Pick<PostSummary, "community" | "topic" | "c
  * The line above a post's title (owner, 2026-12-23 and 2026-12-26): the author leads, avatar and
  * @name in bold, then the age (and "edited", the New users badge, Pinned); the place sits at the
  * right end of the same line (`postMetaPlace`), quiet: the community's small picture and title, or
- * the topic. One line that never wraps: the place truncates, the author never does. Cards (both
+ * the topic. The author's reputation follows the name as a small muted number when the row carries it
+ * (`post.authorReputation`; absent when unknown). Every word shares one baseline (`META_LINE`).
+ * One line that never wraps: the place truncates, the author never does. Cards (both
  * views: in the compact row it ends left of the thumbnail), the post page, search, profiles, Saved.
  * In feeds of entries (Following, a profile's Blog view) a reblogged post gets a quiet "Reblogged by
  * @name" line above it (`post.rebloggedBy`, "and n others" when several people the viewer follows
@@ -59,11 +62,11 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
       {post.crossPost ? <CrossPostedLine crossPost={post.crossPost} hideCommunity={hideCommunity} /> : null}
       {/* A container, so the line can make room by its own width (a compact row beside its thumbnail, a phone). */}
       <div className="@container w-full min-w-0" data-slot="post-meta" data-place={place ?? "none"}>
-        <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
+        <div className={`${META_LINE} text-[13px]`}>
         {hideAuthor ? null : (
           <>
             <span className="shrink-0">
-              <UserLink user={post.author} variant="byline" avatarNeedsRoom />
+              <UserLink user={post.author} variant="byline" avatarNeedsRoom reputation={post.authorReputation} />
             </span>
             {separator}
           </>
@@ -78,17 +81,22 @@ export function PostMeta({ post, reference, editedAt = null, hideCommunity = fal
           </>
         ) : null}
         {post.newAuthorDays !== undefined ? (
-          <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
-            <NewUsersIcon aria-hidden />
-            {/* On a narrow line the badge keeps its icon; the words stay for screen readers and in the title. */}
-            <span className="sr-only @min-[26rem]:not-sr-only">{t("newAuthor", { days: post.newAuthorDays })}</span>
-          </Badge>
+          // A pill is centred on the line (META_LINE); its own baseline would be its icon's bottom edge.
+          <span className="flex self-center">
+            <Badge title={t("newAuthorTitle", { days: post.newAuthorDays })}>
+              <NewUsersIcon aria-hidden />
+              {/* On a narrow line the badge keeps its icon; the words stay for screen readers and in the title. */}
+              <span className="sr-only @min-[26rem]:not-sr-only">{t("newAuthor", { days: post.newAuthorDays })}</span>
+            </Badge>
+          </span>
         ) : null}
         {pinned ? (
-          <Badge>
-            <PinnedIcon aria-hidden />
-            {t("pinned")}
-          </Badge>
+          <span className="flex self-center">
+            <Badge>
+              <PinnedIcon aria-hidden />
+              {t("pinned")}
+            </Badge>
+          </span>
         ) : null}
         {place ? (
           // The place, quiet at the far end: it gives way (ellipsis) before anything on the left, and is

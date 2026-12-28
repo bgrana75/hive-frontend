@@ -131,7 +131,7 @@ function CommentItem({
             <UserLink user={comment.author} />
           </span>
           <span aria-hidden>{p("separator")}</span>
-          <Link href={comment.url} className="focus-ring rounded-sm hover:underline" aria-label={t("permalink")}>
+          <Link href={comment.url} className="focus-ring rounded-sm whitespace-nowrap hover:underline" aria-label={t("permalink")}>
             <RelativeTime date={comment.createdAt} reference={reference} />
           </Link>
           {comment.editedAt ? (

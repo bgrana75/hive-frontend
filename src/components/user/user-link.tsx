@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 
 import type { UserRef } from "@/domain/user/user";
 
+import { ReputationScore } from "./reputation-score";
 import { UserAvatar } from "./user-avatar";
 
 /**
@@ -14,35 +15,46 @@ import { UserAvatar } from "./user-avatar";
  *   steps aside so the name fits.
  * - `strong`: the byline's strong name without the avatar, for a layout that already shows the
  *   avatar large beside the text (SnapMeta).
+ *
+ * The link is inline text, so its baseline is the name's and it lines up with the words around it
+ * (`META_LINE`); the byline's avatar is an inline box centred on the text (`align-middle`). Never an
+ * inline-flex box led by the avatar: such a box takes the avatar's bottom edge as its baseline, which
+ * lifted the name above the age beside it (2026-12-28).
+ *
+ * `reputation`: the account's score follows the link, outside it ("@name 72"): post bylines.
  */
 export function UserLink({
   user,
   variant = "plain",
   avatarNeedsRoom = false,
+  reputation,
 }: {
   user: UserRef;
   variant?: "plain" | "byline" | "strong";
   avatarNeedsRoom?: boolean;
+  /** The account's reputation score, shown after the link as a small muted number (`ReputationScore`); left out when unknown. */
+  reputation?: number;
 }) {
   const t = useTranslations("Post");
-  if (variant !== "plain") {
-    return (
-      <Link
-        href={user.profileUrl}
-        className="focus-ring inline-flex shrink-0 items-center gap-2 rounded-sm font-semibold text-foreground hover:underline"
-      >
+  const link =
+    variant === "plain" ? (
+      <Link href={user.profileUrl} className="focus-ring rounded-sm hover:text-foreground hover:underline">
+        {t("author", { name: user.name })}
+      </Link>
+    ) : (
+      <Link href={user.profileUrl} className="focus-ring shrink-0 rounded-sm font-semibold text-foreground hover:underline">
         {variant === "byline" ? (
-          <span className={avatarNeedsRoom ? "hidden @min-[15rem]:contents" : "contents"}>
+          <span className={`me-2 align-middle ${avatarNeedsRoom ? "hidden @min-[15rem]:inline-flex" : "inline-flex"}`}>
             <UserAvatar user={user} size="xs" decorative />
           </span>
         ) : null}
         {t("author", { name: user.name })}
       </Link>
     );
-  }
+  if (reputation === undefined) return link;
   return (
-    <Link href={user.profileUrl} className="focus-ring rounded-sm hover:text-foreground hover:underline">
-      {t("author", { name: user.name })}
-    </Link>
+    <>
+      {link} <ReputationScore score={reputation} />
+    </>
   );
 }

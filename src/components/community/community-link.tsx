@@ -23,9 +23,13 @@ export function CommunityLink({ community, variant = "chip" }: { community: Comm
   }
   if (variant === "place") {
     return (
-      <Link href={community.url} className={`inline-flex min-w-0 items-center gap-1.5 ${QUIET_PLACE_LINK}`}>
-        <CommunityAvatar community={community} size="xs" decorative />
-        <span className="truncate">{community.title}</span>
+      // Inline text with the picture centred on it (as UserLink's byline), so the title keeps the
+      // meta line's baseline; the block truncates the whole line.
+      <Link href={community.url} className={`block min-w-0 truncate ${QUIET_PLACE_LINK}`}>
+        <span className="me-1.5 inline-flex align-middle">
+          <CommunityAvatar community={community} size="xs" decorative />
+        </span>
+        {community.title}
       </Link>
     );
   }

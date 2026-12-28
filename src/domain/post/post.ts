@@ -140,6 +140,11 @@ export interface PostSummary {
   /** Our mirror's row id: stable, unique, the list key. */
   id: number;
   author: UserRef;
+  /**
+   * The author's Hive reputation score (`reputationScore`), shown after their name; absent when we
+   * hold none (an author not stored in `account_age` yet). Display only: no feed rule reads it.
+   */
+  authorReputation?: number;
   permlink: string;
   url: string;
   title: string;

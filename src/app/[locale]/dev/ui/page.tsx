@@ -232,6 +232,7 @@ export default function DevUiPage() {
   const samplePost: PostSummary = {
     id: 1,
     author: toUserRef(s("postAuthor")),
+    authorReputation: 72,
     permlink: "almost-winter",
     url: routes.post(s("postAuthor"), "almost-winter"),
     title: s("postTitle"),
@@ -382,7 +383,7 @@ export default function DevUiPage() {
             <div key={view} data-post-view={view === "compact" ? "compact" : undefined} data-demo={`post-meta-${view}`} className="flex flex-col gap-2 sm:gap-3.5">
               <PostCard post={{ ...samplePost, id: 50, author: toUserRef(META_LONG_AUTHOR), community: toCommunityRef("hive-148441", META_LONG_COMMUNITY) }} reference={SAMPLE_NOW} />
               <PostCard post={{ ...samplePost, id: 51, community: null, topic: { tag: "photography", url: routes.topic("photography") } }} reference={SAMPLE_NOW} />
-              <PostCard post={{ ...samplePost, id: 52, community: null, topic: null, thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
+              <PostCard post={{ ...samplePost, id: 52, authorReputation: undefined, community: null, topic: null, thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
             </div>
           ))}
         </Stack>

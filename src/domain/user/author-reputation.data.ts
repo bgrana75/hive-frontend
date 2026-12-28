@@ -5,6 +5,7 @@ import { z } from "zod";
 import { emptyQueryStats, recordCalls, type StreamResult } from "@/domain/ingest/ingest";
 import { bulkUpdate, finishRun, inTransaction, meteredHafsql, type BulkWrite } from "@/domain/ingest/ingest.data";
 import { HOT_WINDOW_DAYS } from "@/domain/post/post";
+import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 import { hiveRpc } from "@/server/hive-rpc";
 
@@ -15,11 +16,29 @@ import { AUTHOR_REPUTATION_INGEST, toReputationRows } from "./account-age";
  * authors of posts in the candidate window (HOT_WINDOW_DAYS), those never read or read more than
  * AUTHOR_REPUTATION_INGEST.maxAgeHours ago first, at most `maxPerPass` per pass (about 2,000 authors
  * a week on 2026-12-25: one or two passes a day do any work). For you's spam floor reads it
- * (CONTENT_FLOOR.minReputation); nothing ranks by it. Rows only for authors `account-ages` already
+ * (CONTENT_FLOOR.minReputation) and post cards show it next to the author's name
+ * (`AUTHOR_REPUTATION_COLUMN`, `storedReputations`); nothing ranks by it. Rows only for authors `account-ages` already
  * stored. Two readers, one mapper and one writer:
  * - HafSQL passes: hivemind's `hive_accounts_view.reputation` by name (~0.4–0.7 s per 1,000);
  * - chain passes: `condenser_api.get_accounts` `reputation`.
  */
+
+/**
+ * Over a content row `c`: the author's stored raw reputation (null when not stored yet), one lookup
+ * by `account_age`'s primary key inside the feed's own query. Display only (the card's number, by
+ * `reputationScore`); no feed rule reads it.
+ */
+export const AUTHOR_REPUTATION_COLUMN = Prisma.sql`(SELECT a.reputation FROM account_age a WHERE a.account = c.author)`;
+
+/** The stored raw reputations of `names` (one query; names with none are absent): rows read from the chain. */
+export async function storedReputations(names: readonly string[]): Promise<Map<string, bigint>> {
+  if (names.length === 0) return new Map();
+  const rows = await getDb().accountAge.findMany({
+    where: { account: { in: [...new Set(names)] }, reputation: { not: null } },
+    select: { account: true, reputation: true },
+  });
+  return new Map(rows.flatMap(({ account, reputation }) => (reputation === null ? [] : [[account, reputation] as const])));
+}
 
 const HAFSQL_TIMEOUT_MS = 30_000;
 const RPC_OPTIONS = { timeoutMs: 10_000 } as const;

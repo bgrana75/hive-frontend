@@ -57,7 +57,8 @@ import { proxiedImageUrl } from "@/domain/media/media";
 import { rebloggedByOf } from "@/domain/reblog/reblog";
 import { ON_AUTHORS_BLOG, REBLOG_COUNT_COLUMN, reblogEntries } from "@/domain/reblog/reblog.data";
 import { shortenOnFallback } from "@/domain/source/source.data";
-import { toUserRef } from "@/domain/user/user";
+import { AUTHOR_REPUTATION_COLUMN, storedReputations } from "@/domain/user/author-reputation.data";
+import { reputationScore, toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 
@@ -191,6 +192,8 @@ export interface PostRow {
   /** The post this one cross-posts (`content.cross_post_*`), null for an ordinary post. */
   cross_post_author: string | null;
   cross_post_permlink: string | null;
+  /** The author's stored raw reputation (`account_age`), null when we hold none: display only. */
+  author_reputation: bigint | null;
   /** Set by `withCrossPostOriginals` on a row now carrying its original's content: the cross-post itself. */
   cross_post?: CrossPostRow;
 }
@@ -208,7 +211,8 @@ const POST_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.title, c.excerpt,
   CASE WHEN c.excerpt IS NULL THEN c.body END AS body,
   c.images[1] AS image, c.video_embed, c.community, m.title AS community_title, c.tags[1] AS topic, c.created_at,
   c.reply_count, COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd,
-  ${REBLOG_COUNT_COLUMN} AS reblog_count, c.cross_post_author, c.cross_post_permlink`;
+  ${REBLOG_COUNT_COLUMN} AS reblog_count, c.cross_post_author, c.cross_post_permlink,
+  ${AUTHOR_REPUTATION_COLUMN} AS author_reputation`;
 
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
 
@@ -226,6 +230,7 @@ export function toPostSummary(row: PostRow, asOf: Date): PostSummary {
   return {
     id: row.id,
     author: toUserRef(row.author),
+    ...(row.author_reputation === null ? {} : { authorReputation: reputationScore(row.author_reputation) }),
     permlink: row.permlink,
     url: routes.post(row.author, row.permlink),
     title: row.title.trim(),
@@ -488,20 +493,24 @@ async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise
 
 /**
  * Posts read from HafSQL as the rows the mirror would give: the communities' titles and NSFW flags
- * from our community mirror and the likes from our likes index, one query each for the batch. The
+ * from our community mirror, the likes from our likes index and the authors' reputations from
+ * `account_age`, one query each for the batch. The
  * same mapper turns them into PostDetails or PostSummaries.
  */
 async function chainPostRows(posts: readonly { chain: ChainContent; record: ContentRecord }[]): Promise<PostDetailRow[]> {
   if (posts.length === 0) return [];
   const names = [...new Set(posts.flatMap(({ record }) => (record.community === null ? [] : [record.community])))];
-  const [communities, likes] = await Promise.all([
+  const [communities, likes, reputations] = await Promise.all([
     names.length === 0
       ? []
       : getDb().community.findMany({ where: { name: { in: names } }, select: { name: true, title: true, isNsfw: true } }),
     likeCounts(posts.map(({ record }) => record)),
+    storedReputations(posts.map(({ record }) => record.author)),
   ]);
   const byName = new Map(communities.map((community) => [community.name, community]));
-  return posts.map(({ chain, record }) => toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes));
+  return posts.map(({ chain, record }) =>
+    toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes, reputations),
+  );
 }
 
 /** A post read from the chain as the row the mirror would give (the ONE such mapper; exported for its parity test). */
@@ -510,6 +519,7 @@ export function toChainPostRow(
   record: ContentRecord,
   community: { title: string; isNsfw: boolean } | undefined,
   likes: ReadonlyMap<string, number>,
+  reputations: ReadonlyMap<string, bigint>,
 ): PostDetailRow {
   return {
     // Not in our mirror: HafSQL's id is the stable key instead.
@@ -532,6 +542,7 @@ export function toChainPostRow(
     reblog_count: null,
     cross_post_author: record.crossPost?.author ?? null,
     cross_post_permlink: record.crossPost?.permlink ?? null,
+    author_reputation: reputations.get(record.author) ?? null,
     source_body: record.body,
     tags: record.tags,
     edited_at: record.editedAt,

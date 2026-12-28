@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { CommunityLink } from "@/components/community/community-link";
+import { META_LINE } from "@/components/content/meta-line";
 import { notePostOpening } from "@/components/post/post-layout-hint";
 import { useLike } from "@/components/like/like-provider";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
@@ -66,7 +67,7 @@ export function VideoCard({ post, reference, layout = "grid", eager = false }: V
           <VideoTitle id={titleId} href={post.url} as={grid ? "h2" : "h3"} size={grid ? "md" : "sm"}>
             {post.title}
           </VideoTitle>
-          <div className="flex min-w-0 items-center gap-x-1.5 text-[13px] whitespace-nowrap text-muted-foreground">
+          <div className={`${META_LINE} text-[13px]`}>
             <UserLink user={post.author} />
             {place && grid ? (
               <>

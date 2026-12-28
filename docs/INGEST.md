@@ -549,7 +549,9 @@ Additive: `account_age.reputation` / `reputation_at`, `interest_profile.terms` /
 (which now joins the new tables) fails, so the migration must run with the deploy that ships this code.
 
 - **`reputations`** (full passes): keeps `account_age.reputation` fresh for authors of the candidate window, for For
-  you's spam floor only (docs/RECOMMENDER.md "Discovery"). About 2,000 authors a week, so one or two passes a day do
+  you's spam floor (docs/RECOMMENDER.md "Discovery") and the number post cards show after the author's name
+  (`AUTHOR_REPUTATION_COLUMN` in the feeds' own query; `storedReputations` for rows read from the chain). Display
+  and the floor only: nothing ranks by it. About 2,000 authors a week, so one or two passes a day do
   any work: 2 HafSQL queries of 1,000 names (0.4–0.7 s each, measured 2026-12-25 on the public node), or 20
   `get_accounts` calls of 100 on chain passes.
 - **`terms`** (full passes, our database only): (1) at most daily, recounts `term_frequency` from `ts_stat` over 30

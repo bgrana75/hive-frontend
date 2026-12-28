@@ -34,7 +34,7 @@ function chainRow(overrides: Partial<typeof hafsqlPost> = {}, moderation = 0): P
   const record = toContentRecord({ ...hafsqlPost, ...overrides });
   if (!record) throw new Error("not a post");
   const chain = { record, moderation, replyCount: 4, source: "primary" } as unknown as ChainContent;
-  return toChainPostRow(chain, record, { title: "HIVE CN", isNsfw: false }, new Map([["aafeng/macbook", 9]]));
+  return toChainPostRow(chain, record, { title: "HIVE CN", isNsfw: false }, new Map([["aafeng/macbook", 9]]), new Map([["aafeng", BigInt("372116842935476")]]));
 }
 
 describe("a post read from the chain and the same post in the mirror", () => {
@@ -61,6 +61,7 @@ describe("a post read from the chain and the same post in the mirror", () => {
       reblog_count: 2,
       cross_post_author: null,
       cross_post_permlink: null,
+      author_reputation: BigInt("372116842935476"),
     };
     const fromMirror = toPostSummary(mirrored, asOf);
     const fromChain = toPostSummary(chainRow(), asOf);
