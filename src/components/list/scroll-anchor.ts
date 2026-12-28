@@ -33,6 +33,25 @@ export function readListScroll(pressed?: EventTarget | null): ListScroll {
 }
 
 const STOP_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+
+// Restores still holding a position: nothing that depends on where the reader is (auto-loading
+// the next page) should act on the scroll position until they end.
+let holds = 0;
+const settledListeners = new Set<() => void>();
+
+/** Is a restored list still being put back in place? */
+export function isRestoringScroll(): boolean {
+  return holds > 0;
+}
+
+/** Calls `listener` each time the last restore hold ends; returns the unsubscribe. */
+export function onScrollSettled(listener: () => void): () => void {
+  settledListeners.add(listener);
+  return () => {
+    settledListeners.delete(listener);
+  };
+}
+
 /** How long the position is held while the page settles (pictures, streamed parts). */
 const SETTLE_MS = 3000;
 
@@ -52,10 +71,16 @@ export function restoreListScroll(scroll: ListScroll): () => void {
   const observer = new ResizeObserver(apply);
   observer.observe(document.body);
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let held = true;
+  holds += 1;
   const stop = () => {
     observer.disconnect();
     if (timer !== null) clearTimeout(timer);
     for (const name of STOP_EVENTS) window.removeEventListener(name, stop);
+    if (!held) return;
+    held = false;
+    holds -= 1;
+    if (holds === 0) for (const listener of [...settledListeners]) listener();
   };
   timer = setTimeout(stop, SETTLE_MS);
   for (const name of STOP_EVENTS) window.addEventListener(name, stop, { passive: true });

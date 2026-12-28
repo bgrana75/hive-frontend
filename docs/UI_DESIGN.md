@@ -702,6 +702,12 @@ All of it is transform and opacity (no layout shift, no canvas, no library), tim
   count's changed digits roll up (240 ms). Unliking rolls the count down, no burst. Keyed off the optimistic state
   and the reader's own presses, so the viewer batch, server state and a rollback move nothing (a rollback is
   quiet). One implementation in `LikeControl`, so every heart (cards, snaps, comments, post page, watch page) has it.
+- **Feeds load on by themselves.** Every page-level list (posts feeds and grids, profile tabs, Saved, Likes,
+  Snaps timelines, followers lists, notifications, wallet history, a post's top-level comments) reads its next page
+  as the reader comes within about a screen of its end, and the new cards are appended below (nothing above moves).
+  "Load more" remains as the fallback: shown while a page loads, after a failure as "Try again", after a rate
+  limit, and when nothing seems to come; keyboard users reach it by Tab. The end notes are unchanged. Sheets (who
+  voted, who reblogged) and in-thread "more replies" stay buttons; Shorts page one at a time.
 - **Cards arrive softly.** New cards from Load more, and the first page after a tab or sort change, fade and rise
   8 px, 35 ms apart, all started within 200 ms. A restored list (back / forward) does not animate. The server's HTML
   at first load does not animate either: it is already painted, and fading it in would flash and delay the largest

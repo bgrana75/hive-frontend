@@ -526,6 +526,9 @@ Rules:
   form when done) uses `useNavigate`, never a bare `router.push`. The shell's `NavigationProgress` bar covers
   anything still pending after 150 ms; it reads the one pending store `src/lib/pending-navigation.ts`. Never
   add another progress indicator or a pending flag of a page's own.
+- **Lists load on by themselves.** Every Load-more list ends with the one `LoadMore`, which reads the next page as
+  the end nears (`useAutoLoad`) and keeps the button as the fallback; its `onLoadMore` resolves to a `LoadOutcome`
+  so a failure or a rate limit stops it. Never a scroll listener or an observer of a list's own.
 - **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
   `useState`: back / forward brings back the pages, their order and the card the reader opened (React
