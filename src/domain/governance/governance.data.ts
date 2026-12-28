@@ -247,10 +247,15 @@ async function cachedProposalPage(tab: ProposalTab, cursor: string | null): Prom
   };
 }
 
-/** The funding line and the day's budget (the page's header). Null parts when their read failed. */
+/** The funding line and the day's budget (the page's header). Null parts when their read failed; never throws. */
 export async function getFundingFacts(): Promise<FundingFacts> {
   await connection();
-  return (await readFunding()).facts;
+  try {
+    return (await readFunding()).facts;
+  } catch (error) {
+    log.error(`funding read failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { thresholdHp: null, dailyBudget: null };
+  }
 }
 
 interface FundingRead {

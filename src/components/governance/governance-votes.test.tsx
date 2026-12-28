@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { sampleProposalPage, sampleWitnessPage } from "@/app/[locale]/dev/ui/governance-sample";
+import type { ViewerGovernance } from "@/domain/governance/governance";
+import type { Session } from "@/domain/session/session";
+import { renderWithApp, testServerSession, testSession } from "@/test/app-providers";
+import { chainMock } from "@/test/chain-mock";
+
+import { GovernanceViewerProvider } from "./governance-viewer";
+import { ProposalList } from "./proposal-list";
+import { WitnessList } from "./witness-list";
+import { WitnessViewerCard } from "./witness-viewer-card";
+
+/**
+ * Governance votes end to end over the fake wallet: the row's button opens the one wallet dialog,
+ * the review shows exactly what will be signed, the active-key broadcast carries the exact
+ * operation, and the row changes at once. A proxy turns witness voting off; a Google-only session
+ * must connect a wallet; a custodial account is stopped. Nothing reaches a real chain or the signer.
+ */
+
+const m = vi.hoisted(() => ({
+  refreshGovernance: vi.fn(),
+  loadMyWallet: vi.fn(),
+  checkAccountExists: vi.fn(),
+  router: { refresh: vi.fn(), replace: vi.fn(), push: vi.fn() },
+}));
+vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined, updateTag: () => undefined }));
+vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("next/navigation", () => ({ useRouter: () => m.router, usePathname: () => "/witnesses" }));
+vi.mock("@/domain/governance/governance.actions", () => ({
+  refreshGovernance: m.refreshGovernance,
+  loadMoreWitnesses: vi.fn(),
+  loadMoreProposals: vi.fn(),
+  lookupWitness: vi.fn(),
+}));
+vi.mock("@/domain/wallet/wallet.actions", () => ({
+  refreshWallet: vi.fn(),
+  loadMyWallet: m.loadMyWallet,
+  checkAccountExists: m.checkAccountExists,
+  loadMoreWalletHistory: vi.fn(),
+}));
+vi.mock("@/domain/session/session.actions", () => ({ refreshViewer: vi.fn(), logout: vi.fn(), logoutEverywhere: vi.fn() }));
+vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn(async () => ({ success: true })) }));
+vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
+vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
+vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+
+const TX = "b".repeat(40);
+const witnesses = sampleWitnessPage();
+const proposals = sampleProposalPage();
+const viewer = (overrides: Partial<ViewerGovernance> = {}): ViewerGovernance => ({ account: "alice", witnessVotes: [], proxy: null, proposalVotes: [], ...overrides });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.refreshGovernance.mockResolvedValue({ success: true });
+  m.checkAccountExists.mockResolvedValue({ success: true, data: { exists: true } });
+  chainMock.isWalletConnected.mockResolvedValue(true);
+  chainMock.broadcastWithActiveKey.mockResolvedValue({ ok: true, value: { txId: TX } });
+});
+
+async function renderGovernance(state: ViewerGovernance, session: Session = testSession("alice")) {
+  const user = userEvent.setup();
+  await renderWithApp(
+    <GovernanceViewerProvider load={async () => state}>
+      <WitnessViewerCard />
+      <WitnessList initialPage={witnesses} />
+      <ProposalList tab="active" initialPage={proposals} />
+    </GovernanceViewerProvider>,
+    { session },
+  );
+  return user;
+}
+
+async function approve(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = await screen.findByRole("dialog");
+  await user.click(await within(dialog).findByRole("button", { name: "Approve in wallet" }));
+  return dialog;
+}
+
+async function close(user: ReturnType<typeof userEvent.setup>) {
+  const dialog = screen.getByRole("dialog");
+  await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+describe("witness votes", () => {
+  it("votes for a witness through the wallet dialog with the exact operation, then shows the vote", async () => {
+    const user = await renderGovernance(viewer());
+    expect(await screen.findByText("You vote for 0 of 30 witnesses.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Vote for @gtg" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Vote for a witness")).toBeTruthy();
+    expect(within(dialog).getByText("@gtg")).toBeTruthy();
+    expect(within(dialog).getByText(/You can vote for up to 30 witnesses/)).toBeTruthy();
+    expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
+
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenCalledWith("alice", [["account_witness_vote", { account: "alice", witness: "gtg", approve: true }]]);
+    expect(await within(dialog).findByText(TX)).toBeTruthy();
+    expect(within(dialog).getByText("The list updates once the next blocks are in, in a few seconds.")).toBeTruthy();
+    // Governance needs no balances.
+    expect(m.loadMyWallet).not.toHaveBeenCalled();
+    await close(user);
+    expect(screen.getByRole("button", { name: "Remove your vote for @gtg" })).toBeTruthy();
+    expect(screen.getByText("You vote for 1 of 30 witnesses.")).toBeTruthy();
+  });
+
+  it("removes a vote with approve false", async () => {
+    const user = await renderGovernance(viewer({ witnessVotes: ["gtg"] }));
+    await user.click(await screen.findByRole("button", { name: "Remove your vote for @gtg" }));
+    expect(within(await screen.findByRole("dialog")).getByText("Remove witness vote")).toBeTruthy();
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenCalledWith("alice", [["account_witness_vote", { account: "alice", witness: "gtg", approve: false }]]);
+    await close(user);
+    expect(await screen.findByRole("button", { name: "Vote for @gtg" })).toBeTruthy();
+  });
+
+  it("refuses a 31st vote but still allows removing one", async () => {
+    const thirty = Array.from({ length: 29 }, (_, index) => `voted${index}`).concat("gtg");
+    await renderGovernance(viewer({ witnessVotes: thirty }));
+    await screen.findByText("You vote for 30 of 30 witnesses.");
+    expect((screen.getByRole("button", { name: "Vote for @ocd-witness" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Remove your vote for @gtg" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("with a proxy, witness voting is off, explained, and Clear proxy sends the empty proxy", async () => {
+    const user = await renderGovernance(viewer({ proxy: "blocktrades" }));
+    expect(await screen.findByText(/While a proxy is set/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Vote for @gtg" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Clear proxy" }));
+    expect(within(await screen.findByRole("dialog")).getByText("You vote for witnesses yourself again. You start with no witness votes.")).toBeTruthy();
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenCalledWith("alice", [["account_witness_proxy", { account: "alice", proxy: "" }]]);
+    await close(user);
+    await waitFor(() => expect((screen.getByRole("button", { name: "Vote for @gtg" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("sets a proxy after checking the account, and the card follows it", async () => {
+    const user = await renderGovernance(viewer({ witnessVotes: ["gtg"] }));
+    await user.click(await screen.findByRole("button", { name: "Set a proxy" }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("Proxy account");
+    await user.type(field, "alice");
+    await user.click(within(dialog).getByRole("button", { name: "Review" }));
+    expect(await within(dialog).findByText("This is your own account.")).toBeTruthy();
+
+    await user.clear(field);
+    await user.type(field, "@Bob");
+    await user.click(within(dialog).getByRole("button", { name: "Review" }));
+    expect(m.checkAccountExists).toHaveBeenCalledWith("bob");
+    expect(await within(dialog).findByText(/your own witness votes are cleared/)).toBeTruthy();
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenCalledWith("alice", [["account_witness_proxy", { account: "alice", proxy: "bob" }]]);
+    await close(user);
+    expect(await screen.findByText(/Your witness votes follow/)).toBeTruthy();
+  });
+});
+
+describe("proposal votes", () => {
+  it("supports and removes support with update_proposal_votes, showing the title in the review", async () => {
+    const user = await renderGovernance(viewer({ proposalVotes: [379] }));
+    await user.click(await screen.findByRole("button", { name: "Support proposal #373" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("#373 Hive Keychain Development Proposal 2026")).toBeTruthy();
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenCalledWith("alice", [["update_proposal_votes", { voter: "alice", proposal_ids: [373], approve: true, extensions: [] }]]);
+    await close(user);
+    expect(await screen.findByRole("button", { name: "Remove your support for proposal #373" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Remove your support for proposal #379" }));
+    await approve(user);
+    expect(chainMock.broadcastWithActiveKey).toHaveBeenLastCalledWith("alice", [["update_proposal_votes", { voter: "alice", proposal_ids: [379], approve: false, extensions: [] }]]);
+  });
+});
+
+describe("who may vote", () => {
+  it("a Google-only session is told governance votes need its own wallet", async () => {
+    chainMock.isWalletConnected.mockResolvedValue(false);
+    const user = await renderGovernance(viewer(), testServerSession("alice"));
+    await user.click(await screen.findByRole("button", { name: "Vote for @gtg" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("This needs your Hive wallet")).toBeTruthy();
+    expect(within(dialog).getByText(/Governance votes need your active key/)).toBeTruthy();
+    expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
+  });
+
+  it("a custodial account is asked to claim its keys first", async () => {
+    const user = await renderGovernance(viewer({ account: "newbie" }), { ...testServerSession("newbie"), custodial: true });
+    await user.click(await screen.findByRole("button", { name: "Vote for @gtg" }));
+    expect(await within(await screen.findByRole("dialog")).findByText("Claim your keys first")).toBeTruthy();
+    expect(chainMock.isWalletConnected).not.toHaveBeenCalled();
+    expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
+  });
+
+  it("logged out, the card asks to log in and the vote opens the login dialog", async () => {
+    const user = userEvent.setup();
+    await renderWithApp(
+      <GovernanceViewerProvider load={async () => null}>
+        <WitnessViewerCard />
+        <WitnessList initialPage={witnesses} />
+      </GovernanceViewerProvider>,
+      { session: null },
+    );
+    expect(await screen.findByText("Log in to vote for the witnesses who run Hive.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Vote for @gtg" }));
+    expect(await screen.findByText(/Log in to vote on governance/i)).toBeTruthy();
+    expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();
+  });
+});

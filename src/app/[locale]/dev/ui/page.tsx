@@ -89,6 +89,11 @@ import { postVideoOf } from "@/domain/post/post-video";
 import { pendingSnapSummary, type SnapSummary } from "@/domain/snap/snap";
 import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef, type UserProfile } from "@/domain/user/user";
+import { FundingCardSkeleton } from "@/components/governance/funding-card";
+import { GovernanceDemo } from "@/components/governance/governance-demo";
+import { GovernanceViewerProvider } from "@/components/governance/governance-viewer";
+import { ProposalList, ProposalListSkeleton, ProposalTabs } from "@/components/governance/proposal-list";
+import { WitnessList, WitnessListSkeleton } from "@/components/governance/witness-list";
 import { TipButton } from "@/components/wallet/tip-button";
 import { WalletApprovalCard } from "@/components/wallet/wallet-approval";
 import { WalletDemo } from "@/components/wallet/wallet-demo";
@@ -101,6 +106,7 @@ import { sampleThread } from "./thread-sample";
 import { CONTENT_SAMPLE, SNAP_LINK_SAMPLE, SNAP_LONG_PICTURE_SAMPLE, SNAP_LONG_SAMPLE, SNAP_PICTURE_SAMPLE, SNAP_SHORT_SAMPLE, VIDEO_SAMPLE } from "./content-sample";
 import { SHORTS_SAMPLE_PAGE } from "./shorts-sample";
 import { VIDEO_SAMPLE_NO_STILL, VIDEO_SAMPLE_NOW, VIDEO_SAMPLES, WATCH_SAMPLE } from "./video-sample";
+import { SAMPLE_FUNDING, sampleProposalPage, sampleWitnessPage } from "./governance-sample";
 import { sampleHistory, sampleWallet } from "./wallet-sample";
 import {
   AlertsBadgesDemo,
@@ -213,6 +219,7 @@ const TOKENS = [
 export default function DevUiPage() {
   const t = useTranslations("DevUi");
   const s = useTranslations("DevUi.sample");
+  const g = useTranslations("Governance");
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
   const feed = useTranslations("Feed");
@@ -1375,6 +1382,23 @@ export default function DevUiPage() {
         <Stack label={t("labels.walletLoading")}>
           <WalletOverviewSkeleton />
           <WalletHistorySkeleton />
+        </Stack>
+      </Section>
+
+      <Section title={t("sections.governance")} description={t("descriptions.governance")}>
+        <GovernanceDemo witnesses={sampleWitnessPage()} proposals={sampleProposalPage()} funding={SAMPLE_FUNDING} />
+        <Stack label={t("labels.governanceEmpty")}>
+          <GovernanceViewerProvider demoState={{ status: "logged-out" }}>
+            <WitnessList listKey="dev:witnesses-empty" initialPage={{ witnesses: [], cursor: null, asOf: SAMPLE_NOW }} />
+            <ProposalList tab="upcoming" initialPage={{ proposals: [], cursor: null, asOf: SAMPLE_NOW }} />
+          </GovernanceViewerProvider>
+          <ErrorState title={g("witnesses.error.title")} description={g("witnesses.error.description")} />
+        </Stack>
+        <Stack label={t("labels.governanceLoadingLists")}>
+          <ProposalTabs tab={null} />
+          <FundingCardSkeleton />
+          <WitnessListSkeleton />
+          <ProposalListSkeleton />
         </Stack>
       </Section>
 

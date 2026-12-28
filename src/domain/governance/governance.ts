@@ -90,6 +90,10 @@ export function lastBlockAge(lastBlock: number, headBlock: number): number | nul
   return Math.max(0, headBlock - lastBlock) * GOVERNANCE.blockSeconds;
 }
 
+/** When a witness's last block was made (ISO), from its age at `asOf` (the list's read time); null for none. */
+export const lastBlockAt = (asOf: string, ageSeconds: number | null): string | null =>
+  ageSeconds === null ? null : new Date(new Date(asOf).getTime() - ageSeconds * 1_000).toISOString();
+
 /**
  * A witness's price feed ("0.250 HBD" per "1.000 HIVE", as integer units) as milli-HBD per HIVE,
  * floored; null when the quote is zero (no feed published).

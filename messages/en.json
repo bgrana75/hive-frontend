@@ -554,7 +554,8 @@
       "videos": "Videos",
       "identity": "Identity",
       "postViews": "Posts feed views",
-      "interactions": "Interactions"
+      "interactions": "Interactions",
+      "governance": "Governance"
     },
     "descriptions": {
       "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
@@ -582,7 +583,8 @@
       "videos": "The Videos section: its two views as link tabs; the Videos view as a grid of video cards (nothing plays in the grid), compact cards, the grid's skeleton and a watch page; one short of the Shorts view with its player not mounted (nothing loads from 3Speak here), then its states: loading, degraded, 3Speak unavailable, caught up.",
       "identity": "The brand chosen by delegation (2026-12-26): the talking-heart mark and wordmark, the generated icons, the brand and section colours with their measured contrast, and the display type.",
       "postViews": "Card (the default) and Compact, chosen with the switch at the end of a feed's control row and remembered on this device. Below, the compact row forced for the demo.",
-      "interactions": "Motion and touch (built 2026-12-26, owner approved item 3): press a heart to see it pop and burst while the count rolls (unliking rolls down, no burst); the \"New posts\" pill on sample cards, which arrive softly, as do Load more's; double tap the snap's text on a touch screen to like it; the pressed state of pills and cards; and each section's skeleton. Sample data, nothing is fetched. Reduced motion turns all of it off."
+      "interactions": "Motion and touch (built 2026-12-26, owner approved item 3): press a heart to see it pop and burst while the count rolls (unliking rolls down, no burst); the \"New posts\" pill on sample cards, which arrive softly, as do Load more's; double tap the snap's text on a touch screen to like it; the pressed state of pills and cards; and each section's skeleton. Sample data, nothing is fetched. Reduced motion turns all of it off.",
+      "governance": "Witnesses and proposals: the viewer's card in each state, the lists with votes, the funding line, empty, error and loading."
     },
     "labels": {
       "variants": "Variants",
@@ -780,7 +782,16 @@
       "pressedStates": "Pressed pills and cards",
       "postMetaPlaces": "Meta line: the author first in bold, the place quiet at the far end (a long community, a topic, nothing), card then compact",
       "shellLoggedIn": "The shell, logged in (a sample viewer)",
-      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap, one line with a tall picture (never cut), long text with a picture (the text cut, the picture whole); our own container: no \"via\""
+      "snapDensity": "Snaps at their reading size: a long formatted snap cut at ten lines, a long link shortened, a short snap, one line with a tall picture (never cut), long text with a picture (the text cut, the picture whole); our own container: no \"via\"",
+      "governanceLoggedOut": "Viewer card, logged out",
+      "governanceLoading": "Viewer card, reading votes",
+      "governanceError": "Viewer card, votes unreadable",
+      "governanceVoting": "Viewer card, voting",
+      "governanceProxy": "Viewer card, with a proxy",
+      "governanceWitnesses": "Witnesses (one disabled, one voted; search filters)",
+      "governanceProposals": "Funding card (read and unreadable) and proposals with the funding line",
+      "governanceEmpty": "Empty lists and a failed list",
+      "governanceLoadingLists": "Loading"
     },
     "fields": {
       "searchLabel": "Search",
@@ -2738,7 +2749,7 @@
       "unranked": "Outside the list",
       "votes": "{amount} votes",
       "version": "v{version}",
-      "lastBlock": "Last block {time}",
+      "lastBlock": "Last block <time></time>",
       "noBlock": "No block yet",
       "missed": "{count, plural, one {# missed block} other {# missed blocks}}",
       "feed": "Feed {price}",
@@ -2767,7 +2778,8 @@
         "title": "Witnesses could not load",
         "description": "The Hive API did not answer. Try again in a moment."
       },
-      "loadError": "More witnesses could not load. Try again."
+      "loadError": "More witnesses could not load. Try again.",
+      "loading": "Loading witnesses"
     },
     "viewer": {
       "title": "Your witness votes",
@@ -2777,7 +2789,7 @@
       "error": "Your votes could not be read just now. The lists still work.",
       "count": "You vote for {count} of {max} witnesses.",
       "left": "{count, plural, =0 {No votes left.} one {# vote left.} other {# votes left.}}",
-      "proxy": "Your witness votes follow @{proxy}.",
+      "proxy": "Your witness votes follow <link>@{proxy}</link>.",
       "proxyExplain": "While a proxy is set, it votes for witnesses for you and you cannot vote for them yourself. Clear the proxy to vote again.",
       "setProxy": "Set a proxy",
       "clearProxy": "Clear proxy",
@@ -2807,8 +2819,8 @@
       "returnTitle": "Funding line: return proposal",
       "returnText": "Proposals above this line are paid; those below it are not.",
       "id": "#{id}",
-      "by": "by {creator}",
-      "to": "to {receiver}",
+      "by": "by <link>@{creator}</link>",
+      "to": "to <link>@{receiver}</link>",
       "daily": "{amount} a day",
       "period": "{start} – {end}",
       "total": "{amount} in total",
@@ -2835,7 +2847,9 @@
         "title": "Proposals could not load",
         "description": "The Hive API did not answer. Try again in a moment."
       },
-      "loadError": "More proposals could not load. Try again."
-    }
+      "loadError": "More proposals could not load. Try again.",
+      "loading": "Loading proposals"
+    },
+    "separator": "·"
   }
 }

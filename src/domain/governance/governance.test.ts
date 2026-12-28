@@ -6,6 +6,7 @@ import {
   fundingOf,
   GOVERNANCE,
   lastBlockAge,
+  lastBlockAt,
   parseProposalCursor,
   parseProposalTab,
   parseWitnessCursor,
@@ -122,5 +123,12 @@ describe("the viewer's votes: the chain's rules", () => {
     expect(withProxy(viewer({ proxy: "bob" }), null)).toMatchObject({ proxy: null, witnessVotes: [] });
     expect(withProposalVote(viewer({ proposalVotes: [5] }), 2, true).proposalVotes).toEqual([2, 5]);
     expect(withProposalVote(viewer({ proposalVotes: [5] }), 5, false).proposalVotes).toEqual([]);
+  });
+});
+
+describe("lastBlockAt", () => {
+  it("is the read time minus the age, null without a block", () => {
+    expect(lastBlockAt("2026-12-28T16:06:12.000Z", 54)).toBe("2026-12-28T16:05:18.000Z");
+    expect(lastBlockAt("2026-12-28T16:06:12.000Z", null)).toBeNull();
   });
 });

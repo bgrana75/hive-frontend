@@ -25,6 +25,8 @@ export type ViewerGovernanceState =
 
 interface GovernanceActions {
   state: ViewerGovernanceState;
+  /** Opens the login dialog ("Log in to vote on governance"). */
+  login: () => void;
   voteWitness: (witness: string, approve: boolean) => void;
   setProxy: () => void;
   clearProxy: () => void;
@@ -49,7 +51,16 @@ const stateOf = (governance: ViewerGovernance | null, account: string): ViewerGo
 
 const Context = createContext<GovernanceActions | null>(null);
 
-export function GovernanceViewerProvider({ children, load = loadFromApi }: { children: ReactNode; load?: ViewerGovernanceLoader }) {
+export function GovernanceViewerProvider({
+  children,
+  load = loadFromApi,
+  demoState,
+}: {
+  children: ReactNode;
+  load?: ViewerGovernanceLoader;
+  /** /dev/ui only: show this state instead of the session's. */
+  demoState?: ViewerGovernanceState;
+}) {
   const session = useSession();
   const account = session?.account ?? null;
   const router = useRouter();
@@ -67,7 +78,7 @@ export function GovernanceViewerProvider({ children, load = loadFromApi }: { chi
   );
 
   useEffect(() => {
-    if (!account) return;
+    if (!account || demoState) return;
     let live = true;
     void read(account).then((next) => {
       if (live) setLoaded(next);
@@ -75,12 +86,12 @@ export function GovernanceViewerProvider({ children, load = loadFromApi }: { chi
     return () => {
       live = false;
     };
-  }, [account, read]);
+  }, [account, read, demoState]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const state = useMemo<ViewerGovernanceState>(
-    () => (session === undefined ? { status: "loading" } : !account ? { status: "logged-out" } : loaded?.account === account ? loaded.state : { status: "loading" }),
-    [session, account, loaded],
+    () => demoState ?? (session === undefined ? { status: "loading" } : !account ? { status: "logged-out" } : loaded?.account === account ? loaded.state : { status: "loading" }),
+    [demoState, session, account, loaded],
   );
 
   /** After a sent vote: the new state now, the chain's (and the lists' new totals) shortly after. */
@@ -113,6 +124,7 @@ export function GovernanceViewerProvider({ children, load = loadFromApi }: { chi
   const value = useMemo<GovernanceActions>(
     () => ({
       state,
+      login: () => requireLogin("govern")(),
       voteWitness: (witness, approve) => send({ kind: "witness-vote", witness, approve }, "witnesses", (g) => withWitnessVote(g, witness, approve)),
       setProxy: () =>
         requireLogin("govern", (current) =>

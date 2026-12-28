@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { ExternalLink } from "@/components/ui/external-link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { JoinedIcon, LinkIcon, LocationIcon } from "@/components/ui/icons";
@@ -90,14 +91,7 @@ export function ProfileHeaderContent({ profile }: { profile: UserProfile }) {
             <li className="flex min-w-0 items-center gap-1.5">
               <LinkIcon aria-hidden />
               <span className="sr-only">{t("website")}</span>
-              <a
-                href={profile.website.href}
-                rel="nofollow ugc noopener noreferrer"
-                target="_blank"
-                className="focus-ring truncate rounded-sm text-foreground hover:underline"
-              >
-                {profile.website.label}
-              </a>
+              <ExternalLink href={profile.website.href}>{profile.website.label}</ExternalLink>
             </li>
           ) : null}
           <li className="flex items-center gap-1.5">

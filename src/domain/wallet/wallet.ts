@@ -60,20 +60,25 @@ export function formatAmount(amount: Pick<Amount, "units">, locale: string): str
 /** An amount with its symbol: "1,234.567 HP". */
 export const formatAmountWithSymbol = (amount: Amount, locale: string): string => `${formatAmount(amount, locale)} ${amount.symbol}`;
 
-const compactFormatters = new Map<string, Intl.NumberFormat>();
+const shortFormatters = new Map<string, { compact: Intl.NumberFormat; small: Intl.NumberFormat }>();
 
 /**
- * An amount in a tight place, rounded and compact with its symbol: "98.5M HP", "540 HBD" (the
- * governance lists). Display only: never parse it back; the exact text is `formatAmountWithSymbol`.
+ * An amount in a tight place with its symbol: compact from 1,000 up ("98.5M HP", "197.1K HBD"),
+ * up to three decimals below it ("540 HBD", "0.001 HBD"). Display only: never parse it back; the
+ * exact text is `formatAmountWithSymbol`.
  */
 export function formatAmountCompact(amount: Amount, locale: string): string {
-  let formatter = compactFormatters.get(locale);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
-    compactFormatters.set(locale, formatter);
+  let formatters = shortFormatters.get(locale);
+  if (!formatters) {
+    formatters = {
+      compact: new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }),
+      small: new Intl.NumberFormat(locale, { maximumFractionDigits: LIQUID_PRECISION }),
+    };
+    shortFormatters.set(locale, formatters);
   }
-  const whole = Number(BigInt(amount.units) / BigInt(10 ** LIQUID_PRECISION));
-  return `${formatter.format(whole)} ${amount.symbol}`;
+  // Below a million units a float holds the value exactly; above, a compact display needs no more.
+  const value = Number(BigInt(amount.units)) / 10 ** LIQUID_PRECISION;
+  return `${(Math.abs(value) < 1_000 ? formatters.small : formatters.compact).format(value)} ${amount.symbol}`;
 }
 
 export const isZero = (amount: Pick<Amount, "units">) => BigInt(amount.units) === ZERO;

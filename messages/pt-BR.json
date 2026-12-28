@@ -554,7 +554,8 @@
       "videos": "Vídeos",
       "identity": "Identidade",
       "postViews": "Exibições do feed de publicações",
-      "interactions": "Interações"
+      "interactions": "Interações",
+      "governance": "Governança"
     },
     "descriptions": {
       "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
@@ -582,7 +583,8 @@
       "videos": "A seção Vídeos: suas duas visualizações como abas de links; a visualização Vídeos como uma grade de cartões de vídeo (nada toca na grade), cartões compactos, o esqueleto da grade e uma página de vídeo; um short da visualização Shorts com o player não montado (nada carrega do 3Speak aqui) e seus estados: carregando, degradado, 3Speak indisponível, tudo visto.",
       "identity": "A marca escolhida por delegação (26/12/2026): o símbolo do coração que fala e o logotipo, os ícones gerados, as cores da marca e das seções com o contraste medido, e a tipografia de títulos.",
       "postViews": "Cartão (o padrão) e Compacta, escolhidas no seletor ao fim da linha de controles do feed e lembradas neste dispositivo. Abaixo, a linha compacta forçada para a demonstração.",
-      "interactions": "Movimento e toque (feito em 2026-12-26, item 3 aprovado pelo dono): toque num coração para vê-lo pulsar e estourar enquanto o número rola (descurtir rola para baixo, sem estouro); a pílula \"Novos posts\" em cartões de exemplo, que chegam suavemente, assim como os do Carregar mais; toque duas vezes no texto do snap numa tela de toque para curtir; o estado pressionado das pílulas e dos cartões; e o esqueleto de cada seção. Dados de exemplo, nada é buscado. Movimento reduzido desliga tudo isso."
+      "interactions": "Movimento e toque (feito em 2026-12-26, item 3 aprovado pelo dono): toque num coração para vê-lo pulsar e estourar enquanto o número rola (descurtir rola para baixo, sem estouro); a pílula \"Novos posts\" em cartões de exemplo, que chegam suavemente, assim como os do Carregar mais; toque duas vezes no texto do snap numa tela de toque para curtir; o estado pressionado das pílulas e dos cartões; e o esqueleto de cada seção. Dados de exemplo, nada é buscado. Movimento reduzido desliga tudo isso.",
+      "governance": "Testemunhas e propostas: o card do usuário em cada estado, as listas com votos, a linha de financiamento, vazio, erro e carregamento."
     },
     "labels": {
       "variants": "Variantes",
@@ -780,7 +782,16 @@
       "pressedStates": "Pílulas e cartões pressionados",
       "postMetaPlaces": "Linha de metadados: o autor primeiro em negrito, o lugar discreto no fim (uma comunidade longa, um tópico, nada), cartão e depois compacta",
       "shellLoggedIn": "O shell, com login (um leitor de exemplo)",
-      "snapDensity": "Snaps no tamanho de leitura: um snap longo formatado cortado em dez linhas, um link longo encurtado, um snap curto, uma linha com uma imagem alta (nunca cortado), texto longo com imagem (o texto cortado, a imagem inteira); nosso próprio contêiner: sem \"via\""
+      "snapDensity": "Snaps no tamanho de leitura: um snap longo formatado cortado em dez linhas, um link longo encurtado, um snap curto, uma linha com uma imagem alta (nunca cortado), texto longo com imagem (o texto cortado, a imagem inteira); nosso próprio contêiner: sem \"via\"",
+      "governanceLoggedOut": "Card do usuário, sem login",
+      "governanceLoading": "Card do usuário, lendo votos",
+      "governanceError": "Card do usuário, votos ilegíveis",
+      "governanceVoting": "Card do usuário, votando",
+      "governanceProxy": "Card do usuário, com proxy",
+      "governanceWitnesses": "Testemunhas (uma desativada, uma votada; a busca filtra)",
+      "governanceProposals": "Card de financiamento (lido e ilegível) e propostas com a linha de financiamento",
+      "governanceEmpty": "Listas vazias e uma lista com falha",
+      "governanceLoadingLists": "Carregando"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -2738,7 +2749,7 @@
       "unranked": "Fora da lista",
       "votes": "{amount} em votos",
       "version": "v{version}",
-      "lastBlock": "Último bloco {time}",
+      "lastBlock": "Último bloco <time></time>",
       "noBlock": "Nenhum bloco ainda",
       "missed": "{count, plural, one {# bloco perdido} other {# blocos perdidos}}",
       "feed": "Cotação {price}",
@@ -2767,7 +2778,8 @@
         "title": "Não foi possível carregar as testemunhas",
         "description": "A API da Hive não respondeu. Tente de novo em instantes."
       },
-      "loadError": "Não foi possível carregar mais testemunhas. Tente de novo."
+      "loadError": "Não foi possível carregar mais testemunhas. Tente de novo.",
+      "loading": "Carregando testemunhas"
     },
     "viewer": {
       "title": "Seus votos em testemunhas",
@@ -2777,7 +2789,7 @@
       "error": "Não foi possível ler seus votos agora. As listas continuam funcionando.",
       "count": "Você vota em {count} de {max} testemunhas.",
       "left": "{count, plural, =0 {Nenhum voto restante.} one {# voto restante.} other {# votos restantes.}}",
-      "proxy": "Seus votos em testemunhas seguem @{proxy}.",
+      "proxy": "Seus votos em testemunhas seguem <link>@{proxy}</link>.",
       "proxyExplain": "Enquanto um proxy estiver definido, ele vota em testemunhas por você e você não pode votar nelas diretamente. Remova o proxy para votar de novo.",
       "setProxy": "Definir um proxy",
       "clearProxy": "Remover proxy",
@@ -2807,8 +2819,8 @@
       "returnTitle": "Linha de financiamento: proposta de retorno",
       "returnText": "Propostas acima desta linha são pagas; as abaixo dela, não.",
       "id": "#{id}",
-      "by": "por {creator}",
-      "to": "para {receiver}",
+      "by": "por <link>@{creator}</link>",
+      "to": "para <link>@{receiver}</link>",
       "daily": "{amount} por dia",
       "period": "{start} – {end}",
       "total": "{amount} no total",
@@ -2835,7 +2847,9 @@
         "title": "Não foi possível carregar as propostas",
         "description": "A API da Hive não respondeu. Tente de novo em instantes."
       },
-      "loadError": "Não foi possível carregar mais propostas. Tente de novo."
-    }
+      "loadError": "Não foi possível carregar mais propostas. Tente de novo.",
+      "loading": "Carregando propostas"
+    },
+    "separator": "·"
   }
 }

@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { CommunityRows } from "@/components/community/community-row";
 import { CommunityRowsSkeleton } from "@/components/community/community-skeletons";
 import { YourCommunitiesCard } from "@/components/community/joined-communities";
+import { GovernanceEntryLink } from "@/components/governance/governance-entry-link";
 import { PageLayout, PageTitle } from "@/components/shell/page-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -30,7 +31,10 @@ export default async function CommunitiesPage({ searchParams }: Props) {
   return (
     <PageLayout>
       <div className="flex flex-col gap-3 px-3 pt-3 sm:px-0 sm:pt-0">
-        <PageTitle>{t("directory.title")}</PageTitle>
+        <div className="flex items-center justify-between gap-3">
+          <PageTitle>{t("directory.title")}</PageTitle>
+          <GovernanceEntryLink />
+        </div>
         <Suspense fallback={<DirectorySearch query="" />}>
           <DirectorySearchFromParams searchParams={searchParams} />
         </Suspense>

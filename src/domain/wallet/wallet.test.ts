@@ -1,7 +1,7 @@
 import { hpToVests, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import { describe, expect, it } from "vitest";
 
-import { amountOf, formatAmount, formatAmountWithSymbol, historyOpTypes, isHistoryCursor, isHistoryFilter, manaDisplay, memoOf, POWER_DOWN_WEEKS, powerDownInstalments, powerDownSchedule } from "./wallet";
+import { amountOf, formatAmount, formatAmountCompact, formatAmountWithSymbol, historyOpTypes, isHistoryCursor, isHistoryFilter, manaDisplay, memoOf, POWER_DOWN_WEEKS, powerDownInstalments, powerDownSchedule } from "./wallet";
 
 /** The chain's totals on 2026-12-09 (hafsql-hive skill §4): 221 098 810.164 HIVE over 353 670 023 313.251247 VESTS. */
 const RATIO: VestingRatio = { fundUnits: "221098810164", sharesUnits: "353670023313251247" };
@@ -109,5 +109,15 @@ describe("history filters", () => {
     expect(isHistoryCursor("-1")).toBe(false);
     expect(isHistoryCursor("1; drop")).toBe(false);
     expect(isHistoryCursor(5)).toBe(false);
+  });
+});
+
+describe("formatAmountCompact", () => {
+  it("is compact from 1,000 up and keeps small amounts' decimals", () => {
+    expect(formatAmountCompact({ units: "98733334303", symbol: "HP" }, "en")).toBe("98.7M HP");
+    expect(formatAmountCompact({ units: "197100000", symbol: "HBD" }, "en")).toBe("197.1K HBD");
+    expect(formatAmountCompact({ units: "540000", symbol: "HBD" }, "en")).toBe("540 HBD");
+    expect(formatAmountCompact({ units: "1", symbol: "HBD" }, "en")).toBe("0.001 HBD");
+    expect(formatAmountCompact({ units: "164383", symbol: "HBD" }, "pt-BR")).toBe("164,383 HBD");
   });
 });
