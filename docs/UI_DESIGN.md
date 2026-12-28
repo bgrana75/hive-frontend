@@ -519,8 +519,12 @@ from `/dev/ui`, the logged-out redirect from the real page).
   show their total ("· $0.45 reward") in the payout colour and only from $0.02; they are off in All and the
   badge until switched on in Settings; the Votes tab explains why.
 - Encrypted memos show "Encrypted memo", never the text. Transfers under 0.01 are left out (memo spam).
-- Opening All marks everything shown as read (the dots stay until the page is left); "Mark all as read" (ghost,
-  top right of the list) appears while any row is unread.
+- Reading is the user's choice, "Mark notifications as read when I open them" (Settings → Notifications, first
+  switch, on by default). On: opening All marks everything shown as read and clears the badge (the dots stay
+  until the page is left), and "Mark all as read" (ghost, top right of the list) shows only on the filter tabs,
+  where it still does something. Off: opening changes nothing; rows stay unread and the badge keeps its count
+  until "Mark all as read", which then shows on every tab. No per-row "mark read": the read state is one time
+  marker per user, so one row cannot be read on its own (owner request 2026-12-28; no toggle on the page itself).
 - Unread badge: a small pill in the primary colours ("99+" past 99) on the phone tab bar's Alerts icon, and on
   a new bell button in the desktop top bar (from `lg`, logged in only), before the theme toggle. The bell is
   a new top-bar element: Reddit has one in the same place.

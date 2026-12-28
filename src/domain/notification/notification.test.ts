@@ -17,6 +17,8 @@ import {
   parseNotificationFilter,
   readMarker,
   settingsOf,
+  autoReadUpTo,
+  offersMarkAllRead,
   unreadCount,
   UNREAD_COUNT_CAP,
   votePayloadMilliHbd,
@@ -212,5 +214,29 @@ describe("filters, unread and the read marker", () => {
     expect(parseNotificationCursor(t(10))).toBe(t(10));
     expect(parseNotificationCursor("x".repeat(50))).toBeNull();
     expect(parseNotificationCursor(42)).toBeNull();
+  });
+});
+
+describe("marking read on opening", () => {
+  const newest = "2026-12-20T11:00:00.000Z";
+  it("moves the marker only on All, with the choice on, up to the newest unread row shown", () => {
+    expect(autoReadUpTo("all", true, newest, "2026-12-20T10:00:00.000Z")).toBe(newest);
+    expect(autoReadUpTo("all", true, newest, null)).toBe(newest);
+    expect(autoReadUpTo("all", false, newest, null)).toBeNull();
+    expect(autoReadUpTo("likes", true, newest, null)).toBeNull();
+    expect(autoReadUpTo("all", true, newest, newest)).toBeNull();
+    expect(autoReadUpTo("all", true, undefined, null)).toBeNull();
+  });
+
+  it("offers Mark all as read where it still does something", () => {
+    expect(offersMarkAllRead("all", true, true)).toBe(false);
+    expect(offersMarkAllRead("likes", true, true)).toBe(true);
+    expect(offersMarkAllRead("all", false, true)).toBe(true);
+    expect(offersMarkAllRead("all", false, false)).toBe(false);
+  });
+
+  it("defaults the choice on and reads a stored off", () => {
+    expect(settingsOf(null).autoRead).toBe(true);
+    expect(settingsOf({ autoRead: false }).autoRead).toBe(false);
   });
 });

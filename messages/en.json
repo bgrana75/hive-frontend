@@ -711,6 +711,7 @@
       "privacySettings": "Settings → Privacy",
       "privacySettingsOff": "Settings → Privacy, personalisation off",
       "notificationsList": "List with every kind (unread first rows)",
+      "notificationsManualRead": "List with “Mark notifications as read when I open them” off (Mark all as read shows on All too)",
       "notificationsEmpty": "Empty (Replies tab)",
       "notificationsUnavailable": "Hive data unavailable: likes only, with the notice",
       "notificationsLoading": "Loading",
@@ -1340,6 +1341,8 @@
     "notifications": {
       "title": "Notifications",
       "description": "Choose what shows under All and counts on the Alerts badge. Each tab on the notifications page still lists its own kind.",
+      "autoRead": "Mark notifications as read when I open them",
+      "autoReadHint": "On: opening Alerts clears the badge. Off: notifications stay unread until you press “Mark all as read”.",
       "kinds": {
         "reply": "Replies to your posts, snaps and comments",
         "mention": "Mentions of you",

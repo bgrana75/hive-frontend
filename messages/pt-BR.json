@@ -711,6 +711,7 @@
       "privacySettings": "Configurações → Privacidade",
       "privacySettingsOff": "Configurações → Privacidade, personalização desligada",
       "notificationsList": "Lista com todos os tipos (primeiras linhas não lidas)",
+      "notificationsManualRead": "Lista com “Marcar notificações como lidas ao abri-las” desligado (Marcar todas como lidas aparece também em Todas)",
       "notificationsEmpty": "Vazio (aba Respostas)",
       "notificationsUnavailable": "Dados da Hive indisponíveis: só curtidas, com o aviso",
       "notificationsLoading": "Carregando",
@@ -1340,6 +1341,8 @@
     "notifications": {
       "title": "Notificações",
       "description": "Escolha o que aparece em Todas e conta no selo de Alertas. Cada aba da página de notificações continua listando o próprio tipo.",
+      "autoRead": "Marcar notificações como lidas ao abri-las",
+      "autoReadHint": "Ligado: abrir Alertas zera o selo. Desligado: as notificações continuam não lidas até você tocar em “Marcar todas como lidas”.",
       "kinds": {
         "reply": "Respostas aos seus posts, snaps e comentários",
         "mention": "Menções a você",

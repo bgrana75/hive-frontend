@@ -6,20 +6,20 @@ import { useState } from "react";
 import { SwitchField } from "@/components/form/choice-field";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toast";
-import { NOTIFICATION_SETTING_KEYS, type NotificationSettingKey, type NotificationSettings as Settings } from "@/domain/notification/notification";
+import { NOTIFICATION_SETTING_KEYS, type NotificationSettings as Settings } from "@/domain/notification/notification";
 import { saveNotificationSettings } from "@/domain/notification/notification.actions";
 
 /**
- * /settings "Notifications": one switch per kind (what shows under All and counts on the badge).
+ * /settings "Notifications": whether opening the notifications marks them read, then one switch per kind (what shows under All and counts on the badge).
  * A switch applies at once: it flips, the setting is saved, and it flips back with a message when
  * saving fails. `save` replaces the Server Action on /dev/ui.
  */
 export function NotificationSettings({ initial, save = saveNotificationSettings }: { initial: Settings; save?: typeof saveNotificationSettings }) {
   const t = useTranslations("Settings.notifications");
   const [settings, setSettings] = useState(initial);
-  const [saving, setSaving] = useState<NotificationSettingKey | null>(null);
+  const [saving, setSaving] = useState<keyof Settings | null>(null);
 
-  const toggle = async (key: NotificationSettingKey, on: boolean) => {
+  const toggle = async (key: keyof Settings, on: boolean) => {
     const before = settings;
     const next = { ...settings, [key]: on };
     setSettings(next);
@@ -39,6 +39,13 @@ export function NotificationSettings({ initial, save = saveNotificationSettings 
       </CardTitle>
       <CardDescription>{t("description")}</CardDescription>
       <div className="flex flex-col">
+        <SwitchField
+          label={t("autoRead")}
+          hint={t("autoReadHint")}
+          checked={settings.autoRead}
+          disabled={saving !== null}
+          onCheckedChange={(on) => void toggle("autoRead", on)}
+        />
         {NOTIFICATION_SETTING_KEYS.map((key) => (
           <SwitchField
             key={key}

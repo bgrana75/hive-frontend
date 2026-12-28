@@ -587,6 +587,9 @@ export default function DevUiPage() {
         <Stack label={t("labels.notificationsList")}>
           <NotificationsDemo />
         </Stack>
+        <Stack label={t("labels.notificationsManualRead")}>
+          <NotificationsDemo autoRead={false} />
+        </Stack>
         <Stack label={t("labels.notificationsEmpty")}>
           <NotificationsEmptyDemo />
         </Stack>

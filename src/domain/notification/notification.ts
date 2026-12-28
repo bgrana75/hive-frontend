@@ -72,10 +72,18 @@ export const parseNotificationFilter = (value: unknown): NotificationFilter => (
 /** The on/off settings: one per kind, except wallet (transfers and delegations together). */
 export const NOTIFICATION_SETTING_KEYS = ["reply", "mention", "like", "follow", "reblog", "vote", "wallet"] as const;
 export type NotificationSettingKey = (typeof NOTIFICATION_SETTING_KEYS)[number];
-export type NotificationSettings = Record<NotificationSettingKey, boolean>;
+/**
+ * The settings: one switch per kind (`NOTIFICATION_SETTING_KEYS`), and `autoRead`, whether opening the
+ * notifications marks them read (off: only "Mark all as read" moves the read marker).
+ */
+export type NotificationSettings = Record<NotificationSettingKey, boolean> & { autoRead: boolean };
 
-/** Defaults: everything on except Hive votes (financial noise; the Votes tab still lists them). */
+/**
+ * Defaults: everything on except Hive votes (financial noise; the Votes tab still lists them), and
+ * opening the page marks it read (the behaviour before the setting existed).
+ */
 export const NOTIFICATION_DEFAULTS: Readonly<NotificationSettings> = {
+  autoRead: true,
   reply: true,
   mention: true,
   like: true,
@@ -85,15 +93,17 @@ export const NOTIFICATION_DEFAULTS: Readonly<NotificationSettings> = {
   wallet: true,
 };
 
-export const notificationSettingsSchema = z.object(
-  Object.fromEntries(NOTIFICATION_SETTING_KEYS.map((key) => [key, z.boolean()])) as Record<NotificationSettingKey, z.ZodBoolean>,
-);
+export const notificationSettingsSchema = z.object({
+  ...(Object.fromEntries(NOTIFICATION_SETTING_KEYS.map((key) => [key, z.boolean()])) as Record<NotificationSettingKey, z.ZodBoolean>),
+  // Optional for a page loaded before the choice existed: it keeps the default.
+  autoRead: z.boolean().default(true),
+});
 
 /** Stored settings (any JSON) over the defaults: unknown keys and wrong types are ignored. */
 export function settingsOf(stored: unknown): NotificationSettings {
   const settings = { ...NOTIFICATION_DEFAULTS };
   if (typeof stored !== "object" || stored === null) return settings;
-  for (const key of NOTIFICATION_SETTING_KEYS) {
+  for (const key of [...NOTIFICATION_SETTING_KEYS, "autoRead"] as const) {
     const value = (stored as Record<string, unknown>)[key];
     if (typeof value === "boolean") settings[key] = value;
   }
@@ -381,6 +391,8 @@ export interface NotificationPage {
   nextCursor: string | null;
   /** The user's read marker when the page was read; rows newer than it are unread. */
   lastReadAt: string | null;
+  /** The user's choice: opening the notifications marks them read (`NotificationSettings.autoRead`). */
+  autoRead: boolean;
   /** Sources that could not be read (HafSQL down): the page shows what it has and says so. */
   unavailable: NotificationSource[];
   /** "Now" for the relative times (RelativeTime's reference). */
@@ -391,6 +403,25 @@ export interface NotificationPage {
 export type NotificationPageResult = { status: "not-logged-in" } | { status: "ok"; page: NotificationPage };
 
 /** A mark-as-read time: the given one (never in the future), or now. */
+/**
+ * Where opening a list moves the read marker, or null to leave it: only with the "mark read when I
+ * open them" choice on, only on All (a filter tab shows a part), and only up to the newest row shown
+ * (a newer one stays unread), when that row is still unread.
+ */
+export function autoReadUpTo(filter: NotificationFilter, autoRead: boolean, newest: string | undefined, lastReadAt: string | null): string | null {
+  if (!autoRead || filter !== "all" || !newest || !isUnread(newest, lastReadAt)) return null;
+  return newest;
+}
+
+/**
+ * Whether "Mark all as read" can still do something: something shown is unread, and opening the list
+ * did not just mark it (All with the choice on: the dots stay so the reader sees what is new, but the
+ * marker already moved and the badge is clear). On a filter tab it marks every kind, so it stays.
+ */
+export function offersMarkAllRead(filter: NotificationFilter, autoRead: boolean, anyUnread: boolean): boolean {
+  return anyUnread && !(autoRead && filter === "all");
+}
+
 export function readMarker(upTo: string | null | undefined, now: Date): Date {
   const parsed = parseNotificationCursor(upTo);
   if (!parsed) return now;

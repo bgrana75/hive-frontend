@@ -421,7 +421,9 @@ Rules:
   and `notification.data.ts` (hivemind's `hive_notification_cache` and HafSQL's incoming transfers and
   delegations per user at request time (amounts through the wallet's exact helpers; rows link to the viewer's wallet history), cached a minute per account with `notificationsTag`; likes from our
   `like` index; mutes from the follow graph; `automated_account` per kind; the private read marker and
-  settings in `notification_state`). A failed source degrades the page to what it has plus a notice. Hive
+  settings in `notification_state`; `settings.autoRead`, default on, decides whether opening All moves the
+  marker (`autoReadUpTo`; `markNotificationsRead` refuses the opening path when it is off), so the badge in the
+  viewer batch follows it with no extra read). A failed source degrades the page to what it has plus a notice. Hive
   votes are their own kind, off in "All" and the badge by default, never shown with likes.
   docs/HAFSQL_NOTES.md §7.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
