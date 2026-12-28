@@ -4,11 +4,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { assetSchema, unitsOf, vestsToHp } from "@/domain/asset/asset";
 import { BRIDGE_OPTIONS, isUnknownOnChain } from "@/domain/content/bridge.data";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl } from "@/domain/media/media";
 import type { PostingAuthority } from "@/domain/session/challenge";
 import { shareRecentRead, shortenOnFallback } from "@/domain/source/source.data";
+import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
@@ -16,11 +18,13 @@ import { hiveRpc } from "@/server/hive-rpc";
 import type { ProfileList } from "./profile-tabs";
 import {
   encodeUserListCursor,
+  keRatio,
   profileMetadata,
   rawReputationOf,
   reputationScore,
   toUserRef,
   USER_LIST_PAGE_SIZE,
+  type AuthorKe,
   type User,
   type UserListCursor,
   type UserListPage,
@@ -43,6 +47,8 @@ import {
 
 const PROFILE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 86_400 } as const;
 const LIST_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 1_800 } as const;
+/** An account's KE moves slowly (rewards pay out weekly, stake changes rarely): an hour per account. */
+const KE_CACHE_LIFE = { stale: 300, revalidate: 3_600, expire: 7_200 } as const;
 /** A page waits at most this long on the shared node; then the view shows its error state. */
 const READ_OPTIONS = { timeoutMs: 5_000, maxAttempts: 2 } as const;
 /** A big list (33,000 followers) reads every follow row of the account once: about 0.1 s warm, 1.1 s cold. */
@@ -276,4 +282,33 @@ export async function getPostingAuthority(account: string): Promise<PostingAutho
     keyAuths: found.posting.key_auths,
     accountAuths: found.posting.account_auths,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// KE ratio (the reputation badge's popover)
+
+const bigInteger = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)]).transform((value) => BigInt(value));
+const keAccountsSchema = z.array(
+  z.object({ name: z.string(), vesting_shares: assetSchema, posting_rewards: bigInteger, curation_rewards: bigInteger }),
+);
+
+/**
+ * An account's KE ratio (`keRatio`), read when a reader opens its reputation badge, never while
+ * rendering a list: one `condenser_api.get_accounts` (the lifetime rewards and own VESTS; HafSQL has
+ * no lifetime totals) and the cached share price, cached an hour per account. Null for an unknown
+ * account. Throws when no Hive API node answers.
+ */
+export async function getAuthorKe(account: string): Promise<AuthorKe | null> {
+  "use cache";
+  cacheLife(KE_CACHE_LIFE);
+  cacheTag(userTag(account));
+  if (!isAccountName(account)) return null;
+  const [accounts, ratio] = await Promise.all([
+    hiveRpc.call("condenser_api.get_accounts", [[account]], keAccountsSchema, { timeoutMs: 6_000 }),
+    getVestingRatio(),
+  ]);
+  const row = accounts.find(({ name }) => name === account);
+  if (!row || row.vesting_shares.symbol !== "VESTS") return null;
+  const ownHp = vestsToHp(unitsOf(row.vesting_shares), ratio);
+  return { ke: keRatio({ postingRewards: row.posting_rewards, curationRewards: row.curation_rewards }, ownHp) };
 }

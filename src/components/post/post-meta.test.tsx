@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { PostSummary } from "@/domain/post/post";
 import { renderWithIntl } from "@/test/render";
+
+vi.mock("@/domain/user/user.actions", () => ({ loadAuthorKe: vi.fn() }));
 
 import { PostMeta, type PostMetaProps } from "./post-meta";
 
@@ -23,9 +25,8 @@ describe("PostMeta", () => {
     renderWithIntl(<PostMeta post={post} reference={reference} />);
     const author = screen.getByRole("link", { name: "@storicious" });
     const score = document.querySelector('[data-slot="reputation"]');
-    expect(score?.textContent).toBe("72Reputation 72");
-    expect(score?.getAttribute("title")).toBe("Reputation 72");
-    expect(score?.querySelector("[aria-hidden]")?.textContent).toBe("72");
+    expect(score?.textContent).toBe("72");
+    expect(score?.getAttribute("aria-label")).toBe("Reputation 72");
     // The smallest muted Badge: a quiet pill no taller than the 22px line.
     expect(score?.className).toContain("text-muted-foreground");
     expect(score?.className).toContain("bg-muted");

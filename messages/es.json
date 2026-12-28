@@ -802,7 +802,8 @@
       "governanceEmpty": "Listas vacías y una lista con error",
       "governanceLoadingLists": "Cargando",
       "templateList": "Página de borradores: plantillas (abre una para empezar un post; Renombrar, Borrar)",
-      "templateListEmpty": "Página de borradores: sin plantillas"
+      "templateListEmpty": "Página de borradores: sin plantillas",
+      "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -2345,7 +2346,10 @@
         "title": "Nada en los últimos 30 días",
         "description": "@{name} no ha publicado ni reblogueado nada últimamente. Las publicaciones más antiguas están en Publicaciones."
       }
-    }
+    },
+    "keLabel": "KE {ke}",
+    "keHint": "Recompensas ganadas ÷ Hive Power",
+    "keLoading": "Leyendo KE…"
   },
   "Degraded": {
     "comments": "La base de datos de Hive no responde y este hilo es demasiado grande para leerlo desde un nodo de Hive, así que no se muestran sus comentarios. Inténtalo de nuevo en unos minutos.",

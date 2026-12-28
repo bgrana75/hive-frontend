@@ -183,6 +183,30 @@ export function reputationScore(raw: string | number | bigint): number {
 }
 
 /**
+ * The KE ratio ("Krampus coefficient", defined by @azircon and shown by PeakD after the reputation):
+ * the author and curation rewards an account has earned in its lifetime divided by the Hive Power it
+ * holds now, `(posting_rewards + curation_rewards) / own HP`. Low means the account keeps (powers up)
+ * what it earns; high means it earned far more than it holds. The one copy of this rule.
+ * - Inputs in milli-HIVE: `condenser_api.get_accounts` `posting_rewards` and `curation_rewards` are
+ *   thousandths of HIVE; own HP is the account's own `vesting_shares` through `vestsToHp`.
+ * - Held HP is the account's OWN stake: HP delegated away still counts, HP delegated to it does not
+ *   (the definition's "held HP"; a delegation lends voting power, not ownership).
+ * - No HP (zero or below one milli-HIVE): null, the ratio is undefined; shown as nothing.
+ * - A new account that earned nothing: 0.
+ */
+export function keRatio(rewards: { postingRewards: bigint; curationRewards: bigint }, ownHp: bigint): number | null {
+  const zero = BigInt(0);
+  if (ownHp <= zero) return null;
+  const earned = rewards.postingRewards + rewards.curationRewards;
+  return Number(earned > zero ? earned : zero) / Number(ownHp);
+}
+
+/** What the reputation badge's popover shows besides the score (`loadAuthorKe`): the KE ratio, null when undefined. */
+export interface AuthorKe {
+  ke: number | null;
+}
+
+/**
  * The raw reputation behind a display score (the inverse of `reputationScore`), for accounts read
  * from the bridge API, which reports only the score (two decimals). Rounded down to the same whole
  * score; a score within 0.01 of the next whole number may show one higher than HafSQL would.

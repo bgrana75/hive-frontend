@@ -71,7 +71,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ReputationScore } from "@/components/user/reputation-score";
+import { ReputationDetails, ReputationScore } from "@/components/user/reputation-score";
 import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
@@ -1213,7 +1213,15 @@ export default function DevUiPage() {
           <Badge variant="outline">{t("labels.outline")}</Badge>
           <Badge variant="primary">{t("labels.new")}</Badge>
           {/* The xs pill: an author's reputation after their name (ReputationScore). */}
-          <ReputationScore score={72} />
+          <ReputationScore score={72} account={s("postAuthor")} />
+        </Row>
+        <Row label={t("labels.reputationDetails")}>
+          {/* The badge's panel (hover, keyboard focus or a press), each state; the live one reads the account's KE. */}
+          {([{ status: "loading" }, { status: "done", ke: 1.3449 }, { status: "failed" }] as const).map((ke) => (
+            <div key={ke.status} data-demo={`reputation-details-${ke.status}`} className="rounded-lg border border-border bg-popover px-3 py-2 shadow-popup">
+              <ReputationDetails score={72} ke={ke} />
+            </div>
+          ))}
         </Row>
         <Row label={t("labels.avatars")}>
           <Avatar name={s("community")} size="xs" />

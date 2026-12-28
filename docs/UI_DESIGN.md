@@ -46,7 +46,10 @@
   (`PostWatch`) and Snaps keep their own lines. Screenshots: `docs/mockups/built/identity-post-meta-*.png`.
 - **The author's reputation and one baseline** (owner, 2026-12-28): the post byline shows the author's Hive
   reputation right after the name, "@name 72" as other Hive front-ends do: in a small quiet pill (owner, same
-  day: "put the reputation in a badge"; the `xs` muted Badge, 11px), not a link, "Reputation 72" as its tooltip and for screen readers, in the reader's number
+  day: "put the reputation in a badge"; the `xs` muted Badge, 11px), not a link, named "Reputation 72" for screen readers; hovering, keyboard-focusing or tapping it opens a small
+  panel, "Reputation 72" and the author's KE ratio (owner, 2026-12-28: "when you mouse over reputation, show KE"; "KE
+  1.34", lifetime author + curation rewards ÷ own HP, PeakD's and @azircon's definition, with "Rewards earned ÷ Hive
+  Power"; read only when opened; on a failed read the reputation line alone), in the reader's number
   format; nothing when we hold no score (never a placeholder). On a line under 18rem (a compact row on a phone)
   the pill steps aside so the name fits; the community at the far end gives way first (ellipsis, then its picture
   alone, then nothing). On post cards (both views), the post page and a

@@ -104,6 +104,11 @@ export const RATE_LIMITS = {
    * keeps a crawler from walking every community's history through us.
    */
   feedArchive: { limit: 30, windowMs: 60_000 },
+  /**
+   * KE ratios read from a reputation badge's popover (one Hive API call per account an hour, cached),
+   * per account or IP: a reader hovers a few authors a minute.
+   */
+  authorKe: { limit: 60, windowMs: 60_000 },
   /** Search result pages, per account or IP (src/domain/search). A person reads far fewer. */
   search: { limit: 60, windowMs: 60_000 },
   /** As-you-type search suggestions, per account or IP (debounced, so a few per typed word). */

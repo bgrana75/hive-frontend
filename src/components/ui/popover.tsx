@@ -16,17 +16,24 @@ export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverClose = PopoverPrimitive.Close;
 
+/** Panel sizes: `md` a panel with controls (w-80); `sm` a few lines of facts, as wide as they are (a badge's details). */
+const POPOVER_SIZE = {
+  md: "w-80 max-w-[calc(100vw-1.5rem)] p-3.5",
+  sm: "w-max max-w-64 px-3 py-2",
+} as const;
+
 export function PopoverContent({
   side = "bottom",
   align = "end",
   sideOffset = 6,
+  size = "md",
   ...props
 }: Omit<PopoverPrimitive.Popup.Props, "className"> &
-  Pick<PopoverPrimitive.Positioner.Props, "side" | "align" | "sideOffset">) {
+  Pick<PopoverPrimitive.Positioner.Props, "side" | "align" | "sideOffset"> & { size?: keyof typeof POPOVER_SIZE }) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner side={side} align={align} sideOffset={sideOffset} className="isolate z-50">
-        <PopoverPrimitive.Popup data-slot="popover-content" className={`${POPUP_SURFACE} w-80 max-w-[calc(100vw-1.5rem)] p-3.5`} {...props} />
+        <PopoverPrimitive.Popup data-slot="popover-content" className={`${POPUP_SURFACE} ${POPOVER_SIZE[size]}`} {...props} />
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );

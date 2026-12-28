@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeUserListCursor, encodeUserListCursor, profileMetadata, profileWebsite, reputationScore } from "./user";
+import { decodeUserListCursor, encodeUserListCursor, keRatio, profileMetadata, profileWebsite, reputationScore } from "./user";
 
 describe("profileWebsite", () => {
   it("keeps http(s) links and labels them without scheme, www and trailing slash", () => {
@@ -45,6 +45,26 @@ describe("profileMetadata", () => {
     const meta = profileMetadata(JSON.stringify({ profile: { name: "n".repeat(100), about: "a".repeat(1000) } }), null);
     expect(meta.displayName).toHaveLength(40);
     expect(meta.about).toHaveLength(300);
+  });
+});
+
+describe("keRatio", () => {
+  const big = (value: number | string) => BigInt(value);
+
+  it("is lifetime author plus curation rewards over the HP the account holds (all in milli-HIVE)", () => {
+    // libertycrypto27 on 2026-12-28: 87,129.544 + 28,120.835 HIVE earned, 134,979.8 HP held.
+    expect(keRatio({ postingRewards: big(87_129_544), curationRewards: big(28_120_835) }, big(134_979_800))).toBeCloseTo(0.854, 3);
+    expect(keRatio({ postingRewards: big(3_000), curationRewards: big(1_000) }, big(2_000))).toBe(2);
+  });
+
+  it("is 0 for an account that earned nothing yet, and null when it holds no HP (undefined, shown as nothing)", () => {
+    expect(keRatio({ postingRewards: big(0), curationRewards: big(0) }, big(15_000))).toBe(0);
+    expect(keRatio({ postingRewards: big(5_000), curationRewards: big(0) }, big(0))).toBeNull();
+    expect(keRatio({ postingRewards: big(0), curationRewards: big(0) }, big(0))).toBeNull();
+  });
+
+  it("reads exact integers past 2^53 without losing the ratio", () => {
+    expect(keRatio({ postingRewards: big("9007199254740993"), curationRewards: big(0) }, big("9007199254740993"))).toBe(1);
   });
 });
 

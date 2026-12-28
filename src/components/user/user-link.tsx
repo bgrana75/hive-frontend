@@ -59,7 +59,7 @@ export function UserLink({
       {link}
       <span className={avatarNeedsRoom ? "hidden @min-[18rem]:inline" : undefined}>
         {" "}
-        <ReputationScore score={reputation} />
+        <ReputationScore score={reputation} account={user.name} />
       </span>
     </>
   );

@@ -802,7 +802,8 @@
       "governanceEmpty": "Listas vazias e uma lista com falha",
       "governanceLoadingLists": "Carregando",
       "templateList": "Página de rascunhos: modelos (abra um para começar um post; Renomear, Apagar)",
-      "templateListEmpty": "Página de rascunhos: nenhum modelo"
+      "templateListEmpty": "Página de rascunhos: nenhum modelo",
+      "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -2345,7 +2346,10 @@
         "title": "Nada nos últimos 30 dias",
         "description": "@{name} não publicou nem reblogou nada ultimamente. Posts mais antigos ficam em Posts."
       }
-    }
+    },
+    "keLabel": "KE {ke}",
+    "keHint": "Recompensas ganhas ÷ Hive Power",
+    "keLoading": "Lendo KE…"
   },
   "Degraded": {
     "comments": "O banco de dados da Hive não está respondendo e esta conversa é grande demais para ler de um nó da Hive, então os comentários não aparecem. Tente de novo daqui a alguns minutos.",

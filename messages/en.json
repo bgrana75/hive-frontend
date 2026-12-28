@@ -802,7 +802,8 @@
       "governanceEmpty": "Empty lists and a failed list",
       "governanceLoadingLists": "Loading",
       "templateList": "Drafts page: templates (open one to start a post; Rename, Delete)",
-      "templateListEmpty": "Drafts page: no templates"
+      "templateListEmpty": "Drafts page: no templates",
+      "reputationDetails": "Reputation badge's panel: reading, with the KE ratio, after a failed read (reputation only)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -2345,7 +2346,10 @@
         "title": "Nothing in the last 30 days",
         "description": "@{name} has not posted or reblogged anything lately. Older posts are under Posts."
       }
-    }
+    },
+    "keLabel": "KE {ke}",
+    "keHint": "Rewards earned ÷ Hive Power",
+    "keLoading": "Reading KE…"
   },
   "Degraded": {
     "comments": "The Hive database is not responding and this thread is too large to read from a Hive node, so its comments are not shown. Try again in a few minutes.",
