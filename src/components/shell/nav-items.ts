@@ -5,6 +5,7 @@ import {
   CommunitiesIcon,
   FollowingIcon,
   ForYouIcon,
+  GovernanceIcon,
   NewUsersIcon,
   HomeIcon,
   PlusIcon,
@@ -34,6 +35,7 @@ export interface NavItem {
     | "nav.communities"
     | "nav.snaps"
     | "nav.videos"
+    | "nav.governance"
     | "tabs.home"
     | "tabs.communities"
     | "tabs.videos"
@@ -62,6 +64,8 @@ const homeTab = (pathname: string, sort: string | null | undefined) =>
 const isSnaps = (pathname: string) => pathname === routes.snaps() || pathname.startsWith(`${routes.snaps()}/`);
 const isVideos = (pathname: string) => pathname === routes.videos() || pathname.startsWith(`${routes.videos()}/`);
 const isCommunities = (pathname: string) => pathname === routes.communities() || pathname.startsWith("/c/");
+/** Both governance pages (its two tabs). */
+export const isGovernance = (pathname: string) => pathname === routes.witnesses() || pathname === routes.proposals();
 
 export const SECTION_ITEMS: readonly NavItem[] = [
   { href: routes.home(), label: "sections.posts", icon: PostsIcon, section: "posts", matches: (pathname) => !isSnaps(pathname) && !isVideos(pathname) },
@@ -104,6 +108,7 @@ export const EXPLORE_ITEMS: readonly NavItem[] = [
   { href: routes.communities(), label: "nav.communities", icon: CommunitiesIcon, matches: isCommunities },
   { href: routes.snaps(), label: "nav.snaps", icon: SnapsIcon, matches: isSnaps },
   { href: routes.videos(), label: "nav.videos", icon: VideosIcon, matches: isVideos },
+  { href: routes.witnesses(), label: "nav.governance", icon: GovernanceIcon, matches: isGovernance },
 ];
 
 export const TAB_ITEMS: readonly NavItem[] = [

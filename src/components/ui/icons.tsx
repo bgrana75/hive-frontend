@@ -93,6 +93,8 @@ import {
   Download,
   SquarePlus,
   RotateCcw,
+  Landmark,
+  UserRoundCog,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -103,6 +105,8 @@ export type IconComponent = LucideIcon;
 export type IconProps = LucideProps;
 
 export {
+  Landmark as GovernanceIcon,
+  UserRoundCog as ProxyIcon,
   Heart as LikeIcon,
   MessageCircle as ReplyIcon,
   Gift as TipIcon,

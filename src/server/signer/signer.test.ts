@@ -8,6 +8,7 @@ import { snapOperation } from "@/domain/snap/snap";
 import { MAX_POSTING_JSON_METADATA_BYTES } from "@/lib/hive-operations";
 
 import { crossPostOperations } from "@/domain/cross-post/cross-post";
+import { proposalVoteOperation, witnessProxyOperation, witnessVoteOperation } from "@/domain/governance/governance-operation";
 import { postOperations } from "@/domain/post/post-operation";
 import { snapOperations } from "@/domain/snap/snap";
 
@@ -421,6 +422,22 @@ describe("claiming rewards in the allow-list", () => {
       ["transfer_to_savings", { from: "alice", to: "alice", amount: "1.000 HBD", memo: "" }],
       ["transfer_from_savings", { from: "alice", request_id: 1, to: "alice", amount: "1.000 HBD", memo: "" }],
       ["cancel_transfer_from_savings", { from: "alice", request_id: 1 }],
+    ] as HiveOperation[]) {
+      expect(isSignableOperation(operation)).toBe(false);
+      await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });
+    }
+    expect(deps.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("refuses every governance vote: they need the active key and go through the user's wallet only", async () => {
+    const { deps, signer } = setup();
+    for (const operation of [
+      witnessVoteOperation("alice", "gtg", true),
+      witnessVoteOperation("alice", "gtg", false),
+      witnessProxyOperation("alice", "bob"),
+      witnessProxyOperation("alice", null),
+      proposalVoteOperation("alice", 373, true),
+      proposalVoteOperation("alice", 373, false),
     ] as HiveOperation[]) {
       expect(isSignableOperation(operation)).toBe(false);
       await expect(signer.signAndBroadcast([operation], "alice")).rejects.toMatchObject({ kind: "not-allowed" });

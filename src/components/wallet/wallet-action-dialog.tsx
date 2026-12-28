@@ -16,12 +16,16 @@ import type { SessionMethod, WalletProvider } from "@/domain/session/session";
 import type { WalletBalances } from "@/domain/wallet/wallet";
 import { needsExchangeMemoWarning } from "@/domain/wallet/wallet-operation";
 
-import { useWalletAction, type WalletFlowState, type WalletPlan } from "./use-wallet-action";
+import { useWalletAction, type SentAction, type WalletFlowState, type WalletPlan } from "./use-wallet-action";
 import { WalletConnectList } from "./wallet-connection";
+import { ProxyForm } from "@/components/governance/proxy-form";
+
 import {
   DelegateForm,
   directPlan,
   isDirectRequest,
+  isGovernanceRequest,
+  requestTitle,
   PowerDownForm,
   PowerUpForm,
   SavingsForm,
@@ -47,6 +51,7 @@ export function WalletActionDialog({
   method,
   custodial = false,
   seed,
+  onDone,
   onClose,
 }: {
   /** Null: closed. */
@@ -56,15 +61,18 @@ export function WalletActionDialog({
   /** The account's keys are held by the app until claimed (docs/AUTH.md §10): no money action yet. */
   custodial?: boolean;
   seed: WalletBalances | null;
+  /** Called once the transaction is sent. */
+  onDone?: (sent: SentAction) => void;
   onClose: () => void;
 }) {
   const open = request !== null && account !== null;
   const locale = useLocale();
+  const needsBalances = request === null || !isGovernanceRequest(request);
   // A custodial account has no wallet to connect: the flow never starts, the dialog says why.
-  const { state, wallet, connect, review, back, confirm } = useWalletAction(account, open && !custodial, seed);
+  const { state, wallet, connect, review, back, confirm } = useWalletAction(account, open && !custodial, seed, { needsBalances, onDone });
 
-  // Cancel, remove: no form, straight to the review.
-  const direct = open && wallet && state.step === "form" ? directPlan(request, wallet, account, locale) : null;
+  // Cancel, remove, a vote: no form, straight to the review.
+  const direct = open && (wallet || !needsBalances) && state.step === "form" ? directPlan(request, wallet, account, locale) : null;
   useEffect(() => {
     if (direct) review(direct);
   }, [direct, review]);
@@ -72,7 +80,7 @@ export function WalletActionDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       {open && custodial ? (
-        <CustodialKeysRequired title={request.kind} onClose={onClose} />
+        <CustodialKeysRequired title={requestTitle(request)} onClose={onClose} />
       ) : open ? (
         <WalletActionDialogView
           request={request}
@@ -116,7 +124,7 @@ export function WalletActionDialogView({
   return (
     <DialogContent placement="adaptive" data-slot="wallet-action-dialog" data-step={state.step}>
       <DialogHeader>
-        <DialogTitle>{t(`titles.${request.kind}`)}</DialogTitle>
+        <DialogTitle>{t(`titles.${requestTitle(request)}`)}</DialogTitle>
         {state.step === "review" || state.step === "error" ? <DialogDescription>{t("reviewIntro")}</DialogDescription> : null}
       </DialogHeader>
       <DialogBody request={request} account={account} method={method} wallet={wallet} state={state} isDirect={isDirect} handlers={handlers} />
@@ -126,10 +134,11 @@ export function WalletActionDialogView({
 
 function DialogBody({ request, account, method, wallet, state, isDirect, handlers }: Parameters<typeof WalletActionDialogView>[0]) {
   const t = useTranslations("WalletActions");
+  const governance = isGovernanceRequest(request);
   switch (state.step) {
     case "idle":
     case "loading":
-      return <Waiting text={t("loading")} />;
+      return <Waiting text={t(governance ? "loadingWallet" : "loading")} />;
     case "unavailable":
       return (
         <>
@@ -146,6 +155,7 @@ function DialogBody({ request, account, method, wallet, state, isDirect, handler
         <WalletRequired
           account={account}
           method={method}
+          purpose={governance ? "governance" : "money"}
           busy={state.busy}
           error={state.error}
           onConnect={handlers.connect}
@@ -153,7 +163,8 @@ function DialogBody({ request, account, method, wallet, state, isDirect, handler
         />
       );
     case "form":
-      if (!wallet || isDirect) return <Waiting text={t("loading")} />;
+      if (request.kind === "witness-proxy") return <ProxyForm account={account} onReview={handlers.review} />;
+      if (!wallet || isDirect) return <Waiting text={t(governance ? "loadingWallet" : "loading")} />;
       return <ActionForm request={request} wallet={wallet} account={account} onReview={handlers.review} />;
     case "review":
     case "error":
@@ -178,7 +189,7 @@ function DialogBody({ request, account, method, wallet, state, isDirect, handler
         </>
       );
     case "done":
-      return <Done txId={state.txId} onClose={handlers.close} />;
+      return <Done txId={state.txId} onClose={handlers.close} refreshNote={governance ? "refreshGovernance" : "refresh"} />;
   }
 }
 
@@ -221,12 +232,14 @@ function Waiting({ text }: { text: string }) {
 
 /**
  * No wallet connected to the account in this browser. A Google sign-in is told plainly that money
- * needs the user's own wallet (the site never signs it); a wallet session that lost its connection
- * is asked to connect again. Only a wallet for this same account is accepted.
+ * (or a governance vote: `purpose`) needs the user's own wallet (the site never signs it); a wallet
+ * session that lost its connection is asked to connect again. Only a wallet for this same account
+ * is accepted.
  */
 export function WalletRequired({
   account,
   method,
+  purpose = "money",
   busy,
   error,
   onConnect,
@@ -234,6 +247,7 @@ export function WalletRequired({
 }: {
   account: string;
   method: SessionMethod | null;
+  purpose?: "money" | "governance";
   busy: WalletProvider | null;
   error: ChainErrorCode | null;
   onConnect: (provider: WalletProvider) => void;
@@ -245,7 +259,7 @@ export function WalletRequired({
       <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5">
         <p className="text-sm font-semibold">{t(method === "google" ? "required.googleTitle" : "required.walletTitle")}</p>
         <p className="text-sm text-muted-foreground">
-          {t(method === "google" ? "required.google" : "required.wallet", {
+          {t(method === "google" ? (purpose === "governance" ? "required.googleGovernance" : "required.google") : "required.wallet", {
             siteName: SITE.name,
           })}
         </p>
@@ -263,7 +277,7 @@ export function WalletRequired({
  * The ONE "claim your keys first" gate of money actions (docs/AUTH.md §10): the account was created
  * by this site, which holds its keys, so nothing can move money until the owner claims them.
  */
-export function CustodialKeysRequired({ title, onClose }: { title: WalletActionRequest["kind"]; onClose: () => void }) {
+export function CustodialKeysRequired({ title, onClose }: { title: ReturnType<typeof requestTitle>; onClose: () => void }) {
   const t = useTranslations("WalletActions");
   const c = useTranslations("AccountKeys");
   return (
@@ -330,7 +344,16 @@ export function ChainError({ error, account }: { error: ChainErrorCode; account:
   );
 }
 
-export function Done({ txId, onClose }: { txId: string | null; onClose: () => void }): ReactNode {
+export function Done({
+  txId,
+  onClose,
+  refreshNote = "refresh",
+}: {
+  txId: string | null;
+  onClose: () => void;
+  /** What updates next: the balances (money) or the lists (governance). */
+  refreshNote?: "refresh" | "refreshGovernance";
+}): ReactNode {
   const t = useTranslations("WalletActions");
   const copy = async () => {
     if (!txId) return;
@@ -347,7 +370,7 @@ export function Done({ txId, onClose }: { txId: string | null; onClose: () => vo
         <SuccessIcon aria-hidden />
         {t("done.title")}
       </p>
-      <p className="text-sm text-muted-foreground">{t("done.refresh")}</p>
+      <p className="text-sm text-muted-foreground">{t(`done.${refreshNote}`)}</p>
       {txId ? (
         <div className="flex flex-col gap-1">
           <span className="text-[13px] text-muted-foreground">{t("done.txId")}</span>

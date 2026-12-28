@@ -30,7 +30,9 @@ import {
   type LiquidSymbol,
 } from "@/domain/wallet/wallet-operation";
 import { reviewOf } from "@/domain/wallet/wallet-review";
-import type { MoneyOperation } from "@/lib/hive-operations";
+import { proposalVoteOperation, witnessProxyOperation, witnessVoteOperation } from "@/domain/governance/governance-operation";
+import { governanceReviewOf } from "@/domain/governance/governance-review";
+import type { GovernanceOperation, MoneyOperation } from "@/lib/hive-operations";
 
 import type { WalletPlan } from "./use-wallet-action";
 import { useWalletDate } from "./use-wallet-date";
@@ -51,9 +53,33 @@ export type WalletActionRequest =
   | { kind: "delegate-remove"; to: string }
   | { kind: "savings-deposit"; symbol?: LiquidSymbol }
   | { kind: "savings-withdraw"; symbol?: LiquidSymbol }
-  | { kind: "savings-cancel"; requestId: number };
+  | { kind: "savings-cancel"; requestId: number }
+  // Governance votes (active key too, docs/AUTH.md §9 "Governance votes"): no balances needed.
+  | { kind: "witness-vote"; witness: string; approve: boolean }
+  | { kind: "witness-proxy" }
+  | { kind: "witness-proxy-clear" }
+  | { kind: "proposal-vote"; id: number; title: string; approve: boolean };
 
 export type WalletActionKind = WalletActionRequest["kind"];
+/** The money actions alone (the wallet page's buttons). */
+export type MoneyActionRequest = Exclude<WalletActionRequest, { kind: "witness-vote" | "witness-proxy" | "witness-proxy-clear" | "proposal-vote" }>;
+
+const GOVERNANCE_KINDS: ReadonlySet<WalletActionKind> = new Set(["witness-vote", "witness-proxy", "witness-proxy-clear", "proposal-vote"]);
+
+/** A governance vote: it needs no balances, and the dialog says "votes" where money actions say "money". */
+export const isGovernanceRequest = (request: WalletActionRequest) => GOVERNANCE_KINDS.has(request.kind);
+
+/** The dialog's title key (`WalletActions.titles`): a removal has its own. */
+export function requestTitle(request: WalletActionRequest): WalletActionKind | "witness-unvote" | "proposal-unvote" {
+  if (request.kind === "witness-vote" && !request.approve) return "witness-unvote";
+  if (request.kind === "proposal-vote" && !request.approve) return "proposal-unvote";
+  return request.kind;
+}
+
+/** The plan for a governance operation: the review read from the operation itself. */
+export function governancePlanOf(operation: GovernanceOperation, context: Parameters<typeof governanceReviewOf>[1] = {}): WalletPlan {
+  return { operation, review: governanceReviewOf(operation, context) };
+}
 
 /** The plan for an operation: the review is read from the operation itself, written in `locale`. */
 export function planOf(operation: MoneyOperation, wallet: WalletBalances, locale: string, context: Parameters<typeof reviewOf>[3] = {}): WalletPlan {
@@ -63,13 +89,32 @@ export function planOf(operation: MoneyOperation, wallet: WalletBalances, locale
   };
 }
 
-const DIRECT_KINDS: ReadonlySet<WalletActionKind> = new Set(["power-down-cancel", "delegate-remove", "savings-cancel"]);
+const DIRECT_KINDS: ReadonlySet<WalletActionKind> = new Set([
+  "power-down-cancel",
+  "delegate-remove",
+  "savings-cancel",
+  "witness-vote",
+  "witness-proxy-clear",
+  "proposal-vote",
+]);
 
 /** Whether the action needs no form (cancel, remove): the dialog opens on its review. */
 export const isDirectRequest = (request: WalletActionRequest) => DIRECT_KINDS.has(request.kind);
 
-/** The actions that need no form (cancel, remove): their plan at once, or null for the others. */
-export function directPlan(request: WalletActionRequest, wallet: WalletBalances, account: string, locale: string): WalletPlan | null {
+/**
+ * The actions that need no form (cancel, remove, a vote): their plan at once, or null for the
+ * others. Money actions need the balances (`wallet`); governance votes do not.
+ */
+export function directPlan(request: WalletActionRequest, wallet: WalletBalances | null, account: string, locale: string): WalletPlan | null {
+  switch (request.kind) {
+    case "witness-vote":
+      return governancePlanOf(witnessVoteOperation(account, request.witness, request.approve));
+    case "witness-proxy-clear":
+      return governancePlanOf(witnessProxyOperation(account, null));
+    case "proposal-vote":
+      return governancePlanOf(proposalVoteOperation(account, request.id, request.approve), { proposalTitle: request.title });
+  }
+  if (!wallet) return null;
   switch (request.kind) {
     case "power-down-cancel":
       return planOf(powerDownOperation(account, BigInt(0)), wallet, locale);
@@ -94,7 +139,7 @@ type FormProps<Kind extends WalletActionKind> = {
 };
 
 /** The shared frame of every form: fields, then the primary "Review" button. */
-function FormFrame({ onSubmit, busy, children }: { onSubmit: () => void; busy?: boolean; children: ReactNode }) {
+export function FormFrame({ onSubmit, busy, children }: { onSubmit: () => void; busy?: boolean; children: ReactNode }) {
   const t = useTranslations("WalletActions");
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -142,6 +187,8 @@ async function askChain(name: string): Promise<RecipientProblem> {
 const RecipientCheck = createContext<(name: string) => Promise<RecipientProblem>>(askChain);
 /** /dev/ui only: answers the recipient check without the server (there is no session there). */
 export const RecipientCheckProvider = RecipientCheck.Provider;
+/** Asks the chain whether an account exists (the error key when not): the forms here and the governance proxy form. */
+export const useRecipientCheck = () => useContext(RecipientCheck);
 
 function Warning({ children }: { children: ReactNode }) {
   return (

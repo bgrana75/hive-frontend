@@ -9,7 +9,7 @@ import { DelegationIcon, PowerDownIcon, PowerUpIcon, SavingsIcon, SendIcon, type
 import type { WalletBalances } from "@/domain/wallet/wallet";
 
 import { useWalletActions } from "./wallet-actions-provider";
-import type { WalletActionKind, WalletActionRequest } from "./wallet-forms";
+import type { MoneyActionRequest, WalletActionKind, WalletActionRequest } from "./wallet-forms";
 
 /** /dev/ui only: shows the owner's buttons without a session (they open nothing there). */
 const OwnerPreview = createContext<((request: WalletActionRequest) => void) | null>(null);
@@ -47,7 +47,7 @@ export function WalletActionButtons({
 }: {
   wallet: WalletBalances;
   actions: {
-    request: WalletActionRequest;
+    request: MoneyActionRequest;
     label?: string;
     variant?: "primary" | "secondary" | "ghost";
   }[];

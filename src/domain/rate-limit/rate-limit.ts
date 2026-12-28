@@ -120,6 +120,14 @@ export const RATE_LIMITS = {
   walletRead: { limit: 60, windowMs: 60_000 },
   /** Wallet refreshes after the owner's own transactions, per account. */
   walletRefresh: { limit: 30, windowMs: 60_000 },
+  /**
+   * Governance lists after the viewer's own vote (their state and the public list expire), per
+   * account: a vote is followed by two refreshes, so 20 a minute is ample and keeps one account from
+   * churning the shared list cache.
+   */
+  governanceRefresh: { limit: 20, windowMs: 60_000 },
+  /** Later pages of the witnesses and proposals lists and witness lookups by name (public), per account or IP. */
+  governanceRead: { limit: 60, windowMs: 60_000 },
   /** Reading reports (impressions, opens, reading time) per account; the browser sends one every 10 s at most while reading. */
   readingReport: { limit: 60, windowMs: 60_000 },
   /** Saves and unsaves per account. */

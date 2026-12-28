@@ -7,13 +7,13 @@ import type { WalletProvider } from "@/domain/session/session";
 import type { WalletBalances } from "@/domain/wallet/wallet";
 import { loadMyWallet, refreshWallet } from "@/domain/wallet/wallet.actions";
 import type { Review } from "@/domain/wallet/wallet-review";
-import type { MoneyOperation } from "@/lib/hive-operations";
+import type { ActiveKeyDialogOperation } from "@/lib/hive-operations";
 
 import { ensureWalletFor } from "./wallet-connection";
 
 /** What will be signed, and its review read from that same operation (wallet-review.ts). */
 export interface WalletPlan {
-  operation: MoneyOperation;
+  operation: ActiveKeyDialogOperation;
   review: Review;
 }
 
@@ -39,13 +39,27 @@ export type WalletFlowState =
 /** When the balances are read again after a transaction: after the next block, and once more. */
 const REFRESH_AFTER_MS = [3_500, 10_000];
 
+/** What the wallet sent: the operation signed and its transaction id (when the wallet gave one). */
+export interface SentAction {
+  operation: ActiveKeyDialogOperation;
+  txId: string | null;
+}
+
+export interface WalletActionOptions {
+  /** Money actions read the account's balances first and again after sending; governance votes need none. */
+  needsBalances: boolean;
+  /** Called once the transaction is sent (the governance lists update from it). */
+  onDone?: (sent: SentAction) => void;
+}
+
 /**
- * The flow of every money action (docs/AUTH.md §2: active key, always the user's own wallet):
- * read the account's balances → make sure a wallet is connected to THIS account (else choose one;
- * another account is refused) → the form → the review → the wallet signs → the transaction id, and
- * the balances are read again. Nothing here ever reaches our server's signer.
+ * The flow of every active-key action, money and governance votes (docs/AUTH.md §2: always the
+ * user's own wallet): read the account's balances (money only) → make sure a wallet is connected to
+ * THIS account (else choose one; another account is refused) → the form → the review → the wallet
+ * signs → the transaction id, and the balances are read again. Nothing here ever reaches our
+ * server's signer.
  */
-export function useWalletAction(account: string | null, open: boolean, seed: WalletBalances | null) {
+export function useWalletAction(account: string | null, open: boolean, seed: WalletBalances | null, { needsBalances, onDone }: WalletActionOptions = { needsBalances: true }) {
   const [state, setState] = useState<WalletFlowState>({ step: "idle" });
   const [wallet, setWallet] = useState<WalletBalances | null>(seed);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -56,12 +70,14 @@ export function useWalletAction(account: string | null, open: boolean, seed: Wal
     const start = async () => {
       setState({ step: "loading" });
       const [loaded, ready] = await Promise.all([
-        seed && seed.account === account ? Promise.resolve({ success: true as const, data: seed }) : loadMyWallet(),
+        !needsBalances ? Promise.resolve(null) : seed && seed.account === account ? Promise.resolve({ success: true as const, data: seed }) : loadMyWallet(),
         ensureWalletFor(account),
       ]);
       if (cancelled) return;
-      if (!loaded.success || loaded.data.account !== account) return setState({ step: "unavailable" });
-      setWallet(loaded.data);
+      if (loaded) {
+        if (!loaded.success || loaded.data.account !== account) return setState({ step: "unavailable" });
+        setWallet(loaded.data);
+      }
       setState(
         ready.ok
           ? { step: "form" }
@@ -77,7 +93,7 @@ export function useWalletAction(account: string | null, open: boolean, seed: Wal
     return () => {
       cancelled = true;
     };
-  }, [open, account, seed]);
+  }, [open, account, seed, needsBalances]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -111,8 +127,9 @@ export function useWalletAction(account: string | null, open: boolean, seed: Wal
     const sent = await broadcastWithActiveKey(account, [plan.operation]);
     if (!sent.ok) return setState({ step: "error", plan, error: sent.error });
     setState({ step: "done", plan, txId: sent.value.txId });
-    timers.current = REFRESH_AFTER_MS.map((ms) => setTimeout(() => void refreshWallet(), ms));
-  }, [account, state]);
+    if (needsBalances) timers.current = REFRESH_AFTER_MS.map((ms) => setTimeout(() => void refreshWallet(), ms));
+    onDone?.({ operation: plan.operation, txId: sent.value.txId });
+  }, [account, state, needsBalances, onDone]);
 
   return { state, wallet, connect, review, back, confirm };
 }

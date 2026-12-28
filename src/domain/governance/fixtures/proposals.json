@@ -1,0 +1,325 @@
+{
+ "_source": "database_api.list_proposals by_total_votes descending, status votable, api.hive.blog, 2026-12-28; trimmed to the fields read",
+ "proposals": [
+  {
+   "id": 373,
+   "creator": "keychain",
+   "receiver": "keychain",
+   "start_date": "2026-05-15T00:00:00",
+   "end_date": "2027-05-15T00:00:00",
+   "daily_pay": {
+    "amount": "540000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Hive Keychain Development Proposal 2026",
+   "permlink": "hive-keychain-development-proposal-2026",
+   "total_votes": "123137166098781757",
+   "status": "active"
+  },
+  {
+   "id": 379,
+   "creator": "ecency",
+   "receiver": "ecency",
+   "start_date": "2026-06-22T20:00:00",
+   "end_date": "2027-07-22T20:00:00",
+   "daily_pay": {
+    "amount": "100000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Ecency development and maintenance",
+   "permlink": "ecency-scaling-hive-access-infrastructure",
+   "total_votes": "89288866350763542",
+   "status": "active"
+  },
+  {
+   "id": 348,
+   "creator": "worldmappin",
+   "receiver": "worldmappin",
+   "start_date": "2025-06-16T00:00:00",
+   "end_date": "2027-06-16T00:00:00",
+   "daily_pay": {
+    "amount": "195000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Worldmapping 2.0 - Travel Guide, Hive Map Service, Quality Curation & Mobile App",
+   "permlink": "worldmappin-proposal-bringing-the-project-to-the-next-level",
+   "total_votes": "82787409906318405",
+   "status": "active"
+  },
+  {
+   "id": 391,
+   "creator": "hdev",
+   "receiver": "hdev.fund",
+   "start_date": "2026-12-01T00:00:00",
+   "end_date": "2027-12-31T00:00:00",
+   "daily_pay": {
+    "amount": "275000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Hdev team DHF proposal #3",
+   "permlink": "hive-dev-proposal-3",
+   "total_votes": "81305310023515848",
+   "status": "active"
+  },
+  {
+   "id": 392,
+   "creator": "arcange",
+   "receiver": "hbdstabilizer",
+   "start_date": "2026-11-15T00:00:00",
+   "end_date": "2027-01-14T00:00:00",
+   "daily_pay": {
+    "amount": "12000000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "HBD Stabilizer - Renewal R4-2026",
+   "permlink": "hbdstabilizer-2026-r5",
+   "total_votes": "76364253520498258",
+   "status": "active"
+  },
+  {
+   "id": 397,
+   "creator": "elmerlin",
+   "receiver": "liketu",
+   "start_date": "2026-11-29T00:00:00",
+   "end_date": "2027-11-29T00:00:00",
+   "daily_pay": {
+    "amount": "164383",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Liketu: Open Source and Continued Development Proposal",
+   "permlink": "liketu-open-source-and-continued-development-proposal",
+   "total_votes": "76168791002223044",
+   "status": "active"
+  },
+  {
+   "id": 0,
+   "creator": "gtg",
+   "receiver": "steem.dao",
+   "start_date": "2019-08-27T00:00:00",
+   "end_date": "2029-12-31T23:59:59",
+   "daily_pay": {
+    "amount": "240000000000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Return Proposal",
+   "permlink": "dhf",
+   "total_votes": "68135851662835536",
+   "status": "active"
+  },
+  {
+   "id": 396,
+   "creator": "guest4test",
+   "receiver": "guest4test",
+   "start_date": "2027-01-11T23:00:00",
+   "end_date": "2027-01-12T23:00:00",
+   "daily_pay": {
+    "amount": "1",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "guest4test DHF test proposal 4 of 4",
+   "permlink": "test-template",
+   "total_votes": "53898616336602913",
+   "status": "inactive"
+  },
+  {
+   "id": 395,
+   "creator": "guest4test",
+   "receiver": "guest4test",
+   "start_date": "2027-01-11T23:00:00",
+   "end_date": "2027-01-12T23:00:00",
+   "daily_pay": {
+    "amount": "1",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "guest4test DHF test proposal 3 of 4",
+   "permlink": "test-template",
+   "total_votes": "53898616336602913",
+   "status": "inactive"
+  },
+  {
+   "id": 394,
+   "creator": "guest4test",
+   "receiver": "guest4test",
+   "start_date": "2027-01-11T23:00:00",
+   "end_date": "2027-01-12T23:00:00",
+   "daily_pay": {
+    "amount": "1",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "guest4test DHF test proposal 2 of 4",
+   "permlink": "test-template",
+   "total_votes": "53898616336602913",
+   "status": "inactive"
+  },
+  {
+   "id": 393,
+   "creator": "guest4test",
+   "receiver": "guest4test",
+   "start_date": "2027-01-11T23:00:00",
+   "end_date": "2027-01-12T23:00:00",
+   "daily_pay": {
+    "amount": "1",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "guest4test DHF test proposal 1 of 4",
+   "permlink": "test-template",
+   "total_votes": "53898616336602913",
+   "status": "inactive"
+  },
+  {
+   "id": 329,
+   "creator": "hivesql",
+   "receiver": "hivesql",
+   "start_date": "2025-01-01T00:00:00",
+   "end_date": "2027-01-01T00:00:00",
+   "daily_pay": {
+    "amount": "135000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "HiveSQL Proposal - Keep It Free To Use For The Community",
+   "permlink": "poposal-2526",
+   "total_votes": "51151213059236434",
+   "status": "active"
+  },
+  {
+   "id": 331,
+   "creator": "hivebuzz",
+   "receiver": "hivebuzz",
+   "start_date": "2025-01-01T00:00:00",
+   "end_date": "2027-01-01T00:00:00",
+   "daily_pay": {
+    "amount": "150000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "The Hive Gamification Proposal",
+   "permlink": "proposal-2526",
+   "total_votes": "41156644293619269",
+   "status": "active"
+  },
+  {
+   "id": 382,
+   "creator": "peakd",
+   "receiver": "peakd",
+   "start_date": "2026-06-27T00:00:00",
+   "end_date": "2027-07-01T00:00:00",
+   "daily_pay": {
+    "amount": "150000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "PeakD Sustainability and Maintenance Proposal",
+   "permlink": "peakd-sustainability-and-maintenance-proposal",
+   "total_votes": "34089953865200497",
+   "status": "active"
+  },
+  {
+   "id": 371,
+   "creator": "howo",
+   "receiver": "howo",
+   "start_date": "2026-05-02T00:00:00",
+   "end_date": "2027-05-03T00:00:00",
+   "daily_pay": {
+    "amount": "150000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Core development proposal year 7",
+   "permlink": "core-development-proposal-year-7",
+   "total_votes": "24669147349601122",
+   "status": "active"
+  },
+  {
+   "id": 378,
+   "creator": "magi.network",
+   "receiver": "magi.network",
+   "start_date": "2026-05-09T00:00:00",
+   "end_date": "2027-05-09T00:00:00",
+   "daily_pay": {
+    "amount": "900000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Magi Network DHF Proposal 2026",
+   "permlink": "magi-network-dhf-proposal-2026",
+   "total_votes": "19772860325393244",
+   "status": "active"
+  },
+  {
+   "id": 398,
+   "creator": "mahdiyari",
+   "receiver": "mahdiyari",
+   "start_date": "2027-01-01T00:00:00",
+   "end_date": "2028-01-01T00:00:00",
+   "daily_pay": {
+    "amount": "11000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "This proposal funds the public HAF database and HafSQL maintenance for one year.",
+   "permlink": "proposal-public-haf-database-and-hafsql-maintenance-for-one-year-tpjpzc",
+   "total_votes": "12440417974960274",
+   "status": "inactive"
+  },
+  {
+   "id": 383,
+   "creator": "hivewatchers",
+   "receiver": "hivewatchers",
+   "start_date": "2026-08-01T00:00:00",
+   "end_date": "2029-07-31T00:00:00",
+   "daily_pay": {
+    "amount": "40000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "Hivewatchers - Threat Intelligence & Content Integrity Proposal for 2026 - 2029",
+   "permlink": "the-hivewatchers-threat-intelligence-and-content-integrity-proposal-10-years-anniversary",
+   "total_votes": 3184798758930627,
+   "status": "active"
+  },
+  {
+   "id": 117,
+   "creator": "jack-the-ripper",
+   "receiver": "null",
+   "start_date": "2020-05-31T00:00:00",
+   "end_date": "2037-05-31T00:00:00",
+   "daily_pay": {
+    "amount": "999999999999999000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "the goyim know",
+   "permlink": "the-goyim-know",
+   "total_votes": 831388482843616,
+   "status": "active"
+  },
+  {
+   "id": 116,
+   "creator": "jack-the-ripper",
+   "receiver": "jack-the-ripper",
+   "start_date": "2020-05-31T00:00:00",
+   "end_date": "2037-12-31T00:00:00",
+   "daily_pay": {
+    "amount": "999999999999999000",
+    "precision": 3,
+    "nai": "@@000000013"
+   },
+   "subject": "the goyim do not know",
+   "permlink": "the-goyim-do-not-know",
+   "total_votes": 61637668054252,
+   "status": "active"
+  }
+ ]
+}

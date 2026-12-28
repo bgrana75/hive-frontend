@@ -108,6 +108,10 @@ export const routes = {
   editPost: (permlink: string) => `/submit?edit=${encodeURIComponent(permlink)}`,
   /** The notifications page; `filter` is one of its tabs (NOTIFICATION_FILTERS), "all" has the bare URL. */
   alerts: (filter?: string) => (filter && filter !== "all" ? `/notifications?filter=${encodeURIComponent(filter)}` : "/notifications"),
+  /** Governance: the witnesses list (the left navigation's Governance entry). */
+  witnesses: () => "/witnesses",
+  /** Governance: the DHF proposals; `status` is one of its tabs (PROPOSAL_TABS), Active has the bare URL. */
+  proposals: (status?: string) => (status && status !== "active" ? `/proposals?status=${encodeURIComponent(status)}` : "/proposals"),
   forYou: () => "/for-you",
   following: () => "/following",
   /** The logged-in user's saved posts (bookmarks). Private: only their own. */
@@ -360,4 +364,14 @@ export function localPathOfHiveUrl(pathname: string, hash = ""): string | null {
     return /^[\p{L}\p{N}-]{1,24}$/u.test(tag) ? listingPath(tag) : null;
   }
   return null;
+}
+
+/**
+ * Our path for an absolute URL on a Hive front-end (HIVE_FRONTEND_HOSTS) or on this site, or null
+ * when it is elsewhere or not a page we show: the search box's direct jumps, a witness's
+ * announcement link.
+ */
+export function localPathOfUrl(url: URL): string | null {
+  if (!isHiveFrontendUrl(url) && url.origin !== SITE.url) return null;
+  return localPathOfHiveUrl(url.pathname, url.hash);
 }

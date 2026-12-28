@@ -60,6 +60,22 @@ export function formatAmount(amount: Pick<Amount, "units">, locale: string): str
 /** An amount with its symbol: "1,234.567 HP". */
 export const formatAmountWithSymbol = (amount: Amount, locale: string): string => `${formatAmount(amount, locale)} ${amount.symbol}`;
 
+const compactFormatters = new Map<string, Intl.NumberFormat>();
+
+/**
+ * An amount in a tight place, rounded and compact with its symbol: "98.5M HP", "540 HBD" (the
+ * governance lists). Display only: never parse it back; the exact text is `formatAmountWithSymbol`.
+ */
+export function formatAmountCompact(amount: Amount, locale: string): string {
+  let formatter = compactFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+    compactFormatters.set(locale, formatter);
+  }
+  const whole = Number(BigInt(amount.units) / BigInt(10 ** LIQUID_PRECISION));
+  return `${formatter.format(whole)} ${amount.symbol}`;
+}
+
 export const isZero = (amount: Pick<Amount, "units">) => BigInt(amount.units) === ZERO;
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FEED_ITEMS, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
+import { EXPLORE_ITEMS, FEED_ITEMS, SECTION_ITEMS, TAB_ITEMS } from "./nav-items";
 
 const active = (pathname: string, sort: string | null = null) =>
   FEED_ITEMS.filter((item) => item.matches(pathname, sort)).map((item) => item.label);
@@ -46,5 +46,16 @@ describe("the section switch and the phone tab bar", () => {
     expect(section("/")).toEqual(["posts"]);
     expect(section("/@alice/a-post")).toEqual(["posts"]);
     expect(tab("/videos/shorts")).toEqual(["tabs.videos"]);
+  });
+});
+
+describe("the left navigation's Governance entry", () => {
+  it("links to the witnesses and is current on both governance tabs, nowhere else", () => {
+    const governance = EXPLORE_ITEMS.find((item) => item.label === "nav.governance");
+    expect(governance?.href).toBe("/witnesses");
+    expect(governance?.matches("/witnesses")).toBe(true);
+    expect(governance?.matches("/proposals")).toBe(true);
+    expect(governance?.matches("/communities")).toBe(false);
+    expect(EXPLORE_ITEMS.filter((item) => item.matches("/proposals")).map((item) => item.label)).toEqual(["nav.governance"]);
   });
 });

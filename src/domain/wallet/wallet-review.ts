@@ -6,6 +6,7 @@ import { amountOf, DELEGATION_RETURN_DAYS, formatAmountWithSymbol, POWER_DOWN_WE
 /**
  * The review step of every money action, read from the operation that will be signed (not from the
  * form), so what the user confirms is exactly what their wallet is asked to send. Pure and tested.
+ * Governance votes share the shape (`governanceReviewOf`, src/domain/governance/governance-review.ts).
  * Labels and notes are message keys (`WalletActions.review.*`); values are plain text.
  */
 
@@ -18,9 +19,28 @@ export type ReviewAction =
   | "delegate-remove"
   | "savings-deposit"
   | "savings-withdraw"
-  | "savings-cancel";
+  | "savings-cancel"
+  // Governance (src/domain/governance/governance-review.ts):
+  | "witness-vote"
+  | "witness-unvote"
+  | "witness-proxy"
+  | "witness-proxy-clear"
+  | "proposal-vote"
+  | "proposal-unvote";
 
-export type ReviewRowLabel = "from" | "to" | "account" | "amount" | "vests" | "memo" | "weekly" | "delegatee" | "request";
+export type ReviewRowLabel =
+  | "from"
+  | "to"
+  | "account"
+  | "amount"
+  | "vests"
+  | "memo"
+  | "weekly"
+  | "delegatee"
+  | "request"
+  | "witness"
+  | "proxy"
+  | "proposal";
 
 export interface ReviewRow {
   label: ReviewRowLabel;
@@ -39,6 +59,12 @@ export type ReviewNote =
   | "delegation-return"
   | "savings-delay"
   | "savings-cancel"
+  | "witness-vote"
+  | "witness-unvote"
+  | "proxy-set"
+  | "proxy-clear"
+  | "proposal-vote"
+  | "proposal-unvote"
   | "active-key";
 
 export interface Review {
@@ -49,7 +75,9 @@ export interface Review {
   values: { weeks: number; days: number };
 }
 
-const VALUES = { weeks: POWER_DOWN_WEEKS, days: 0 };
+/** The notes' placeholders when a review has nothing of its own to fill in. */
+export const REVIEW_VALUES = { weeks: POWER_DOWN_WEEKS, days: 0 };
+const VALUES = REVIEW_VALUES;
 
 /** "1,234.567 HIVE" from an operation's asset text (VESTS become HP at `ratio`). */
 function shown(assetText: string, ratio: VestingRatio, locale: string): string {

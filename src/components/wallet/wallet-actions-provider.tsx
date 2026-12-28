@@ -5,22 +5,29 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useSession } from "@/components/auth/session-provider";
 import type { WalletBalances } from "@/domain/wallet/wallet";
 
+import type { SentAction } from "./use-wallet-action";
 import { WalletActionDialog } from "./wallet-action-dialog";
 import type { WalletActionRequest } from "./wallet-forms";
 
+export interface WalletActionOpenOptions {
+  /** Called once the transaction is sent: governance lists update the viewer's votes from it. */
+  onDone?: (sent: SentAction) => void;
+}
+
 interface WalletActionsContext {
   /**
-   * Opens the dialog for one money action of the session account. `seed`: the account's balances
-   * when the page already has them (the wallet page); otherwise they are read when it opens.
+   * Opens the dialog for one active-key action of the session account: a money action or a
+   * governance vote. `seed`: the account's balances when the page already has them (the wallet
+   * page); otherwise money actions read them when it opens.
    */
-  open: (request: WalletActionRequest, seed?: WalletBalances | null) => void;
+  open: (request: WalletActionRequest, seed?: WalletBalances | null, options?: WalletActionOpenOptions) => void;
 }
 
 const Context = createContext<WalletActionsContext | null>(null);
 
 /**
- * The one money-action dialog of the app, mounted once in the root layout so the wallet page and
- * the Tip buttons on posts, snaps and comments open the same flow. It acts for the session's
+ * The one active-key dialog of the app (money actions and governance votes), mounted once in the
+ * root layout so the wallet page, the Tip buttons and the governance lists open the same flow. It acts for the session's
  * account only (the dialog itself refuses a wallet connected to another account).
  */
 export function WalletActionsProvider({ children }: { children: ReactNode }) {
@@ -28,8 +35,12 @@ export function WalletActionsProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<{
     request: WalletActionRequest;
     seed: WalletBalances | null;
+    onDone?: (sent: SentAction) => void;
   } | null>(null);
-  const open = useCallback((request: WalletActionRequest, seed: WalletBalances | null = null) => setCurrent({ request, seed }), []);
+  const open = useCallback(
+    (request: WalletActionRequest, seed: WalletBalances | null = null, options: WalletActionOpenOptions = {}) => setCurrent({ request, seed, onDone: options.onDone }),
+    [],
+  );
   const value = useMemo(() => ({ open }), [open]);
   return (
     <Context value={value}>
@@ -40,6 +51,7 @@ export function WalletActionsProvider({ children }: { children: ReactNode }) {
         method={session?.method ?? null}
         custodial={session?.custodial ?? false}
         seed={current?.seed ?? null}
+        onDone={current?.onDone}
         onClose={() => setCurrent(null)}
       />
     </Context>

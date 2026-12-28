@@ -28,7 +28,8 @@
       "yourCommunities": "Suas comunidades",
       "videos": "Vídeos",
       "showAllCommunities": "Mostrar todas ({count})",
-      "showFewer": "Mostrar menos"
+      "showFewer": "Mostrar menos",
+      "governance": "Governança"
     },
     "tabs": {
       "label": "Principal",
@@ -260,7 +261,8 @@
       "uploadVideo": "enviar vídeos",
       "editProfile": "editar seu perfil",
       "reblog": "reblogar posts",
-      "crossPost": "fazer cross-post"
+      "crossPost": "fazer cross-post",
+      "govern": "votar na governança"
     },
     "actionNames": {
       "like": "Curtir",
@@ -276,7 +278,8 @@
       "uploadVideo": "Enviar vídeos",
       "editProfile": "Editar seu perfil",
       "reblog": "Reblogar",
-      "crossPost": "Fazer cross-post"
+      "crossPost": "Fazer cross-post",
+      "govern": "Votar na governança"
     }
   },
   "Share": {
@@ -1900,7 +1903,13 @@
       "delegate-remove": "Remover delegação",
       "savings-deposit": "Mover para a poupança",
       "savings-withdraw": "Sacar da poupança",
-      "savings-cancel": "Cancelar saque da poupança"
+      "savings-cancel": "Cancelar saque da poupança",
+      "witness-vote": "Votar em uma testemunha",
+      "witness-unvote": "Retirar voto de testemunha",
+      "witness-proxy": "Definir um proxy de testemunhas",
+      "witness-proxy-clear": "Remover proxy de testemunhas",
+      "proposal-vote": "Apoiar uma proposta",
+      "proposal-unvote": "Retirar apoio à proposta"
     },
     "loading": "Lendo seus saldos…",
     "unavailable": "Não foi possível ler seus saldos, então nada pode ser preparado. Tente de novo daqui a pouco.",
@@ -1968,7 +1977,10 @@
         "memo": "Memo",
         "weekly": "Por semana",
         "delegatee": "Delegar para",
-        "request": "Número do saque"
+        "request": "Número do saque",
+        "witness": "Testemunha",
+        "proxy": "Proxy",
+        "proposal": "Proposta"
       },
       "exchangeNoMemo": "Sem memo para uma corretora: o depósito pode se perder.",
       "notes": {
@@ -1982,7 +1994,13 @@
         "delegation-return": "Hive Power retirado de uma delegação volta para você depois de {days} dias.",
         "savings-delay": "O dinheiro chega depois de {days} dias. Dá para cancelar até lá.",
         "savings-cancel": "O dinheiro continua na poupança.",
-        "active-key": "Isto precisa da sua chave ativa: sua carteira vai pedi-la."
+        "active-key": "Isto precisa da sua chave ativa: sua carteira vai pedi-la.",
+        "witness-vote": "Seu voto soma o seu Hive Power à aprovação desta testemunha. Você pode votar em até 30 testemunhas.",
+        "witness-unvote": "Seu Hive Power deixa de contar para esta testemunha.",
+        "proxy-set": "Seu proxy vai votar em testemunhas por você, e seus próprios votos em testemunhas são apagados.",
+        "proxy-clear": "Você volta a votar em testemunhas por conta própria. Você começa sem nenhum voto em testemunhas.",
+        "proposal-vote": "Seu Hive Power conta para que esta proposta seja paga pelo Fundo Descentralizado da Hive.",
+        "proposal-unvote": "Seu Hive Power deixa de contar para esta proposta."
       }
     },
     "required": {
@@ -1990,7 +2008,8 @@
       "google": "Você entrou com o Google. Dinheiro só é movido pela sua própria carteira, como o Hive Keychain; o {siteName} nunca assina isso por você.",
       "walletTitle": "Conecte sua carteira",
       "wallet": "Sua carteira não está conectada neste navegador. Conecte-a para continuar.",
-      "choose": "Conecte uma carteira para @{account}:"
+      "choose": "Conecte uma carteira para @{account}:",
+      "googleGovernance": "Você entrou com o Google. Votos de governança precisam da sua chave ativa, por isso só são assinados pela sua própria carteira, como a Hive Keychain; o {siteName} nunca os assina por você."
     },
     "errors": {
       "not-installed": "Essa carteira não está disponível neste navegador. Instale o Hive Keychain, ou use o HiveAuth no celular.",
@@ -2020,8 +2039,10 @@
       "txId": "ID da transação",
       "noTxId": "Sua carteira não devolveu um ID de transação. Confira seu histórico daqui a um minuto.",
       "copy": "Copiar ID",
-      "copied": "ID da transação copiado"
-    }
+      "copied": "ID da transação copiado",
+      "refreshGovernance": "A lista se atualiza quando os próximos blocos entrarem, em poucos segundos."
+    },
+    "loadingWallet": "Verificando sua carteira…"
   },
   "Saved": {
     "title": "Salvos",
@@ -2693,5 +2714,128 @@
     },
     "error": "Não foi possível carregar as novidades. Tente de novo daqui a pouco.",
     "refreshing": "Atualizando"
+  },
+  "Governance": {
+    "title": "Governança",
+    "description": "Vote nas testemunhas que operam a blockchain Hive e nas propostas pagas pelo Fundo Descentralizado da Hive.",
+    "intro": "A Hive é operada pelas testemunhas que seus participantes elegem, e o Fundo Descentralizado da Hive paga pelo trabalho que eles aprovam. Seus votos contam com o seu Hive Power.",
+    "tabs": {
+      "label": "Governança",
+      "witnesses": "Testemunhas",
+      "proposals": "Propostas"
+    },
+    "witnesses": {
+      "title": "Testemunhas",
+      "description": "As 100 principais testemunhas da Hive por votos: versão, último bloco, blocos perdidos e cotação publicada. Vote em até 30.",
+      "listTitle": "Testemunhas por votos",
+      "searchLabel": "Buscar testemunhas",
+      "searchPlaceholder": "Nome da conta",
+      "noMatch": "Nenhuma testemunha desta lista corresponde a “{query}”.",
+      "lookup": "Procurar @{name}",
+      "notWitness": "@{name} não é testemunha.",
+      "lookupError": "Não foi possível procurar a testemunha. Tente de novo em instantes.",
+      "rank": "#{rank}",
+      "unranked": "Fora da lista",
+      "votes": "{amount} em votos",
+      "version": "v{version}",
+      "lastBlock": "Último bloco {time}",
+      "noBlock": "Nenhum bloco ainda",
+      "missed": "{count, plural, one {# bloco perdido} other {# blocos perdidos}}",
+      "feed": "Cotação {price}",
+      "noFeed": "Sem cotação publicada",
+      "announcement": "Anúncio",
+      "status": {
+        "disabled": "Desativada",
+        "inactive": "Inativa"
+      },
+      "statusHelp": {
+        "disabled": "Esta testemunha se desligou e não produz blocos.",
+        "inactive": "Esta testemunha não produz um bloco há mais de 30 dias."
+      },
+      "voted": "Seu voto",
+      "vote": "Votar",
+      "unvote": "Retirar voto",
+      "voteLabel": "Votar em @{name}",
+      "unvoteLabel": "Retirar seu voto em @{name}",
+      "blockedProxy": "Seu proxy vota por você",
+      "blockedLimit": "Você já vota em 30 testemunhas",
+      "empty": {
+        "title": "Nenhuma testemunha",
+        "description": "A blockchain não retornou testemunhas. Tente de novo em instantes."
+      },
+      "error": {
+        "title": "Não foi possível carregar as testemunhas",
+        "description": "A API da Hive não respondeu. Tente de novo em instantes."
+      },
+      "loadError": "Não foi possível carregar mais testemunhas. Tente de novo."
+    },
+    "viewer": {
+      "title": "Seus votos em testemunhas",
+      "loggedOut": "Entre para votar nas testemunhas que operam a Hive.",
+      "logIn": "Entrar para votar",
+      "loading": "Lendo seus votos…",
+      "error": "Não foi possível ler seus votos agora. As listas continuam funcionando.",
+      "count": "Você vota em {count} de {max} testemunhas.",
+      "left": "{count, plural, =0 {Nenhum voto restante.} one {# voto restante.} other {# votos restantes.}}",
+      "proxy": "Seus votos em testemunhas seguem @{proxy}.",
+      "proxyExplain": "Enquanto um proxy estiver definido, ele vota em testemunhas por você e você não pode votar nelas diretamente. Remova o proxy para votar de novo.",
+      "setProxy": "Definir um proxy",
+      "clearProxy": "Remover proxy",
+      "proposals": "Você apoia {count, plural, =0 {nenhuma proposta} one {# proposta} other {# propostas}}."
+    },
+    "proxy": {
+      "explain": "Um proxy vota em testemunhas em seu nome com o seu Hive Power. Definir um apaga seus próprios votos em testemunhas.",
+      "field": "Conta do proxy"
+    },
+    "proposals": {
+      "title": "Propostas",
+      "description": "Propostas que pedem HBD ao Fundo Descentralizado da Hive: pagamento diário, votos e se cada uma está financiada hoje.",
+      "tabsLabel": "Situação da proposta",
+      "tabs": {
+        "active": "Ativas",
+        "upcoming": "Futuras",
+        "expired": "Encerradas",
+        "all": "Todas"
+      },
+      "budget": "Orçamento diário",
+      "budgetValue": "{amount} por dia",
+      "budgetHelp": "O fundo paga no máximo 1% do seu HBD por dia, primeiro às propostas com mais votos.",
+      "budgetUnknown": "Não foi possível ler o orçamento diário agora.",
+      "line": "Linha de financiamento",
+      "lineValue": "{amount}",
+      "lineHelp": "Propostas com mais votos que a proposta de retorno são pagas; as que ficam abaixo dela, não.",
+      "returnTitle": "Linha de financiamento: proposta de retorno",
+      "returnText": "Propostas acima desta linha são pagas; as abaixo dela, não.",
+      "id": "#{id}",
+      "by": "por {creator}",
+      "to": "para {receiver}",
+      "daily": "{amount} por dia",
+      "period": "{start} – {end}",
+      "total": "{amount} no total",
+      "votes": "{amount} em votos",
+      "funding": {
+        "funded": "Financiada",
+        "partial": "Parcialmente financiada",
+        "unfunded": "Não financiada"
+      },
+      "status": {
+        "upcoming": "Começa em {date}",
+        "expired": "Encerrada em {date}"
+      },
+      "voted": "Seu apoio",
+      "vote": "Apoiar",
+      "unvote": "Retirar apoio",
+      "voteLabel": "Apoiar a proposta #{id}",
+      "unvoteLabel": "Retirar seu apoio à proposta #{id}",
+      "empty": {
+        "title": "Nenhuma proposta aqui",
+        "description": "Não há propostas com esta situação no momento."
+      },
+      "error": {
+        "title": "Não foi possível carregar as propostas",
+        "description": "A API da Hive não respondeu. Tente de novo em instantes."
+      },
+      "loadError": "Não foi possível carregar mais propostas. Tente de novo."
+    }
   }
 }

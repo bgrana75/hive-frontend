@@ -1,0 +1,51 @@
+{
+ "_source": "condenser_api.get_witnesses_by_vote ['',100] and get_dynamic_global_properties on api.hive.blog, 2026-12-28; trimmed to the fields read",
+ "head_block_number": 112923193,
+ "time": "2026-12-28T16:06:12",
+ "total_vesting_fund_hive": "221950932.133 HIVE",
+ "total_vesting_shares": "354462907306.394789 VESTS",
+ "witnesses": [
+  {
+   "owner": "ocd-witness",
+   "url": "https://hive.blog/hive-174578/@ocd/original-content-decentralized-hive-statement",
+   "votes": "157680368308637001",
+   "total_missed": 1453,
+   "last_confirmed_block_num": 112923175,
+   "signing_key": "STM82sVNpRXV86ARhL1mPoqjBTQUsdR5YwUg2dGAtJognb4cZveYH",
+   "hbd_exchange_rate": {
+    "base": "0.027 HBD",
+    "quote": "1.000 HIVE"
+   },
+   "last_hbd_exchange_update": "2026-12-28T15:42:03",
+   "running_version": "1.28.10"
+  },
+  {
+   "owner": "emrebeyler",
+   "url": "https://hive.blog/@emrebeyler",
+   "votes": "33860570374059128",
+   "total_missed": 344,
+   "last_confirmed_block_num": 110660613,
+   "signing_key": "STM1111111111111111111111111111111114T1Anm",
+   "hbd_exchange_rate": {
+    "base": "0.056 HBD",
+    "quote": "1.000 HIVE"
+   },
+   "last_hbd_exchange_update": "2026-10-10T19:00:06",
+   "running_version": "1.28.7"
+  },
+  {
+   "owner": "gtg",
+   "url": "https://gtg.openhive.network",
+   "votes": "156708694411599654",
+   "total_missed": 993,
+   "last_confirmed_block_num": 112923154,
+   "signing_key": "STM8PFEEhF9g3PMZu9mu9vso56bzP6i4aMYM73aWL8CkcKi4LEGLR",
+   "hbd_exchange_rate": {
+    "base": "0.027 HBD",
+    "quote": "1.000 HIVE"
+   },
+   "last_hbd_exchange_update": "2026-12-28T15:27:27",
+   "running_version": "1.28.10"
+  }
+ ]
+}

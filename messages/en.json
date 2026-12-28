@@ -28,7 +28,8 @@
       "yourCommunities": "Your communities",
       "videos": "Videos",
       "showAllCommunities": "Show all ({count})",
-      "showFewer": "Show fewer"
+      "showFewer": "Show fewer",
+      "governance": "Governance"
     },
     "tabs": {
       "label": "Main",
@@ -260,7 +261,8 @@
       "uploadVideo": "upload videos",
       "editProfile": "edit your profile",
       "reblog": "reblog posts",
-      "crossPost": "cross-post posts"
+      "crossPost": "cross-post posts",
+      "govern": "vote on governance"
     },
     "actionNames": {
       "like": "Liking",
@@ -276,7 +278,8 @@
       "uploadVideo": "Uploading videos",
       "editProfile": "Editing your profile",
       "reblog": "Reblogging",
-      "crossPost": "Cross-posting"
+      "crossPost": "Cross-posting",
+      "govern": "Voting on governance"
     }
   },
   "Share": {
@@ -1900,7 +1903,13 @@
       "delegate-remove": "Remove delegation",
       "savings-deposit": "Move to savings",
       "savings-withdraw": "Withdraw from savings",
-      "savings-cancel": "Cancel savings withdrawal"
+      "savings-cancel": "Cancel savings withdrawal",
+      "witness-vote": "Vote for a witness",
+      "witness-unvote": "Remove witness vote",
+      "witness-proxy": "Set a witness proxy",
+      "witness-proxy-clear": "Clear witness proxy",
+      "proposal-vote": "Support a proposal",
+      "proposal-unvote": "Remove proposal support"
     },
     "loading": "Reading your balances…",
     "unavailable": "Your balances could not be read, so nothing can be prepared. Try again in a moment.",
@@ -1968,7 +1977,10 @@
         "memo": "Memo",
         "weekly": "Each week",
         "delegatee": "Delegate to",
-        "request": "Withdrawal number"
+        "request": "Withdrawal number",
+        "witness": "Witness",
+        "proxy": "Proxy",
+        "proposal": "Proposal"
       },
       "exchangeNoMemo": "No memo for an exchange: the deposit may be lost.",
       "notes": {
@@ -1982,7 +1994,13 @@
         "delegation-return": "Hive Power taken back from a delegation returns to you after {days} days.",
         "savings-delay": "The money arrives after {days} days. It can be cancelled until then.",
         "savings-cancel": "The money stays in savings.",
-        "active-key": "This needs your active key: your wallet will ask for it."
+        "active-key": "This needs your active key: your wallet will ask for it.",
+        "witness-vote": "Your vote adds your Hive Power to this witness's approval. You can vote for up to 30 witnesses.",
+        "witness-unvote": "Your Hive Power no longer counts toward this witness.",
+        "proxy-set": "Your proxy will vote for witnesses for you, and your own witness votes are cleared.",
+        "proxy-clear": "You vote for witnesses yourself again. You start with no witness votes.",
+        "proposal-vote": "Your Hive Power counts toward this proposal being paid by the Decentralized Hive Fund.",
+        "proposal-unvote": "Your Hive Power no longer counts toward this proposal."
       }
     },
     "required": {
@@ -1990,7 +2008,8 @@
       "google": "You signed in with Google. Money is only ever moved by your own wallet, such as Hive Keychain; {siteName} never signs it for you.",
       "walletTitle": "Connect your wallet",
       "wallet": "Your wallet is not connected in this browser. Connect it to continue.",
-      "choose": "Connect a wallet for @{account}:"
+      "choose": "Connect a wallet for @{account}:",
+      "googleGovernance": "You signed in with Google. Governance votes need your active key, so they are only ever signed by your own wallet, such as Hive Keychain; {siteName} never signs them for you."
     },
     "errors": {
       "not-installed": "That wallet is not available in this browser. Install Hive Keychain, or use HiveAuth on a phone.",
@@ -2020,8 +2039,10 @@
       "txId": "Transaction id",
       "noTxId": "Your wallet did not return a transaction id. Check your history in a minute.",
       "copy": "Copy id",
-      "copied": "Transaction id copied"
-    }
+      "copied": "Transaction id copied",
+      "refreshGovernance": "The list updates once the next blocks are in, in a few seconds."
+    },
+    "loadingWallet": "Checking your wallet…"
   },
   "Saved": {
     "title": "Saved",
@@ -2693,5 +2714,128 @@
     },
     "error": "What is new could not be loaded. Try again in a moment.",
     "refreshing": "Refreshing"
+  },
+  "Governance": {
+    "title": "Governance",
+    "description": "Vote for the witnesses who run the Hive blockchain and for the proposals the Decentralized Hive Fund pays.",
+    "intro": "Hive is run by the witnesses its stakeholders elect, and the Decentralized Hive Fund pays for the work they approve. Your votes count with your Hive Power.",
+    "tabs": {
+      "label": "Governance",
+      "witnesses": "Witnesses",
+      "proposals": "Proposals"
+    },
+    "witnesses": {
+      "title": "Witnesses",
+      "description": "The top 100 Hive witnesses by votes: version, last block, missed blocks and price feed. Vote for up to 30.",
+      "listTitle": "Witnesses by votes",
+      "searchLabel": "Search witnesses",
+      "searchPlaceholder": "Account name",
+      "noMatch": "No witness in this list matches “{query}”.",
+      "lookup": "Look up @{name}",
+      "notWitness": "@{name} is not a witness.",
+      "lookupError": "The witness could not be looked up. Try again in a moment.",
+      "rank": "#{rank}",
+      "unranked": "Outside the list",
+      "votes": "{amount} votes",
+      "version": "v{version}",
+      "lastBlock": "Last block {time}",
+      "noBlock": "No block yet",
+      "missed": "{count, plural, one {# missed block} other {# missed blocks}}",
+      "feed": "Feed {price}",
+      "noFeed": "No price feed",
+      "announcement": "Announcement",
+      "status": {
+        "disabled": "Disabled",
+        "inactive": "Inactive"
+      },
+      "statusHelp": {
+        "disabled": "This witness has switched itself off and produces no blocks.",
+        "inactive": "This witness has not produced a block for over 30 days."
+      },
+      "voted": "Your vote",
+      "vote": "Vote",
+      "unvote": "Remove vote",
+      "voteLabel": "Vote for @{name}",
+      "unvoteLabel": "Remove your vote for @{name}",
+      "blockedProxy": "Your proxy votes for you",
+      "blockedLimit": "You already vote for 30 witnesses",
+      "empty": {
+        "title": "No witnesses",
+        "description": "The chain returned no witnesses. Try again in a moment."
+      },
+      "error": {
+        "title": "Witnesses could not load",
+        "description": "The Hive API did not answer. Try again in a moment."
+      },
+      "loadError": "More witnesses could not load. Try again."
+    },
+    "viewer": {
+      "title": "Your witness votes",
+      "loggedOut": "Log in to vote for the witnesses who run Hive.",
+      "logIn": "Log in to vote",
+      "loading": "Reading your votes…",
+      "error": "Your votes could not be read just now. The lists still work.",
+      "count": "You vote for {count} of {max} witnesses.",
+      "left": "{count, plural, =0 {No votes left.} one {# vote left.} other {# votes left.}}",
+      "proxy": "Your witness votes follow @{proxy}.",
+      "proxyExplain": "While a proxy is set, it votes for witnesses for you and you cannot vote for them yourself. Clear the proxy to vote again.",
+      "setProxy": "Set a proxy",
+      "clearProxy": "Clear proxy",
+      "proposals": "You support {count, plural, =0 {no proposals} one {# proposal} other {# proposals}}."
+    },
+    "proxy": {
+      "explain": "A proxy votes for witnesses on your behalf with your Hive Power. Setting one clears your own witness votes.",
+      "field": "Proxy account"
+    },
+    "proposals": {
+      "title": "Proposals",
+      "description": "Proposals asking the Decentralized Hive Fund for HBD: daily pay, votes, and whether each is funded today.",
+      "tabsLabel": "Proposal status",
+      "tabs": {
+        "active": "Active",
+        "upcoming": "Upcoming",
+        "expired": "Expired",
+        "all": "All"
+      },
+      "budget": "Daily budget",
+      "budgetValue": "{amount} a day",
+      "budgetHelp": "The fund pays at most 1% of its HBD each day, to the proposals with the most votes first.",
+      "budgetUnknown": "The daily budget could not be read just now.",
+      "line": "Funding line",
+      "lineValue": "{amount}",
+      "lineHelp": "Proposals with more votes than the return proposal are paid; those below it are not.",
+      "returnTitle": "Funding line: return proposal",
+      "returnText": "Proposals above this line are paid; those below it are not.",
+      "id": "#{id}",
+      "by": "by {creator}",
+      "to": "to {receiver}",
+      "daily": "{amount} a day",
+      "period": "{start} – {end}",
+      "total": "{amount} in total",
+      "votes": "{amount} votes",
+      "funding": {
+        "funded": "Funded",
+        "partial": "Partly funded",
+        "unfunded": "Not funded"
+      },
+      "status": {
+        "upcoming": "Starts {date}",
+        "expired": "Ended {date}"
+      },
+      "voted": "Your support",
+      "vote": "Support",
+      "unvote": "Remove support",
+      "voteLabel": "Support proposal #{id}",
+      "unvoteLabel": "Remove your support for proposal #{id}",
+      "empty": {
+        "title": "No proposals here",
+        "description": "There are no proposals with this status right now."
+      },
+      "error": {
+        "title": "Proposals could not load",
+        "description": "The Hive API did not answer. Try again in a moment."
+      },
+      "loadError": "More proposals could not load. Try again."
+    }
   }
 }

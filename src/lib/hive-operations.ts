@@ -137,6 +137,25 @@ export type MoneyOperation =
   | TransferFromSavingsOperation
   | CancelTransferFromSavingsOperation;
 
+/**
+ * Governance operations (src/domain/governance/governance-operation.ts builds them). All three need
+ * the ACTIVE key: signed only in the user's own wallet, never by the server.
+ */
+/** Approve (or, with `approve: false`, remove) a vote for a witness. At most 30 per account, none while a proxy is set. */
+export type AccountWitnessVoteOperation = ["account_witness_vote", { account: string; witness: string; approve: boolean }];
+/** Let `proxy` vote for witnesses on the account's behalf; `""` clears the proxy. */
+export type AccountWitnessProxyOperation = ["account_witness_proxy", { account: string; proxy: string }];
+/** Approve (or remove) the voter's vote on DHF proposals, by id. */
+export type UpdateProposalVotesOperation = [
+  "update_proposal_votes",
+  { voter: string; proposal_ids: number[]; approve: boolean; extensions: [] },
+];
+
+export type GovernanceOperation = AccountWitnessVoteOperation | AccountWitnessProxyOperation | UpdateProposalVotesOperation;
+
+/** Every operation the one active-key dialog sends: money and governance (`WalletActionsProvider`). */
+export type ActiveKeyDialogOperation = MoneyOperation | GovernanceOperation;
+
 /** Operations signed with the posting key (in the wallet, or by the server signer). */
 export type PostingOperation =
   | CustomJsonOperation
@@ -147,7 +166,7 @@ export type PostingOperation =
   | ClaimRewardBalanceOperation
   | ProfileUpdateOperation;
 /** Operations that need the active key: always signed in the user's own wallet, never by the server. */
-export type ActiveOperation = PostingAuthorityUpdateOperation | MoneyOperation;
+export type ActiveOperation = PostingAuthorityUpdateOperation | ActiveKeyDialogOperation;
 
 /** A posting-authority custom_json for one account. */
 export function postingCustomJson(account: string, id: string, json: string): CustomJsonOperation {
