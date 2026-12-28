@@ -408,6 +408,7 @@ export async function readNotificationPage(
     ),
     nextCursor,
     lastReadAt: state.lastReadAt,
+    autoRead: state.settings.autoRead,
     unavailable,
     asOf: new Date().toISOString(),
   };

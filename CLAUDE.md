@@ -427,7 +427,9 @@ Rules:
   and `notification.data.ts` (hivemind's `hive_notification_cache` and HafSQL's incoming transfers and
   delegations per user at request time (amounts through the wallet's exact helpers; rows link to the viewer's wallet history), cached a minute per account with `notificationsTag`; likes from our
   `like` index; mutes from the follow graph; `automated_account` per kind; the private read marker and
-  settings in `notification_state`). A failed source degrades the page to what it has plus a notice. Hive
+  settings in `notification_state`; `settings.autoRead`, default on, decides whether opening All moves the
+  marker (`autoReadUpTo`; `markNotificationsRead` refuses the opening path when it is off), so the badge in the
+  viewer batch follows it with no extra read). A failed source degrades the page to what it has plus a notice. Hive
   votes are their own kind, off in "All" and the badge by default, never shown with likes.
   docs/HAFSQL_NOTES.md §7.
 - **One home per rule:** payout display, vote value, VESTS to HP, reputation, permlink generation, content
@@ -532,6 +534,9 @@ Rules:
   form when done) uses `useNavigate`, never a bare `router.push`. The shell's `NavigationProgress` bar covers
   anything still pending after 150 ms; it reads the one pending store `src/lib/pending-navigation.ts`. Never
   add another progress indicator or a pending flag of a page's own.
+- **Lists load on by themselves.** Every Load-more list ends with the one `LoadMore`, which reads the next page as
+  the end nears (`useAutoLoad`) and keeps the button as the fallback; its `onLoadMore` resolves to a `LoadOutcome`
+  so a failure or a rate limit stops it. Never a scroll listener or an observer of a list's own.
 - **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
   `useState`: back / forward brings back the pages, their order and the card the reader opened (React

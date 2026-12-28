@@ -41,6 +41,7 @@ const page = (items: NotificationItem[], extra: Partial<NotificationPage> = {}):
   items,
   nextCursor: null,
   lastReadAt: "2026-12-20T10:00:00.000Z",
+  autoRead: true,
   unavailable: [],
   asOf: NOW,
   ...extra,
@@ -88,8 +89,27 @@ describe("NotificationList", () => {
     );
     await waitFor(() => expect(actions.markRead).toHaveBeenCalledWith("2026-12-20T11:00:00.000Z"));
     await waitFor(() => expect(screen.getByLabelText("Notifications")).toBeTruthy());
-    // The row keeps its unread mark until the page is left.
+    // The row keeps its unread mark until the page is left; the button would do nothing, so it is gone.
     expect(screen.getByText("Unread")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mark all as read" })).toBeNull();
+  });
+
+  it("with marking on opening turned off, leaves All unread and the badge counting until Mark all as read", async () => {
+    await renderWithApp(
+      <>
+        <AlertsButton />
+        <NotificationList filter="all" actions={actions} initialPage={page([item("a", {})], { autoRead: false })} />
+      </>,
+      app,
+    );
+    expect(await screen.findByLabelText("Notifications, 4 unread notifications")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(actions.markRead).not.toHaveBeenCalled();
+    expect(screen.getByText("Unread")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+    expect(actions.markRead).toHaveBeenCalledWith();
+    expect(screen.queryByText("Unread")).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText("Notifications")).toBeTruthy());
   });
 
   it("does not mark read from a filter tab; Mark all as read does", async () => {
@@ -149,7 +169,7 @@ describe("the Alerts badges", () => {
 describe("NotificationSettings", () => {
   it("saves a switch at once, and flips it back when saving fails", async () => {
     const save = vi.fn().mockResolvedValueOnce({ success: true, data: undefined }).mockResolvedValueOnce({ success: false, error: "unavailable" });
-    await renderWithApp(<NotificationSettings initial={{ reply: true, mention: true, like: true, follow: true, reblog: true, vote: false, wallet: true }} save={save} />, app);
+    await renderWithApp(<NotificationSettings initial={{ reply: true, mention: true, like: true, follow: true, reblog: true, vote: false, wallet: true, autoRead: true }} save={save} />, app);
     const votes = screen.getByRole("switch", { name: "Hive votes on your content" });
     expect(votes.getAttribute("aria-checked")).toBe("false");
     await userEvent.click(votes);

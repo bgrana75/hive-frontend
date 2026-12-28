@@ -28,7 +28,9 @@
       "yourCommunities": "Tus comunidades",
       "videos": "Videos",
       "showAllCommunities": "Mostrar todas ({count})",
-      "showFewer": "Mostrar menos"
+      "showFewer": "Mostrar menos",
+      "wallet": "Billetera",
+      "you": "Tú"
     },
     "tabs": {
       "label": "Principal",
@@ -332,7 +334,8 @@
     "loadMore": {
       "label": "Cargar más",
       "loading": "Cargando…",
-      "done": "Estás al día."
+      "done": "Estás al día.",
+      "retry": "Reintentar"
     },
     "toast": {
       "region": "Notificaciones",
@@ -715,6 +718,7 @@
       "privacySettings": "Configuración → Privacidad",
       "privacySettingsOff": "Configuración → Privacidad, personalización desactivada",
       "notificationsList": "Lista con todos los tipos (las primeras filas sin leer)",
+      "notificationsManualRead": "Lista con “Marcar las notificaciones como leídas al abrirlas” desactivado (Marcar todas como leídas aparece también en Todas)",
       "notificationsEmpty": "Vacía (pestaña Respuestas)",
       "notificationsUnavailable": "Datos de Hive no disponibles: solo me gusta, con el aviso",
       "notificationsLoading": "Cargando",
@@ -1352,6 +1356,8 @@
     "notifications": {
       "title": "Notificaciones",
       "description": "Elige qué aparece en Todas y cuenta en la insignia de Alertas. Cada pestaña de la página de notificaciones sigue mostrando su propio tipo.",
+      "autoRead": "Marcar las notificaciones como leídas al abrirlas",
+      "autoReadHint": "Activado: abrir Alertas borra la insignia. Desactivado: las notificaciones siguen sin leer hasta que pulses “Marcar todas como leídas”.",
       "kinds": {
         "reply": "Respuestas a tus publicaciones, snaps y comentarios",
         "mention": "Menciones a ti",

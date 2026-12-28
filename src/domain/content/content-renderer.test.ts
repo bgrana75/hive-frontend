@@ -444,3 +444,136 @@ describe("short links in snaps", () => {
     expect(renderBody(long, { variant: "comment" })).not.toContain("…");
   });
 });
+
+/**
+ * Bodies written on PeakD and other front-ends (reader report, 2026-12-28): trimmed from real posts
+ * (@gwajnberg/hive-tideway-contest-prizes-and-some-updates-my6qdfln5tvs and
+ * @shiftrox/enpt-br-merry-christmas-community-christmas-2026). The whole body sits in a
+ * `<div class="text-justify">`, so every paragraph is a child of that div, not of the body: the
+ * block gap must reach them (globals.css), and the structure must come out as written.
+ */
+describe("renderBody: bodies wrapped in Hive layout blocks", () => {
+  const GWAJNBERG = [
+    "<center> ",
+    `<img src="${IMAGE}" alt="Hive to Solana banner.png">`,
+    "</center>",
+    "<center><sub> Banner created in canva </sub> </center>",
+    "<p></p>",
+    "",
+    '<div class = "text-justify">',
+    "",
+    "",
+    "<p>&emsp;  Finally we need to distribute the prize and we got 5 users writing posts.</p>",
+    "",
+    "<p>&emsp;   I am writing this post from my phone. By the way I am using hivebr.app developed by @mengao . </p>",
+    "",
+    "<center>",
+    `![](${IMAGE})`,
+    "</center>",
+    "",
+    '<div class="text-center"><sub><a href="https://hivebr.app/@fumofumo/hive-tideaway-review">printscreen from @fumofumo post.</a></sub> </div>',
+    "<p></p>",
+    "",
+    "",
+    "<p>&emsp;   So let’s go for the prizes. You can check the post <a href=\"https://hivebr.app/@fumofumo/hive-tideaway-review\"> Here </a></p>",
+    "",
+    '<p>&emsp; I liked also @les90 <a href="https://hivebr.app/@les90/hive-tideway-a-way-to"> post </a>and @cwow2 <a href="https://hivebr.app/@cwow2/solusdc-expose-on-hive"> post <\\a>  bringing some hype for the project.</p>',
+    "",
+    "@cwow2 @bulliontools @panosdada",
+    "",
+    `<center>[![](${IMAGE})](https://vote.hive.uno/@gwajnberg)</center>`,
+    "<center><sub> Banner created in canva </sub> </center>",
+    "<p></p>",
+    "",
+    "</div>",
+  ].join("\n");
+
+  const SHIFTROX = [
+    '<div class="text-justify">',
+    "",
+    `<center>![image.png](${IMAGE})[Unsplash](https://unsplash.com/pt-br/fotografias/x)</center>`,
+    "",
+    "",
+    "I would like to express my Merry Christmas wishes to the Hive community. 2026 was an incredible year.",
+    "",
+    "A lot happened, and I hope even more will happen next year.",
+    "",
+    "Challenges will always exist!",
+    "",
+    "____",
+    "",
+    "<center><div>",
+    "",
+    "**Let's Connect:** [Hive Grove](https://www.playhivegrove.com/) | [X](https://x.com/shiftrox_)",
+    "",
+    "**My Reference Links:** [Publish0x](https://www.publish0x.com?a=zPdyXDAPbQ)",
+    "",
+    "",
+    "</div></center>",
+    "",
+    "",
+    "</div>",
+  ].join("\n");
+
+  const childrenOf = (el: Element) => el.children.filter(isTag);
+
+  it("keeps each paragraph of a wrapped body its own <p>, in the wrapper (gwajnberg)", () => {
+    const out = html(GWAJNBERG);
+    const justify = elements(out).find((el) => el.attribs.class === "hc-justify");
+    expect(justify).toBeDefined();
+    const names = childrenOf(justify as Element).map((el) => el.name);
+    expect(names).toEqual(["p", "p", "div", "div", "p", "p", "p", "div", "div"]);
+    // Empty <p></p> spacers leave nothing behind.
+    expect(out).not.toMatch(/<p>\s*<\/p>/);
+  });
+
+  it("closes a caption's <sub> inside its own block: the paragraphs after it are not small", () => {
+    const out = html(GWAJNBERG);
+    const subs = elements(out).filter((el) => el.name === "sub");
+    expect(subs.map((sub) => textOfEl(sub).trim())).toEqual(["Banner created in canva", "printscreen from @fumofumo post.", "Banner created in canva"]);
+    for (const sub of subs) expect(sub.parent && isTag(sub.parent) ? sub.parent.name : "").toBe("p");
+  });
+
+  it("reads an end tag typed with a backslash (<\\a>) as the end tag", () => {
+    const out = html(GWAJNBERG);
+    expect(out).not.toContain("&lt;\\a&gt;");
+    const link = elements(out).find((el) => el.name === "a" && el.attribs.href === "/@cwow2/solusdc-expose-on-hive");
+    expect(link && textOfEl(link)).toBe(" post ");
+    expect(out).toContain("</a>  bringing some hype for the project.</p>");
+  });
+
+  it("keeps a backslash tag in code, and a backslash before anything else, as written", () => {
+    expect(prepareSource("write `<\\a>` like so")).toBe("write `<\\a>` like so");
+    expect(prepareSource("C:<\\path>")).toBe("C:<\\path>");
+    expect(prepareSource("<b>x<\\b>")).toBe("<b>x</b>");
+  });
+
+  it("makes links to this site's own pages in-site links (the author wrote on hivebr.app)", () => {
+    const out = html(GWAJNBERG);
+    const own = elements(out).filter((el) => el.name === "a" && (el.attribs.href ?? "").includes("fumofumo/hive-tideaway-review"));
+    expect(own.map((el) => el.attribs.href)).toEqual(["/@fumofumo/hive-tideaway-review", "/@fumofumo/hive-tideaway-review"]);
+    expect(own.every((el) => el.attribs.target === undefined)).toBe(true);
+  });
+
+  it("renders a markdown image-link inside <center> as a linked picture", () => {
+    const out = html(GWAJNBERG);
+    const link = elements(out).find((el) => el.name === "a" && el.attribs.href === "https://vote.hive.uno/@gwajnberg");
+    expect(link && childrenOf(link).map((el) => el.name)).toEqual(["img"]);
+    expect(out).not.toContain("![");
+  });
+
+  it("keeps each paragraph of a wrapped PeakD body its own <p> (shiftrox)", () => {
+    const out = html(SHIFTROX);
+    const justify = elements(out).find((el) => el.attribs.class === "hc-justify") as Element;
+    expect(childrenOf(justify).map((el) => el.name)).toEqual(["div", "p", "p", "p", "hr", "div"]);
+    const footer = childrenOf(justify).at(-1) as Element;
+    expect(footer.attribs.class).toBe("hc-center");
+    const inner = childrenOf(footer)[0];
+    expect(childrenOf(inner).map((el) => el.name)).toEqual(["p", "p"]);
+    expect(out).not.toContain("**");
+  });
+});
+
+function textOfEl(el: Element): string {
+  return el.children.map((child) => (isTag(child) ? textOfEl(child) : "data" in child ? String(child.data) : "")).join("");
+}

@@ -76,13 +76,18 @@ const page = (events: NotificationEvent[], extra: Partial<NotificationPage> = {}
   items: groupNotifications(events, GROUPING),
   nextCursor: null,
   lastReadAt: LAST_READ,
+  autoRead: true,
   unavailable: [],
   asOf: NOW,
   ...extra,
 });
 
-/** The page as it looks for a logged-in user: header with filter tabs, and the list for the chosen filter. */
-export function NotificationsDemo() {
+/**
+ * The page as it looks for a logged-in user: header with filter tabs, and the list for the chosen
+ * filter. `autoRead` is the user's "mark read when I open them" choice: on, All hides "Mark all as
+ * read" (opening it already marked); off, the button shows on every tab.
+ */
+export function NotificationsDemo({ autoRead = true }: { autoRead?: boolean }) {
   const s = useTranslations("DevUi.sample");
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const events = sampleEvents(s);
@@ -90,7 +95,7 @@ export function NotificationsDemo() {
   return (
     <div className="flex flex-col gap-3.5">
       <NotificationsHeader filter={filter} onFilterChange={setFilter} />
-      <NotificationList key={filter} filter={filter} initialPage={page(events.filter((event) => kinds.has(event.kind)))} actions={NO_ACTIONS} />
+      <NotificationList key={filter} filter={filter} initialPage={page(events.filter((event) => kinds.has(event.kind)), { autoRead })} actions={NO_ACTIONS} />
     </div>
   );
 }

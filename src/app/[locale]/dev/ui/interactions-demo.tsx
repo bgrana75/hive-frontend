@@ -58,7 +58,7 @@ export function FreshListDemo() {
           ))}
         </div>
       </div>
-      <LoadMore onLoadMore={loadMore} />
+      <LoadMore onLoadMore={loadMore} auto={false} />
     </div>
   );
 }

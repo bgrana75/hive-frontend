@@ -60,6 +60,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InfoIcon, MoreIcon } from "@/components/ui/icons";
+import type { LoadOutcome } from "@/components/list/use-auto-load";
 import { LoadMore } from "@/components/ui/load-more";
 import { toast } from "@/components/ui/toast";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -346,18 +347,36 @@ export function ToastDemo() {
   );
 }
 
-/** Loads twice, then reports the end of the list. */
+/**
+ * A list that loads by itself as its end comes within reach: three pages, then a failed read (the
+ * button says "Try again"; nothing more loads until it is pressed), then the rest and the end note.
+ */
 export function LoadMoreDemo() {
-  const [loads, setLoads] = useState(0);
+  const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(false);
-  const loadMore = () => {
-    setLoading(true);
-    window.setTimeout(() => {
-      setLoading(false);
-      setLoads((value) => value + 1);
-    }, FAKE_BROADCAST_MS);
-  };
-  return <LoadMore onLoadMore={loadMore} loading={loading} done={loads >= 2} />;
+  const failedOnce = useRef(false);
+  const loadMore = () =>
+    new Promise<LoadOutcome>((resolve) => {
+      setLoading(true);
+      window.setTimeout(() => {
+        setLoading(false);
+        if (pages === 4 && !failedOnce.current) {
+          failedOnce.current = true;
+          resolve("failed");
+          return;
+        }
+        setPages((value) => value + 1);
+        resolve("loaded");
+      }, FAKE_BROADCAST_MS);
+    });
+  return (
+    <div className="flex flex-col gap-2" data-demo="auto-load">
+      {Array.from({ length: pages * 3 }, (_, index) => (
+        <div key={index} className="h-20 rounded-lg border border-border bg-card" />
+      ))}
+      <LoadMore onLoadMore={loadMore} loading={loading} done={pages >= 6} />
+    </div>
+  );
 }
 
 /** The shared fold row, as a thread uses it for comments by muted accounts. */

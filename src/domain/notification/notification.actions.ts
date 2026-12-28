@@ -35,7 +35,9 @@ export async function loadMoreNotifications(filter: string, cursor: string): Pro
 
 /**
  * Marks notifications read up to `upTo` (the newest one the page showed, when it opens) or up to now
- * ("Mark all as read"). The marker only moves forward.
+ * ("Mark all as read"). The marker only moves forward. The opening path (`upTo` given) is refused
+ * quietly when the user turned "mark read when I open them" off, so a page loaded before the change
+ * cannot move the marker.
  */
 export async function markNotificationsRead(upTo?: string): Promise<ActionResult> {
   const auth = await authorizeAction();
@@ -43,6 +45,7 @@ export async function markNotificationsRead(upTo?: string): Promise<ActionResult
   const { account } = auth.session;
   try {
     if (!(await hitRateLimit("viewerState", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
+    if (upTo !== undefined && !(await getNotificationState(account)).settings.autoRead) return { success: true, data: undefined };
     await markRead(account, upTo ?? null);
     return { success: true, data: undefined };
   } catch (error) {
@@ -50,7 +53,7 @@ export async function markNotificationsRead(upTo?: string): Promise<ActionResult
   }
 }
 
-/** Saves which kinds show in "All" and count as unread (/settings). */
+/** Saves which kinds show in "All" and count as unread, and whether opening marks read (/settings). */
 export async function saveNotificationSettings(input: NotificationSettings): Promise<ActionResult> {
   const parsed = notificationSettingsSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: "invalid-input" };

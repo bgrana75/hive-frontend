@@ -1,5 +1,4 @@
 import { isHiveFrontendUrl, localPathOfHiveUrl, routes } from "@/config/routes";
-import { SITE } from "@/config/site";
 import type { CommunityDetail, CommunitySummary } from "@/domain/community/community";
 import { topicOf } from "@/domain/content/content";
 import { isAccountName, isCommunityName } from "@/domain/content/hive-identifiers";
@@ -109,7 +108,7 @@ export function directJumpOf(text: string): DirectJump | null {
   } catch {
     return null;
   }
-  if (!isHiveFrontendUrl(url) && url.origin !== SITE.url) return null;
+  if (!isHiveFrontendUrl(url)) return null;
   const path = localPathOfHiveUrl(url.pathname, url.hash);
   return path ? { kind: "url", path } : null;
 }
