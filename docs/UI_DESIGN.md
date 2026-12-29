@@ -93,7 +93,7 @@ What was chosen, and why:
   line (author · age · "via" app), the action row under the text (across the row on phones).
 - **Reading density (owner, 2026-12-27, denser again 2026-12-29; X for snaps):** post bodies 15px / 22px with 10px
   between blocks; body headings 18 / 17 / 15px (the last bold) with 20px above them, so a heading belongs to the
-  text under it; quotes in a row 4px apart (an empty `<p></p>` spacer takes no gap); lists and table cells on the
+  text under it; quotes in a row 4px apart (an author's empty `<p></p>` spacer keeps its gap); lists and table cells on the
   same rhythm (cells 6×10px); code blocks 13px. Page titles 24px from `sm` (22px on phones); comments 14px / 20px
   with 7px between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
   to bold at body size. The gap between blocks is the same inside a wrapper (`<div class="text-justify">`, `<center>`:

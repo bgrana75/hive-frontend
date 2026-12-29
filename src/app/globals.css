@@ -480,16 +480,11 @@ html[data-pull-refresh] {
     & :where(blockquote > * + *) {
       @apply mt-1.5;
     }
-    /* Quotes in a row read as one passage: 4px apart (in every variant, after the block gaps, and
-       across an empty <p></p> spacer between them). An empty paragraph takes no gap of its own. */
+    /* Quotes in a row read as one passage: 4px apart (in every variant, after the block gaps). An
+       empty <p></p> between blocks keeps its gap: it is how PeakD authors add breathing room. */
     & blockquote + blockquote,
-    & blockquote + p:empty + blockquote,
-    &[data-variant] blockquote + blockquote,
-    &[data-variant] blockquote + p:empty + blockquote {
+    &[data-variant] blockquote + blockquote {
       @apply mt-1;
-    }
-    & :where(p:empty) {
-      @apply hidden;
     }
     & :where(code, kbd, samp) {
       @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.875em];
