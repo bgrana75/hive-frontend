@@ -52,11 +52,42 @@ export const CRAWL_DISALLOWED: readonly string[] = [
   ...PAGE_PATHS_NOT_CRAWLED.flatMap((path) => [path, ...LOCALES.map((locale) => prefixedPath(path, locale))]),
 ];
 
+/**
+ * Heavy AI-training and bulk SEO crawlers, slowed (never blocked) once indexing is on (docs/SEO.md
+ * "Slowed crawlers"): each gets its own robots.txt group with CRAWL_DELAY_SECONDS. Search engines
+ * (Googlebot, Bingbot) and the AI assistants' live fetchers (OAI-SearchBot, ChatGPT-User,
+ * Claude-SearchBot, Claude-User, PerplexityBot, ExaSearchBot) stay in `*`, undelayed. Adding or
+ * removing a bot is one line here; Googlebot ignores Crawl-delay anyway.
+ */
+export const SLOWED_CRAWLERS: readonly string[] = [
+  "ClaudeBot",
+  "anthropic-ai",
+  "GPTBot",
+  "Amazonbot",
+  "Bytespider",
+  "CCBot",
+  "meta-externalagent",
+  "AhrefsBot",
+  "SemrushBot",
+  "MJ12bot",
+  "DotBot",
+  "PetalBot",
+  "RiverBot",
+];
+/** Seconds a slowed crawler waits between requests. */
+export const CRAWL_DELAY_SECONDS = 5;
+
 /** robots.txt for the switch's state (src/app/robots.ts renders it). */
 export function robotsRules(indexingEnabled: boolean): MetadataRoute.Robots {
   if (!indexingEnabled) return { rules: { userAgent: "*", allow: "/" } };
+  // A crawler obeys only the most specific group that names it, so each slowed group repeats the
+  // `*` group's Allow / Disallow (built here from the same list) and adds its delay.
+  const access = { allow: "/", disallow: [...CRAWL_DISALLOWED] };
   return {
-    rules: { userAgent: "*", allow: "/", disallow: [...CRAWL_DISALLOWED] },
+    rules: [
+      { userAgent: "*", ...access },
+      ...SLOWED_CRAWLERS.map((userAgent) => ({ userAgent, ...access, disallow: [...access.disallow], crawlDelay: CRAWL_DELAY_SECONDS })),
+    ],
     sitemap: absoluteUrl(routes.sitemapIndex()),
   };
 }

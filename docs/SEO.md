@@ -69,6 +69,19 @@ noindex, which a crawler can only read if it may fetch them. Sort and filter var
 either: their canonical names the base page (§5). Cloudflare prepends its "content signals" comment
 block in production; our rules follow it and stay valid.
 
+### Slowed crawlers
+
+After indexing went on, crawlers made about 10 requests a second, ClaudeBot alone 56% of them (owner
+decision 2026-12-29: slow, never block). Heavy AI-training and bulk SEO crawlers get `Crawl-delay: 5`:
+ClaudeBot, anthropic-ai, GPTBot, Amazonbot, Bytespider, CCBot, meta-externalagent, AhrefsBot,
+SemrushBot, MJ12bot, DotBot, PetalBot, RiverBot. A crawler obeys only the most specific group that
+names it, so each of these has its own group that repeats the `*` group's Allow / Disallow (built
+from the same `CRAWL_DISALLOWED`) plus the delay. `*` has no delay: Googlebot (which ignores
+Crawl-delay anyway), Bingbot and the assistants' live fetchers (OAI-SearchBot, ChatGPT-User,
+Claude-SearchBot, Claude-User, PerplexityBot, ExaSearchBot) are untouched. To change who is slowed or
+the delay: `SLOWED_CRAWLERS` / `CRAWL_DELAY_SECONDS` in `src/domain/seo/indexing.ts`, one line each.
+Crawl-delay is advisory; a bot that ignores it would need a rate limit at Cloudflare instead.
+
 ## 4. Languages
 
 The proxy serves an unprefixed URL in the reader's language (cookie, else Accept-Language, else

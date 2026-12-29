@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { PROFILE_LISTS, PROFILE_TABS } from "@/domain/user/profile-tabs";
 
-import { CRAWL_DISALLOWED, isIndexedProfileSection, robotsHeaderOf, robotsRules } from "./indexing";
+import { CRAWL_DELAY_SECONDS, CRAWL_DISALLOWED, isIndexedProfileSection, robotsHeaderOf, robotsRules, SLOWED_CRAWLERS } from "./indexing";
 
 describe("the indexing switch", () => {
   it("marks every page noindex, nofollow while off, and leaves pages to their metadata when on", () => {
@@ -26,6 +26,24 @@ describe("the indexing switch", () => {
     // API routes have no language form; public pages are never blocked (their noindex must stay readable).
     expect(CRAWL_DISALLOWED).not.toContain("/pt-BR/api/");
     for (const path of ["/", "/login", "/snaps", "/videos", "/communities", "/privacy", "/terms"]) expect(CRAWL_DISALLOWED).not.toContain(path);
+  });
+
+  it("on: slows each heavy crawler in its own group with the delay and the same rules as `*`; `*` has no delay", () => {
+    const rules = robotsRules(true).rules;
+    if (!Array.isArray(rules)) throw new Error("expected one group per user agent");
+    const [everyone, ...slowed] = rules;
+    expect(everyone).toEqual({ userAgent: "*", allow: "/", disallow: CRAWL_DISALLOWED });
+    expect(everyone).not.toHaveProperty("crawlDelay");
+    expect(slowed.map((rule) => rule.userAgent)).toEqual(SLOWED_CRAWLERS);
+    for (const rule of slowed) expect(rule, String(rule.userAgent)).toEqual({ userAgent: rule.userAgent, allow: "/", disallow: CRAWL_DISALLOWED, crawlDelay: CRAWL_DELAY_SECONDS });
+    expect(CRAWL_DELAY_SECONDS).toBe(5);
+    for (const bot of ["ClaudeBot", "anthropic-ai", "GPTBot", "Amazonbot", "Bytespider", "CCBot", "meta-externalagent", "AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "PetalBot", "RiverBot"]) {
+      expect(SLOWED_CRAWLERS, bot).toContain(bot);
+    }
+    // Search engines and the assistants' live fetchers stay in `*`.
+    for (const bot of ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "ExaSearchBot"]) {
+      expect(SLOWED_CRAWLERS, bot).not.toContain(bot);
+    }
   });
 
   it("indexes a profile's Posts and Snaps only", () => {
