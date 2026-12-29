@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { isSignableBatch } from "@/server/signer/signer";
 
+import { contentImages } from "@/domain/content/content";
+
 import { EMPTY_PROFILE_FIELDS } from "@/domain/user/profile-edit";
 
 import { buildPostingOperations, SIGNING_BUILDERS } from "./signing";
@@ -75,6 +77,19 @@ describe("a post's cover", () => {
   it("puts the chosen picture first in metadata image, the rest in body order", () => {
     expect(metadataOf({ ...post, body })?.image).toEqual(["https://i.example/beach.jpg", "https://i.example/two.jpg"]);
     expect(metadataOf({ ...post, body, cover: "https://i.example/two.jpg" })?.image).toEqual(["https://i.example/two.jpg", "https://i.example/beach.jpg"]);
+  });
+
+  it("the card shows what the author chose: our mapper reads the written metadata back with the cover first, on a new post and on an edit", () => {
+    const three = `${body} ![three](https://i.example/three.jpg)`;
+    for (const mode of ["create", "edit"] as const) {
+      const input = { ...post, mode, body: three, cover: "https://i.example/three.jpg", ...(mode === "edit" ? { permlink: "old_style.permlink" } : {}) };
+      const operations = buildPostingOperations("alice", mode === "edit" ? "editPost" : "post", input);
+      // The cover changes only metadata: the signer's shape check still passes.
+      expect(isSignableBatch(operations ?? [])).toBe(true);
+      const [operation] = operations ?? [];
+      const metadata: unknown = operation && operation[0] === "comment" ? JSON.parse(operation[1].json_metadata) : null;
+      expect(contentImages(metadata, three)).toEqual(["https://i.example/three.jpg", "https://i.example/beach.jpg", "https://i.example/two.jpg"]);
+    }
   });
 
   it("refuses a cover that is not one of the body's pictures", () => {

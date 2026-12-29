@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 
 import { CardVideo } from "@/components/content/card-video";
 import { ContentImage } from "@/components/content/content-image";
+import { ImageCarousel } from "@/components/content/image-carousel";
 import { DoubleTapLike } from "@/components/like/double-tap-like";
+import { useGalleryReport } from "@/components/reading/gallery-report";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
 import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
@@ -38,7 +40,8 @@ const EXCERPT_CLASS: Record<PostSummary["mobileMedia"], string> = {
 /**
  * A post in a feed (docs/UI_DESIGN.md, Reddit-style card): the community (or the author, for a post in
  * none), then age; title; excerpt; image, or the video the post leads with, playable in place
- * (CardVideo); the shared action row (PostActions). For a logged-in reader it reports one impression
+ * (CardVideo); a post with several pictures shows them all, one at a time (ImageCarousel; how far a
+ * logged-in reader browses them is a reading signal, `useGalleryReport`); the shared action row (PostActions). For a logged-in reader it reports one impression
  * when it has been on screen (ImpressionMarker; reading signals, docs/RECOMMENDER.md §12).
  *
  * Two views from the same HTML (the reader's choice, `post-view.ts`): the card, and the compact row
@@ -82,7 +85,11 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
                 ) : post.thumbnailUrl ? (
                   // A single tap on the picture does nothing, so a double tap likes (a video's tap plays it: none there).
                   <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount}>
-                    <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                    {post.images ? (
+                      <CardGallery post={post} images={post.images} alt={imageAlt} eager={eagerImage} />
+                    ) : (
+                      <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                    )}
                   </DoubleTapLike>
                 ) : null}
               </div>
@@ -99,5 +106,15 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
         <PostActions post={post} />
       </div>
     </Card>
+  );
+}
+
+/** The card's pictures as a gallery, reporting how far they were browsed (the `gallery` reading signal). */
+function CardGallery({ post, images, alt, eager }: { post: PostSummary; images: string[]; alt: string; eager: boolean }) {
+  const { reached, element } = useGalleryReport(post.author.name, post.permlink);
+  return (
+    <div ref={element}>
+      <ImageCarousel images={images} alt={alt} eager={eager} onShow={reached} />
+    </div>
   );
 }

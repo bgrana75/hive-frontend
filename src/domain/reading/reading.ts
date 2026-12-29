@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { contentTargetSchema } from "@/domain/content/content";
+import { contentTargetSchema, MAX_IMAGES } from "@/domain/content/content";
 import { READING } from "@/domain/interest-profile/interest-profile";
 
 /**
@@ -17,10 +17,16 @@ import { READING } from "@/domain/interest-profile/interest-profile";
  *   IMPRESSION.minVisibleMs (once per card per page view);
  * - `open`: the post's page was opened (once per page view);
  * - `dwell`: focused, visible reading time on the post's page since the last report (tab visible,
- *   window focused, the post on screen), at most READING.maxDwellMs per report.
+ *   window focused, the post on screen), at most READING.maxDwellMs per report;
+ * - `gallery`: the reader browsed a feed card's pictures without opening the post: `picture` is the
+ *   furthest one reached (1-based, so at least 2), sent once when that card's browsing ends (it
+ *   leaves the screen, the page is hidden or left), not once per arrow.
+ *
+ * The table's one number column (`reading_event.dwell_ms`, Prisma `value`) holds dwell's `ms` and
+ * gallery's `picture` (`storedValueOf`); every query reads it by kind.
  */
 
-export const READING_EVENT_KINDS = ["impression", "open", "dwell"] as const;
+export const READING_EVENT_KINDS = ["impression", "open", "dwell", "gallery"] as const;
 export type ReadingEventKind = (typeof READING_EVENT_KINDS)[number];
 
 /** When a card counts as seen. */
@@ -41,6 +47,7 @@ export const readingEventSchema = z.discriminatedUnion("kind", [
   contentTargetSchema.extend({ kind: z.literal("impression") }),
   contentTargetSchema.extend({ kind: z.literal("open") }),
   contentTargetSchema.extend({ kind: z.literal("dwell"), ms: z.number().int().positive().max(READING.maxDwellMs) }),
+  contentTargetSchema.extend({ kind: z.literal("gallery"), picture: z.number().int().min(2).max(MAX_IMAGES) }),
 ]);
 export type ReadingEvent = z.infer<typeof readingEventSchema>;
 
@@ -53,9 +60,17 @@ export type ReadingReportResult =
   | { status: "off" }
   | { status: "forbidden" | "not-logged-in" | "rate-limited" | "invalid" | "unavailable" };
 
+/** The number an event stores (`reading_event.dwell_ms`): dwell's milliseconds, gallery's furthest picture; null otherwise. */
+export function storedValueOf(event: ReadingEvent): number | null {
+  if (event.kind === "dwell") return event.ms;
+  if (event.kind === "gallery") return event.picture;
+  return null;
+}
+
 /**
  * The events worth storing from one report: impressions and opens once per post, dwell summed per
- * post and capped at READING.maxDwellMs. Order kept by first appearance.
+ * post and capped at READING.maxDwellMs, a gallery once per post at its furthest picture. Order
+ * kept by first appearance.
  */
 export function compactReport(events: readonly ReadingEvent[]): ReadingEvent[] {
   const out = new Map<string, ReadingEvent>();
@@ -65,10 +80,12 @@ export function compactReport(events: readonly ReadingEvent[]): ReadingEvent[] {
     if (!known) out.set(key, event);
     else if (known.kind === "dwell" && event.kind === "dwell") {
       out.set(key, { ...known, ms: Math.min(READING.maxDwellMs, known.ms + event.ms) });
+    } else if (known.kind === "gallery" && event.kind === "gallery" && event.picture > known.picture) {
+      out.set(key, { ...known, picture: event.picture });
     }
   }
   return [...out.values()];
 }
 
-/** Whether a report says anything the profile is built from beyond impressions (opens, reading). */
+/** Whether a report says anything the profile is built from beyond impressions (opens, reading, pictures browsed). */
 export const changesProfile = (events: readonly ReadingEvent[]) => events.some((event) => event.kind !== "impression");

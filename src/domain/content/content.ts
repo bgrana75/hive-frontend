@@ -362,16 +362,20 @@ export function withCoverFirst(images: readonly string[], cover: string | null |
 }
 
 /**
- * Images for display: json_metadata `image` (most apps) or `images` (InLeo) when present, else the
- * body's images. At most MAX_IMAGES, deduplicated.
+ * A post's pictures for display, the cover first (the card's picture and a gallery's first slide).
+ * The cover is the first http(s) URL in json_metadata `image` (most apps) or `images` (InLeo): Hive
+ * front-ends write the author's chosen cover there first (PeakD's "cover image", our CoverChooser
+ * through `withCoverFirst`), whether or not the body shows it (a video's thumbnail). The rest are
+ * the body's own pictures in body order, the cover not repeated; a body with no pictures falls back
+ * to the rest of the metadata list. At most MAX_IMAGES, deduplicated.
  */
 export function contentImages(metadata: unknown, body: string): string[] {
-  const fromMetadata = isRecord(metadata)
-    ? [metadata.image, metadata.images].flatMap((list) => (Array.isArray(list) ? list : []))
+  const listed = isRecord(metadata)
+    ? [metadata.image, metadata.images].flatMap((list) => (Array.isArray(list) ? list : [])).filter(isStorableImageUrl)
     : [];
-  const listed = fromMetadata.filter(isStorableImageUrl);
-  const images = listed.length > 0 ? listed : bodyImages(body).filter(isStorableImageUrl);
-  return [...new Set(images)].slice(0, MAX_IMAGES);
+  const fromBody = storableBodyImages(body);
+  const rest = fromBody.length > 0 ? fromBody : listed.slice(1);
+  return [...new Set(listed.length > 0 ? [listed[0], ...rest] : rest)].slice(0, MAX_IMAGES);
 }
 
 /** Links kept in a comment's json_metadata (`links`); Hive front-ends list a handful. */

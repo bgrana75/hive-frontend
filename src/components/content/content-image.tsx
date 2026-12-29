@@ -1,8 +1,8 @@
 import Image from "next/image";
 
 export type ContentImageProps = {
-  /** A proxied image URL (a DTO's `thumbnailUrl`); the app's image loader sizes it. */
-  src: string;
+  /** A proxied image URL (a DTO's `thumbnailUrl`); the app's image loader sizes it. Null: the empty frame (a gallery's picture not loaded yet). */
+  src: string | null;
   alt: string;
   /** The `sizes` hint for the browser's srcset choice. Defaults to the feed column. */
   sizes?: string;
@@ -29,7 +29,7 @@ export function ContentImage({ src, alt, sizes, eager = false, frame = "feed" }:
   const look = FRAMES[frame];
   return (
     <div data-slot={look.slot} className={`relative shrink-0 overflow-hidden rounded-lg bg-muted ${look.box}`}>
-      <Image src={src} alt={alt} fill sizes={sizes ?? look.sizes} loading={eager ? "eager" : "lazy"} className="object-cover" />
+      {src === null ? null : <Image src={src} alt={alt} fill sizes={sizes ?? look.sizes} loading={eager ? "eager" : "lazy"} className="object-cover" />}
     </div>
   );
 }

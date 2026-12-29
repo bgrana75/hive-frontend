@@ -61,6 +61,7 @@ export function ReadingPrivacySettings({ initial, actions = SERVER_ACTIONS }: { 
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
         <li>{t("stored.impressions")}</li>
         <li>{t("stored.opens")}</li>
+        <li>{t("stored.gallery")}</li>
         <li>{t("stored.reading")}</li>
       </ul>
       <p className="text-sm text-muted-foreground">{t("promise")}</p>

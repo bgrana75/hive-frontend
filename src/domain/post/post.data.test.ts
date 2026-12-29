@@ -104,6 +104,16 @@ describe("toPostSummary", () => {
     });
   });
 
+  it("gives a post with several pictures its gallery, proxied and cover first; none for one picture or a video", () => {
+    const images = [row.image ?? "", "https://files.example/two.jpg", "https://files.example/three.jpg"];
+    const post = toPostSummary({ ...row, images }, asOf);
+    expect(post.images).toHaveLength(3);
+    expect(post.images?.[0]).toBe(post.thumbnailUrl);
+    expect(post.images?.every((url) => url.startsWith("https://images.hive.blog/"))).toBe(true);
+    expect(toPostSummary({ ...row, images: images.slice(0, 1) }, asOf).images).toBeUndefined();
+    expect(toPostSummary({ ...row, images, video_embed: "https://youtu.be/dQw4w9WgXcQ" }, asOf)).not.toHaveProperty("images");
+  });
+
   it("links the topic when the post is in no community", () => {
     const post = toPostSummary({ ...row, community: null, community_title: null }, asOf);
     expect(post.community).toBeNull();

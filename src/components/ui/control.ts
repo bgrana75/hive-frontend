@@ -18,6 +18,9 @@ export const CONTROL_SIZE = {
  */
 export const TOUCH_TARGET = "relative max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1.5 max-sm:after:content-['']";
 
+/** An invisible hit area 4px around a 36px round control (44px in all): buttons over a picture. */
+export const OVERLAY_TOUCH_TARGET = "relative after:absolute after:-inset-1 after:rounded-full after:content-['']";
+
 /** The sizes of general controls (tabs, fields); `quiet` is the snaps' action row only. */
 export type ControlSize = Exclude<keyof typeof CONTROL_SIZE, "quiet">;
 

@@ -43,7 +43,7 @@ export const PROFILE = {
 /**
  * The response measure (docs/RECOMMENDER.md "Response and fatigue"): ONE per-reader balance per
  * author, community, tag and term between being shown and being responded to. Responses (opening a
- * post, a like, save, comment or reblog; never a Hive vote) build the positive affinities above and
+ * post, browsing its card's pictures, a like, save, comment or reblog; never a Hive vote) build the positive affinities above and
  * each cancels `responseCredit` ignored impressions; impressions of posts never opened beyond that,
  * past a `grace` allowance, fade the key: factor = floor + (1 − floor) × e^(−excess ÷ scale).
  * Everything decays with PROFILE.halfLifeDays, so a faded author comes back by itself, and any new
@@ -90,6 +90,12 @@ export const READING = {
     { completion: 0.6, points: 2 },
     { completion: 0.3, points: 1 },
   ],
+  /**
+   * Browsing a feed card's pictures (the `gallery` reading event) up to at least `minPicture`: worth
+   * `points`, as much as a short read (a modest signal: a look, not a read). A post both browsed and
+   * read counts the better of the two, never both.
+   */
+  gallery: { minPicture: 2, points: 1 },
 } as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -131,7 +137,7 @@ export interface SignalTarget {
  * One piece of evidence about the account, as the DAL reads it:
  * - `like`, `save`, `comment`, `reblog`: one each per post;
  * - `reading`: everything the account's reading events say about one post (impressions, opened,
- *   total dwell), with the post's length when we know it.
+ *   total dwell, how far its card's pictures were browsed), with the post's length when we know it.
  */
 export type ProfileEvidence =
   | (SignalTarget & { kind: "like" | "save" | "comment" | "reblog"; at: Date })
@@ -141,6 +147,8 @@ export type ProfileEvidence =
       impressions: number;
       opened: boolean;
       dwellMs: number;
+      /** The furthest picture reached in the post's card gallery (1-based); 0 when not browsed. Absent = 0. */
+      galleryPicture?: number;
       /** Words and images of the post; null when it is not in our mirror (no completion then). */
       wordCount: number | null;
       imageCount: number | null;
@@ -170,17 +178,24 @@ export function readingPoints(dwellMs: number, wordCount: number | null, imageCo
   return READING.steps.find((step) => completion >= step.completion)?.points ?? 0;
 }
 
-/** The points one piece of evidence is worth before decay (0 for a post shown and not opened: that is the response measure's). */
+/** Points for browsing a card's pictures up to `picture` (READING.gallery). */
+export const galleryPoints = (picture: number | undefined): number => ((picture ?? 0) >= READING.gallery.minPicture ? READING.gallery.points : 0);
+
+/**
+ * The points one piece of evidence is worth before decay: a signal's weight; for reading, the better
+ * of the read (when opened) and the card's pictures browsed (0 for a post shown and left alone: that
+ * is the response measure's).
+ */
 export function evidencePoints(evidence: ProfileEvidence): number {
   if (evidence.kind !== "reading") return PROFILE.weights[evidence.kind];
-  if (!evidence.opened) return 0;
-  return readingPoints(evidence.dwellMs, evidence.wordCount, evidence.imageCount);
+  const read = evidence.opened ? readingPoints(evidence.dwellMs, evidence.wordCount, evidence.imageCount) : 0;
+  return Math.max(read, galleryPoints(evidence.galleryPicture));
 }
 
-/** Whether the evidence is a response (opened, liked, saved, commented, reblogged), and how many impressions it ignored. */
+/** Whether the evidence is a response (opened, pictures browsed, liked, saved, commented, reblogged), and how many impressions it ignored. */
 export function responseOf(evidence: ProfileEvidence): { responded: boolean; ignored: number } {
   if (evidence.kind !== "reading") return { responded: true, ignored: 0 };
-  if (evidence.opened) return { responded: true, ignored: 0 };
+  if (evidence.opened || galleryPoints(evidence.galleryPicture) > 0) return { responded: true, ignored: 0 };
   return { responded: false, ignored: Math.min(Math.max(0, evidence.impressions), RESPONSE.impressionsPerPost) };
 }
 

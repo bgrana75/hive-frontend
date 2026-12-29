@@ -85,6 +85,7 @@ import { routes } from "@/config/routes";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import { communityRules, toCommunityRef, type CommunityExtras, type CommunityProfile } from "@/domain/community/community";
 import { renderBody } from "@/domain/content/content-renderer";
+import { cardGalleryOf } from "@/domain/post/post-gallery";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { VIDEO_POSTS, type PostSummary } from "@/domain/post/post";
 import { postVideoOf } from "@/domain/post/post-video";
@@ -181,6 +182,14 @@ const SAMPLE_OLDER = "2026-12-02T09:30:00.000Z";
 const SAMPLE_IMAGE = "https://i.ecency.com/DQmb1Dypd4NLmUMUAh9xzfvp6gh7xEKpRQ1cT52hgMoGuM2/1000035056.jpg";
 /** A second picture for the cover chooser demo (a real post's picture). */
 const SAMPLE_IMAGE_2 = "https://images.hive.blog/DQmTUAdiYEa3FPodTeQnsoKaAY4P21PGwCPH2dTpoemHzKL/image";
+/** A post's pictures for the card gallery demo, the cover first (real Hive pictures). */
+const GALLERY_SAMPLE = [
+  SAMPLE_IMAGE,
+  SAMPLE_IMAGE_2,
+  "https://images.hive.blog/DQmVocHtY4zHQtJmUqKFD6Tvjk6kxxtL1N7K826S9xMYUNp/image",
+  "https://i.ecency.com/DQmXAzBP5k5oLc6H5ambu1tKjwoVgfJS1R2kzGJHiAV6VeF/thumbnail_3.jpg",
+  "https://images.3speak.tv/images/1798139061469-87c6975a8df5bea3.webp",
+];
 
 /** Card videos from real posts' `content.video_embed`, through the mapper's own rule (`postVideoOf`). */
 const CARD_VIDEOS = {
@@ -326,6 +335,9 @@ export default function DevUiPage() {
 
       <Section title={t("sections.composed")} description={t("descriptions.composed")}>
         <PostCard post={samplePost} reference={SAMPLE_NOW} />
+        <div data-demo="post-card-gallery" className="contents">
+          <PostCard post={{ ...samplePost, id: 5, images: cardGalleryOf(GALLERY_SAMPLE, null) }} reference={SAMPLE_NOW} />
+        </div>
         <PostCard post={{ ...samplePost, id: 2, thumbnailUrl: null, mobileMedia: "excerpt", community: null, topic: { tag: "photography", url: routes.topic("photography") }, payout: { paidOut: true, milliHbd: 13_240 } }} reference={SAMPLE_NOW} />
 
         <Stack label={t("labels.snapTimeline")}>
