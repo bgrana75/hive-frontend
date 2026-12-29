@@ -561,7 +561,7 @@
       "governance": "Gobernanza"
     },
     "descriptions": {
-      "composed": "El PostCard real de src/components/post con datos de ejemplo: en una comunidad con imagen, y en un tema después del pago. Texto de los mock-ups aprobados.",
+      "composed": "El PostCard real de src/components/post con datos de ejemplo: en una comunidad con imagen, con varias fotos (una galería: flechas, deslizar, teclas de flecha), y en un tema después del pago. Texto de los mock-ups aprobados.",
       "following": "La pestaña Siguiendo del feed de inicio: publicaciones de las cuentas que sigue el usuario con sesión, las más nuevas primero, en el mismo PostCard, y sus tres estados vacíos. Una página con sesión necesita una sesión, así que el estado con publicaciones se revisa aquí.",
       "forYou": "La pestaña Para ti del feed de inicio (ordenada por los intereses del usuario con sesión), su aviso mientras no hay señales, la nota cuando la personalización está desactivada, los estados sin sesión y vacío; la página Guardados; Configuración → Privacidad. Las páginas con sesión necesitan una sesión, así que se revisan aquí.",
       "newUsers": "La pestaña Usuarios nuevos del feed de inicio: publicaciones de cuentas creadas en el último mes (por defecto), 3 o 6 meses, las más nuevas primero, cada tarjeta con la antigüedad de la cuenta del autor. La pestaña real necesita las antigüedades de cuenta que guarda la ingesta, así que las tarjetas se muestran aquí.",
@@ -1033,6 +1033,13 @@
         "muteList": "El autor está en una lista de silenciados que comparten las apps de Hive ({lists}).",
         "nsfw": "Está marcada como NSFW (no apta para el trabajo)."
       }
+    },
+    "gallery": {
+      "label": "Fotos",
+      "previous": "Foto anterior",
+      "next": "Foto siguiente",
+      "position": "{current} / {total}",
+      "slide": "Foto {current} de {total}"
     }
   },
   "Fold": {
@@ -1352,6 +1359,7 @@
       "stored": {
         "impressions": "qué publicaciones se te mostraron en un feed,",
         "opens": "qué publicaciones abriste,",
+        "gallery": "cuántas fotos de una publicación viste en un feed,",
         "reading": "cuánto tiempo las leíste (solo mientras la página está frente a ti, como máximo 10 minutos por publicación)."
       },
       "promise": "Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, y nunca se le muestra a nadie. Los registros sin procesar se eliminan a los 90 días. Tus me gusta, guardados, a quién sigues y tus comunidades también le dan forma al feed; los votos y los pagos nunca.",
@@ -2641,7 +2649,7 @@
         "reading": {
           "heading": "Si entras: tu historial de lectura",
           "body": {
-            "p1": "Para armar tu feed Para ti, guardamos un registro privado de qué publicaciones se te mostraron, cuáles abriste y cuánto tiempo las leíste (o viste un short). Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, nunca se muestra a nadie y nunca va a nuestros registros. Lo usamos para ordenar tus propios feeds y, solo como recuentos anónimos, para ayudar a ordenar las publicaciones para todos.",
+            "p1": "Para armar tu feed Para ti, guardamos un registro privado de qué publicaciones se te mostraron, cuáles abriste y cuánto tiempo las leíste (o viste un short). Cuando pasas las fotos de una publicación en un feed, también anotamos cuántas de ellas viste. Se guarda en nuestro servidor, no en la blockchain, ligado a tu cuenta, nunca se muestra a nadie y nunca va a nuestros registros. Lo usamos para ordenar tus propios feeds y, solo como recuentos anónimos, para ayudar a ordenar las publicaciones para todos.",
             "list": {
               "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed. También guarda temas aprendidos de las palabras de las publicaciones con las que interactuaste, y anota qué autores y temas sueles pasar de largo, para que aparezcan menos. Y lista autores seguidos por varias de las personas que sigues, calculados una vez al día a partir de los datos públicos de quién sigue a quién.",
               "counts": "Guardamos recuentos anónimos de cada publicación reciente: cuántos lectores conectados la vieron, la abrieron y la leyeron. Ayudan a ordenar las publicaciones para todos y nunca dicen quién. Se recalculan a partir de los registros cada pocos minutos, así que, después de borrar tu historial o desactivar esto, tu lectura deja de contar.",

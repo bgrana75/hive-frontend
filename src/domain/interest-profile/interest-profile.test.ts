@@ -10,10 +10,13 @@ import {
   authorFade,
   fadeExcess,
   fadeFactor,
+  galleryPoints,
   PROFILE,
+  READING,
   readingCompletion,
   RESPONSE,
   readingPoints,
+  responseOf,
   withRelations,
   type ProfileEvidence,
 } from "./interest-profile";
@@ -55,6 +58,33 @@ describe("reading time", () => {
   it("gives a post shown and never opened no points: it is the response measure's (RESPONSE)", () => {
     expect(evidencePoints(reading({ opened: false, impressions: 5 }))).toBe(0);
     expect(evidencePoints(reading({ opened: true, dwellMs: 1_000 }))).toBe(0);
+  });
+});
+
+describe("browsing a card's pictures (the gallery event)", () => {
+  it("is worth READING.gallery.points (1, as a short read) from the second picture on", () => {
+    expect(READING.gallery).toEqual({ minPicture: 2, points: 1 });
+    expect(galleryPoints(undefined)).toBe(0);
+    expect(galleryPoints(1)).toBe(0);
+    expect(galleryPoints(2)).toBe(1);
+    expect(galleryPoints(10)).toBe(1);
+  });
+
+  it("counts without opening the post, and as a response that ignores no impressions", () => {
+    const browsed = reading({ opened: false, impressions: 3, galleryPicture: 4 });
+    expect(evidencePoints(browsed)).toBe(1);
+    expect(responseOf(browsed)).toEqual({ responded: true, ignored: 0 });
+    expect(responseOf(reading({ opened: false, impressions: 3, galleryPicture: 1 }))).toEqual({ responded: false, ignored: 3 });
+  });
+
+  it("a post both browsed and read counts the better of the two, never both", () => {
+    expect(evidencePoints(reading({ dwellMs: 108_000, galleryPicture: 5 }))).toBe(3);
+    expect(evidencePoints(reading({ dwellMs: 1_000, galleryPicture: 5 }))).toBe(1);
+  });
+
+  it("feeds the post's author, community and tags like any signal", () => {
+    const profile = buildInterestProfile("me", [reading({ opened: false, galleryPicture: 3, community: "hive-1" })], now);
+    expect(profile).toMatchObject({ authors: { bob: 1 }, communities: { "hive-1": 1 }, tags: { food: 1 }, signals: 1 });
   });
 });
 

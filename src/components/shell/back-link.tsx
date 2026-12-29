@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, type MouseEvent } from "react";
 
-import { goBackWithinSite, noteRouteChange } from "@/components/list/history-entry";
+import { goBackWithinSite, noteRouteChange, placeNewPage } from "@/components/list/history-entry";
 import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 
@@ -52,10 +52,15 @@ export function BackLink({ parent }: { parent: string }) {
 
 /**
  * Mounted once by the app shell: tells the history helpers about each client navigation, so that
- * without the Navigation API the back arrow still knows when the previous entry is one of ours.
+ * without the Navigation API the back arrow still knows when the previous entry is one of ours,
+ * and a new page opens at its top.
  */
 export function RouteChangeNote() {
   const pathname = usePathname();
+  // A new page starts at the top (`placeNewPage`), in the commit that shows it.
+  useLayoutEffect(() => {
+    placeNewPage();
+  }, [pathname]);
   useEffect(() => {
     noteRouteChange(window.location.pathname + window.location.search);
   }, [pathname]);

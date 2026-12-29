@@ -2,7 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { CONTROL_SIZE, TOUCH_TARGET } from "@/components/ui/control";
+import { CONTROL_SIZE, OVERLAY_TOUCH_TARGET, TOUCH_TARGET } from "@/components/ui/control";
 import { SpinnerIcon } from "@/components/ui/icons";
 
 export const buttonVariants = cva(
@@ -48,6 +48,8 @@ export const buttonVariants = cva(
         quiet: `${CONTROL_SIZE.quiet.height} ${CONTROL_SIZE.quiet.text} ${TOUCH_TARGET} px-2 [&_svg]:size-[18px]`,
         "icon-quiet": `${CONTROL_SIZE.quiet.square} ${TOUCH_TARGET} [&_svg]:size-[18px]`,
         "tight-quiet": `${CONTROL_SIZE.quiet.height} ${CONTROL_SIZE.quiet.text} ${TOUCH_TARGET} px-1`,
+        /** Over a picture (ImageCarousel's arrows): 36px round with a 44px touch target all round; pair with `secondary`. */
+        "icon-overlay": `${CONTROL_SIZE.sm.square} ${OVERLAY_TOUCH_TARGET} shadow-card [&_svg]:size-5`,
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },
@@ -56,7 +58,7 @@ export const buttonVariants = cva(
 
 type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 type TextSize = "md" | "md-snug" | "sm" | "tight" | "tight-sm" | "quiet" | "tight-quiet";
-type IconSize = "icon" | "icon-sm" | "icon-lg" | "icon-quiet";
+type IconSize = "icon" | "icon-sm" | "icon-lg" | "icon-quiet" | "icon-overlay";
 
 type BaseProps = Omit<ButtonPrimitive.Props, "className"> & {
   variant?: ButtonVariant;
@@ -80,7 +82,7 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg" || size === "icon-quiet";
+  const iconOnly = size === "icon" || size === "icon-sm" || size === "icon-lg" || size === "icon-quiet" || size === "icon-overlay";
 
   return (
     <ButtonPrimitive

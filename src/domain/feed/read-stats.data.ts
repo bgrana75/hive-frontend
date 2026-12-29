@@ -4,6 +4,7 @@ import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { finishRun, inTransaction } from "@/domain/ingest/ingest.data";
 import { READING } from "@/domain/interest-profile/interest-profile";
 import { HOT_WINDOW_DAYS } from "@/domain/post/post";
+import { READING_COLUMNS } from "@/domain/reading/reading-columns.data";
 
 /**
  * The ingest's `read-stats` stream (docs/RECOMMENDER.md "Read quality", docs/INGEST.md): rebuilds
@@ -32,8 +33,8 @@ export async function rebuildReadStats(now: Date = new Date()): Promise<StreamRe
         ${now}::timestamptz
       FROM (
         SELECT e.author, e.permlink, e.account,
-          bool_or(e.kind <> 'impression') AS opened,
-          LEAST(COALESCE(sum(e.dwell_ms), 0), ${READING.maxDwellMs}::bigint)::float8 AS dwell
+          ${READING_COLUMNS.opened} AS opened,
+          LEAST(${READING_COLUMNS.dwellMs}, ${READING.maxDwellMs}::bigint)::float8 AS dwell
         FROM reading_event e
         WHERE e.created_at > ${since} AND e.account <> e.author
           AND NOT EXISTS (SELECT 1 FROM reading_preference p WHERE p.account = e.account AND NOT p.personalise)

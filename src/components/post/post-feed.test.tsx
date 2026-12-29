@@ -118,4 +118,16 @@ describe("PostFeed", () => {
     await renderWithApp(<PostFeed sort="hot" initialPage={page([post(1, "Hot one")])} />);
     expect(screen.getByText("You're all caught up.")).toBeTruthy();
   });
+
+  it("shows a post once when the next page (from the chain, another id) repeats it", async () => {
+    const user = userEvent.setup();
+    const natal = post(1, "Natal de 40 °C");
+    loadMorePosts.mockResolvedValue({ success: true, data: page([{ ...natal, id: 152159844 }, post(3, "Older")]) });
+    await renderWithApp(<PostFeed sort="new" scope={{ kind: "author", name: "erikah" }} initialPage={page([post(2, "Newest"), natal], "cursor-1")} />);
+    await user.click(screen.getByRole("button", { name: /load more/i }));
+    expect(await screen.findByRole("link", { name: "Older" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Natal de 40 °C" })).toHaveLength(1);
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+  });
 });
+

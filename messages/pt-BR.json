@@ -561,7 +561,7 @@
       "governance": "Governança"
     },
     "descriptions": {
-      "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
+      "composed": "O PostCard real de src/components/post com dados de exemplo: numa comunidade com imagem, com várias fotos (uma galeria: setas, deslizar, teclas de seta), e num tópico depois do pagamento. Texto dos mock-ups aprovados.",
       "following": "A aba Seguindo do feed inicial: posts das contas que o usuário logado segue, dos mais novos para os mais antigos, no mesmo PostCard, e os três estados vazios. Uma página logada precisa de sessão, então o estado com posts é conferido aqui.",
       "forYou": "A aba Para você do feed inicial (ordenada pelos interesses do usuário logado), a dica enquanto não há sinais, o aviso quando a personalização está desligada, os estados deslogado e vazio; a página Salvos; Configurações → Privacidade. Páginas logadas precisam de sessão, então são conferidas aqui.",
       "newUsers": "A aba Novos usuários do feed inicial: posts de contas criadas no último mês (padrão), 3 ou 6 meses, dos mais novos para os mais antigos, cada card com a idade da conta do autor. A aba real precisa das idades de conta que a ingestão guarda, então os cards aparecem aqui.",
@@ -1033,6 +1033,13 @@
         "muteList": "O autor está numa lista de silenciados que os apps da Hive compartilham ({lists}).",
         "nsfw": "Está marcado como NSFW (impróprio para o trabalho)."
       }
+    },
+    "gallery": {
+      "label": "Fotos",
+      "previous": "Foto anterior",
+      "next": "Próxima foto",
+      "position": "{current} / {total}",
+      "slide": "Foto {current} de {total}"
     }
   },
   "Fold": {
@@ -1352,6 +1359,7 @@
       "stored": {
         "impressions": "quais posts foram mostrados para você num feed,",
         "opens": "quais posts você abriu,",
+        "gallery": "quantas fotos de um post você viu num feed,",
         "reading": "por quanto tempo você os leu (só enquanto a página está na sua frente, no máximo 10 minutos por post)."
       },
       "promise": "Isso fica no nosso servidor, não na blockchain, ligado à sua conta e nunca é mostrado a ninguém. Os registros brutos são apagados depois de 90 dias. Suas curtidas, posts salvos, quem você segue e suas comunidades também moldam o feed; votos e pagamentos nunca.",
@@ -2641,7 +2649,7 @@
         "reading": {
           "heading": "Se você entra: seu histórico de leitura",
           "body": {
-            "p1": "Para montar o seu feed Para você, guardamos um registro privado de quais posts foram mostrados a você, quais você abriu e por quanto tempo leu (ou assistiu a um short). Ele fica no nosso servidor, não na blockchain, ligado à sua conta, nunca é mostrado a ninguém e nunca vai para os nossos registros. Usamos isso para ordenar os seus próprios feeds e, só como contagens anônimas, para ajudar a ordenar os posts para todos.",
+            "p1": "Para montar o seu feed Para você, guardamos um registro privado de quais posts foram mostrados a você, quais você abriu e por quanto tempo leu (ou assistiu a um short). Quando você passa as fotos de um post num feed, também anotamos quantas delas você viu. Ele fica no nosso servidor, não na blockchain, ligado à sua conta, nunca é mostrado a ninguém e nunca vai para os nossos registros. Usamos isso para ordenar os seus próprios feeds e, só como contagens anônimas, para ajudar a ordenar os posts para todos.",
             "list": {
               "retention": "Os registros brutos são apagados depois de 90 dias. Um resumo dos seus interesses, feito a partir das suas leituras, curtidas, posts salvos, de quem você segue, das suas comunidades e dos seus comentários, é mantido para ordenar o seu feed. Ele também guarda assuntos aprendidos com as palavras dos posts com que você interagiu, e anota quais autores e assuntos você costuma passar direto, para que apareçam menos. E lista autores seguidos por várias das pessoas que você segue, calculados uma vez por dia a partir dos dados públicos de quem segue quem.",
               "counts": "Guardamos contagens anônimas de cada post recente: quantos leitores conectados o viram, abriram e leram. Elas ajudam a ordenar os posts para todos e nunca dizem quem. São recontadas a partir dos registros a cada poucos minutos, então, depois que você limpa o histórico ou desliga isso, a sua leitura deixa de contar.",

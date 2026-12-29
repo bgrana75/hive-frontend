@@ -7,9 +7,16 @@ import { afterId, archivePage, decodeArchiveCursor, encodeArchiveCursor, isChain
 type Row = { id: number; created_at: Date };
 const row = (id: number, iso: string): Row => ({ id, created_at: new Date(iso) });
 
+/** A chain item without a key (the pager de-duplicates only keyed items). */
+type Item = { name: string; author?: string; permlink?: string };
+const names = (items: readonly Item[]) => items.map(({ name }) => name);
+
 function sources(mirrorRows: Row[], chainItems: string[] = [], nextBeforeId: number | null = null) {
-  const mirror = vi.fn<ArchivePageSources<Row, string>["mirror"]>(async (_after, limit) => mirrorRows.slice(0, limit));
-  const chain = vi.fn<ArchivePageSources<Row, string>["chain"]>(async (_after, limit) => ({ items: chainItems.slice(0, limit), next: afterId(nextBeforeId) }));
+  const mirror = vi.fn<ArchivePageSources<Row, Item>["mirror"]>(async (_after, limit) => mirrorRows.slice(0, limit));
+  const chain = vi.fn<ArchivePageSources<Row, Item>["chain"]>(async (_after, limit) => ({
+    items: chainItems.slice(0, limit).map((name) => ({ name })),
+    next: afterId(nextBeforeId),
+  }));
   return { mirror, chain };
 }
 
@@ -35,7 +42,7 @@ describe("archivePage", () => {
     const src = sources([row(5, "2026-12-20T10:00:00Z")], ["a", "b", "c"], 77);
     const page = await archivePage(null, 3, src);
     expect(page.mirror).toHaveLength(1);
-    expect(page.chain).toEqual(["a", "b"]);
+    expect(names(page.chain)).toEqual(["a", "b"]);
     expect(src.chain).toHaveBeenCalledWith({ beforeId: null, createdBefore: new Date("2026-12-20T10:00:00Z"), last: null }, 2);
     expect(page.nextCursor).toEqual({ phase: "chain", beforeId: 77, createdBefore: null });
   });
@@ -43,7 +50,7 @@ describe("archivePage", () => {
   it("gives a quiet author a first page from the chain, and ends when the chain does", async () => {
     const src = sources([], ["a"], null);
     const page = await archivePage(null, 20, src);
-    expect(page.chain).toEqual(["a"]);
+    expect(names(page.chain)).toEqual(["a"]);
     expect(src.chain).toHaveBeenCalledWith({ beforeId: null, createdBefore: null, last: null }, 20);
     expect(page.nextCursor).toBeNull();
   });
@@ -53,7 +60,7 @@ describe("archivePage", () => {
     const page = await archivePage({ phase: "chain", beforeId: 9, createdBefore: null }, 20, src);
     expect(src.mirror).not.toHaveBeenCalled();
     expect(src.chain).toHaveBeenCalledWith({ beforeId: 9, createdBefore: null, last: null }, 20);
-    expect(page).toEqual({ mirror: [], chain: ["x"], nextCursor: { phase: "chain", beforeId: 5, createdBefore: null } });
+    expect(page).toEqual({ mirror: [], chain: [{ name: "x" }], nextCursor: { phase: "chain", beforeId: 5, createdBefore: null } });
   });
 
   it("uses the cursor's time when a later mirror page comes back empty", async () => {
@@ -121,6 +128,43 @@ describe("archivePage at the mirror→chain boundary (rows with keys: posts)", (
   it("without filling, an empty first page still points at the chain from the top", async () => {
     const page = await archivePage(null, 20, { mirror: async () => [], chain: async () => ({ items: [], next: null }) }, { fillFirstPage: false });
     expect(page.nextCursor).toEqual({ phase: "chain", beforeId: null, createdBefore: null });
+  });
+});
+
+describe("archivePage: the same item never twice at the seam", () => {
+  type Keyed = Row & { author: string; permlink: string };
+  const keyed = (id: number, iso: string, permlink: string): Keyed => ({ ...row(id, iso), author: "evertonwap", permlink });
+  const newest = keyed(2, "2026-12-29T14:23:45Z", "brazil-uses-ai-above-the");
+  const boundary = keyed(1, "2026-12-24T10:21:06Z", "natal-de-40-c-como");
+  // hivemind's created_at for the same post is a block earlier than the mirror's (10:21:03):
+  // a source bounded by time alone gives it back.
+  const sameOnChain: Keyed = { ...boundary, id: 152159844, created_at: new Date("2026-12-24T10:21:03Z") };
+
+  it("a short mirror page filled from a chain that returns the mirror's last item: shown once, from the mirror", async () => {
+    const chain = vi.fn(async () => ({ items: [sameOnChain, keyed(152000000, "2026-12-01T00:00:00Z", "older")], next: null }));
+    const page = await archivePage<Keyed, Keyed>(null, 20, { mirror: async () => [newest, boundary], chain });
+    expect([...page.mirror, ...page.chain].map(({ permlink }) => permlink)).toEqual(["brazil-uses-ai-above-the", "natal-de-40-c-como", "older"]);
+    // The chain is asked for what follows the boundary item's KEY (its id is the exclusive start).
+    expect(chain).toHaveBeenCalledWith({ beforeId: null, createdBefore: boundary.created_at, last: { author: "evertonwap", permlink: "natal-de-40-c-como" } }, 18);
+  });
+
+  it("a mirror page that ends exactly at the boundary item hands its key to the chain cursor", async () => {
+    const page = await archivePage<Keyed, Keyed>(null, 2, { mirror: async () => [newest, boundary], chain: vi.fn() });
+    expect(page.nextCursor).toEqual({
+      phase: "chain",
+      beforeId: null,
+      createdBefore: "2026-12-24T10:21:06.000Z",
+      last: { author: "evertonwap", permlink: "natal-de-40-c-como" },
+    });
+  });
+
+  it("a short first page with a streamed continuation: the continuation starts after the boundary key", async () => {
+    const chain = vi.fn(async () => ({ items: [], next: null }));
+    const first = await archivePage<Keyed, Keyed>(null, 20, { mirror: async () => [newest, boundary], chain }, { fillFirstPage: false });
+    expect(chain).not.toHaveBeenCalled();
+    const cursor = first.nextCursor && decodeArchiveCursor(encodeArchiveCursor(first.nextCursor));
+    await archivePage<Keyed, Keyed>(cursor, 20, { mirror: vi.fn(), chain });
+    expect(chain).toHaveBeenCalledWith({ beforeId: null, createdBefore: boundary.created_at, last: { author: "evertonwap", permlink: "natal-de-40-c-como" } }, 20);
   });
 });
 

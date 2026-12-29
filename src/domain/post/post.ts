@@ -152,6 +152,12 @@ export interface PostSummary {
   excerpt: string;
   /** Proxied first image (sized by the image loader), or null. With `video`, the video's still. */
   thumbnailUrl: string | null;
+  /**
+   * The card's picture gallery (`cardGalleryOf`, post-gallery.ts): every picture proxied, the cover first (equal to
+   * `thumbnailUrl`), at most CARD_GALLERY_MAX. Present only for a post with two or more pictures and
+   * no lead video; absent otherwise (the card shows `thumbnailUrl` alone).
+   */
+  images?: string[];
   /** The video the post leads with, shown as one on the card (`postVideoOf`); null for any other post. */
   video: PostVideo | null;
   community: CommunityRef | null;

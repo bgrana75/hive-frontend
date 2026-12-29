@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
+import { READING_COLUMNS } from "@/domain/reading/reading-columns.data";
 import { SHARED_BY_OTHERS } from "@/domain/reblog/reblog.data";
 import { getDb } from "@/server/db";
 import { createLogger } from "@/server/logger";
@@ -114,6 +115,7 @@ interface ReadingRow {
   impressions: number;
   opened: boolean;
   dwell_ms: number;
+  gallery_picture: number;
   word_count: number | null;
   image_count: number | null;
   community: string | null;
@@ -154,17 +156,18 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       FROM reblog r LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink
       WHERE r.account = ${account} AND r.reblogged_at > ${since} AND ${SHARED_BY_OTHERS}`,
     db.$queryRaw<ReadingRow[]>`
-      SELECT e.author, e.at, e.impressions, e.opened, e.dwell_ms, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
+      SELECT r.author, r.at, r.impressions, r.opened, r.dwell_ms, r.gallery_picture, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM (
-        SELECT author, permlink, max(created_at) AS at,
-          (count(*) FILTER (WHERE kind = 'impression'))::int AS impressions,
-          bool_or(kind <> 'impression') AS opened,
-          COALESCE(sum(dwell_ms), 0)::int AS dwell_ms
-        FROM reading_event
-        WHERE account = ${account} AND created_at > ${since}
-        GROUP BY author, permlink
-      ) e
-      LEFT JOIN content c ON c.author = e.author AND c.permlink = e.permlink`,
+        SELECT e.author, e.permlink, max(e.created_at) AS at,
+          (count(*) FILTER (WHERE e.kind = 'impression'))::int AS impressions,
+          ${READING_COLUMNS.opened} AS opened,
+          ${READING_COLUMNS.dwellMs}::int AS dwell_ms,
+          ${READING_COLUMNS.galleryPicture}::int AS gallery_picture
+        FROM reading_event e
+        WHERE e.account = ${account} AND e.created_at > ${since}
+        GROUP BY e.author, e.permlink
+      ) r
+      LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink`,
   ]);
   return [
     ...signals.map((row): ProfileEvidence => ({ kind: row.kind, author: row.author, at: row.at, community: row.community, tags: row.tags ?? [], terms: row.terms ?? [] })),
@@ -179,6 +182,7 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
         impressions: row.impressions,
         opened: row.opened,
         dwellMs: row.dwell_ms,
+        galleryPicture: row.gallery_picture,
         wordCount: row.word_count,
         imageCount: row.image_count,
       }),

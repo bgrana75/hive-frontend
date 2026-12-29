@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { uniqueItems } from "@/components/list/unique-items";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
@@ -25,14 +26,7 @@ export function UserList({ account, list, initialPage }: { account: string; list
     load: (cursor) => loadMoreUsers(account, list, cursor),
     errorMessage: t("loadMoreError"),
   });
-  const seen = new Set<string>();
-  const users = pages.flatMap((page) =>
-    page.users.filter((user) => {
-      if (seen.has(user.name)) return false;
-      seen.add(user.name);
-      return true;
-    }),
-  );
+  const users = uniqueItems(pages, (page) => page.users, (user) => user.name).map(({ item }) => item);
 
   if (users.length === 0) {
     return (

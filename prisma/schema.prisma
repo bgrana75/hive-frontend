@@ -551,12 +551,14 @@ model VotePreference {
 model ReadingEvent {
   id        BigInt   @id @default(autoincrement())
   account   String
-  /// "impression", "open" or "dwell".
+  /// "impression", "open", "dwell" or "gallery" (src/domain/reading/reading.ts).
   kind      String
   author    String
   permlink  String
-  /// Dwell only: focused, visible reading time in this report, milliseconds (capped per report).
-  dwellMs   Int?     @map("dwell_ms")
+  /// The event's number, by kind (`storedValueOf`): dwell, focused visible reading time in this
+  /// report in milliseconds (capped per report); gallery, the furthest picture reached (1-based).
+  /// Null for the others. The column keeps its first name, `dwell_ms`: no migration.
+  value     Int?     @map("dwell_ms")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([account, createdAt(sort: Desc)])

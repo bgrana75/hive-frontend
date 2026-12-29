@@ -98,7 +98,12 @@ Run in this order on every pass. Code lives with its entity, in `*.data.ts` file
 
 - **Communities** are re-synced at most every `COMMUNITY_SYNC_INTERVAL_HOURS` (6). There are about 4,300.
 - **Content**: root posts (except the containers' own posts) and snaps (top-level replies to a `SNAP_CONTAINERS`
-  account), not deleted. The first run starts `BACKFILL_DAYS` (7) back.
+  account), not deleted. The first run starts `BACKFILL_DAYS` (7) back. `content.images` (`contentImages`, at
+  most 10) is the cover first, then the body's pictures in body order: the cover is the first http(s) entry of
+  json_metadata `image` (or InLeo's `images`), the picture the author chose (rule since 2026-12-29; before, the
+  whole metadata list in its own order). The first entry is the same under both rules, so card pictures did not
+  change; rows mapped before keep the older order of the rest until they are edited (the refresh re-reads an edited
+  row) or leave the mirror, which only affects the order of a card gallery's later pictures. No backfill.
 - **Likes** follow `docs/LIKES_SPEC.md` §3 exactly: `parseLikeOperation` (rules 1, 2, 4, 5), target existence and
   ordering in `planLikeChanges` (rule 3, latest operation wins, repeats change nothing). The target check reads
   `hafsql.comments_table` (posts, snaps and replies can all be liked). `like_count` is kept in the same transaction.

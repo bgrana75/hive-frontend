@@ -561,7 +561,7 @@
       "governance": "Governance"
     },
     "descriptions": {
-      "composed": "The real PostCard from src/components/post with sample data: in a community with an image, and on a topic after payout. Text from the approved mock-ups.",
+      "composed": "The real PostCard from src/components/post with sample data: in a community with an image, with several pictures (a gallery: arrows, swipe, arrow keys), and on a topic after payout. Text from the approved mock-ups.",
       "following": "The home feed's Following tab: posts by the accounts the logged-in user follows, newest first, in the same PostCard, and its three empty states. A logged-in page needs a session, so the populated state is checked here.",
       "forYou": "The home feed's For you tab (ranked by the logged-in user's interests), its hint while there are no signals, the note when personalisation is off, the logged-out and empty states; the Saved page; Settings → Privacy. Logged-in pages need a session, so they are checked here.",
       "newUsers": "The home feed's New users tab: posts by accounts created in the last month (default), 3 or 6 months, newest first, each card with the author's account age. The live tab needs the account ages the ingest stores, so the cards are shown here.",
@@ -1033,6 +1033,13 @@
         "muteList": "The author is on a mute list that Hive apps share ({lists}).",
         "nsfw": "It is marked NSFW (not safe for work)."
       }
+    },
+    "gallery": {
+      "label": "Pictures",
+      "previous": "Previous picture",
+      "next": "Next picture",
+      "position": "{current} / {total}",
+      "slide": "Picture {current} of {total}"
     }
   },
   "Fold": {
@@ -1352,6 +1359,7 @@
       "stored": {
         "impressions": "which posts were shown to you in a feed,",
         "opens": "which posts you opened,",
+        "gallery": "how many pictures of a post you looked at in a feed,",
         "reading": "how long you read them (only while the page is in front of you, at most 10 minutes per post)."
       },
       "promise": "It is stored on our server, not on the blockchain, tied to your account and never shown to anyone. Raw records are deleted after 90 days. Your likes, saves, follows and communities shape the feed too; votes and payouts never do.",
@@ -2641,7 +2649,7 @@
         "reading": {
           "heading": "If you log in: your reading history",
           "body": {
-            "p1": "To build your For you feed, we keep a private record of which posts were shown to you, which ones you opened, and how long you read them (or watched a short). It is stored on our server, not on the blockchain, tied to your account, never shown to anyone and never written to our logs. We use it to rank your own feeds and, only as anonymous counts, to help rank posts for everyone.",
+            "p1": "To build your For you feed, we keep a private record of which posts were shown to you, which ones you opened, and how long you read them (or watched a short). When you browse the pictures of a post in a feed, we also note how many of them you looked at. It is stored on our server, not on the blockchain, tied to your account, never shown to anyone and never written to our logs. We use it to rank your own feeds and, only as anonymous counts, to help rank posts for everyone.",
             "list": {
               "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed. It also holds topics learned from the words of posts you engaged with, and notes which authors and topics you keep passing over, so they show less. And it lists authors followed by several of the people you follow, worked out once a day from public follow data.",
               "counts": "We keep anonymous counts for each recent post: how many logged-in readers were shown it, opened it and read it. They help rank posts for everyone and never say who. They are recounted from the records every few minutes, so after you clear your history or switch this off, your reading no longer counts.",

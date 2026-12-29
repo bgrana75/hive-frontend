@@ -59,6 +59,56 @@ if (typeof window !== "undefined") {
   });
 }
 
+// ---------------------------------------------------------------------------------------------
+// A new page starts at the top. Next.js scrolls only when the new page's top is out of view; when
+// the page before was longer, the browser has already clamped the offset to the new (still short,
+// streaming) page's end, its top counts as "in view", and the browser's scroll anchoring then
+// carries the reader down as the content streams in above the anchor: the page opens at its end.
+
+/** What a route change looks like to the scroll rule (pathnames, without search or hash). */
+export type RouteChange = {
+  /** The pathname shown before; null on the first page of the document. */
+  from: string | null;
+  to: string;
+  /** The new location's hash (`#comments`): Next.js scrolls to that element itself. */
+  hash: string;
+  /** Back / forward: the browser or the remembered list puts the reader back. */
+  traversal: boolean;
+  /** The link asked to keep the scroll (`scroll={false}`: a profile's tab bar, a filter). */
+  keepScroll: boolean;
+};
+
+/** Does the new page start at the top? Only a link (or push / replace) to another page. */
+export function startsAtTop({ from, to, hash, traversal, keepScroll }: RouteChange): boolean {
+  return from !== null && from !== to && hash === "" && !traversal && !keepScroll;
+}
+
+let keepScrollPath: string | null = null;
+
+/** Called for a navigation that keeps the scroll (`scroll={false}`): `useNavigate`, and tab links marked `data-keep-scroll`. */
+export function keepScrollFor(href: string) {
+  if (typeof window === "undefined") return;
+  try {
+    keepScrollPath = new URL(href, window.location.href).pathname;
+  } catch {
+    keepScrollPath = null;
+  }
+}
+
+let shownPath: string | null = null;
+
+/**
+ * Called by the app shell in a layout effect on every pathname change, in the commit that shows the
+ * new page (before it paints and before anything streams in): puts a new page at the top.
+ */
+export function placeNewPage() {
+  const to = window.location.pathname;
+  const change: RouteChange = { from: shownPath, to, hash: window.location.hash, traversal: traversing, keepScroll: keepScrollPath === to };
+  shownPath = to;
+  keepScrollPath = null;
+  if (startsAtTop(change) && window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
+}
+
 /** Called by the app shell on every route change (pathname and search), with the new location. */
 export function noteRouteChange(path: string) {
   if (lastPath !== null && path !== lastPath) pushedFromSite = !traversing;
@@ -141,6 +191,9 @@ if (typeof window !== "undefined") {
   document.addEventListener(
     "click",
     (event) => {
+      // A shared tab link with `scroll={false}` carries `data-keep-scroll` (`NavTab`).
+      const keeper = event.target instanceof Element ? event.target.closest("a[data-keep-scroll]") : null;
+      if (keeper instanceof HTMLAnchorElement) keepScrollFor(keeper.href);
       if (!isSamePageLink(event)) return;
       samePageVisits += 1;
       for (const listener of samePageListeners) listener();

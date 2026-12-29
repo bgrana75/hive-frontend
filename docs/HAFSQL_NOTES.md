@@ -705,9 +705,14 @@ author's posts (`archivePage`, `content.ts`).
 - **Trap:** `hive_posts_community_id_id_idx (community_id, id DESC) WHERE counter_deleted = 0` holds replies too:
   without `NOT is_pinned AND depth = 0` the planner takes it and walks every reply of the community (12.7 s for
   hive-173115). Keep the predicate exactly as the partial index's.
-- **The boundary:** the first chain page starts strictly below the oldest post the mirror showed (`created_at <`
-  its time) and, when the mirror's last key is known, below that post's hivemind id (resolved by
-  `hive_posts_ux1 (author_id, permlink_id, counter_deleted)`). Every later page continues below the last id shown.
+- **The boundary is a key, never a time:** the first chain page starts below the hivemind id of the mirror's last
+  item, found by its key (`keyIdSql` / `idBeforeSql`: `hive_posts_ux1 (author_id, permlink_id, counter_deleted)`),
+  and every later page below the last id shown; the same for an author's posts, snaps and replies
+  (`AUTHOR_KEYS_SQL`) and a community's or topic's New. **Trap (found 2026-12-29):** the mirror's `created_at` is
+  comments_table's `created`, and hivemind's `hive_posts.created_at` can be a block earlier for the same post
+  (evertonwap/natal-de-40-c-como: 10:21:06 vs 10:21:03), so a bound of "created before the mirror's last item"
+  alone let that very item through and the profile showed it twice at the seam. The time bound is still passed
+  (it narrows nothing the key does not), the key decides.
   No post is shown twice and none is skipped (test: `archive-page.test.ts`, "walks the whole list once").
 - **Fallback:** `bridge.get_ranked_posts {sort: "created", tag, start_author, start_permlink}` (the cursor carries the
   last key for it). Hivemind refuses `limit` above 20 (`Assert Exception: limit = 21 outside valid range [1:20]`), so

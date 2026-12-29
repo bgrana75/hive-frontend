@@ -22,6 +22,7 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 |---|---|---|---|
 | Like (heart) | on-chain custom JSON, indexed | +3 | The main explicit signal. Unlike removes it. |
 | Read | our events | +1 to +3 | Dwell time relative to the post's length (§3). |
+| Browse a card's pictures | our events (`gallery`) | +1 | Built 2026-12-29 (`READING.gallery`): moving to the second picture or further in a feed card's gallery, without opening the post. A look, not a read: as much as a short read. A post both browsed and read counts the better of the two, never both. Also a response (it cancels ignored impressions). |
 | Save / bookmark | our DB | +4 | Strongest intent. |
 | Comment on the post | chain | +3 | Bot accounts excluded. |
 | Reblog | chain, indexed (`reblog`) | +5 | Built 2026-12-27 (`PROFILE.weights.reblog`). Public, under the user's name, to all their followers, and earns nothing: stronger than a private save (+4) and a like (+3); equal to a follow (+5), but for one post. |
@@ -46,6 +47,19 @@ as a filter. "For you" (§12) reads the `comment` rows; follows and joins it rea
 - **Completion** = dwell ÷ expected reading time (words ÷ 230 wpm, plus 4 s per image), capped at 1.
 - Under 5 seconds counts as a bounce (no signal). Completion 0.3 → +1, 0.6 → +2, 0.9 → +3.
 - Events are batched and sent with `sendBeacon`, so nothing is lost when the tab closes.
+
+### The `gallery` event (built 2026-12-29 on `feature/photo-carousel`, not yet approved)
+
+A feed card with two or more pictures shows them one at a time (`ImageCarousel`). For a logged-in reader with
+personalisation on, `useGalleryReport` (src/components/reading) keeps the furthest picture reached and sends ONE
+`gallery` event `{ author, permlink, picture }` (picture 2–10, 1-based) when that browsing ends: the card leaves the
+screen, the page is hidden or left, or the card unmounts; browsing it again later reports again only when it goes
+further. Seeing the first picture alone is never reported. It goes through the one batching queue; the server keeps
+one per post per report at its furthest picture (`compactReport`). Stored in `reading_event` with kind `gallery`
+and the picture in the table's one number column (`dwell_ms`, Prisma `value`; `storedValueOf`): no migration. Every
+query reads that column by kind (`READING_COLUMNS` in src/domain/reading/reading-columns.data.ts): "opened" means an
+`open` or `dwell` only, so browsing pictures does not count as opening the post in the read stats; For you's seen
+factor counts it as engagement (the post is not "shown and ignored"). Profile weight: `READING.gallery` (+1).
 
 ## 4. Interest profile
 
@@ -349,6 +363,7 @@ faded authors; signal count), built by `buildInterestProfile` from:
 | Reblog | 5 | the reblog index (`reblog`; made here or on any front-end) |
 | Comment on a post | 3, once per post | `interest_signal` kind `comment` |
 | Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
+| Pictures browsed on a card | 1 from the second picture on (`READING.gallery`); with reading, the better of the two | `reading_event` gallery |
 | Shown, never opened | no points: the response measure's (below) | `reading_event` impressions |
 | Follow an author | author +5 | HafSQL follow list + pending follows, added at request time |
 | Join a community | community +5 | HafSQL subscriptions + pending joins, added at request time |
@@ -358,7 +373,7 @@ stored words (`content_term`, best first, summing to one post), decays with a 30
 180 days at most. The viewer's own posts count for nothing. Only positive
 affinities are kept, at most 200 per map. Follows and joins are not stored, so an unfollow is reflected at once.
 
-**When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a comment, a report with opens or dwell, or
+**When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a comment, a report with opens, dwell or a gallery event, or
 turning personalisation back on marks it dirty; the ingest stream `profiles` (light pass, docs/INGEST.md) rebuilds
 up to 50 dirty or day-old profiles per pass. A user with no row yet gets one built inside their first For-you
 request. Impressions alone do not mark it (the seen factor reads them live).
@@ -457,7 +472,7 @@ reputation"):
 **Response and fatigue: one per-author measure** (owner: "if we show a certain user … and I never stop … slowly
 stop showing that user"; "same way that authors I like and read should show more"). `RESPONSE` in
 interest-profile.ts: per author, community, tag and word, impressions of posts never opened (at most 3 per post)
-against responses (opening, like, save, comment, reblog), all decayed with the profile's 30-day half-life. Responses
+against responses (opening, browsing the card's pictures, like, save, comment, reblog), all decayed with the profile's 30-day half-life. Responses
 build the positive affinities and each cancels 5 ignored impressions; beyond that and a grace of 5, the key fades:
 factor = floor + (1 − floor) × e^(−excess ÷ scale). Authors: scale 8, floor 0.05 (13 ignored impressions → ×0.40, 21 →
 ×0.18, 29 → ×0.09), never below 0.6 for a followed author; communities, tags and words: scale 25, floor 0.4, applied

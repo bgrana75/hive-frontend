@@ -5,6 +5,7 @@ import { useEffect, useRef, useTransition } from "react";
 
 import { useContentPreferences, useMutedAuthors } from "@/components/content/posting-provider";
 import { FreshPill } from "@/components/list/fresh-pill";
+import { uniqueItems } from "@/components/list/unique-items";
 import { useArrivals } from "@/components/list/use-arrivals";
 import { useFreshList } from "@/components/list/use-fresh-list";
 import { useRememberedState } from "@/components/list/use-remembered-state";
@@ -82,15 +83,11 @@ export function SnapTimeline({
     };
   }, [hideAutomated, timeline.hideAutomated, container, community, setTimeline]);
 
-  const seen = new Set<string>();
-  const items = pages.flatMap((page) =>
-    page.snaps.flatMap((snap) => {
-      const key = contentKey(snap.author.name, snap.permlink);
-      if (seen.has(key)) return [];
-      seen.add(key);
-      return [{ snap, reference: page.asOf }];
-    }),
-  );
+  const items = uniqueItems(pages, (page) => page.snaps, (snap) => contentKey(snap.author.name, snap.permlink)).map(({ item, page }) => ({
+    snap: item,
+    reference: page.asOf,
+  }));
+  const seen = new Set(items.map(({ snap }) => contentKey(snap.author.name, snap.permlink)));
   const pending = (compose?.pending ?? []).filter(
     ({ snap, community: named }) =>
       snapMatchesFilter({ container: SNAP_COMPOSE_CONTAINER, community: named }, filter) && !seen.has(contentKey(snap.author.name, snap.permlink)),

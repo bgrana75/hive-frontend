@@ -110,6 +110,28 @@ describe("PostCard", () => {
     expect(screen.getByText("$14.99")).toBeTruthy();
   });
 
+  it("shows a single picture as before: no gallery", async () => {
+    await renderWithApp(<PostCard post={post} reference={reference} />);
+    expect(document.querySelector('[data-slot="image-carousel"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next picture" })).toBeNull();
+  });
+
+  it("shows several pictures as a gallery whose arrows move it and never open the post", async () => {
+    const images = [post.thumbnailUrl ?? "", "https://images.hive.blog/p/two", "https://images.hive.blog/p/three"];
+    await renderWithApp(<PostCard post={{ ...post, images }} reference={reference} />);
+    const gallery = screen.getByRole("region", { name: "Pictures" });
+    expect(within(gallery).getByText("1 / 3")).toBeTruthy();
+    const next = within(gallery).getByRole("button", { name: "Next picture" });
+    expect(next.closest("a")).toBeNull();
+    const before = window.location.href;
+    await userEvent.click(next);
+    expect(within(gallery).getByText("2 / 3")).toBeTruthy();
+    expect(window.location.href).toBe(before);
+    // The title still opens the post; the gallery sits inside the double-tap surface.
+    expect(screen.getByRole("link", { name: "Almost Winter" }).getAttribute("href")).toBe("/@erikah/almost-winter");
+    expect(gallery.closest('[data-slot="double-tap-like"]')).toBeTruthy();
+  });
+
   it("hides the excerpt on phones when the card shows an image", async () => {
     await renderWithApp(<PostCard post={post} reference={reference} />);
     expect(screen.getByText(post.excerpt).className).toContain("max-sm:hidden");

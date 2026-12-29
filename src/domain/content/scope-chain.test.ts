@@ -18,7 +18,7 @@ vi.mock("@/server/hive-rpc", async () => {
 
 const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { bridgePostSchema } = await import("./bridge.data");
-const { bridgeListNext, bridgeListPage, scopeChainPage } = await import("./content.data");
+const { authorChainPage, bridgeListNext, bridgeListPage, scopeChainPage } = await import("./content.data");
 
 /** The lookup row CHAIN_LOOKUP_SQL returns for a post (the fixture's, under another permlink). */
 function lookupRow(permlink: string, created: string) {
@@ -158,5 +158,31 @@ describe("bridgeListNext", () => {
   it("a short batch: the list has ended", () => {
     const batch = batchOf(7);
     expect(bridgeListNext(batch, batch, after, 20)).toBeNull();
+  });
+});
+
+describe("authorChainPage where the mirror ends", () => {
+  it("starts strictly after the mirror's last item by its hivemind id (found by key), not by time alone", async () => {
+    m.query.mockResolvedValueOnce([]);
+    const createdBefore = new Date("2026-12-24T10:21:06Z");
+    await authorChainPage("evertonwap", "post", { beforeId: null, createdBefore, last: { author: "evertonwap", permlink: "natal-de-40-c-como" } }, 20);
+    const [sql, params] = m.query.mock.calls[0];
+    expect(sql).toMatch(/hp\.id < COALESCE\(\$2::int, \(SELECT lp\.id FROM hivemind_app\.hive_posts lp[\s\S]*lpd\.permlink = \$5/);
+    expect(params).toEqual(["evertonwap", null, "2026-12-24T10:21:06.000Z", 21, "natal-de-40-c-como"]);
+  });
+
+  it("snaps and replies pass the key as $7, after the scan budget and the containers", async () => {
+    m.query.mockResolvedValueOnce([]);
+    await authorChainPage("evertonwap", "snap", { beforeId: 99, createdBefore: null, last: null }, 10);
+    const [sql, params] = m.query.mock.calls[0];
+    expect(sql).toContain("lpd.permlink = $7");
+    expect(params[1]).toBe(99);
+    expect(params[6]).toBeNull();
+  });
+
+  it("another author's key is never used as this author's start", async () => {
+    m.query.mockResolvedValueOnce([]);
+    await authorChainPage("evertonwap", "post", { beforeId: null, createdBefore: null, last: { author: "someone", permlink: "x" } }, 5);
+    expect(m.query.mock.calls[0][1][4]).toBeNull();
   });
 });

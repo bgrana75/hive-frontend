@@ -130,17 +130,35 @@ describe("bodyImages and contentImages", () => {
     ]);
   });
 
-  it("prefers json_metadata images, accepting InLeo's `images`", () => {
-    expect(contentImages({ image: ["https://m.example/1.jpg", "nope", 3] }, body)).toEqual([
-      "https://m.example/1.jpg",
-    ]);
-    expect(contentImages({ images: ["https://m.example/2.jpg"] }, body)).toEqual(["https://m.example/2.jpg"]);
+  const [a, b, c] = ["https://img.example/a.jpg", "https://img.example/b.png", "https://img.example/c.webp"];
+
+  it("takes metadata's first image as the cover, then the body's pictures in body order", () => {
+    // The cover is one of the body's pictures: first, and not repeated.
+    expect(contentImages({ image: [c, a, b] }, body)).toEqual([c, a, b]);
+    expect(contentImages({ image: [b] }, body)).toEqual([b, a, c]);
+    // The metadata's other entries do not reorder the body.
+    expect(contentImages({ image: [a, c, b] }, body)).toEqual([a, b, c]);
   });
 
-  it("falls back to the body and caps the list", () => {
-    expect(contentImages({ image: [] }, body)).toHaveLength(3);
+  it("keeps a valid cover that is not in the body (a video's thumbnail), skipping invalid entries; InLeo's `images` too", () => {
+    expect(contentImages({ image: ["nope", 3, "https://m.example/1.jpg"] }, body)).toEqual(["https://m.example/1.jpg", a, b, c]);
+    expect(contentImages({ images: ["https://m.example/2.jpg"] }, body)).toEqual(["https://m.example/2.jpg", a, b, c]);
+  });
+
+  it("without a metadata cover, the body's pictures; without body pictures, the metadata list", () => {
+    expect(contentImages({ image: [] }, body)).toEqual([a, b, c]);
+    expect(contentImages(null, body)).toEqual([a, b, c]);
+    expect(contentImages({ image: ["https://m.example/1.jpg", "https://m.example/2.jpg", "https://m.example/1.jpg"] }, "no pictures")).toEqual([
+      "https://m.example/1.jpg",
+      "https://m.example/2.jpg",
+    ]);
+  });
+
+  it("caps the list and drops duplicates", () => {
     const many = Array.from({ length: 20 }, (_, index) => `https://m.example/${index}.jpg`);
     expect(contentImages({ image: [...many, ...many] }, "")).toEqual(many.slice(0, MAX_IMAGES));
+    const manyInBody = many.map((url) => `![](${url})`).join("\n");
+    expect(contentImages({ image: [many[5]] }, manyInBody)).toEqual([many[5], ...many.filter((url) => url !== many[5])].slice(0, MAX_IMAGES));
   });
 });
 

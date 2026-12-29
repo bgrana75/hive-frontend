@@ -158,6 +158,8 @@ export function NavTab({
   return (
     <li className="flex">
       <Link
+        // A tab that keeps the scroll: the shell does not put the new page at the top either.
+        data-keep-scroll={props.scroll === false ? "" : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
           "focus-ring inline-flex items-center font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground has-[[data-pending]]:pending-pulse",
