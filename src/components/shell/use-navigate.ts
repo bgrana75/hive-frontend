@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useTransition } from "react";
 
+import { keepScrollFor } from "@/components/list/history-entry";
 import { beginNavigation } from "@/lib/pending-navigation";
 
 type NavigateOptions = {
@@ -38,6 +39,7 @@ export function useNavigate(): { navigate: (href: string, options?: NavigateOpti
     (href: string, { replace = false, scroll = true, optimistic }: NavigateOptions = {}) => {
       end.current?.();
       end.current = beginNavigation(href);
+      if (!scroll) keepScrollFor(href);
       startTransition(() => {
         optimistic?.();
         if (replace) router.replace(href, { scroll });

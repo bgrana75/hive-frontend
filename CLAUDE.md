@@ -549,6 +549,9 @@ Rules:
 - **Lists load on by themselves.** Every Load-more list ends with the one `LoadMore`, which reads the next page as
   the end nears (`useAutoLoad`) and keeps the button as the fallback; its `onLoadMore` resolves to a `LoadOutcome`
   so a failure or a rate limit stops it. Never a scroll listener or an observer of a list's own.
+- **A new page opens at its top.** `RouteChangeNote` (`placeNewPage`) scrolls to 0 on every link to another
+  pathname, never on back / forward or a `#hash`; a link that must keep the scroll says so with `scroll={false}` on
+  `NavTab` or `useNavigate` (never a scroll reset of a page's own).
 - **Going back restores lists; a new visit starts fresh.** Every Load-more list keeps its pages through
   `usePagedList` (or `useRememberedState` for a list with extra state), `src/components/list`, never a bare
   `useState`: back / forward brings back the pages, their order and the card the reader opened (React
