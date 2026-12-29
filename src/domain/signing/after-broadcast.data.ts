@@ -15,7 +15,7 @@ import { recordPendingLikes } from "@/domain/like/like-viewer.data";
 import { invalidateRebloggers } from "@/domain/reblog/rebloggers.data";
 import { recordPendingAction } from "@/domain/viewer/pending-action.data";
 import { voteTargetKey } from "@/domain/viewer/viewer";
-import { invalidateVoters } from "@/domain/vote/vote.data";
+import { invalidateVotePower, invalidateVoters } from "@/domain/vote/vote.data";
 import { invalidateWallet } from "@/domain/wallet/wallet.data";
 
 import type { SigningAction, SigningInput } from "./signing";
@@ -91,7 +91,11 @@ const EFFECTS: { [Action in SigningAction]: Effect<Action> } = {
   updateProfile: async (account) => invalidateUserProfile(account),
 };
 
-/** Runs `action`'s effects for a validated input. */
+/**
+ * Runs `action`'s effects for a validated input. Every posting action spends Resource Credits (a
+ * vote also voting mana), so the account's manabars are read fresh next time (the header's bars).
+ */
 export function afterBroadcast<Action extends SigningAction>(account: string, action: Action, input: SigningInput<Action>, txId: string | null): Promise<void> {
+  invalidateVotePower(account);
   return (EFFECTS[action] as Effect<Action>)(account, input, txId);
 }

@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   invalidate: vi.fn(),
   invalidateFollowing: vi.fn(),
   invalidateVoters: vi.fn(),
+  invalidateVotePower: vi.fn(),
   invalidateWallet: vi.fn(),
   invalidateProfile: vi.fn(),
   markDeleted: vi.fn(),
@@ -24,7 +25,7 @@ vi.mock("@/domain/viewer/pending-action.data", () => ({ recordPendingAction: m.p
 vi.mock("@/domain/interest-profile/interest-profile.data", () => ({ recordInterestSignal: m.signal, removeInterestSignal: m.unsignal }));
 vi.mock("@/domain/comment/comment.data", () => ({ invalidateCommentThreads: m.invalidate }));
 vi.mock("@/domain/feed/following.data", () => ({ invalidateFollowedAccounts: m.invalidateFollowing }));
-vi.mock("@/domain/vote/vote.data", () => ({ invalidateVoters: m.invalidateVoters }));
+vi.mock("@/domain/vote/vote.data", () => ({ invalidateVoters: m.invalidateVoters, invalidateVotePower: m.invalidateVotePower }));
 vi.mock("@/domain/wallet/wallet.data", () => ({ invalidateWallet: m.invalidateWallet }));
 vi.mock("@/domain/user/profile-edit.data", () => ({ invalidateUserProfile: m.invalidateProfile }));
 vi.mock("@/domain/content/content.data", () => ({ markOwnContentDeleted: m.markDeleted }));
@@ -45,6 +46,12 @@ beforeEach(() => {
 });
 
 describe("afterBroadcast", () => {
+  it("every action expires the actor's own manabars (each spends RC), never another account's", async () => {
+    await afterBroadcast("alice", "follow", { following: "bob", follow: true }, TX);
+    await afterBroadcast("alice", "vote", { author: "bob", permlink: "post", weight: 10_000 }, TX);
+    expect(m.invalidateVotePower.mock.calls).toEqual([["alice"], ["alice"]]);
+  });
+
   it("snap and post with a 3Speak upload queue its bridge under the post's permlink; without one, nothing", async () => {
     const video = { asset: "abc123", thumbnail: null, duration: null };
     await afterBroadcast("alice", "snap", { container: "peak.snaps", containerPermlink: "c", permlink: "re-peak-snaps-x", body: "", video }, TX);

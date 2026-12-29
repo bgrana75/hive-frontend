@@ -1,5 +1,6 @@
 import { formatUnitsForDisplay, type VestingRatio, vestsToHp } from "@/domain/asset/asset";
 import type { UserRef } from "@/domain/user/user";
+import { manaFill } from "@/domain/vote/vote";
 
 /**
  * The wallet: what an account holds (balances, Hive Power, savings, rewards, delegations, power-down)
@@ -149,10 +150,9 @@ export interface ManaDisplay {
 }
 
 export function manaDisplay(current: number, max: number, regenerationSeconds: number): ManaDisplay {
-  if (max <= 0) return { percent: 0, hoursToFull: 0 };
-  const percent = Math.round((Math.min(current, max) / max) * 1000) / 10;
-  const missing = Math.max(0, max - current);
-  return { percent, hoursToFull: Math.ceil((missing / max) * (regenerationSeconds / 3600)) };
+  const level = manaFill(current, max, regenerationSeconds);
+  if (!level) return { percent: 0, hoursToFull: 0 };
+  return { percent: Math.round((Math.min(current, max) / max) * 1000) / 10, hoursToFull: Math.ceil(level.secondsToFull / 3600) };
 }
 
 // ---------------------------------------------------------------------------------------------

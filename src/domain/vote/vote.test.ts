@@ -6,10 +6,15 @@ import {
   effectiveVests,
   estimateVoteMilliHbd,
   hbdPerRshare,
+  MANA_REGENERATION_SECONDS,
+  manaFill,
+  manaLevelAt,
   manaPercent,
   percentToWeight,
   regeneratedMana,
   rsharesToMilliHbd,
+  timeToFullParts,
+  viewerManaOf,
   VOTE_DUST_THRESHOLD,
   voteInputSchema,
   voteOperation,
@@ -146,5 +151,56 @@ describe("vote value", () => {
     const whale = votePowerOf(account({ vestingShares: VESTS * 100, votingManabar: { currentMana: VESTS * 100, lastUpdate: NOW_S } }), rewards, null, NOW);
     expect(estimateVoteMilliHbd(whale, 10_000)).toBe(667);
     expect(estimateVoteMilliHbd(whale, -10_000)).toBe(-667);
+  });
+});
+
+describe("the viewer's resource bars", () => {
+  const DAY = 86_400;
+  const source = (currentMana: number, lastUpdate: number, max = 1_000) => ({ currentMana, lastUpdate, max });
+
+  it("regenerates linearly over 5 days from the stored mana: 20 % a day", () => {
+    expect(manaLevelAt(source(500, NOW_S), NOW_S, MANA_REGENERATION_SECONDS)).toEqual({ percent: 50, secondsToFull: 2.5 * DAY });
+    const dayLater = manaLevelAt(source(500, NOW_S - DAY), NOW_S, MANA_REGENERATION_SECONDS);
+    expect(dayLater?.percent).toBe(70);
+    expect(dayLater?.secondsToFull).toBeCloseTo(1.5 * DAY, 3);
+  });
+
+  it("caps at 100 %, also when the stored mana is above the maximum (a delegation removed)", () => {
+    expect(manaLevelAt(source(900, NOW_S - 3 * DAY), NOW_S, MANA_REGENERATION_SECONDS)).toEqual({ percent: 100, secondsToFull: 0 });
+    expect(manaLevelAt(source(1_500, NOW_S), NOW_S, MANA_REGENERATION_SECONDS)).toEqual({ percent: 100, secondsToFull: 0 });
+  });
+
+  it("gives no value without a maximum (no stake, no RC)", () => {
+    expect(manaLevelAt(source(0, NOW_S, 0), NOW_S, MANA_REGENERATION_SECONDS)).toBeNull();
+    expect(manaFill(5, 0, MANA_REGENERATION_SECONDS)).toBeNull();
+    expect(manaFill(5, Number.NaN, MANA_REGENERATION_SECONDS)).toBeNull();
+  });
+
+  it("counts a last update in the future (clock skew) as now, never as more or less mana", () => {
+    expect(manaLevelAt(source(400, NOW_S + 600), NOW_S, MANA_REGENERATION_SECONDS)).toEqual({ percent: 40, secondsToFull: 3 * DAY });
+  });
+
+  it("keeps two decimals, rounded down, so 100.00 means full", () => {
+    expect(manaFill(874_299, 1_000_000, MANA_REGENERATION_SECONDS)?.percent).toBe(87.42);
+    expect(manaFill(999_999, 1_000_000, MANA_REGENERATION_SECONDS)?.percent).toBe(99.99);
+    expect(manaFill(-5, 1_000, MANA_REGENERATION_SECONDS)?.percent).toBe(0);
+  });
+
+  it("builds the DTO from the vote estimate's facts: the voting maximum is the effective VESTS; a zero maximum is no bar", () => {
+    const bar = { currentMana: VESTS / 2, lastUpdate: NOW_S };
+    const delegating = account({ delegatedVestingShares: VESTS / 4, votingManabar: bar });
+    expect(viewerManaOf(delegating, { maxRc: 5e9, manabar: { currentMana: 1e9, lastUpdate: NOW_S } })).toEqual({
+      voting: { ...bar, max: (VESTS * 3) / 4 },
+      rc: { currentMana: 1e9, lastUpdate: NOW_S, max: 5e9 },
+    });
+    expect(viewerManaOf(account({ vestingShares: 0 }), { maxRc: 0, manabar: bar })).toEqual({ voting: null, rc: null });
+    expect(viewerManaOf(delegating, null).rc).toBeNull();
+  });
+
+  it("time to full in days and hours, rounded up to the hour; null when full", () => {
+    expect(timeToFullParts(28 * 3600)).toEqual({ days: 1, hours: 4 });
+    expect(timeToFullParts(3 * 3600 + 1)).toEqual({ days: 0, hours: 4 });
+    expect(timeToFullParts(24 * 3600)).toEqual({ days: 1, hours: 0 });
+    expect(timeToFullParts(0)).toBeNull();
   });
 });

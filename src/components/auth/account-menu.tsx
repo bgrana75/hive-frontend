@@ -17,8 +17,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AllDevicesIcon, EditIcon, LogOutIcon, ProfileIcon, SaveIcon, SettingsIcon, WalletPageIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { ManaBars, ManaSummary, ManaTooltipText, useManaLevels, type ManaLevels } from "@/components/vote/mana-bars";
+import { useViewerMana } from "@/components/vote/use-viewer-mana";
 import { routes } from "@/config/routes";
+import type { UserRef } from "@/domain/user/user";
 
 import { useLoginDialog } from "./login-dialog";
 import { useLogout } from "./use-logout";
@@ -29,6 +33,11 @@ import { useViewer } from "./session-provider";
  * signing in" (the Google steps) after a Google sign-in without a linked Hive account, the user's
  * avatar with a menu (profile, wallet, saved posts, drafts, settings, theme, log out, log out everywhere) when logged in, and a
  * neutral placeholder while the session is still on its way (so neither flashes).
+ *
+ * Logged in, two hairline bars hang under the avatar (voting power, Resource Credits; `ManaBars`,
+ * read by `useViewerMana`): outside the button's box, so neither the header nor the 40px target
+ * changes. Hovering or focusing the avatar shows their exact values in a tooltip, and the menu
+ * opens with them (`ManaSummary`) for touch screens. Without data, none of it renders.
  */
 export function AccountMenu() {
   const t = useTranslations("Account");
@@ -39,6 +48,7 @@ export function AccountMenu() {
   const openLogin = useLoginDialog();
   const logOut = useLogout();
   const { theme: current, setTheme } = useTheme();
+  const levels = useManaLevels(useViewerMana(session?.account ?? null));
 
   if (viewer === undefined) return <Skeleton className="size-10 rounded-full" />;
   if (!session) {
@@ -50,13 +60,30 @@ export function AccountMenu() {
   }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" label={t("menu", { name: session.account })} />}
-        data-slot="account-menu-trigger"
-      >
-        <UserAvatar user={session.user} size="sm" decorative />
-      </DropdownMenuTrigger>
+      <Tooltip disabled={!levels}>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon" className="relative" label={t("menu", { name: session.account })} />}
+              data-slot="account-menu-trigger"
+            />
+          }
+        >
+          <AccountAvatar user={session.user} levels={levels} />
+        </TooltipTrigger>
+        {levels ? (
+          <TooltipContent side="bottom">
+            <ManaTooltipText levels={levels} />
+          </TooltipContent>
+        ) : null}
+      </Tooltip>
       <DropdownMenuContent align="end">
+        {levels ? (
+          <>
+            <ManaSummary levels={levels} />
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuGroup label={t("signedInAs", { name: session.account })}>
           <DropdownMenuItem render={<Link href={session.user.profileUrl} />}>
             <ProfileIcon aria-hidden />
@@ -98,5 +125,15 @@ export function AccountMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** What the account button holds: the viewer's avatar and, when known, their resource bars hanging under it (the button must be `relative`). Exported for /dev/ui. */
+export function AccountAvatar({ user, levels }: { user: UserRef; levels: ManaLevels | null }) {
+  return (
+    <>
+      <UserAvatar user={user} size="sm" decorative />
+      {levels ? <ManaBars levels={levels} /> : null}
+    </>
   );
 }

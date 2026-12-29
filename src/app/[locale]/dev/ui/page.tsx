@@ -149,6 +149,7 @@ import {
   TagsDemo,
   ToastDemo,
   TooltipDemo,
+  ManaBarsDemo,
   VotersDemo,
   VoteWeightDemo,
 } from "./demos";
@@ -1368,6 +1369,11 @@ export default function DevUiPage() {
         <Row label={t("labels.accountMenu")}>
           <AccountMenu />
         </Row>
+        <Stack label={t("labels.manaBars")}>
+          <div className="flex flex-col gap-4">
+            <ManaBarsDemo />
+          </div>
+        </Stack>
         <Stack label={t("labels.loginPanel")}>
           <div className="max-w-md">
             <LoginPanelDemo />

@@ -168,6 +168,59 @@ export function votePowerOf(
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// The viewer's resource bars (voting power and Resource Credits under the header's avatar)
+
+/** A manabar with its maximum: what the browser needs to compute the level at any moment, so it ticks up without a read. */
+export interface ManaSource extends Manabar {
+  max: number;
+}
+
+/** The viewer's two bars as the chain stores them; each null when the chain did not say (or the maximum is 0). */
+export interface ViewerMana {
+  voting: ManaSource | null;
+  rc: ManaSource | null;
+}
+
+/** A bar's level: percent with two decimals (rounded down, so 100.00 means full) and the seconds until full. */
+export interface ManaLevel {
+  percent: number;
+  secondsToFull: number;
+}
+
+/** Below this percent a bar shows as low. */
+export const LOW_MANA_PERCENT = 20;
+
+/** The level of `current` out of `max`; null when there is no maximum (no stake, no RC). Mana above the maximum counts as full. */
+export function manaFill(current: number, max: number, regenerationSeconds: number): ManaLevel | null {
+  if (!(max > 0)) return null;
+  const share = Math.min(1, Math.max(0, current / max));
+  return { percent: Math.floor(share * 10_000) / 100, secondsToFull: (1 - share) * regenerationSeconds };
+}
+
+/**
+ * A bar's level at `nowSeconds`: the stored mana regenerated linearly since its update (a last
+ * update in the future, from clock skew, counts as now), capped at full. Null without a maximum.
+ */
+export function manaLevelAt(source: ManaSource, nowSeconds: number, regenerationSeconds: number): ManaLevel | null {
+  return manaFill(regeneratedMana(source, source.max, nowSeconds, regenerationSeconds), source.max, regenerationSeconds);
+}
+
+/** Builds the ViewerMana DTO from the chain facts the vote estimate reads too. The ONE place these bars are put together. */
+export function viewerManaOf(account: VotingAccount, rc: { maxRc: number; manabar: Manabar } | null): ViewerMana {
+  const upMax = effectiveVests(account);
+  return {
+    voting: upMax > 0 ? { ...account.votingManabar, max: upMax } : null,
+    rc: rc && rc.maxRc > 0 ? { ...rc.manabar, max: rc.maxRc } : null,
+  };
+}
+
+/** Whole days and hours until full, rounded up to the hour (for "full in 1d 4h"); null when full. */
+export function timeToFullParts(secondsToFull: number): { days: number; hours: number } | null {
+  const hours = Math.ceil(secondsToFull / 3600);
+  return hours > 0 ? { days: Math.floor(hours / 24), hours: hours % 24 } : null;
+}
+
 /** Voting mana in percent (one decimal), for display. */
 export const manaPercent = (mana: number, max: number) => (max > 0 ? Math.round((mana / max) * 1000) / 10 : 0);
 
