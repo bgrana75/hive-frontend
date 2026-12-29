@@ -1333,6 +1333,27 @@ interface HafsqlAuthorKeyRow {
   scanned: string | null;
 }
 
+/** Largest hivemind id: "before" for the first page. */
+const MAX_HIVEMIND_ID = 2_147_483_647;
+const MAX_HIVEMIND_ID_SQL = String(MAX_HIVEMIND_ID);
+
+/**
+ * The hivemind id of a key, by `hive_posts_ux1 (author_id, permlink_id, counter_deleted)`; NULL when
+ * absent. Used for "before this id" where a page goes on after a key: where the mirror ends (its last
+ * shown item) or after a Hive API page. THE exclusive boundary between the mirror and the chain:
+ * never a time, because the mirror's `created_at` (comments_table's `created`) and hivemind's
+ * `created_at` can differ by a block (evertonwap/natal-de-40-c-como: 10:21:06 vs 10:21:03), so a
+ * "created before the mirror's last post" bound let that very post through again.
+ */
+const keyIdSql = (author: string, permlink: string) => `SELECT lp.id FROM hivemind_app.hive_posts lp
+      JOIN hivemind_app.hive_accounts la ON la.id = lp.author_id
+      JOIN hivemind_app.hive_permlink_data lpd ON lpd.id = lp.permlink_id
+      WHERE la.name = ${author} AND lpd.permlink = ${permlink} AND lp.counter_deleted = 0`;
+
+/** `hp.id` below the page's start: the id given, else the key's id (`keyIdSql`), else from the newest. */
+const idBeforeSql = (column: string, before: string, author: string, permlink: string) =>
+  `${column} < COALESCE(${before}::int, (${keyIdSql(author, permlink)}), ${MAX_HIVEMIND_ID_SQL})`;
+
 /**
  * The keys of one page, from hivemind's indexes (measured 2026-12-23):
  * - posts: `hive_posts (author_id, id DESC) WHERE depth = 0`, a partial index of root posts only
@@ -1347,13 +1368,13 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
     FROM hivemind_app.hive_posts hp
     JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
     WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
-      AND hp.depth = 0 AND hp.counter_deleted = 0 AND hp.id < $2
+      AND hp.depth = 0 AND hp.counter_deleted = 0 AND ${idBeforeSql("hp.id", "$2", "$1", "$5")}
       AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
     ORDER BY hp.id DESC LIMIT $4`,
   snap: `WITH recent AS MATERIALIZED (
       SELECT hp.id, hp.parent_id, hp.permlink_id, hp.depth FROM hivemind_app.hive_posts hp
       WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
-        AND hp.counter_deleted = 0 AND hp.depth > 0 AND hp.id < $2
+        AND hp.counter_deleted = 0 AND hp.depth > 0 AND ${idBeforeSql("hp.id", "$2", "$1", "$7")}
         AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
       ORDER BY hp.id DESC LIMIT $5),
     window_ AS (SELECT min(id) AS scanned_to, count(*) AS scanned FROM recent)
@@ -1370,7 +1391,7 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
   comment: `WITH recent AS MATERIALIZED (
       SELECT hp.id, hp.root_id, hp.permlink_id FROM hivemind_app.hive_posts hp
       WHERE hp.author_id = (SELECT id FROM hivemind_app.hive_accounts WHERE name = $1)
-        AND hp.counter_deleted = 0 AND hp.depth > 0 AND hp.id < $2
+        AND hp.counter_deleted = 0 AND hp.depth > 0 AND ${idBeforeSql("hp.id", "$2", "$1", "$7")}
         AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
       ORDER BY hp.id DESC LIMIT $5),
     window_ AS (SELECT min(id) AS scanned_to, count(*) AS scanned FROM recent)
@@ -1389,14 +1410,6 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
     ORDER BY m.id DESC NULLS LAST`,
 };
 
-/** Largest hivemind id: "before" for the first page. */
-const MAX_HIVEMIND_ID = 2_147_483_647;
-const MAX_HIVEMIND_ID_SQL = String(MAX_HIVEMIND_ID);
-/** The hivemind id of the key `$5/$6` (unique (author_id, permlink_id, counter_deleted)); NULL when absent. */
-const LAST_KEY_ID_SQL = `SELECT lp.id FROM hivemind_app.hive_posts lp
-      JOIN hivemind_app.hive_accounts la ON la.id = lp.author_id
-      JOIN hivemind_app.hive_permlink_data lpd ON lpd.id = lp.permlink_id
-      WHERE la.name = $5 AND lpd.permlink = $6 AND lp.counter_deleted = 0`;
 
 /**
  * One page of `author`'s posts, snaps or replies from the chain, newest first: the keys from
@@ -1415,10 +1428,12 @@ export async function authorChainPage(
     AUTHOR_KEYS_SQL[kind],
     [
       author,
-      after.beforeId ?? MAX_HIVEMIND_ID,
+      after.beforeId,
       after.createdBefore?.toISOString() ?? null,
       limit + 1,
       ...(kind === "post" ? [] : [AUTHOR_SCAN_BUDGET, SNAP_CONTAINERS]),
+      // The key the page goes on after (the mirror's last item): its id is the exclusive start.
+      after.last?.author === author ? after.last.permlink : null,
     ],
     { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
   );
@@ -1475,7 +1490,7 @@ const SCOPE_KEYS_SQL: Readonly<Record<ChainListScope["kind"], string>> = {
     JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
     WHERE hp.community_id = (SELECT id FROM hivemind_app.hive_communities WHERE name = $1)
       AND NOT hp.is_pinned AND hp.depth = 0 AND hp.counter_deleted = 0
-      AND hp.id < COALESCE($2::int, (${LAST_KEY_ID_SQL}), ${MAX_HIVEMIND_ID_SQL})
+      AND ${idBeforeSql("hp.id", "$2", "$5", "$6")}
       AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
     ORDER BY hp.id DESC LIMIT $4`,
   topic: `SELECT hp.id, ha.name::text AS author, pd.permlink::text AS permlink
@@ -1484,7 +1499,7 @@ const SCOPE_KEYS_SQL: Readonly<Record<ChainListScope["kind"], string>> = {
     JOIN hivemind_app.hive_accounts ha ON ha.id = hp.author_id
     JOIN hivemind_app.hive_permlink_data pd ON pd.id = hp.permlink_id
     WHERE pt.tag_id = (SELECT id FROM hivemind_app.hive_tag_data WHERE tag = $1)
-      AND pt.post_id < COALESCE($2::int, (${LAST_KEY_ID_SQL}), ${MAX_HIVEMIND_ID_SQL})
+      AND ${idBeforeSql("pt.post_id", "$2", "$5", "$6")}
       AND hp.depth = 0 AND hp.counter_deleted = 0
       AND ($3::timestamptz IS NULL OR hp.created_at < ($3::timestamptz AT TIME ZONE 'utc'))
     ORDER BY pt.post_id DESC LIMIT $4`,

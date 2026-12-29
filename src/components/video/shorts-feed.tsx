@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { uniqueItems } from "@/components/list/unique-items";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
@@ -61,13 +62,8 @@ export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
   const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
   const list = useRef<HTMLDivElement>(null);
 
-  const seen = new Set<number>();
-  const items: { short: ShortVideo; reference: string }[] = pages.flatMap((page) =>
-    page.shorts.flatMap((short) => {
-      if (seen.has(short.id)) return [];
-      seen.add(short.id);
-      return [{ short, reference: page.asOf }];
-    }),
+  const items: { short: ShortVideo; reference: string }[] = uniqueItems(pages, (page) => page.shorts, (short) => String(short.id)).map(
+    ({ item, page }) => ({ short: item, reference: page.asOf }),
   );
   const count = items.length;
 

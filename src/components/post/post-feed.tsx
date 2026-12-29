@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Suspense, use, useEffect, useRef, useState } from "react";
 
 import { FreshPill } from "@/components/list/fresh-pill";
+import { uniqueItems } from "@/components/list/unique-items";
 import { useArrivals } from "@/components/list/use-arrivals";
 import { useFreshList } from "@/components/list/use-fresh-list";
 import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
 import { routes } from "@/config/routes";
+import { contentKey } from "@/domain/content/content";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
 import { freshListOf, type FreshList } from "@/domain/feed/fresh";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
@@ -101,16 +103,12 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
   // Hot on a community or topic ranks this week only; older posts are in New.
   const olderInNew = sort === "hot" && continuesOnChain(scope) && !source;
 
-  // Pinned posts may come from HafSQL (another id space), so they are matched by URL.
-  const pinnedUrls = new Set(pinned.map((post) => post.url));
-  const seen = new Set<number>();
-  const items = pages.flatMap((page) =>
-    page.posts.flatMap((post) => {
-      if (seen.has(post.id) || pinnedUrls.has(post.url)) return [];
-      seen.add(post.id);
-      return [{ post, reference: page.asOf }];
-    }),
-  );
+  // Each post once, by its content key (pages from the mirror and the chain carry different ids);
+  // pinned posts are shown above and not repeated.
+  const items = uniqueItems(pages, (page) => page.posts, postKey, new Set(pinned.map(postKey))).map(({ item, page }) => ({
+    post: item,
+    reference: page.asOf,
+  }));
 
   // New cards arrive softly (a new tab's first page, Load more); a list shown from memory does not.
   const listRef = useRef<HTMLDivElement>(null);
@@ -252,3 +250,6 @@ function OlderPostsLink({ scope }: { scope: PostScope }) {
     </Button>
   );
 }
+
+/** A post's identity in a list: its content key. */
+const postKey = (post: PostSummary) => contentKey(post.author.name, post.permlink);

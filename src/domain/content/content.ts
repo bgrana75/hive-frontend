@@ -788,15 +788,20 @@ export interface ChainAfter {
 export const afterId = (beforeId: number | null): ChainAfter | null => (beforeId === null ? null : { beforeId, createdBefore: null });
 
 /** What an archive page needs from the mirror and from the chain; each returns rows in newest-first order. */
-export interface ArchivePageSources<MirrorRow extends ArchiveMirrorRow, ChainItem> {
+export interface ArchivePageSources<MirrorRow extends ArchiveMirrorRow, ChainItem extends ArchiveKeyed> {
   /** Up to `limit` mirror rows after the keyset (null = from the newest). */
   mirror: (after: { createdAt: Date; id: number } | null, limit: number) => Promise<MirrorRow[]>;
   /** One chain page of at most `limit` items after `after`, and where the next starts (null: the chain's end). */
   chain: (after: ChainAfter, limit: number) => Promise<{ items: ChainItem[]; next: ChainAfter | null }>;
 }
 
+/** An item's content key, when it has one (`contentKey`): what the pager de-duplicates by. */
+export type ArchiveKeyed = { author?: string; permlink?: string };
+
 /** A mirror row as the archive pager reads it: its keyset, and its key when it has one. */
-export type ArchiveMirrorRow = { created_at: Date; id: number; author?: string; permlink?: string };
+export type ArchiveMirrorRow = ArchiveKeyed & { created_at: Date; id: number };
+
+const keyOfItem = ({ author, permlink }: ArchiveKeyed): string | null => (author && permlink ? contentKey(author, permlink) : null);
 
 export interface ArchivePageOptions {
   /**
@@ -816,7 +821,7 @@ export interface ArchivePageOptions {
  * a first page from the chain at once, never an empty one (with `fillFirstPage: false`, a cursor to
  * it).
  */
-export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem>(
+export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem extends ArchiveKeyed>(
   cursor: ArchiveCursor | null,
   size: number,
   sources: ArchivePageSources<MirrorRow, ChainItem>,
@@ -842,7 +847,14 @@ export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem>
   };
   if (rows.length === size || (cursor === null && !fillFirstPage)) return { mirror: rows, chain: [], nextCursor: chainCursor(handover) };
   const page = await sources.chain(handover, size - rows.length);
-  return { mirror: rows, chain: page.items, nextCursor: chainCursor(page.next) };
+  // The chain starts after the mirror's last item by key (exclusive); an item both sources hold is
+  // still shown once, from the mirror (the browser's list de-duplicates across pages: `uniqueItems`).
+  const mirrored = new Set(rows.map(keyOfItem));
+  const chain = page.items.filter((item) => {
+    const key = keyOfItem(item);
+    return key === null || !mirrored.has(key);
+  });
+  return { mirror: rows, chain, nextCursor: chainCursor(page.next) };
 }
 
 function chainCursor(next: ChainAfter | null): ArchiveCursor | null {

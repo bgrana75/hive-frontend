@@ -55,7 +55,7 @@ import {
 import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { rebloggedByOf } from "@/domain/reblog/reblog";
-import { ON_AUTHORS_BLOG, REBLOG_COUNT_COLUMN, reblogEntries } from "@/domain/reblog/reblog.data";
+import { ON_AUTHORS_BLOG, REBLOG_COUNT_COLUMN, reblogCounts, reblogEntries } from "@/domain/reblog/reblog.data";
 import { shortenOnFallback } from "@/domain/source/source.data";
 import { AUTHOR_REPUTATION_COLUMN, storedReputations } from "@/domain/user/author-reputation.data";
 import { reputationScore, toUserRef } from "@/domain/user/user";
@@ -505,16 +505,17 @@ async function chainPostRow(chain: ChainContent, record: ContentRecord): Promise
 async function chainPostRows(posts: readonly { chain: ChainContent; record: ContentRecord }[]): Promise<PostDetailRow[]> {
   if (posts.length === 0) return [];
   const names = [...new Set(posts.flatMap(({ record }) => (record.community === null ? [] : [record.community])))];
-  const [communities, likes, reputations] = await Promise.all([
+  const [communities, likes, reblogs, reputations] = await Promise.all([
     names.length === 0
       ? []
       : getDb().community.findMany({ where: { name: { in: names } }, select: { name: true, title: true, isNsfw: true } }),
     likeCounts(posts.map(({ record }) => record)),
+    reblogCounts(posts.map(({ record }) => record)),
     storedReputations(posts.map(({ record }) => record.author)),
   ]);
   const byName = new Map(communities.map((community) => [community.name, community]));
   return posts.map(({ chain, record }) =>
-    toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes, reputations),
+    toChainPostRow(chain, record, record.community === null ? undefined : byName.get(record.community), likes, reputations, reblogs),
   );
 }
 
@@ -525,6 +526,7 @@ export function toChainPostRow(
   community: { title: string; isNsfw: boolean } | undefined,
   likes: ReadonlyMap<string, number>,
   reputations: ReadonlyMap<string, bigint>,
+  reblogs: ReadonlyMap<string, number>,
 ): PostDetailRow {
   return {
     // Not in our mirror: HafSQL's id is the stable key instead.
@@ -545,7 +547,8 @@ export function toChainPostRow(
     like_count: likes.get(contentKey(record.author, record.permlink)) ?? 0,
     pending_payout_hbd: record.pendingPayoutHbd,
     payout_hbd: record.payoutHbd,
-    reblog_count: null,
+    // As REBLOG_COUNT_COLUMN on a mirrored post: our index's count, 0 when it has none.
+    reblog_count: reblogs.get(contentKey(record.author, record.permlink)) ?? 0,
     cross_post_author: record.crossPost?.author ?? null,
     cross_post_permlink: record.crossPost?.permlink ?? null,
     author_reputation: reputations.get(record.author) ?? null,
