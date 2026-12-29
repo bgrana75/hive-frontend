@@ -656,6 +656,7 @@
       "sidebarBoxes": "Barra lateral: comunidad y autor",
       "postSkeletons": "Cargando: publicación y comentarios",
       "accountMenu": "Menú de la cuenta",
+      "manaBars": "Barras de recursos bajo el avatar (poder de voto, Resource Credits): pasa el ratón por el avatar para ver la pista; el bloque abre el menú de la cuenta. Normal y bajo",
       "loginPanel": "Panel de inicio de sesión",
       "legal": "Enlaces legales",
       "loginProgress": "Progreso del inicio de sesión: preparando, esperando a la billetera, verificando, QR de HiveAuth",
@@ -2955,5 +2956,11 @@
       "loading": "Cargando propuestas"
     },
     "separator": "·"
+  },
+  "Mana": {
+    "votingPower": "Poder de voto",
+    "rc": "Resource Credits",
+    "line": "{label} {percent}",
+    "fullIn": "{days, plural, =0 {Lleno en {hours}h} other {Lleno en {days}d {hours}h}}"
   }
 }

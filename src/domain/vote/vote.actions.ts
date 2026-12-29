@@ -17,8 +17,9 @@ import {
   type VotersPage,
   type VotersQuery,
   type VotersSummary,
+  type ViewerMana,
 } from "./vote";
-import { getVoterOf, getVotePower, getVotePreferences, getVotersPage, getVotersSummary, saveVotePreferences as storeVotePreferences } from "./vote.data";
+import { getViewerMana, getVoterOf, getVotePower, getVotePreferences, getVotersPage, getVotersSummary, saveVotePreferences as storeVotePreferences } from "./vote.data";
 
 const log = createLogger("vote.actions");
 
@@ -43,6 +44,24 @@ export async function loadVoteContext(): Promise<ActionResult<{ power: VotePower
     return { success: true, data: { power, preferences } };
   } catch (error) {
     log.error(`loadVoteContext failed: ${error instanceof Error ? error.name : "unknown"}`);
+    return { success: false, error: "unavailable" };
+  }
+}
+
+/**
+ * The session account's resource bars (voting power, Resource Credits) for the header: the stored
+ * manabars, from which the browser computes the level at each moment. Only the session's own
+ * account; null data when the account was not found. Never throws.
+ */
+export async function loadViewerMana(): Promise<ActionResult<ViewerMana | null>> {
+  const auth = await authorizeAction();
+  if (!auth.ok) return { success: false, error: auth.error };
+  const { account } = auth.session;
+  try {
+    if (!(await hitRateLimit("viewerMana", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
+    return { success: true, data: await getViewerMana(account) };
+  } catch (error) {
+    log.error(`loadViewerMana failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };
   }
 }

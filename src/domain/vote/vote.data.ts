@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheLife, cacheTag, revalidateTag } from "next/cache";
+import { cacheLife, cacheTag, revalidateTag, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { assetSchema } from "@/domain/asset/asset";
@@ -22,6 +22,7 @@ import {
   votersCursor,
   votePowerOf,
   votePreferencesSchema,
+  viewerManaOf,
   type RewardFacts,
   type VotePower,
   type VotePreferences,
@@ -31,6 +32,7 @@ import {
   type VoteCounts,
   type VotersSummary,
   type VotingAccount,
+  type ViewerMana,
 } from "./vote";
 
 /**
@@ -41,7 +43,8 @@ import {
  * - The reward fund, price feed and reserve rate are the same for everyone and move slowly: one
  *   read per 5 minutes for the whole site.
  * - The viewer's account and Resource Credits: cached 30 s per account (a vote changes the mana by
- *   at most 2 %; the badge's estimate needs no more precision than that).
+ *   at most 2 %; the badge's estimate needs no more precision than that), expired by the account's
+ *   own posting actions (after-broadcast.data.ts). The same read feeds the header's resource bars.
  */
 
 const GLOBAL_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 900 } as const;
@@ -111,10 +114,13 @@ export function toVotingAccount(row: z.infer<typeof accountsSchema>[number]): Vo
   };
 }
 
+/** Tag of the account's chain facts (manabars, RC). */
+const votePowerTag = (account: string) => `vote-power:${account}`;
+
 async function getAccountFacts(account: string): Promise<{ voting: VotingAccount; rc: { maxRc: number; manabar: { currentMana: number; lastUpdate: number } } | null } | null> {
   "use cache";
   cacheLife(ACCOUNT_CACHE_LIFE);
-  cacheTag(`vote-power:${account}`);
+  cacheTag(votePowerTag(account));
   const [accounts, rc] = await Promise.all([
     hiveRpc.call("condenser_api.get_accounts", [[account]], accountsSchema, RPC_OPTIONS),
     hiveRpc.call("rc_api.find_rc_accounts", { accounts: [account] }, rcSchema, RPC_OPTIONS).catch(() => null),
@@ -126,6 +132,22 @@ async function getAccountFacts(account: string): Promise<{ voting: VotingAccount
     voting: toVotingAccount(row),
     rc: rcRow ? { maxRc: rcRow.max_rc, manabar: { currentMana: rcRow.rc_manabar.current_mana, lastUpdate: rcRow.rc_manabar.last_update_time } } : null,
   };
+}
+
+/** Expires the account's chain facts so the next read is fresh (after its own posting action: every one spends RC). Server Actions only (updateTag). */
+export function invalidateVotePower(account: string): void {
+  updateTag(votePowerTag(account));
+}
+
+/**
+ * The account's resource bars (voting power, Resource Credits) as stored manabars, for the header;
+ * the browser computes the level at each moment. Null when the account does not exist. Throws
+ * when no node answers.
+ */
+export async function getViewerMana(account: string): Promise<ViewerMana | null> {
+  if (!isAccountName(account)) return null;
+  const facts = await getAccountFacts(account);
+  return facts ? viewerManaOf(facts.voting, facts.rc) : null;
 }
 
 /** The account's voting power now, or null when the account does not exist. Throws when no node answers. */

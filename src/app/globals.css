@@ -117,6 +117,16 @@
   --section-muted: var(--section-videos-muted);
 }
 
+/*
+ * The viewer's resource bars under the header's avatar (ManaMeter): voting power wears the payout
+ * green (votes earn payouts), Resource Credits the snaps blue, so the two read apart in both themes;
+ * a low bar turns destructive (in the component). Aliases, so each theme's values stay above.
+ */
+:root {
+  --mana-voting: var(--payout);
+  --mana-rc: var(--section-snaps);
+}
+
 /* Shapes and type, shared by both themes. --radius drives the shadcn scale: lg = 11px (fields,
  * menus), xl = 15.4px (cards). Pills and buttons use rounded-full. */
 :root {
@@ -163,6 +173,8 @@
   --color-payout: var(--payout);
   --color-payout-foreground: var(--payout-foreground);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-mana-voting: var(--mana-voting);
+  --color-mana-rc: var(--mana-rc);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-muted: var(--brand-muted);

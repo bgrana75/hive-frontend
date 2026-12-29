@@ -11,6 +11,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { CreationStatus } from "@/domain/account-creation/account-creation";
 
 import { CreateAccountPanel, type CreateAccountDeps } from "@/components/account-creation/create-account-panel";
+import { AccountAvatar } from "@/components/auth/account-menu";
 import { SessionProvider } from "@/components/auth/session-provider";
 
 import { CommentOwnerMenu } from "@/components/comment/comment-owner-menu";
@@ -67,6 +68,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Slider } from "@/components/ui/slider";
 import { SuggestionList } from "@/components/ui/suggestion-list";
 import { UserAvatar } from "@/components/user/user-avatar";
+import { ManaSummary, ManaTooltipText, type ManaLevels } from "@/components/vote/mana-bars";
 import { VoteBadge, type VoteDirection } from "@/components/vote/vote-badge";
 import { VotersPanel } from "@/components/vote/voters-panel";
 import { VoteWeightPanel } from "@/components/vote/vote-weight-panel";
@@ -84,6 +86,7 @@ import { draftSummaryOf, type Draft, type DraftKind, type DraftSummary } from "@
 import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
 import {
   estimateVoteMilliHbd,
+  MANA_REGENERATION_SECONDS,
   manaPercent,
   percentToWeight,
   pinVoter,
@@ -967,4 +970,30 @@ const SAMPLE_REQUESTED_AT = "2026-12-23T10:00:00.000Z";
 /** The new account panel in one state, with demo actions (nothing is asked of the server). */
 export function CreateAccountDemo({ initial }: { initial: CreationStatus }) {
   return <CreateAccountPanel initial={initial} recentSignIn deps={DEMO_CREATION_DEPS} />;
+}
+
+/** The resource bars at fixed levels (the live ones are the viewer's own): normal 87.42 / 63.10 and low 12 / 8. */
+const MANA_SAMPLES: { name: string; levels: ManaLevels }[] = [
+  { name: "normal", levels: { voting: { percent: 87.42, secondsToFull: 0.1258 * MANA_REGENERATION_SECONDS }, rc: { percent: 63.1, secondsToFull: 0.369 * MANA_REGENERATION_SECONDS } } },
+  { name: "low", levels: { voting: { percent: 12, secondsToFull: 0.88 * MANA_REGENERATION_SECONDS }, rc: { percent: 8, secondsToFull: 0.92 * MANA_REGENERATION_SECONDS } } },
+];
+
+export function ManaBarsDemo() {
+  const t = useTranslations("DevUi.labels");
+  const s = useTranslations("DevUi.sample");
+  return MANA_SAMPLES.map(({ name, levels }) => (
+    <div key={name} data-demo={`mana-${name}`} className="flex items-start gap-6">
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon" className="relative" label={t("accountMenu")} />}>
+          <AccountAvatar user={toUserRef(s("postAuthor"))} levels={levels} />
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          <ManaTooltipText levels={levels} />
+        </TooltipContent>
+      </Tooltip>
+      <div className="w-56 rounded-lg border border-border bg-popover p-1 shadow-popup">
+        <ManaSummary levels={levels} />
+      </div>
+    </div>
+  ));
 }

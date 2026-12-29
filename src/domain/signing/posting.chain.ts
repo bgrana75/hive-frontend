@@ -23,7 +23,19 @@ export async function submitPostingAction<Action extends SigningAction>(
   const operations = buildPostingOperations(session.account, action, input);
   if (!operations) return { ok: false, error: "failed" };
   const result = await submitPosting(session, { operations, viaServer: () => signPosting(action, input) });
-  if (!result.ok || result.value.recorded) return result;
-  await recordPosting(action, input, result.value.txId).catch(() => undefined);
-  return { ok: true, value: { ...result.value, recorded: true } };
+  if (!result.ok) return result;
+  if (!result.value.recorded) await recordPosting(action, input, result.value.txId).catch(() => undefined);
+  sentListeners.forEach((listener) => listener(action));
+  return result.value.recorded ? result : { ok: true, value: { ...result.value, recorded: true } };
+}
+
+const sentListeners = new Set<(action: SigningAction) => void>();
+
+/**
+ * Calls `listener` after each posting action of this tab has left for the chain and its effects
+ * are recorded (the header's resource bars read again). Returns the unsubscribe.
+ */
+export function onPostingSent(listener: (action: SigningAction) => void): () => void {
+  sentListeners.add(listener);
+  return () => void sentListeners.delete(listener);
 }

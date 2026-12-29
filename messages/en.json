@@ -656,6 +656,7 @@
       "sidebarBoxes": "Sidebar: community and author",
       "postSkeletons": "Loading: post and comments",
       "accountMenu": "Account menu",
+      "manaBars": "Resource bars under the avatar (voting power, Resource Credits): hover the avatar for the tooltip; the block opens the account menu. Normal and low",
       "loginPanel": "Login panel",
       "legal": "Legal links",
       "loginProgress": "Login progress: preparing, waiting for the wallet, checking, HiveAuth QR",
@@ -2955,5 +2956,11 @@
       "loading": "Loading proposals"
     },
     "separator": "·"
+  },
+  "Mana": {
+    "votingPower": "Voting power",
+    "rc": "Resource Credits",
+    "line": "{label} {percent}",
+    "fullIn": "{days, plural, =0 {Full in {hours}h} other {Full in {days}d {hours}h}}"
   }
 }

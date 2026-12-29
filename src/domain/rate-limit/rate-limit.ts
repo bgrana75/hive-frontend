@@ -96,6 +96,8 @@ export const RATE_LIMITS = {
   likers: { limit: 120, windowMs: 60_000 },
   /** The viewer's voting power, per account (read when they first vote on a page). */
   votePower: { limit: 60, windowMs: 60_000 },
+  /** The header's resource bars, per account: once per page load, after own actions and every few minutes while visible. */
+  viewerMana: { limit: 30, windowMs: 60_000 },
   /** Community searches from the post composer's picker, per account or IP (typing is debounced). */
   communitySearch: { limit: 120, windowMs: 60_000 },
   /**
