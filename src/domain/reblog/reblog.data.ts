@@ -9,6 +9,7 @@ import {
   type MeteredQuery,
   type Tx,
 } from "@/domain/ingest/ingest.data";
+import { contentKey } from "@/domain/content/content";
 import { emptyQueryStats, RETENTION_DAYS, type StreamResult } from "@/domain/ingest/ingest";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
@@ -147,6 +148,22 @@ export const SHARED_BY_OTHERS = Prisma.sql`r.account <> r.author`;
  * mirror's 30 days (backfilled that far), and a reblog never predates its post.
  */
 export const REBLOG_COUNT_COLUMN = Prisma.sql`(SELECT count(*) FROM reblog r WHERE r.author = c.author AND r.permlink = c.permlink AND ${SHARED_BY_OTHERS})::int`;
+
+/**
+ * Reblog counts of posts read from the chain (not mirrored), by key, counted as REBLOG_COUNT_COLUMN
+ * counts a mirrored one; a key with no reblog in our index is absent (the card shows 0). The index
+ * keeps 180 days, so a post older than that may count fewer than it had.
+ */
+export async function reblogCounts(keys: readonly { author: string; permlink: string }[]): Promise<Map<string, number>> {
+  if (keys.length === 0) return new Map();
+  const rows = await getDb().$queryRaw<{ author: string; permlink: string; count: number }[]>`
+    SELECT r.author, r.permlink, count(*)::int AS count
+    FROM unnest(${keys.map(({ author }) => author)}::text[], ${keys.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
+    JOIN reblog r ON r.author = k.author AND r.permlink = k.permlink
+    WHERE ${SHARED_BY_OTHERS}
+    GROUP BY r.author, r.permlink`;
+  return new Map(rows.map((row) => [contentKey(row.author, row.permlink), row.count]));
+}
 
 /**
  * Over a mirrored post `c`: it is on its author's blog, as hivemind's blog has it

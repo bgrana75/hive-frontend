@@ -30,15 +30,15 @@ const hafsqlPost = {
   payout: "7.896",
 };
 
-function chainRow(overrides: Partial<typeof hafsqlPost> = {}, moderation = 0): PostDetailRow {
+function chainRow(overrides: Partial<typeof hafsqlPost> = {}, moderation = 0, reblogs: ReadonlyMap<string, number> = new Map([["aafeng/macbook", 2]])): PostDetailRow {
   const record = toContentRecord({ ...hafsqlPost, ...overrides });
   if (!record) throw new Error("not a post");
   const chain = { record, moderation, replyCount: 4, source: "primary" } as unknown as ChainContent;
-  return toChainPostRow(chain, record, { title: "HIVE CN", isNsfw: false }, new Map([["aafeng/macbook", 9]]), new Map([["aafeng", BigInt("372116842935476")]]));
+  return toChainPostRow(chain, record, { title: "HIVE CN", isNsfw: false }, new Map([["aafeng/macbook", 9]]), new Map([["aafeng", BigInt("372116842935476")]]), reblogs);
 }
 
 describe("a post read from the chain and the same post in the mirror", () => {
-  it("make the same card (only the list key and the reblog count, which our index alone has, differ)", () => {
+  it("make the same card (only the list key differs; likes and reblogs both from our indexes)", () => {
     const record = toContentRecord(hafsqlPost);
     if (!record) throw new Error("not a post");
     const mirrored: PostRow = {
@@ -65,15 +65,21 @@ describe("a post read from the chain and the same post in the mirror", () => {
     };
     const fromMirror = toPostSummary(mirrored, asOf);
     const fromChain = toPostSummary(chainRow(), asOf);
-    const { id: mirrorId, reblogCount, ...mirrorCard } = fromMirror;
+    const { id: mirrorId, ...mirrorCard } = fromMirror;
     const { id: chainId, ...chainCard } = fromChain;
     expect(mirrorId).toBe(42);
     expect(chainId).toBe(137985005);
-    expect(reblogCount).toBe(2);
     expect(chainCard).toEqual(mirrorCard);
+    expect(fromChain.reblogCount).toBe(2);
     // Old rows: likes from our index when it has them, the final payout.
     expect(fromChain.likeCount).toBe(9);
     expect(fromChain.payout).toEqual({ paidOut: true, milliHbd: 7896 });
+  });
+});
+
+describe("a chain post nobody reblogged (in our index)", () => {
+  it("shows 0 reblogs, as a mirrored one does, never a blank count", () => {
+    expect(toPostSummary(chainRow({}, 0, new Map()), asOf).reblogCount).toBe(0);
   });
 });
 
