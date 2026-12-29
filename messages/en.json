@@ -653,7 +653,7 @@
       "hiddenComment": "Hidden comment notice",
       "foldRow": "Fold row (muted accounts, automated comments)",
       "commentThread": "Comment thread: nesting, collapse, more replies, automated",
-      "sidebarBoxes": "Sidebar: community and author",
+      "sidebarBoxes": "Sidebar: community, author (plain, with its facts, facts loading)",
       "postSkeletons": "Loading: post and comments",
       "accountMenu": "Account menu",
       "manaBars": "Resource bars under the avatar (voting power, Resource Credits): hover the avatar for the tooltip; the block opens the account menu. Normal and low",
@@ -2252,6 +2252,8 @@
     "joined": "Joined {date}",
     "followers": "<strong>{formatted}</strong> {count, plural, one {follower} other {followers}}",
     "following": "<strong>{formatted}</strong> following",
+    "postCount": "<strong>{formatted}</strong> {count, plural, one {post or comment} other {posts and comments}}",
+    "ownHpTitle": "Own Hive Power: {exact} (not counting delegations)",
     "editProfile": "Edit profile",
     "tabsLabel": "Profile sections",
     "tabs": {

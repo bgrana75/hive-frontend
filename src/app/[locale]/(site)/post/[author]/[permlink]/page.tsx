@@ -26,7 +26,7 @@ import { SnapsAbout } from "@/components/snap/snaps-about";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorBoundary } from "@/components/ui/error-state";
-import { UserCard } from "@/components/user/user-card";
+import { AuthorCard } from "@/components/user/author-card";
 import { MoreVideos } from "@/components/video/more-videos";
 import { routes } from "@/config/routes";
 import { parseCommentSort, type CommentSort } from "@/domain/comment/comment";
@@ -235,7 +235,7 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   if (found.kind === "snap") {
     return (
       <>
-        <UserCard user={found.page.snap.author} title={t("author")} />
+        <AuthorCard user={found.page.snap.author} title={t("author")} />
         <SnapsAbout />
       </>
     );
@@ -247,7 +247,7 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   return (
     <>
       {community ? <CommunityAboutCard community={community} /> : null}
-      <UserCard user={page.post.author} title={t("author")} />
+      <AuthorCard user={page.post.author} title={t("author")} />
     </>
   );
 }

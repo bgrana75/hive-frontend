@@ -1,26 +1,30 @@
-import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { ExternalLink } from "@/components/ui/external-link";
-import { Badge } from "@/components/ui/badge";
+import { PageTitle } from "@/components/shell/page-title";
 import { Card } from "@/components/ui/card";
-import { JoinedIcon, LinkIcon, LocationIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
-import { routes } from "@/config/routes";
 import type { UserProfile } from "@/domain/user/user";
 
 import { ProfileCover } from "./profile-cover";
+import { ProfileFacts, ProfileFactsSkeleton } from "./profile-facts";
 import { ProfileOwnerAction } from "./profile-owner-action";
+import { ReputationScore } from "./reputation-score";
 import { UserAvatar } from "./user-avatar";
-import { PageTitle } from "@/components/shell/page-title";
 
 /** The cover band, edge to edge in the unpadded card (square corners on phones, as Card `flushOnPhone`). */
 const COVER_FRAME = "relative h-28 rounded-t-xl bg-accent max-sm:rounded-none sm:h-40";
-/** The text under the cover: the card's own padding (12px on phones, 24px from `sm`), which `padding="none"` leaves out. */
-const BODY = "flex flex-col gap-3 px-3 pb-3 sm:px-6 sm:pb-4";
-/** The tab row on the card's bottom edge, after a hairline; its side padding lines the first label up with the text above. */
-const TAB_ROW = "border-t border-border px-1 sm:px-3";
+/**
+ * The text under the cover, 14px from the card's sides on phones and 24px from `sm`: the same left
+ * edge as the first tab label below (the bar tabs' own 14px padding, plus TAB_ROW's 10px from `sm`).
+ */
+const BODY = "flex flex-col gap-3 px-3.5 pb-4 sm:px-6";
+/**
+ * The tab row on the card's bottom edge, after a hairline; its padding puts the first label on the
+ * body's left edge. It clips the scrolling nav's 4px focus-ring margin, which on a phone would
+ * otherwise reach past the edge-to-edge card and scroll the page sideways.
+ */
+const TAB_ROW = "overflow-hidden border-t border-border sm:px-2.5";
 
 /**
  * The profile's card: the header (`children`) and, as its bottom row, the profile's tabs (`tabs`,
@@ -48,13 +52,12 @@ export function ProfileHeader({ profile, tabs }: { profile: UserProfile; tabs?: 
 /**
  * The top of a profile (Reddit / X style): the cover picture (through the image proxy; a plain band
  * when the profile has none), the large avatar over its edge, Follow (or "Edit profile" on your own
- * profile), the display name as the page's h1, @name and reputation, the about line, location,
- * website (nofollow) and joined date, and the followers / following counts linking to their
- * lists. (No posts count: hivemind's counts comments too.) Public and cacheable: only the button knows the viewer.
+ * profile), the display name as the page's h1, @name with the reputation pill (KE on hover) on one
+ * baseline, then the shared `ProfileFacts`: about, one meta line, one stats row. Every line starts
+ * at the body's left edge. Public and cacheable: only the button knows the viewer.
  */
 export function ProfileHeaderContent({ profile }: { profile: UserProfile }) {
   const t = useTranslations("Profile");
-  const format = useFormatter();
   return (
     <>
       <div className={COVER_FRAME}>
@@ -62,63 +65,20 @@ export function ProfileHeaderContent({ profile }: { profile: UserProfile }) {
       </div>
       <div className={BODY}>
         <div className="flex items-end justify-between gap-3">
-          <div className="-mt-11 rounded-full border-4 border-card bg-card">
+          {/* -ms-1: the picture, not its 4px card-coloured ring, starts at the text's left edge. */}
+          <div className="-ms-1 -mt-11 rounded-full border-4 border-card bg-card">
             <UserAvatar user={profile} size="2xl" decorative />
           </div>
           <ProfileOwnerAction account={profile.name} />
         </div>
-        <div className="flex flex-col gap-0.5">
-          <PageTitle id="profile-name">
-            {profile.displayName}
-          </PageTitle>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
-            <span>{t("handle", { name: profile.name })}</span>
-            <Badge variant="outline" aria-label={t("reputationLabel", { score: profile.reputation })}>
-              {profile.reputation}
-            </Badge>
+        <div className="flex flex-col gap-1">
+          <PageTitle id="profile-name">{profile.displayName}</PageTitle>
+          {/* The handle and the reputation pill share one text line, so they sit on one baseline. */}
+          <p className="text-[13px] text-muted-foreground">
+            {t("handle", { name: profile.name })} <ReputationScore score={profile.reputation} account={profile.name} />
           </p>
         </div>
-        {profile.about ? <p className="text-sm leading-relaxed [overflow-wrap:anywhere]">{profile.about}</p> : null}
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
-          {profile.location ? (
-            <li className="flex min-w-0 items-center gap-1.5">
-              <LocationIcon aria-hidden />
-              <span className="sr-only">{t("location")}</span>
-              <span className="truncate">{profile.location}</span>
-            </li>
-          ) : null}
-          {profile.website ? (
-            <li className="flex min-w-0 items-center gap-1.5">
-              <LinkIcon aria-hidden />
-              <span className="sr-only">{t("website")}</span>
-              <ExternalLink href={profile.website.href}>{profile.website.label}</ExternalLink>
-            </li>
-          ) : null}
-          <li className="flex items-center gap-1.5">
-            <JoinedIcon aria-hidden />
-            {t("joined", { date: format.dateTime(new Date(profile.joinedAt), { year: "numeric", month: "long" }) })}
-          </li>
-        </ul>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <li>
-            <Link href={routes.userList(profile.name, "followers")} className="focus-ring rounded-sm hover:underline">
-              {t.rich("followers", {
-                count: profile.followers,
-                formatted: format.number(profile.followers),
-                strong: (chunks) => <strong className="font-semibold text-foreground">{chunks}</strong>,
-              })}
-            </Link>
-          </li>
-          <li>
-            <Link href={routes.userList(profile.name, "following")} className="focus-ring rounded-sm hover:underline">
-              {t.rich("following", {
-                count: profile.following,
-                formatted: format.number(profile.following),
-                strong: (chunks) => <strong className="font-semibold text-foreground">{chunks}</strong>,
-              })}
-            </Link>
-          </li>
-        </ul>
+        <ProfileFacts profile={profile} variant="header" />
       </div>
     </>
   );
@@ -139,13 +99,14 @@ export function ProfileHeaderContentSkeleton() {
     <div aria-hidden className="contents">
       <div className={COVER_FRAME} />
       <div className={BODY}>
-        <div className="-mt-11 w-fit rounded-full border-4 border-card bg-card">
+        <div className="-ms-1 -mt-11 w-fit rounded-full border-4 border-card bg-card">
           <Skeleton className="size-22 rounded-full" />
         </div>
-        <Skeleton className="h-7 w-1/2" />
-        <Skeleton className="h-3.5 w-1/4" />
-        <Skeleton className="h-3.5 w-3/4" />
-        <Skeleton className="h-3.5 w-1/3" />
+        <div className="flex flex-col gap-1">
+          <Skeleton className="h-7 w-1/2" />
+          <Skeleton className="h-3.5 w-1/4" />
+        </div>
+        <ProfileFactsSkeleton variant="header" />
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl } from "@/domain/media/media";
 import type { PostingAuthority } from "@/domain/session/challenge";
 import { shareRecentRead, shortenOnFallback } from "@/domain/source/source.data";
+import { amountOf } from "@/domain/wallet/wallet";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { hafsql, readWithFallback } from "@/server/hafsql";
@@ -64,6 +65,8 @@ interface HafsqlProfileRow {
   reputation: string;
   followers: number;
   following: number;
+  /** Posts and comments (`hive_accounts_info_view_lite`; bigint, so text). Absent from list rows. */
+  post_count?: string | number | null;
   posting_json_metadata: string | null;
   json_metadata: string | null;
 }
@@ -79,8 +82,19 @@ export function toUser(row: Pick<HafsqlProfileRow, "name" | "reputation" | "post
   };
 }
 
-/** The ONE place a hivemind account row becomes a UserProfile: `toUser` plus the header's fields. */
-export function toUserProfile(row: HafsqlProfileRow): UserProfile {
+/** A row's post count as a number; null when missing or not a whole non-negative number. */
+function postCountOf(value: HafsqlProfileRow["post_count"]): number | null {
+  if (value === null || value === undefined) return null;
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+/**
+ * The ONE place a hivemind account row becomes a UserProfile: `toUser` plus the header's fields.
+ * `ownHp`: the account's own Hive Power in milli-HP (`vestsToHp` of its own VESTS), or null when
+ * it could not be read.
+ */
+export function toUserProfile(row: HafsqlProfileRow, ownHp: bigint | null = null): UserProfile {
   const metadata = profileMetadata(row.posting_json_metadata, row.json_metadata);
   return {
     ...toUser(row),
@@ -92,6 +106,8 @@ export function toUserProfile(row: HafsqlProfileRow): UserProfile {
     joinedAt: row.created_at.toISOString(),
     followers: row.followers,
     following: row.following,
+    postCount: postCountOf(row.post_count),
+    ownHp: ownHp === null ? null : amountOf(ownHp, "HP"),
   };
 }
 
@@ -111,9 +127,11 @@ async function cachedUserProfile(account: string): Promise<UserProfile | null> {
   "use cache";
   cacheLife(PROFILE_CACHE_LIFE);
   cacheTag(userTag(account));
-  const { value: row, source } = await readProfileRow(account);
-  shortenOnFallback(source);
-  return row ? toUserProfile(row) : null;
+  const [{ value: row, source }, ownHp] = await Promise.all([readProfileRow(account), readOwnHp(account)]);
+  // A profile whose Hive Power could not be read is kept only as long as a fallback answer, so the
+  // number comes back soon instead of after the full cache life.
+  shortenOnFallback(source, row && ownHp === null ? "fallback" : undefined);
+  return row ? toUserProfile(row, ownHp) : null;
 }
 
 /**
@@ -144,8 +162,9 @@ function readProfileRowNow(account: string) {
     budget: "lookup",
     primary: async () => {
       const [found] = await hafsql.query<HafsqlProfileRow>(
-        `SELECT v.name, v.created_at, v.reputation, v.followers, v.following, v.posting_json_metadata, v.json_metadata
+        `SELECT v.name, v.created_at, v.reputation, v.followers, v.following, l.post_count, v.posting_json_metadata, v.json_metadata
          FROM hivemind_app.hive_accounts_view v
+         LEFT JOIN hivemind_app.hive_accounts_info_view_lite l ON l.id = v.id
          WHERE v.name = $1`,
         [account],
         READ_OPTIONS,
@@ -173,6 +192,7 @@ const bridgeProfileSchema = z.object({
   created: chainTimeSchema,
   reputation: z.number().catch(25),
   stats: z.object({ followers: z.number().int().catch(0), following: z.number().int().catch(0) }),
+  post_count: z.number().int().nonnegative().nullable().catch(null),
   /** The profile metadata, already parsed (posting metadata, else the older account metadata). */
   metadata: z.unknown(),
 });
@@ -189,6 +209,7 @@ export function bridgeProfileRow(profile: z.infer<typeof bridgeProfileSchema>): 
     reputation: rawReputationOf(profile.reputation),
     followers: profile.stats.followers,
     following: profile.stats.following,
+    post_count: profile.post_count,
     posting_json_metadata: JSON.stringify(profile.metadata ?? {}),
     json_metadata: null,
   };
@@ -288,9 +309,37 @@ export async function getPostingAuthority(account: string): Promise<PostingAutho
 // KE ratio (the reputation badge's popover)
 
 const bigInteger = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)]).transform((value) => BigInt(value));
-const keAccountsSchema = z.array(
+const stakeAccountsSchema = z.array(
   z.object({ name: z.string(), vesting_shares: assetSchema, posting_rewards: bigInteger, curation_rewards: bigInteger }),
 );
+/** The KE popover waits for its answer; the profile header waits at most this long for its Hive Power, then shows without it. */
+const KE_READ_TIMEOUT_MS = 6_000;
+const PROFILE_HP_TIMEOUT_MS = 2_500;
+
+/**
+ * An account's own stake and lifetime rewards from `condenser_api.get_accounts` (HafSQL has no
+ * lifetime totals and hivemind no stake), with the share price: the ONE read behind the profile's
+ * Hive Power and the KE ratio. Null for an unknown account or a non-VESTS answer. Throws when no
+ * Hive API node answers.
+ */
+async function readAccountStake(account: string, timeoutMs: number): Promise<{ ownHp: bigint; postingRewards: bigint; curationRewards: bigint } | null> {
+  const [accounts, ratio] = await Promise.all([
+    hiveRpc.call("condenser_api.get_accounts", [[account]], stakeAccountsSchema, { timeoutMs }),
+    getVestingRatio(),
+  ]);
+  const row = accounts.find(({ name }) => name === account);
+  if (!row || row.vesting_shares.symbol !== "VESTS") return null;
+  return { ownHp: vestsToHp(unitsOf(row.vesting_shares), ratio), postingRewards: row.posting_rewards, curationRewards: row.curation_rewards };
+}
+
+/** The profile's own Hive Power in milli-HP, or null when it cannot be read now (never throws). */
+async function readOwnHp(account: string): Promise<bigint | null> {
+  try {
+    return (await readAccountStake(account, PROFILE_HP_TIMEOUT_MS))?.ownHp ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * An account's KE ratio (`keRatio`), read when a reader opens its reputation badge, never while
@@ -303,12 +352,6 @@ export async function getAuthorKe(account: string): Promise<AuthorKe | null> {
   cacheLife(KE_CACHE_LIFE);
   cacheTag(userTag(account));
   if (!isAccountName(account)) return null;
-  const [accounts, ratio] = await Promise.all([
-    hiveRpc.call("condenser_api.get_accounts", [[account]], keAccountsSchema, { timeoutMs: 6_000 }),
-    getVestingRatio(),
-  ]);
-  const row = accounts.find(({ name }) => name === account);
-  if (!row || row.vesting_shares.symbol !== "VESTS") return null;
-  const ownHp = vestsToHp(unitsOf(row.vesting_shares), ratio);
-  return { ke: keRatio({ postingRewards: row.posting_rewards, curationRewards: row.curation_rewards }, ownHp) };
+  const stake = await readAccountStake(account, KE_READ_TIMEOUT_MS);
+  return stake ? { ke: keRatio({ postingRewards: stake.postingRewards, curationRewards: stake.curationRewards }, stake.ownHp) } : null;
 }

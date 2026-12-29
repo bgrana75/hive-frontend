@@ -130,6 +130,8 @@ describe("JSON-LD builders", () => {
       joinedAt: "2020-01-01T00:00:00.000Z",
       followers: 10,
       following: 4,
+      postCount: 12,
+      ownHp: null,
     };
     expect(parsed(profileJsonLd(profile))).toMatchObject({
       "@type": "ProfilePage",

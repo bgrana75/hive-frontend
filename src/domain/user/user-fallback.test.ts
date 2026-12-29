@@ -10,6 +10,8 @@ vi.mock("@/domain/source/source.data", async (actual) => ({
   ...(await actual<typeof import("@/domain/source/source.data")>()),
   shareRecentRead: <T>(_key: string, run: () => Promise<T>) => run(),
 }));
+// The share price: 1 HP per 2,000 VESTS (fund 0.500 HIVE in milli-HIVE over 1,000 VESTS in micro-VESTS).
+vi.mock("@/domain/wallet/wallet.data", () => ({ getVestingRatio: async () => ({ fundUnits: "500", sharesUnits: "1000000000" }) }));
 vi.mock("@/server/hafsql", async () => (await import("@/test/hafsql-mock")).hafsqlMock(m.query));
 vi.mock("@/server/hive-rpc", async () => {
   const { HiveRpcError } = await vi.importActual<typeof import("@/server/hive-rpc/client")>("@/server/hive-rpc/client");
@@ -18,7 +20,7 @@ vi.mock("@/server/hive-rpc", async () => {
 
 const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { HiveRpcError } = await import("@/server/hive-rpc/client");
-const { getUserList, getUserProfile } = await import("./user.data");
+const { getUserList, getUserProfile, toUserProfile } = await import("./user.data");
 const { rawReputationOf, reputationScore } = await import("./user");
 
 const metadata = { profile: { name: "A. Feng", about: "Experience is everything.", location: "Earth", website: "https://hive.blog/@aafeng", cover_image: "https://images.hive.blog/c.png" } };
@@ -54,12 +56,65 @@ describe("rawReputationOf", () => {
   });
 });
 
+describe("toUserProfile", () => {
+  it("joined date as ISO, hivemind's post count, own HP as an HP amount", () => {
+    const profile = toUserProfile({ ...hafsqlProfile, post_count: "2982" }, BigInt(12_436_512));
+    expect(profile.joinedAt).toBe("2017-07-21T11:11:57.000Z");
+    expect(profile.postCount).toBe(2982);
+    expect(profile.ownHp).toEqual({ units: "12436512", symbol: "HP" });
+    expect(profile.location).toBe("Earth");
+  });
+
+  it("zero Hive Power is an amount of zero, not unknown", () => {
+    expect(toUserProfile(hafsqlProfile, BigInt(0)).ownHp).toEqual({ units: "0", symbol: "HP" });
+  });
+
+  it("missing post count and Hive Power are null, never zero", () => {
+    const profile = toUserProfile(hafsqlProfile);
+    expect(profile.postCount).toBeNull();
+    expect(profile.ownHp).toBeNull();
+    expect(toUserProfile({ ...hafsqlProfile, post_count: null }).postCount).toBeNull();
+    expect(toUserProfile({ ...hafsqlProfile, post_count: "-1" }).postCount).toBeNull();
+  });
+
+  it("no location in the metadata is null", () => {
+    expect(toUserProfile({ ...hafsqlProfile, posting_json_metadata: "{}" }).location).toBeNull();
+  });
+});
+
+describe("getUserProfile's own Hive Power", () => {
+  const accounts = (vests: string) => [{ name: "aafeng", vesting_shares: vests, posting_rewards: 1, curation_rewards: 2 }];
+  const answer = (vests: string) => async (method: string, _params: unknown, schema: { parse: (value: unknown) => unknown }) => {
+    if (method !== "condenser_api.get_accounts") throw new Error(`unexpected ${method}`);
+    return schema.parse(accounts(vests));
+  };
+
+  it("own VESTS through the ONE conversion, next to the row's post count", async () => {
+    m.query.mockResolvedValueOnce([{ ...hafsqlProfile, post_count: "2982" }]);
+    m.call.mockImplementation(answer("24873.024000 VESTS"));
+    const profile = await getUserProfile("aafeng");
+    expect(profile?.ownHp).toEqual({ units: "12436", symbol: "HP" });
+    expect(profile?.postCount).toBe(2982);
+  });
+
+  it("no Hive API node: the profile without Hive Power", async () => {
+    m.query.mockResolvedValueOnce([hafsqlProfile]);
+    m.call.mockRejectedValue(new HiveRpcError("unavailable", "condenser_api.get_accounts", "no node answered"));
+    const profile = await getUserProfile("aafeng");
+    expect(profile?.name).toBe("aafeng");
+    expect(profile?.ownHp).toBeNull();
+  });
+});
+
 describe("getUserProfile with the Hive API fallback", () => {
   it("HafSQL down: the same profile from bridge.get_profile", async () => {
-    m.query.mockResolvedValueOnce([hafsqlProfile]);
+    m.query.mockResolvedValueOnce([{ ...hafsqlProfile, post_count: "2982" }]);
+    m.call.mockImplementation(async (method: string, _params: unknown, schema: { parse: (value: unknown) => unknown }) =>
+      schema.parse(method === "bridge.get_profile" ? bridgeProfile() : [{ name: "aafeng", vesting_shares: "2000.000000 VESTS", posting_rewards: 0, curation_rewards: 0 }]),
+    );
     const primary = await getUserProfile("aafeng");
+    expect(primary?.ownHp).toEqual({ units: "1000", symbol: "HP" });
     m.query.mockRejectedValue(new HafsqlUnavailableError());
-    m.call.mockImplementation(async (_method: string, _params: unknown, schema: { parse: (value: unknown) => unknown }) => schema.parse(bridgeProfile()));
     expect(await getUserProfile("aafeng")).toEqual(primary);
     expect(m.call).toHaveBeenCalledWith("bridge.get_profile", { account: "aafeng" }, expect.anything(), expect.anything());
   });

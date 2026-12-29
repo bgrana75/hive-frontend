@@ -73,6 +73,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReputationDetails, ReputationScore } from "@/components/user/reputation-score";
 import { ProfileEditSkeleton } from "@/components/user/profile-edit-skeleton";
+import { ProfileFacts, ProfileFactsSkeleton } from "@/components/user/profile-facts";
+import { amountOf } from "@/domain/wallet/wallet";
 import { ProfileHeader, ProfileHeaderSkeleton } from "@/components/user/profile-header";
 import { EditProfileButton } from "@/components/user/profile-owner-action";
 import { ProfileBlogPosts, ProfilePostViewTabs, ProfileTabControls } from "@/components/user/profile-post-views";
@@ -279,6 +281,8 @@ export default function DevUiPage() {
     joinedAt: "2017-06-02T10:00:00.000Z",
     followers: 12_480,
     following: 312,
+    postCount: 4_812,
+    ownHp: amountOf(BigInt(12_436_512), "HP"),
   };
   const sampleEditableProfile: EditableProfile = {
     account: s("postAuthor"),
@@ -672,6 +676,14 @@ export default function DevUiPage() {
               }}
             />
             <UserCard user={toUserRef(s("postAuthor"))} title={sidebar("author")} />
+            <div data-demo="author-card">
+              <UserCard user={sampleProfile} title={sidebar("author")} reputation={sampleProfile.reputation}>
+                <ProfileFacts profile={sampleProfile} variant="card" />
+              </UserCard>
+            </div>
+            <UserCard user={sampleProfile} title={sidebar("author")}>
+              <ProfileFactsSkeleton variant="card" />
+            </UserCard>
           </div>
         </Stack>
         <Stack label={t("labels.postComposer")}>
@@ -849,7 +861,7 @@ export default function DevUiPage() {
           <ProfileHeader profile={sampleProfile} tabs={<ProfileTabs account={s("postAuthor")} />} />
         </Stack>
         <Stack label={t("labels.profileHeaderQuiet")}>
-          <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, reputation: 25 }} />
+          <ProfileHeader profile={{ ...sampleProfile, coverUrl: null, about: null, location: null, website: null, displayName: s("commentB"), name: s("commentB"), followers: 0, following: 1, reputation: 25, postCount: 0, ownHp: amountOf(BigInt(0), "HP") }} />
         </Stack>
         <Row label={t("labels.profileActions")}>
           <EditProfileButton />

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { routes } from "@/config/routes";
+import type { Amount } from "@/domain/wallet/wallet";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl, proxiedImageUrl } from "@/domain/media/media";
 import type { Degradable } from "@/domain/source/source";
@@ -68,6 +69,10 @@ export interface UserProfile extends User {
   joinedAt: string;
   followers: number;
   following: number;
+  /** hivemind's count of the account's posts and comments together (not deleted); null when unknown. */
+  postCount: number | null;
+  /** The account's OWN Hive Power (its VESTS, without delegations in or out); null when it could not be read. */
+  ownHp: Amount | null;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -653,7 +653,7 @@
       "hiddenComment": "Aviso de comentário oculto",
       "foldRow": "Linha recolhida (contas silenciadas, comentários automáticos)",
       "commentThread": "Conversa de comentários: aninhamento, recolher, mais respostas, automáticos",
-      "sidebarBoxes": "Barra lateral: comunidade e autor",
+      "sidebarBoxes": "Barra lateral: comunidade, autor (simples, com seus dados, dados carregando)",
       "postSkeletons": "Carregando: post e comentários",
       "accountMenu": "Menu da conta",
       "manaBars": "Barras de recursos sob o avatar (poder de voto, Resource Credits): passe o mouse no avatar para ver a dica; o bloco abre o menu da conta. Normal e baixo",
@@ -2252,6 +2252,8 @@
     "joined": "Entrou em {date}",
     "followers": "<strong>{formatted}</strong> {count, plural, one {seguidor} other {seguidores}}",
     "following": "<strong>{formatted}</strong> seguindo",
+    "postCount": "<strong>{formatted}</strong> {count, plural, one {post ou comentário} other {posts e comentários}}",
+    "ownHpTitle": "Hive Power próprio: {exact} (sem contar delegações)",
     "editProfile": "Editar perfil",
     "tabsLabel": "Seções do perfil",
     "tabs": {
