@@ -91,9 +91,11 @@ What was chosen, and why:
   the Videos views) wear it too. The page itself stays neutral.
 - **Snaps are X-like rows:** one continuous surface with hairline dividers, the avatar in a left column, one meta
   line (author · age · "via" app), the action row under the text (across the row on phones).
-- **Reading density (owner, 2026-12-27; X for snaps):** post bodies 16px / 1.6 (25.6px) with 12px between blocks,
-  headings one step down (20/18/16px), page titles 24px from `sm` (22px on phones); comments 15px / 1.45 with 8px
-  between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
+- **Reading density (owner, 2026-12-27, denser again 2026-12-29; X for snaps):** post bodies 15px / 22px with 10px
+  between blocks; body headings 18 / 17 / 15px (the last bold) with 20px above them, so a heading belongs to the
+  text under it; quotes in a row 4px apart (an empty `<p></p>` spacer takes no gap); lists and table cells on the
+  same rhythm (cells 6×10px); code blocks 13px. Page titles 24px from `sm` (22px on phones); comments 14px / 20px
+  with 7px between blocks, so they read as secondary; snaps 15px / 20px with 6px between blocks and their headings flattened
   to bold at body size. The gap between blocks is the same inside a wrapper (`<div class="text-justify">`, `<center>`:
   PeakD and others often wrap a whole body), for block children only. Snap rows: 12px padding, a small gap under the meta line (also before a heading), long snaps
   cut at ten lines of TEXT with "Show more" (pictures and videos never count, are never sliced and stay visible under the cut, as on X; never on the snap's own page), a link written as its URL shown shortened like X
@@ -229,7 +231,7 @@ Screens: `docs/mockups/built/actions-*.jpg` (Night and Light, 1280 and 390 wide)
   under it the checkbox "Also show on my blog" (owner request 2026-12-25, as PeakD offers it: checked by default
   with a community; on and disabled with none, with the hint that such a post is always on the blog; not shown
   when editing); title;
-  the comment composer's Write / Preview body at post size (a 320px field, the post page's 16px preview); tags as
+  the comment composer's Write / Preview body at post size (a 320px field, the post page's body size in its preview); tags as
   chips under the body (Enter, comma or space adds; a refused tag stays in the entry with the reason); Cancel and
   Post bottom right. Checks show only after the first Post press, each under its field, plus "Check the
   highlighted fields." and focus on the first one. The place of a post being edited is shown as text ("A post

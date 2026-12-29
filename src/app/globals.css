@@ -376,19 +376,21 @@ html[data-pull-refresh] {
  * RENDERED HIVE CONTENT — the one style for bodies from the content renderer
  * (src/domain/content/content-renderer.ts), wrapped by RenderedBody (`.hive-content`). The renderer
  * only emits a fixed set of elements and `hc-*` classes, all styled here with tokens. Every body size
- * lives here (owner, 2026-12-27: denser reading, X for snaps):
- * - post: 16px / 1.6 (25.6px), 12px between blocks, headings one step down from the old scale;
- * - `data-variant="comment"`: 15px / 1.45 (about 22px), 8px between blocks: reads as secondary;
+ * lives here (owner, 2026-12-27: denser reading, X for snaps; 2026-12-29: denser again for long posts):
+ * - post: 15px / 22px, 10px between blocks, headings 18 / 17 / 15px (bold) with 20px above them,
+ *   consecutive quotes 4px apart;
+ * - `data-variant="comment"`: 14px / 20px, 7px between blocks (8px scaled with the type): reads as
+ *   secondary;
  * - `data-variant="snap"`: 15px / 20px, 6px between blocks, headings flattened to bold at body
  *   size (a snap is a message, not a document);
  * - `data-variant="compact"`: the small sidebar size (a community's description).
  */
 @layer components {
   .hive-content {
-    @apply text-base leading-[1.6] break-words text-foreground;
+    @apply text-[15px] leading-[22px] break-words text-foreground;
     overflow-wrap: anywhere;
     &[data-variant="comment"] {
-      @apply text-[15px] leading-[1.45];
+      @apply text-sm leading-5;
     }
     &[data-variant="snap"] {
       @apply text-[15px] leading-5;
@@ -402,10 +404,14 @@ html[data-pull-refresh] {
        links side by side stay on one line. */
     & > * + *,
     & :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
-      @apply mt-3;
+      @apply mt-2.5;
     }
-    &:is([data-variant="comment"], [data-variant="compact"]) > * + *,
-    &:is([data-variant="comment"], [data-variant="compact"]) :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
+    &[data-variant="comment"] > * + *,
+    &[data-variant="comment"] :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
+      @apply mt-[7px];
+    }
+    &[data-variant="compact"] > * + *,
+    &[data-variant="compact"] :where(div, details) > * + :where(p, div, ul, ol, dl, blockquote, pre, figure, details, h2, h3, h4, h5, h6) {
       @apply mt-2;
     }
     &[data-variant="snap"] > * + *,
@@ -417,20 +423,22 @@ html[data-pull-refresh] {
       display: block;
       clear: both;
     }
+    /* A heading sits twice the block gap below the text above it and one gap above its own text, so it
+       reads as the start of what follows. A post's h2 / h3 are the body's h1 / h2 (the page title is h1). */
     & :where(h2, h3, h4, h5, h6) {
-      @apply mt-6 leading-snug font-semibold;
+      @apply mt-5 leading-snug font-semibold;
     }
     & :where(h2) {
-      @apply text-xl;
-    }
-    & :where(h3) {
       @apply text-lg;
     }
+    & :where(h3) {
+      @apply text-[17px];
+    }
     & :where(h4, h5, h6) {
-      @apply text-base;
+      @apply text-[15px] font-bold;
     }
     &:is([data-variant="comment"], [data-variant="compact"]) :where(h3, h4, h5, h6) {
-      @apply mt-3 text-base;
+      @apply mt-3 text-[15px];
     }
     &[data-variant="snap"] :where(h2, h3, h4, h5, h6) {
       @apply mt-1.5 text-[1em] leading-[inherit] font-bold;
@@ -470,7 +478,18 @@ html[data-pull-refresh] {
       @apply border-s-2 border-border ps-4 text-muted-foreground;
     }
     & :where(blockquote > * + *) {
-      @apply mt-2;
+      @apply mt-1.5;
+    }
+    /* Quotes in a row read as one passage: 4px apart (in every variant, after the block gaps, and
+       across an empty <p></p> spacer between them). An empty paragraph takes no gap of its own. */
+    & blockquote + blockquote,
+    & blockquote + p:empty + blockquote,
+    &[data-variant] blockquote + blockquote,
+    &[data-variant] blockquote + p:empty + blockquote {
+      @apply mt-1;
+    }
+    & :where(p:empty) {
+      @apply hidden;
     }
     & :where(code, kbd, samp) {
       @apply rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.875em];
@@ -513,10 +532,10 @@ html[data-pull-refresh] {
       @apply max-w-full overflow-x-auto rounded-lg border border-border;
     }
     & :where(table) {
-      @apply w-full border-collapse text-[0.9em];
+      @apply w-full border-collapse text-[0.9em] leading-5;
     }
     & :where(th, td) {
-      @apply border-b border-border px-3 py-2 text-start align-top;
+      @apply border-b border-border px-2.5 py-1.5 text-start align-top;
       /* Words stay whole in cells: a wide table scrolls in its box instead of splitting "HIVE". */
       overflow-wrap: normal;
     }

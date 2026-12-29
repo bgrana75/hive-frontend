@@ -161,6 +161,10 @@ Once those were down, the white only had to go where the light actually hits.
 
 > Paint what you see, not what you know.
 
+> Squint until only the values are left.
+
+> The light decides the colour, not the object.
+
 I knew squirrels are brown. What I saw, against the snow, was almost black on the shadow side and a bright copper edge where the sun caught the fur. Painting the copper edge first made the whole animal sit in the scene.
 
 ### Brushes and settings
