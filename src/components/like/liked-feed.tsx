@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { uniqueItems } from "@/components/list/unique-items";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { PostCard } from "@/components/post/post-card";
 import { SnapCard } from "@/components/snap/snap-card";
@@ -26,14 +27,7 @@ export function LikedFeed({ account, initialPage }: { account: string; initialPa
     load: (cursor) => loadMoreLiked(account, cursor),
     errorMessage: t("loadMoreError"),
   });
-  const seen = new Set<string>();
-  const items = pages.flatMap((page) =>
-    page.items.flatMap((item) => {
-      if (seen.has(item.key)) return [];
-      seen.add(item.key);
-      return [{ item, reference: page.asOf }];
-    }),
-  );
+  const items = uniqueItems(pages, (page) => page.items, (item) => item.key).map(({ item, page }) => ({ item, reference: page.asOf }));
 
   if (items.length === 0 && done) {
     return <EmptyState title={t("likes.empty.title")} description={t("likes.empty.description", { name: account })} />;

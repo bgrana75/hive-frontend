@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { uniqueItems } from "@/components/list/unique-items";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -22,14 +23,10 @@ export function AuthorCommentFeed({ author, initialPage }: { author: string; ini
     load: (cursor) => loadMoreAuthorComments(author, cursor),
     errorMessage: t("loadMoreError"),
   });
-  const seen = new Set<string>();
-  const items = pages.flatMap((page) =>
-    page.comments.flatMap((comment) => {
-      if (seen.has(comment.key)) return [];
-      seen.add(comment.key);
-      return [{ comment, reference: page.asOf }];
-    }),
-  );
+  const items = uniqueItems(pages, (page) => page.comments, (comment) => comment.key).map(({ item, page }) => ({
+    comment: item,
+    reference: page.asOf,
+  }));
 
   if (items.length === 0 && done) {
     return <EmptyState title={t("comments.empty.title")} description={t("comments.empty.description", { name: author })} />;

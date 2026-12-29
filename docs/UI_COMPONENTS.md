@@ -379,7 +379,7 @@ Hooks:
   unread count from the viewer-state batch (`notifications: true`), read once per page when a badge shows.
 - `useShare()` (`src/components/content`) opens the share sheet or copies the link.
 - `usePagedList({ listKey, initialPage, nextCursor, load, errorMessage, personal? })` (`src/components/list`):
-  `{ pages, loading, done, loadMore, appendAfter }` (`appendAfter(cursor, page)`: a page the server streamed in, added only while the list still ends at `cursor`) for every Load-more list (PostFeed, LikedFeed, AuthorCommentFeed,
+  `{ pages, loading, done, loadMore, appendAfter }` (`appendAfter(cursor, page)`: a page the server streamed in, added only while the list still ends at `cursor`; each list shows its pages' items through `uniqueItems(pages, itemsOf, keyOf, shownElsewhere?)`, `src/components/list/unique-items.ts`, THE de-duplication of every paged list, by content key, comment key or user name, never by row id: mirror and chain pages give one post two ids) for every Load-more list (PostFeed, LikedFeed, AuthorCommentFeed,
   UserList, WalletHistory, NotificationList); a failed page toasts `errorMessage`. Over
   `useRememberedState(key, initial, { personal?, pages })`, the `useState` of a list's pages (SnapTimeline uses
   it directly): back / forward brings back the pages and the place (React Activity while Next.js keeps the page;
