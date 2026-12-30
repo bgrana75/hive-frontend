@@ -91,7 +91,7 @@ const OVERFLOW: Record<
     ],
     moreHidden: "@min-[21.5rem]:hidden",
   },
-  // Measured again 2026-12-27 with pt-BR's "US$ 0,003" and "Responder": below 22rem the down arrow
+  // Measured again 2026-12-27 with pt-BR's "US$ 0,003" (since 2026-12-29 "$0,003", shorter) and "Responder": below 22rem the down arrow
   // goes to More, below 20rem Reply is its icon (ReplyAction), so a deep reply on a 320px phone fits.
   comment: {
     downvote: { show: "@min-[22rem]:contents", px: 352 },

@@ -376,6 +376,20 @@ describe("payout display", () => {
     expect(formatPayout(BigInt(1234567), "en")).toBe("$1,234.57");
   });
 
+  it("writes a bare $ before the number in every language, never US$, with the reader's separators", () => {
+    expect(formatPayout(BigInt(1340), "en")).toBe("$1.34");
+    for (const locale of ["pt-BR", "es"]) {
+      expect(formatPayout(BigInt(1340), locale)).toBe("$1,34");
+      expect(formatPayout(BigInt(0), locale)).toBe("$0,00");
+      expect(formatPayout(BigInt(3), locale)).toBe("$0,003");
+      expect(formatPayout(BigInt(12345678), locale)).toBe("$12.345,68");
+    }
+    expect(formatPayout(BigInt(1234567), "pt-BR")).toBe("$1.234,57");
+    // Spanish groups thousands only from five digits (CLDR's minimum grouping), as the reader expects.
+    expect(formatPayout(BigInt(1234567), "es")).toBe("$1234,57");
+    expect(formatPayout(BigInt(-1340), "en")).toBe("-$1.34");
+  });
+
   it("is paid out seven days after creation", () => {
     expect(isPaidOut(created, new Date("2026-12-07T23:59:59Z"))).toBe(false);
     expect(isPaidOut(created, new Date("2026-12-08T00:00:00Z"))).toBe(true);

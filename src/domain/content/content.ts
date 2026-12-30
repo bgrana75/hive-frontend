@@ -691,8 +691,12 @@ export function payoutDaysLeft(createdAt: Date, asOf: Date): number | null {
 const payoutFormatters = new Map<string, Intl.NumberFormat>();
 
 /**
- * The one payout display: milli-HBD as dollars ("$14.99"), as Hive front-ends show it. Two
- * decimals; amounts under one cent keep three ("$0.003") so a small payout does not read as zero.
+ * The one dollar display: milli-HBD as dollars ("$14.99"), as Hive front-ends show it. Every dollar
+ * value goes through it (payouts, vote estimates, the wallet's estimated value, alerts). Always a
+ * bare "$" right before the number (owner, 2026-12-29: never "US$"), the number in the reader's
+ * locale ("$14,99" in pt-BR and es), which `style: "currency"` cannot give (pt-BR writes
+ * "US$ 14,99", es "14,99 US$"). Two decimals; amounts under one cent keep three ("$0.003") so a
+ * small payout does not read as zero.
  */
 export function formatPayout(milliHbd: bigint, locale: string): string {
   const tiny = milliHbd > BigInt(0) && milliHbd < BigInt(10);
@@ -700,15 +704,12 @@ export function formatPayout(milliHbd: bigint, locale: string): string {
   let formatter = payoutFormatters.get(key);
   if (!formatter) {
     const digits = tiny ? 3 : 2;
-    formatter = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
+    formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
     payoutFormatters.set(key, formatter);
   }
-  return formatter.format(Number(milliHbd) / 1000);
+  const negative = milliHbd < BigInt(0);
+  const amount = formatter.format(Math.abs(Number(milliHbd)) / 1000);
+  return `${negative ? "-" : ""}$${amount}`;
 }
 
 /**
