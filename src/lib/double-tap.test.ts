@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DOUBLE_TAP, isTap, registerTap, type TapPoint } from "./double-tap";
+import { DOUBLE_TAP, isTap, isTapPointer, pictureClickRoute, pictureTap, registerTap, type TapPoint } from "./double-tap";
 
 const at = (t: number, x = 100, y = 100): TapPoint => ({ x, y, t });
 
@@ -38,5 +38,30 @@ describe("registerTap", () => {
     expect(state.double).toBe(true);
     state = registerTap(state.previous, at(400));
     expect(state.double).toBe(false);
+  });
+});
+
+describe("a picture that opens its post", () => {
+  it("a mouse click is the link's (at once, new tabs as a link); a finger or a pen is held for the recogniser", () => {
+    expect(pictureClickRoute("mouse")).toBe("link");
+    expect(pictureClickRoute(null)).toBe("link");
+    expect(pictureClickRoute("touch")).toBe("held");
+    expect(pictureClickRoute("pen")).toBe("held");
+    expect(isTapPointer("pen")).toBe(true);
+    expect(isTapPointer("mouse")).toBe(false);
+  });
+
+  it("a single tap opens after the window; the second tap of a double likes instead", () => {
+    const first = pictureTap(null, at(0));
+    expect(first.action).toBe("open-after-window");
+    const second = pictureTap(first.previous, at(DOUBLE_TAP.maxGapMs - 50, 110, 104));
+    expect(second.action).toBe("like");
+    expect(second.previous).toBeNull();
+    // Too late for a double: a new single tap.
+    expect(pictureTap(first.previous, at(DOUBLE_TAP.maxGapMs + 1)).action).toBe("open-after-window");
+  });
+
+  it("keeps the platforms' window of 300 ms", () => {
+    expect(DOUBLE_TAP.maxGapMs).toBe(300);
   });
 });

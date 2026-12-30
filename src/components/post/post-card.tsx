@@ -6,9 +6,11 @@ import { useTranslations } from "next-intl";
 import { CardVideo } from "@/components/content/card-video";
 import { ContentImage } from "@/components/content/content-image";
 import { ImageCarousel } from "@/components/content/image-carousel";
+import { PictureLink } from "@/components/content/picture-link";
 import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { useGalleryReport } from "@/components/reading/gallery-report";
 import { ImpressionMarker } from "@/components/reading/impression-marker";
+import { useNavigate } from "@/components/shell/use-navigate";
 import { Card } from "@/components/ui/card";
 import type { PostSummary } from "@/domain/post/post";
 
@@ -55,6 +57,12 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
   const imageAlt = t("imageAlt", { title: post.title });
   // The post page's skeleton takes the shape of the page this card opens (a watch page for a video).
   const opening = () => notePostOpening(post.video !== null);
+  const { navigate } = useNavigate();
+  // A finger's or a pen's single tap on the picture, once the double-tap window passed: the title's own navigation.
+  const openFromPicture = () => {
+    opening();
+    navigate(post.url);
+  };
 
   return (
     <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card" pressable>
@@ -83,12 +91,14 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
                 {post.video ? (
                   <CardVideo video={post.video} still={post.thumbnailUrl} eager={eagerImage} />
                 ) : post.thumbnailUrl ? (
-                  // A single tap on the picture does nothing, so a double tap likes (a video's tap plays it: none there).
-                  <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount}>
+                  // The picture opens the post (a mouse at once; a finger after the double-tap window), a double tap likes.
+                  <DoubleTapLike target={{ author: post.author.name, permlink: post.permlink }} count={post.likeCount} onPictureTap={openFromPicture}>
                     {post.images ? (
-                      <CardGallery post={post} images={post.images} alt={imageAlt} eager={eagerImage} />
+                      <CardGallery post={post} images={post.images} alt={imageAlt} eager={eagerImage} onOpen={opening} />
                     ) : (
-                      <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                      <PictureLink href={post.url} onOpen={opening}>
+                        <ContentImage src={post.thumbnailUrl} alt={imageAlt} eager={eagerImage} />
+                      </PictureLink>
                     )}
                   </DoubleTapLike>
                 ) : null}
@@ -110,11 +120,11 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
 }
 
 /** The card's pictures as a gallery, reporting how far they were browsed (the `gallery` reading signal). */
-function CardGallery({ post, images, alt, eager }: { post: PostSummary; images: string[]; alt: string; eager: boolean }) {
+function CardGallery({ post, images, alt, eager, onOpen }: { post: PostSummary; images: string[]; alt: string; eager: boolean; onOpen: () => void }) {
   const { reached, element } = useGalleryReport(post.author.name, post.permlink);
   return (
     <div ref={element}>
-      <ImageCarousel images={images} alt={alt} eager={eager} onShow={reached} />
+      <ImageCarousel images={images} alt={alt} eager={eager} onShow={reached} href={post.url} onOpen={onOpen} />
     </div>
   );
 }

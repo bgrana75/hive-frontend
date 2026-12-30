@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 
 import { ContentImage } from "./content-image";
+import { PictureLink } from "./picture-link";
 
 export type ImageCarouselProps = {
   /** Proxied picture URLs (a DTO's `images`), the cover first; two or more. */
@@ -17,6 +18,10 @@ export type ImageCarouselProps = {
   eager?: boolean;
   /** Told the 1-based number of each picture shown (for the reading signal); called on every move. */
   onShow?: (picture: number) => void;
+  /** The post the pictures open (`PictureLink` on each); without it the pictures are not links. */
+  href?: string;
+  /** Called as a mouse click on a picture opens the post (see PictureLink). */
+  onOpen?: () => void;
 };
 
 /** A horizontal move of at least this many pixels, mostly sideways, is a swipe. */
@@ -32,11 +37,12 @@ export const stepWithin = (index: number, step: number, count: number): number =
  * height): arrow buttons over the picture (shown on hover and keyboard focus, always but dimmer on
  * touch screens), a swipe on touch, the arrow keys when it has focus, and a "2 / 7" position. Only
  * the shown picture and the next load; one further loads as each is reached, and a loaded picture
- * stays. The arrows are buttons, so they never open the post, and a double tap around them still
- * likes (DoubleTapLike leaves buttons alone; a swipe is not a tap). No horizontal overflow: the row
+ * stays. With `href`, each picture is a `PictureLink` to the post (a click or a single tap opens it);
+ * the arrows are buttons beside the pictures, so they never open it, and a swipe is not a tap (it
+ * opens nothing, and a double tap around them still likes). No horizontal overflow: the row
  * of pictures is clipped by the frame.
  */
-export function ImageCarousel({ images, alt, eager = false, onShow }: ImageCarouselProps) {
+export function ImageCarousel({ images, alt, eager = false, onShow, href, onOpen }: ImageCarouselProps) {
   const t = useTranslations("Content.gallery");
   const [index, setIndex] = useState(0);
   // Pictures 0..loaded are mounted: the shown one and the next.
@@ -90,6 +96,8 @@ export function ImageCarousel({ images, alt, eager = false, onShow }: ImageCarou
     setDrag(null);
   };
 
+  const picture = (src: string, slide: number) => <ContentImage src={slide <= loaded ? src : null} alt={alt} eager={eager && slide === 0} />;
+
   const arrow = "absolute top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/gallery:opacity-100 group-focus-within/gallery:opacity-100 pointer-coarse:opacity-85";
 
   return (
@@ -121,7 +129,13 @@ export function ImageCarousel({ images, alt, eager = false, onShow }: ImageCarou
             inert={slide !== index}
             className="w-full shrink-0"
           >
-            <ContentImage src={slide <= loaded ? src : null} alt={alt} eager={eager && slide === 0} />
+            {href ? (
+              <PictureLink href={href} onOpen={onOpen}>
+                {picture(src, slide)}
+              </PictureLink>
+            ) : (
+              picture(src, slide)
+            )}
           </div>
         ))}
       </div>

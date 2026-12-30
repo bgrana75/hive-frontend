@@ -1,13 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useSession } from "@/components/auth/session-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
 import { LikeIcon } from "@/components/ui/icons";
 import type { LikeTarget } from "@/domain/like/like";
-import { isTap, registerTap, type TapPoint } from "@/lib/double-tap";
+import { DOUBLE_TAP, isTap, isTapPointer, pictureTap, registerTap, type TapPoint } from "@/lib/double-tap";
 import { KEYFRAMES, MOTION, play } from "@/lib/motion";
 
 import { useLike } from "./like-provider";
@@ -23,11 +23,17 @@ export type DoubleTapSurface = "anywhere" | "lead-image";
 /** What a single tap already does something with: a double tap there is left alone. */
 const SINGLE_TAP_TARGETS = "a, button, input, textarea, select, label, video, iframe, [role='button'], [data-embed], .hc-video-frame";
 
+/**
+ * A picture that opens its post (`PictureLink`): a link, but its single tap is the recogniser's
+ * (`pictureTap`: open after the double-tap window, or like on a double tap).
+ */
+export const PICTURE_LINK = "[data-picture-link]";
+
 /** Does a double tap on `target` (inside `surface`) like? Pure over the DOM. */
 export function acceptsDoubleTap(target: EventTarget | null, surface: Element, mode: DoubleTapSurface): boolean {
   if (!(target instanceof Element) || !surface.contains(target)) return false;
   const used = target.closest(SINGLE_TAP_TARGETS);
-  if (used && surface.contains(used)) return false;
+  if (used && surface.contains(used) && !used.matches(PICTURE_LINK)) return false;
   if (mode === "lead-image") return target instanceof HTMLImageElement && surface.querySelector("img") === target;
   return true;
 }
@@ -39,14 +45,20 @@ type Heart = { id: number; x: number; y: number };
  * tap does nothing or something harmless, so the first tap is never held back and navigation keeps
  * its speed. A double tap only ever likes (never unlikes) through the one like store, so the heart in
  * the action row moves as if pressed, and shows a large heart at the tap's point. Logged out, it opens
- * the login dialog like the heart does (`requireLogin`) and likes after login. Mouse and pen are left
- * alone (a double click selects text); `touch-action: manipulation` keeps the browser's own double-tap
- * zoom out of the way, scrolling and pinching unchanged.
+ * the login dialog like the heart does (`requireLogin`) and likes after login. A finger or a pen
+ * (`isTapPointer`); the mouse is left alone (a double click selects text); `touch-action: manipulation`
+ * keeps the browser's own double-tap zoom out of the way, scrolling and pinching unchanged.
+ *
+ * `onPictureTap`: the surface holds a picture that opens its post (`PictureLink`). A tap on it waits
+ * DOUBLE_TAP.maxGapMs: a second tap inside that window likes and does not open; otherwise
+ * `onPictureTap` opens the post (`pictureTap`). A press that is not a tap (a swipe, a scroll, a long
+ * press) cancels a waiting open.
  */
 export function DoubleTapLike({
   target,
   count,
   surface = "anywhere",
+  onPictureTap,
   className = "",
   children,
 }: {
@@ -54,6 +66,8 @@ export function DoubleTapLike({
   /** The rendered like count (as the item's heart registers it). */
   count: number;
   surface?: DoubleTapSurface;
+  /** Opens the post after a single tap on its picture (`PictureLink` inside the surface). */
+  onPictureTap?: () => void;
   /** Placement only. */
   className?: string;
   children: ReactNode;
@@ -65,32 +79,56 @@ export function DoubleTapLike({
   const previous = useRef<TapPoint | null>(null);
   const nextId = useRef(0);
   const [hearts, setHearts] = useState<Heart[]>([]);
+  const opening = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "touch" || !event.isPrimary) return;
-    down.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+  const cancelOpening = () => {
+    if (opening.current !== null) clearTimeout(opening.current);
+    opening.current = null;
   };
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const start = down.current;
-    down.current = null;
-    if (event.pointerType !== "touch" || !start) return;
-    const up = { x: event.clientX, y: event.clientY, t: event.timeStamp };
-    if (!isTap(start, up) || !acceptsDoubleTap(event.target, event.currentTarget, surface)) {
-      previous.current = null;
-      return;
-    }
-    const result = registerTap(previous.current, up);
-    previous.current = result.previous;
-    if (!result.double) return;
+  useEffect(() => cancelOpening, []);
+
+  const likeAt = (up: TapPoint) => {
     requireLogin("like", (sender) => like.like(sender))();
     if (session) {
       const id = nextId.current++;
       setHearts((shown) => [...shown, { id, x: up.x, y: up.y }]);
     }
   };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isTapPointer(event.pointerType) || !event.isPrimary) return;
+    down.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = down.current;
+    down.current = null;
+    if (!isTapPointer(event.pointerType) || !start) return;
+    const up = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+    if (!isTap(start, up) || !acceptsDoubleTap(event.target, event.currentTarget, surface)) {
+      previous.current = null;
+      cancelOpening();
+      return;
+    }
+    const onPicture = onPictureTap !== undefined && event.target instanceof Element && event.target.closest(PICTURE_LINK) !== null;
+    if (onPicture) {
+      const result = pictureTap(previous.current, up);
+      previous.current = result.previous;
+      cancelOpening();
+      if (result.action === "like") likeAt(up);
+      else opening.current = setTimeout(() => {
+        opening.current = null;
+        onPictureTap();
+      }, DOUBLE_TAP.maxGapMs);
+      return;
+    }
+    const result = registerTap(previous.current, up);
+    previous.current = result.previous;
+    if (result.double) likeAt(up);
+  };
   const onPointerCancel = () => {
     down.current = null;
     previous.current = null;
+    cancelOpening();
   };
 
   return (

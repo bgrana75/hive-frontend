@@ -770,10 +770,14 @@ All of it is transform and opacity (no layout shift, no canvas, no library), tim
 - **Skeletons in each section's shape.** Posts in the reader's view (card or compact, from the same `compact:` rules,
   so no flash), snaps as avatar-column rows between hairlines, the videos grid, the watch page (video first) when
   the pressed card leads with a video.
-- **Double tap to like** (touch only): a post card's picture (not a video: its tap plays it), a snap's text and
-  pictures (timeline and page), and a post page's lead picture when it is not a link. A single tap there does
-  nothing, so the first tap is never held back and links, mentions, video facades and text selection keep working.
-  Only likes, never unlikes; a large heart at the tap point; logged out it opens login.
+- **Double tap to like** (a finger or a pen): a post card's picture (not a video: its tap plays it), a snap's text and
+  pictures (timeline and page), and a post page's lead picture when it is not a link. On snaps and the post page a
+  single tap does nothing, so the first tap is never held back and links, mentions, video facades and text selection
+  keep working. Only likes, never unlikes; a large heart at the tap point; logged out it opens login.
+- **A feed card's picture opens the post** (owner, 2026-12-29; single picture and gallery): a mouse click at once (a
+  real link: a modified or middle click opens a new tab); a finger's tap after the 300 ms double-tap window, and a
+  second tap inside it likes instead of opening. Gallery arrows, swipes, scrolls and long presses never open it.
+  A mouse double-click no longer likes there (the heart is in the action row).
 - **Pull to refresh** in the installed app only (browsers have their own), on the lists that have the pill, through
   the same path. `docs/PWA.md`.
 - **Small touches.** Pills and video thumbnails sink to 0.985 while pressed; a post card to 0.99 while one of its

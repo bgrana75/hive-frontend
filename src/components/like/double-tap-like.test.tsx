@@ -8,7 +8,7 @@ import { likeHeart, renderWithApp, testSession } from "@/test/app-providers";
 
 import { acceptsDoubleTap, DoubleTapLike } from "./double-tap-like";
 
-/** Double tap to like: touch only, likes and never unlikes, leaves single taps (links, players) alone, logged out asks to log in. */
+/** Double tap to like: a finger or a pen, likes and never unlikes, leaves single taps (links, players) alone, logged out asks to log in. */
 
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/" }));
@@ -83,6 +83,14 @@ describe("DoubleTapLike", () => {
     expect(likeHeart(5).getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("a pen's double tap likes like a finger's", async () => {
+    await renderWithApp(<Card />, { session: testSession(), likeDeps: deps() });
+    const text = screen.getByText("Some text");
+    tap(text, "pen");
+    tap(text, "pen");
+    expect(likeHeart(6).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("logged out, a double tap opens the login dialog and likes nothing", async () => {
     await renderWithApp(<Card />, { session: null, likeDeps: deps() });
     const text = screen.getByText("Some text");
@@ -103,6 +111,13 @@ describe("acceptsDoubleTap", () => {
     const linkedFirst = document.createElement("div");
     linkedFirst.innerHTML = '<a href="x"><img id="linked" src="c"></a>';
     expect(acceptsDoubleTap(linkedFirst.querySelector("#linked"), linkedFirst, "lead-image")).toBe(false);
+  });
+
+  it("a picture that opens its post (PictureLink) is a link that still takes a double tap", () => {
+    const surface = document.createElement("div");
+    surface.innerHTML = '<a data-picture-link href="/@a/p"><img id="picture" src="a"></a><a href="x"><img id="other" src="b"></a>';
+    expect(acceptsDoubleTap(surface.querySelector("#picture"), surface, "anywhere")).toBe(true);
+    expect(acceptsDoubleTap(surface.querySelector("#other"), surface, "anywhere")).toBe(false);
   });
 
   it("anywhere: not on a video facade, a player or a button", () => {
