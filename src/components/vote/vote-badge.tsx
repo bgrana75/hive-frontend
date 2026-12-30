@@ -3,8 +3,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { ReactionControl } from "@/components/content/reaction-control";
+import { ReactionControl, ReactionDivider } from "@/components/content/reaction-control";
 import { Button } from "@/components/ui/button";
+import { CONTROL_SIZE } from "@/components/ui/control";
 import { DownvoteIcon, UpvoteIcon } from "@/components/ui/icons";
 import { PopoverSheet } from "@/components/ui/popover";
 import { usePop } from "@/components/ui/use-pop";
@@ -117,8 +118,12 @@ export function VoteBadge({
   const content = (
     <>
       {count !== null ? (
-        <span className={`font-medium text-muted-foreground ${narrowFrom ? `hidden ${narrowFrom}` : ""}`} data-slot="vote-count">
-          {formatCount(count, locale)}
+        // The count and the line after it come and go together (a narrow row keeps the payout alone).
+        <span className={narrowFrom ? `hidden ${narrowFrom}` : "contents"}>
+          <span className="font-medium text-muted-foreground" data-slot="vote-count">
+            {formatCount(count, locale)}
+          </span>
+          <ReactionDivider spaced />
         </span>
       ) : null}
       <span className="font-semibold text-payout">
@@ -138,7 +143,7 @@ export function VoteBadge({
 
   if (paidOut) return <ReactionControl {...shared} title={t("paidOutHint")} />;
 
-  const arrow = size === "md" ? "icon" : size === "sm" ? "icon-sm" : "icon-quiet";
+  const arrow = size === "md" ? "icon-narrow" : size === "sm" ? "icon-narrow-sm" : "icon-quiet";
   const pressedLabel = (direction: VoteDirection) =>
     vote === direction && votePercent !== null ? t(direction === "up" ? "upvoted" : "downvoted", { percent: votePercent }) : undefined;
   const popup = weightPanel ? { "aria-haspopup": "dialog" as const, "aria-expanded": weightOpen } : {};
@@ -158,7 +163,12 @@ export function VoteBadge({
       }}
       {...popup}
     >
-      <span ref={direction === "up" ? upIcon : downIcon} className="inline-flex">
+      {/* The icon box: a circle as wide as the narrow button, so a vote's filled circle stays round. */}
+      <span
+        ref={direction === "up" ? upIcon : downIcon}
+        data-slot="vote-arrow"
+        className={`inline-flex shrink-0 items-center justify-center rounded-full ${CONTROL_SIZE[size].dot}`}
+      >
         {direction === "up" ? <UpvoteIcon strokeWidth={2.2} /> : <DownvoteIcon strokeWidth={2.2} />}
       </span>
     </Button>

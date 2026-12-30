@@ -23,8 +23,9 @@ const TONES = {
   "like-quiet": "text-like [&_[aria-pressed=true]_svg]:fill-current",
   vote:
     "rounded-full border border-border bg-card " +
-    "[&_[data-direction=up][aria-pressed=true]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
-    "[&_[data-direction=down][aria-pressed=true]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground",
+    // The circle is the arrow's icon box (as wide as the narrower arrow button), so it stays round.
+    "[&_[data-direction=up][aria-pressed=true]_[data-slot=vote-arrow]]:bg-payout [&_[data-direction=up][aria-pressed=true]]:text-payout-foreground " +
+    "[&_[data-direction=down][aria-pressed=true]_[data-slot=vote-arrow]]:bg-destructive [&_[data-direction=down][aria-pressed=true]]:text-destructive-foreground",
   quiet: "rounded-full text-muted-foreground data-active:text-foreground",
   /** The snaps' quiet row: a plain muted heart and count, the like colour on hover and once liked. */
   "like-plain": "text-muted-foreground transition-colors hover:text-like data-active:text-like [&_[aria-pressed=true]_svg]:fill-current",
@@ -110,7 +111,7 @@ export function ReactionControl({
       className={`inline-flex items-center ${TONES[tone]}`}
     >
       {leading}
-      {divider ? <span aria-hidden className="h-4 w-px bg-current opacity-30" /> : null}
+      {divider ? <ReactionDivider /> : null}
       {list ? (
         <Button
           ref={countRef}
@@ -141,4 +142,13 @@ export function ReactionControl({
       {children}
     </div>
   );
+}
+
+/**
+ * The thin line that keeps two parts of a reaction apart: the heart and its count (`divider`), the
+ * vote count and its payout (VoteBadge). `spaced`: inside one button whose parts are 6px apart, it
+ * takes 2px more on each side (8px), so the two numbers read as two things.
+ */
+export function ReactionDivider({ spaced = false }: { spaced?: boolean }) {
+  return <span aria-hidden data-slot="reaction-divider" className={`h-4 w-px shrink-0 bg-current opacity-30 ${spaced ? "mx-0.5" : ""}`} />;
 }

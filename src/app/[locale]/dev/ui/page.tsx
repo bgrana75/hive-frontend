@@ -1043,14 +1043,18 @@ export default function DevUiPage() {
         </Stack>
         <Row label={t("labels.vote")}>
           <VoteBadge amount={s("postPayout")} />
-          <VoteBadge amount={s("postPayout")} vote="up" />
-          <VoteBadge amount={s("postPayout")} pending />
+          <VoteBadge amount={s("postPayout")} count={102} />
+          <VoteBadge amount={s("postPayout")} count={102} vote="up" />
+          <VoteBadge amount={s("postPayout")} count={102} pending />
+          <VoteBadge amount={s("finalPayout")} count={12} paidOut />
           <VoteBadge amount={s("finalPayout")} paidOut />
         </Row>
         <Row label={t("labels.voteCompact")}>
           <VoteBadge amount={s("commentPayout")} size="sm" />
-          <VoteBadge amount={s("commentPayout")} size="sm" vote="down" />
-          <VoteBadge amount={s("commentPayout")} size="sm" paidOut />
+          <VoteBadge amount={s("commentPayout")} count={7} size="sm" />
+          <VoteBadge amount={s("commentPayout")} count={7} size="sm" vote="down" />
+          <VoteBadge amount={s("commentPayout")} count={7} size="sm" paidOut />
+          <VoteBadge amount={s("commentPayout")} count={7} size="quiet" />
         </Row>
         <Row label={t("labels.voteWeight")}>
           <VoteWeightDemo amount={s("postPayout")} />

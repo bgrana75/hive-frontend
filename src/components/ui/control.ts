@@ -5,11 +5,15 @@
  * md = 40px: default and the action row (touch target ≥ 40px). sm = 36px: comments, dense rows.
  * quiet = 32px: the snaps' quiet action row (plain icons, X-like); on phones each target reaches
  * 44px tall through `TOUCH_TARGET`, without making the row taller.
+ * `narrow`: full height, 6px (md) or 4px (sm) narrower than the square: an icon beside a count in
+ * one pill (the vote arrows), so the pill with its divider still fits the narrow rows.
+ * `dot`: the round box inside a `narrow` button, as wide as the button (the voted arrow's filled
+ * circle), so it stays round and keeps its distance from the count.
  */
 export const CONTROL_SIZE = {
-  md: { height: "h-10", text: "text-sm", square: "size-10" },
-  sm: { height: "h-9", text: "text-[13px]", square: "size-9" },
-  quiet: { height: "h-8", text: "text-[13px]", square: "size-8" },
+  md: { height: "h-10", text: "text-sm", square: "size-10", narrow: "h-10 w-[34px]", dot: "size-[34px]" },
+  sm: { height: "h-9", text: "text-[13px]", square: "size-9", narrow: "h-9 w-8", dot: "size-8" },
+  quiet: { height: "h-8", text: "text-[13px]", square: "size-8", dot: "size-8" },
 } as const;
 
 /**

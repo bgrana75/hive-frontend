@@ -9,7 +9,7 @@
   centre feed of cards, right sidebar with community information.
 - **Three separate actions on every post and comment, kept visually apart:**
   - **Like** — a heart with a count. Free and unlimited. This is the interest signal that drives the feed.
-  - **Hive vote** — a badge of its own, away from the heart: up arrow, vote count with the payout amount, down arrow. This is the
+  - **Hive vote** — a badge of its own, away from the heart: up arrow, vote count | payout amount (the like pill's thin line between them, 8px each side; no line when only the amount shows), down arrow. This is the
     stake-weighted (financial) vote. After the 7-day payout the arrows go and the final amount stays.
   - **Tip** — always available, before and after payout. Sends HIVE or HBD to the author.
 - **The feed is the product's differentiator**: ranked by interest (likes, reading time and the other signals in

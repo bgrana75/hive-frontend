@@ -29,9 +29,13 @@ describe("VoteBadge", () => {
   it("a voted arrow is a filled circle in the vote's colour, so it reads as voted in both themes (regression)", () => {
     renderWithIntl(<VoteBadge amount="$2.01" vote="up" />);
     const group = screen.getByRole("group", { name: "Hive vote" });
-    expect(group.className).toContain("[&_[data-direction=up][aria-pressed=true]]:bg-payout");
+    expect(group.className).toContain("[&_[data-direction=up][aria-pressed=true]_[data-slot=vote-arrow]]:bg-payout");
     expect(group.className).toContain("[&_[data-direction=up][aria-pressed=true]]:text-payout-foreground");
-    expect(group.className).toContain("[&_[data-direction=down][aria-pressed=true]]:bg-destructive");
+    expect(group.className).toContain("[&_[data-direction=down][aria-pressed=true]_[data-slot=vote-arrow]]:bg-destructive");
+    // The circle is the icon box, as wide as the narrower arrow button, so it stays round.
+    const box = group.querySelector('[data-direction="up"] [data-slot="vote-arrow"]');
+    expect(box?.className).toContain("size-[34px]");
+    expect(box?.className).toContain("rounded-full");
   });
 
   it("after payout: only the count and the final amount, no arrows", () => {
@@ -76,6 +80,19 @@ describe("VoteBadge", () => {
     expect(document.querySelector('[data-slot="vote-count"]')).toBeNull();
     rerender(<VoteBadge amount="$0.00" count={0} />);
     expect(document.querySelector('[data-slot="vote-count"]')?.textContent).toBe("0");
+  });
+
+  it("a hidden line splits the count from the amount, only when both show and the count can show", () => {
+    const divider = () => document.querySelector('[data-slot="vote-count"] + [data-slot="reaction-divider"]');
+    const { rerender } = renderWithIntl(<VoteBadge amount="$1.44" count={102} />);
+    expect(divider()?.getAttribute("aria-hidden")).toBe("true");
+    rerender(<VoteBadge amount="$1.44" count={102} paidOut />);
+    expect(divider()).toBeTruthy();
+    rerender(<VoteBadge amount="$1.44" />);
+    expect(document.querySelector('[data-slot="reaction-divider"]')).toBeNull();
+    // On a narrow row the count and its line go together, behind the same container query.
+    rerender(<VoteBadge amount="$1.44" count={102} narrowFrom="@min-[23rem]:contents" />);
+    expect(divider()?.parentElement?.className).toBe("hidden @min-[23rem]:contents");
   });
 });
 
