@@ -38,6 +38,8 @@ import { LikersPanel } from "@/components/like/likers-panel";
 import { ReblogControl, ReblogExplainer } from "@/components/reblog/reblog-control";
 import { RebloggersPanel } from "@/components/reblog/rebloggers-panel";
 import { ProfileEditForm, type ProfileEditDeps } from "@/components/user/profile-edit-form";
+import { SNAP_CHARACTER_LIMIT } from "@/components/snap/snap-composer";
+import { SnapDetail } from "@/components/snap/snap-detail";
 import { ContentSettings } from "@/components/content/content-settings";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
@@ -83,7 +85,7 @@ import type { EditableProfile } from "@/domain/user/profile-edit";
 import { toUserRef } from "@/domain/user/user";
 import { parsePostTag } from "@/domain/post/post-operation";
 import { draftSummaryOf, type Draft, type DraftKind, type DraftSummary } from "@/domain/draft/draft";
-import { SNAP_MAX_LENGTH, snapLength } from "@/domain/snap/snap";
+import type { SnapDetail as SnapDetailDto } from "@/domain/snap/snap";
 import {
   estimateVoteMilliHbd,
   MANA_REGENERATION_SECONDS,
@@ -645,7 +647,7 @@ export function SnapComposerDemo({ initial = "", account, community = null }: { 
       submitLabel={t("submit")}
       placeholder={t("placeholder")}
       label={t("label")}
-      characterLimit={{ max: SNAP_MAX_LENGTH, measure: snapLength }}
+      characterLimit={SNAP_CHARACTER_LIMIT}
       besideSubmit={<JoinedCommunitiesPickerDemo account={account} joined={6} snap initial={community} />}
     />
   );
@@ -713,6 +715,30 @@ export function DraftListDemo({ drafts, reference, kind = "draft" }: { drafts: D
 export function OwnerMenuDemo({ name, canDelete }: { name: string; canDelete: boolean }) {
   const toasts = useTranslations("DevUi.toasts");
   return <CommentOwnerMenu name={name} canDelete={canDelete} onEdit={() => toast(toasts("reply"))} onDelete={() => toast(toasts("reply"))} />;
+}
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * The snap page as its author sees it, with stand-ins for the chain (nothing is read or sent): the
+ * "more" menu has Edit then Delete; Edit opens the editor in place with `source`, Save "broadcasts"
+ * for a moment and the snap shows the new text and "edited".
+ */
+export function SnapEditDemo({ snap, source }: { snap: SnapDetailDto; source: string }) {
+  const viewer = useDemoViewer(snap.author.name);
+  const [deps] = useState(() => ({
+    load: async () => ({ success: true as const, data: { parentAuthor: "peak.snaps", parentPermlink: "snap-container-1", body: source, metadata: "{}" } }),
+    send: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return { ok: true as const, value: { txId: "0".repeat(40), recorded: true } };
+    },
+    render: async (body: string) => `<p>${escapeHtml(body)}</p>`,
+  }));
+  return (
+    <SessionProvider viewerPromise={viewer}>
+      <SnapDetail snap={snap} repliesId="snap-edit-demo-replies" editDeps={deps} />
+    </SessionProvider>
+  );
 }
 
 /** Follow / Join in every state; a press flips it after a fake broadcast. */

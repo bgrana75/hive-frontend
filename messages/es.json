@@ -804,7 +804,8 @@
       "governanceLoadingLists": "Cargando",
       "templateList": "Página de borradores: plantillas (abre una para empezar un post; Renombrar, Borrar)",
       "templateListEmpty": "Página de borradores: sin plantillas",
-      "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)"
+      "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)",
+      "snapEdit": "Tu propio snap en su página: Editar (primero) y Eliminar en su menú; Editar abre el editor en el lugar, Guardar muestra el texto nuevo y “editado” (no se envía nada)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1709,6 +1710,11 @@
       "snapCount": "{count, plural, one {# snap} other {# snaps}}",
       "clear": "Quitar filtros",
       "joined": "Unido"
+    },
+    "edit": {
+      "save": "Guardar cambios",
+      "placeholder": "Edita tu snap",
+      "label": "Editar tu snap"
     }
   },
   "Search": {
@@ -2431,7 +2437,8 @@
     "close": "Cerrar",
     "edit": "Editar en su lugar",
     "confirm": "Eliminar",
-    "done": "Eliminado. Ya no está en Hive."
+    "done": "Eliminado. Ya no está en Hive.",
+    "editItem": "Editar"
   },
   "Pwa": {
     "shortcuts": {

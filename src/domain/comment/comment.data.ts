@@ -57,7 +57,7 @@ import { getDb } from "@/server/db";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
-import { canDeleteComment } from "./comment-operation";
+import { canDeleteComment, type CommentSource } from "./comment-operation";
 import {
   buildCommentTree,
   COMMENT_FETCH_LIMIT,
@@ -686,14 +686,23 @@ async function cachedCommentTree(author: string, permlink: string): Promise<Comm
   };
 }
 
-const contentSourceSchema = z.object({ author: z.string(), permlink: z.string(), body: z.string() });
+const contentSourceSchema = z.object({
+  author: z.string(),
+  permlink: z.string(),
+  parent_author: z.string(),
+  parent_permlink: z.string(),
+  body: z.string(),
+  json_metadata: z.string(),
+});
 
 /**
- * A comment's current markdown, for its author's Edit: read from a Hive API node (fresh right
- * after an edit, which HafSQL may not have yet). Null when it does not exist.
+ * One of the author's own replies or snaps as Edit opens it (`CommentSource`: parent, markdown and
+ * raw metadata), read from a Hive API node (fresh right after an edit, which HafSQL may not have
+ * yet). Null when it does not exist or is a root post (edited in the post composer).
  */
-export async function getCommentSource(author: string, permlink: string): Promise<string | null> {
+export async function getCommentSource(author: string, permlink: string): Promise<CommentSource | null> {
   if (!isAccountName(author) || !isPermlink(permlink)) return null;
   const content = await hiveRpc.call("condenser_api.get_content", [author, permlink], contentSourceSchema, { timeoutMs: 6_000 });
-  return content.author === author && content.permlink === permlink ? content.body : null;
+  if (content.author !== author || content.permlink !== permlink || content.parent_author === "") return null;
+  return { parentAuthor: content.parent_author, parentPermlink: content.parent_permlink, body: content.body, metadata: content.json_metadata };
 }

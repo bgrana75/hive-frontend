@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
 import { useRequireLogin } from "@/components/auth/use-require-login";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CommentNode } from "@/domain/comment/comment";
 import { loadCommentSource } from "@/domain/comment/comment.actions";
+import { editableCommentText, type CommentSource } from "@/domain/comment/comment-operation";
 import { contentKey } from "@/domain/content/content";
 
 import { useThreadWriting } from "./comment-thread-context";
@@ -81,23 +82,42 @@ export function RootCommentComposer({ post }: { post: { author: string; permlink
   return <CommentComposer parent={{ ...post, depth: 0 }} onClose={() => setOpen(false)} autoFocus />;
 }
 
-/** Editing one of the viewer's comments: loads its current markdown, then the same composer. */
-export function EditCommentComposer({ comment, onClose }: { comment: CommentNode; onClose: () => void }) {
+export type CommentSourceLoad = typeof loadCommentSource;
+
+/**
+ * One of the viewer's own replies or snaps, fresh from the chain, as Edit opens it: loading, a
+ * failure with Cancel, then `children` with the source and the text to edit (`editableCommentText`).
+ * The one loader both the thread's edit box and the snap's use.
+ */
+export function CommentSourceLoader({
+  author,
+  permlink,
+  onClose,
+  load = loadCommentSource,
+  children,
+}: {
+  author: string;
+  permlink: string;
+  onClose: () => void;
+  /** Replaced only by the /dev/ui demo and tests. */
+  load?: CommentSourceLoad;
+  children: (loaded: { source: CommentSource; text: string }) => ReactNode;
+}) {
   const t = useTranslations("Composer");
-  const [source, setSource] = useState<string | null>(null);
+  const [source, setSource] = useState<CommentSource | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void loadCommentSource(comment.permlink).then((result) => {
+    void load(permlink).then((result) => {
       if (!live) return;
-      if (result.success && result.data) setSource(result.data.body);
+      if (result.success && result.data) setSource(result.data);
       else setFailed(true);
     });
     return () => {
       live = false;
     };
-  }, [comment.permlink]);
+  }, [permlink, load]);
 
   if (failed) {
     return (
@@ -110,14 +130,23 @@ export function EditCommentComposer({ comment, onClose }: { comment: CommentNode
     );
   }
   if (source === null) return <Skeleton className="h-28 w-full rounded-lg" />;
-  return <EditForm comment={comment} source={source} onClose={onClose} />;
+  return children({ source, text: editableCommentText(source, author) });
 }
 
-function EditForm({ comment, source, onClose }: { comment: CommentNode; source: string; onClose: () => void }) {
+/** Editing one of the viewer's comments: loads its current version, then the same composer. */
+export function EditCommentComposer({ comment, onClose }: { comment: CommentNode; onClose: () => void }) {
+  return (
+    <CommentSourceLoader author={comment.author.name} permlink={comment.permlink} onClose={onClose}>
+      {({ source, text }) => <EditForm comment={comment} source={source} text={text} onClose={onClose} />}
+    </CommentSourceLoader>
+  );
+}
+
+function EditForm({ comment, source, text, onClose }: { comment: CommentNode; source: CommentSource; text: string; onClose: () => void }) {
   const t = useTranslations("Composer");
   const writing = useThreadWriting();
   const requireLogin = useRequireLogin();
-  const draft = useDraft(`edit:${comment.key}`, source);
+  const draft = useDraft(`edit:${comment.key}`, text);
   if (!writing) return null;
   return (
     <MarkdownComposer
@@ -127,8 +156,8 @@ function EditForm({ comment, source, onClose }: { comment: CommentNode; source: 
         const body = draft.value;
         draft.clear();
         onClose();
-        if (body === source) return;
-        void writing.edit(session, comment, body).then((result) => {
+        if (body === text) return;
+        void writing.edit(session, comment, body, { body: source.body, metadata: source.metadata }).then((result) => {
           if (!result.ok) draft.setValue(body);
         });
       })}

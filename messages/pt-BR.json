@@ -804,7 +804,8 @@
       "governanceLoadingLists": "Carregando",
       "templateList": "Página de rascunhos: modelos (abra um para começar um post; Renomear, Apagar)",
       "templateListEmpty": "Página de rascunhos: nenhum modelo",
-      "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)"
+      "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)",
+      "snapEdit": "Seu próprio snap na página dele: Editar (primeiro) e Excluir no menu; Editar abre o editor no lugar, Salvar mostra o novo texto e “editado” (nada é enviado)"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1709,6 +1710,11 @@
       "snapCount": "{count, plural, one {# snap} other {# snaps}}",
       "clear": "Limpar filtros",
       "joined": "Participando"
+    },
+    "edit": {
+      "save": "Salvar edição",
+      "placeholder": "Edite seu snap",
+      "label": "Editar seu snap"
     }
   },
   "Search": {
@@ -2431,7 +2437,8 @@
     "close": "Fechar",
     "edit": "Editar em vez disso",
     "confirm": "Apagar",
-    "done": "Apagado. Ele sumiu da Hive."
+    "done": "Apagado. Ele sumiu da Hive.",
+    "editItem": "Editar"
   },
   "Pwa": {
     "shortcuts": {

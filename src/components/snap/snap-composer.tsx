@@ -22,7 +22,8 @@ import { toUserRef } from "@/domain/user/user";
 import { useSnapCompose } from "./snap-compose-provider";
 
 const DRAFT_KEY = "snap:new";
-const CHARACTER_LIMIT = { max: SNAP_MAX_LENGTH, measure: snapLength };
+/** The snap length rule in the composer (new snaps and edits): SNAP_MAX_LENGTH characters, pictures not counted. */
+export const SNAP_CHARACTER_LIMIT = { max: SNAP_MAX_LENGTH, measure: snapLength };
 
 /**
  * The snap composer's form: the writer's avatar beside the shared markdown composer (Write /
@@ -81,7 +82,7 @@ function SnapComposerForm({ onPosted, autoFocus = false }: { onPosted?: () => vo
           pending={pending}
           error={target === null ? t("unavailable") : error}
           autoFocus={autoFocus}
-          characterLimit={CHARACTER_LIMIT}
+          characterLimit={SNAP_CHARACTER_LIMIT}
           video={video}
           besideSubmit={session && target ? <SnapCommunityPicker account={session.account} app={target.source.app} disabled={pending} /> : null}
         />

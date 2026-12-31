@@ -11,6 +11,7 @@ import { crossPostOperations } from "@/domain/cross-post/cross-post";
 import { proposalVoteOperation, witnessProxyOperation, witnessVoteOperation } from "@/domain/governance/governance-operation";
 import { postOperations } from "@/domain/post/post-operation";
 import { snapOperations } from "@/domain/snap/snap";
+import { commentInputSchema, replyOperation } from "@/domain/comment/comment-operation";
 
 import { createSigner, isSignableBatch, isSignableOperation, SignerError, TRANSACTION_EXPIRATION_MS, type SignerDeps } from "./signer";
 
@@ -364,6 +365,20 @@ describe("root posts in the allow-list", () => {
     expect(isSignableOperation(comment({ parent_permlink: "old_style.parent" }))).toBe(true);
     expect(isSignableOperation(["delete_comment", { author: "alice", permlink: "my-trip-mjq3k2x1b4zq" }])).toBe(true);
     expect(isSignableOperation(comment({ json_metadata: "[]" }))).toBe(false);
+  });
+
+  it("signs a snap's edit that keeps another front-end's metadata, with no comment_options", () => {
+    const original = { body: "old #photo", metadata: JSON.stringify({ app: "peakd/1", tags: ["hive-163772", "photo"], dimensions: { a: 1 } }) };
+    const input = commentInputSchema.parse({
+      mode: "edit",
+      parentAuthor: "peak.snaps",
+      parentPermlink: "snap-container-1",
+      permlink: "snap-x1",
+      body: "new #travel",
+      root: { author: "alice", permlink: "snap-x1" },
+      original,
+    });
+    expect(isSignableBatch([replyOperation("alice", input, "hivebr.app/0.1")])).toBe(true);
   });
 
   it("names the 5-minute root post rule and a taken permlink behind a refusal", async () => {

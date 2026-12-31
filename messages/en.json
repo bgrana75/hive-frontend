@@ -804,7 +804,8 @@
       "governanceLoadingLists": "Loading",
       "templateList": "Drafts page: templates (open one to start a post; Rename, Delete)",
       "templateListEmpty": "Drafts page: no templates",
-      "reputationDetails": "Reputation badge's panel: reading, with the KE ratio, after a failed read (reputation only)"
+      "reputationDetails": "Reputation badge's panel: reading, with the KE ratio, after a failed read (reputation only)",
+      "snapEdit": "Your own snap on its page: Edit (first) and Delete in its menu; Edit opens the editor in place, Save shows the new text and “edited” (nothing is sent)"
     },
     "fields": {
       "searchLabel": "Search",
@@ -1709,6 +1710,11 @@
       "snapCount": "{count, plural, one {# snap} other {# snaps}}",
       "clear": "Clear filters",
       "joined": "Joined"
+    },
+    "edit": {
+      "save": "Save edit",
+      "placeholder": "Edit your snap",
+      "label": "Edit your snap"
     }
   },
   "Search": {
@@ -2431,7 +2437,8 @@
     "close": "Close",
     "edit": "Edit instead",
     "confirm": "Delete",
-    "done": "Deleted. It is gone from Hive."
+    "done": "Deleted. It is gone from Hive.",
+    "editItem": "Edit"
   },
   "Pwa": {
     "shortcuts": {

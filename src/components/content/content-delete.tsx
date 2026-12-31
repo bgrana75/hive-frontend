@@ -10,7 +10,7 @@ import { usePostingError } from "@/components/content/use-posting-error";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DeleteIcon, MoreIcon } from "@/components/ui/icons";
+import { DeleteIcon, EditIcon, MoreIcon } from "@/components/ui/icons";
 import { toast } from "@/components/ui/toast";
 import type { DeletionBlock } from "@/domain/comment/comment-operation";
 import { checkDeletion } from "@/domain/content/content.actions";
@@ -26,7 +26,8 @@ type DialogState =
   | { step: "blocked"; block: DeletionBlock | "refused" };
 
 /**
- * The author's Delete for their own root post or snap: a "more" menu with Delete, then a dialog
+ * The author's Delete for their own root post or snap: a "more" menu with Delete (after Edit, when
+ * `onEdit` is given: a snap edits in place), then a dialog
  * that states the chain's rule (no replies, no net upvotes, before payout), asks the chain whether
  * it still holds (`checkDeletion`, fresh from a Hive API node), and only then offers the button.
  * When the chain keeps it, the dialog says why and offers Edit instead (`editHref`, posts). The
@@ -40,12 +41,15 @@ export function ContentDeleteMenu({
   permlink,
   editHref,
   afterDelete,
+  onEdit,
 }: {
   kind: DeletableKind;
   author: string;
   permlink: string;
   editHref?: string;
   afterDelete: string;
+  /** Edit in place: the menu's first item, and the dialog's "Edit instead" when the chain keeps it. */
+  onEdit?: () => void;
 }) {
   const t = useTranslations("ContentDelete");
   const session = useSession();
@@ -58,13 +62,21 @@ export function ContentDeleteMenu({
           <MoreIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {onEdit ? (
+            <DropdownMenuItem onClick={onEdit}>
+              <EditIcon aria-hidden />
+              {t("editItem")}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem destructive onClick={() => setOpen(true)}>
             <DeleteIcon aria-hidden />
             {t("delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {open ? <ContentDeleteDialog kind={kind} permlink={permlink} editHref={editHref} afterDelete={afterDelete} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <ContentDeleteDialog kind={kind} permlink={permlink} editHref={editHref} onEdit={onEdit} afterDelete={afterDelete} onClose={() => setOpen(false)} />
+      ) : null}
     </>
   );
 }
@@ -73,12 +85,14 @@ function ContentDeleteDialog({
   kind,
   permlink,
   editHref,
+  onEdit,
   afterDelete,
   onClose,
 }: {
   kind: DeletableKind;
   permlink: string;
   editHref?: string;
+  onEdit?: () => void;
   afterDelete: string;
   onClose: () => void;
 }) {
@@ -135,7 +149,7 @@ function ContentDeleteDialog({
           {state.step === "blocked" ? (
             <>
               <p>{t(`blocked.${state.block}`)}</p>
-              {editHref ? <p className="text-muted-foreground">{t("editInstead")}</p> : null}
+              {editHref || onEdit ? <p className="text-muted-foreground">{t("editInstead")}</p> : null}
             </>
           ) : null}
         </div>
@@ -145,6 +159,16 @@ function ContentDeleteDialog({
               <DialogClose render={<Button variant="secondary">{t("close")}</Button>} />
               {editHref ? (
                 <Button variant="primary" nativeButton={false} render={<Link href={editHref} />}>
+                  {t("edit")}
+                </Button>
+              ) : onEdit ? (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    onClose();
+                    onEdit();
+                  }}
+                >
                   {t("edit")}
                 </Button>
               ) : null}

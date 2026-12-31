@@ -136,6 +136,7 @@ import {
   CreateAccountDemo,
   ProfileEditDemo,
   SnapComposerDemo,
+  SnapEditDemo,
   JoinedCommunitiesPickerDemo,
   CrossPostDialogDemo,
   DialogDemo,
@@ -1187,6 +1188,11 @@ export default function DevUiPage() {
             <div className="ml-4 border-l border-border pl-5 max-sm:pl-3">
               <ComposerDemo mode="edit" name={s("postAuthor")} initial={s("composerText")} />
             </div>
+          </div>
+        </Stack>
+        <Stack label={t("labels.snapEdit")}>
+          <div className="max-w-150" data-demo="snap-edit">
+            <SnapEditDemo snap={{ ...sampleSnap(s("postAuthor"), s("snapText")), permlink: "snap-edit-sample", visibility: { hidden: false, reasons: [] }, editedAt: null, excerpt: "", asOf: SAMPLE_NOW }} source={s("snapText")} />
           </div>
         </Stack>
         <Stack label={t("labels.actionBarCard")}>

@@ -26,7 +26,10 @@ vi.mock("@/domain/session/session.actions", () => ({}));
 vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
 vi.mock("@/domain/vote/vote.actions", () => ({ loadVoteContext: vi.fn(), saveVotePreferences: vi.fn() }));
 vi.mock("@/domain/content/content.actions", () => ({ previewBody: vi.fn() }));
-vi.mock("@/domain/comment/comment.actions", () => ({ loadCommentSource: vi.fn(async () => ({ success: true, data: { body: "my old text" } })) }));
+vi.mock("@/domain/comment/comment.actions", () => ({ loadCommentSource: vi.fn(async () => ({
+    success: true,
+    data: { parentAuthor: "bob", parentPermlink: "post", body: "my old text", metadata: '{"app":"ecency/3","tags":["photo"]}' },
+  })) }));
 vi.mock("@/chain", async () => (await import("@/test/chain-mock")).chainMock);
 
 const post = { author: "bob", permlink: "post" };
@@ -103,7 +106,7 @@ describe("writing comments", () => {
     await user.clear(field);
     await user.type(field, "my new text");
     await user.click(screen.getByRole("button", { name: "Save edit" }));
-    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.anything(), "comment", expect.objectContaining({ mode: "edit", permlink: "re-bob-1", body: "my new text" })));
+    await waitFor(() => expect(send).toHaveBeenCalledWith(expect.anything(), "comment", expect.objectContaining({ mode: "edit", permlink: "re-bob-1", body: "my new text", original: { body: "my old text", metadata: '{"app":"ecency/3","tags":["photo"]}' } })));
     expect(await screen.findByText("my new text")).toBeTruthy();
   });
 

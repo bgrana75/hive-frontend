@@ -12,6 +12,7 @@ import { createLogger } from "@/server/logger";
 import { getAuthorComments } from "./author-comments.data";
 import { COMMENT_FETCH_LIMIT, COMMENT_SORTS, type AuthorCommentPage, type CommentPage } from "./comment";
 import { getComments, getCommentSource } from "./comment.data";
+import type { CommentSource } from "./comment-operation";
 
 const log = createLogger("comment.actions");
 
@@ -43,15 +44,15 @@ export async function loadMoreComments(
   }
 }
 
-/** The markdown of one of the session account's own comments, for Edit (the author is the session's account). */
-export async function loadCommentSource(permlink: string): Promise<ActionResult<{ body: string }>> {
+/** One of the session account's own replies or snaps as Edit opens it (the author is the session's account). */
+export async function loadCommentSource(permlink: string): Promise<ActionResult<CommentSource>> {
   if (typeof permlink !== "string" || !isPermlink(permlink)) return { success: false, error: "invalid-input" };
   const auth = await authorizeAction();
   if (!auth.ok) return { success: false, error: auth.error };
   try {
     if (!(await hitRateLimit("contentPreview", `account:${auth.session.account}`)).allowed) return { success: false, error: "rate-limited" };
-    const body = await getCommentSource(auth.session.account, permlink);
-    return body === null ? { success: false, error: "not-found" } : { success: true, data: { body } };
+    const source = await getCommentSource(auth.session.account, permlink);
+    return source === null ? { success: false, error: "not-found" } : { success: true, data: source };
   } catch (error) {
     log.error(`loadCommentSource failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { success: false, error: "unavailable" };

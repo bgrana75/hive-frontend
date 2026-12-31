@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 import type { ChainResult, SentTransaction } from "@/chain";
 import { usePostingError } from "@/components/content/use-posting-error";
-import { MIN_COMMENT_INTERVAL_MS } from "@/domain/comment/comment-operation";
+import { MIN_COMMENT_INTERVAL_MS, type CommentOriginal } from "@/domain/comment/comment-operation";
 import type { CommentNode } from "@/domain/comment/comment";
 import {
   addComment,
@@ -50,7 +50,8 @@ interface ThreadWriting {
   editing: string | null;
   setEditing: (key: string | null) => void;
   reply: (sender: Sender, parent: Target & { depth: number }, body: string) => Promise<ChainResult<SentTransaction>>;
-  edit: (sender: Sender, comment: CommentNode, body: string) => Promise<ChainResult<SentTransaction>>;
+  /** `original` is the version on chain Edit opened (kept metadata; `editedCommentMetadata`). */
+  edit: (sender: Sender, comment: CommentNode, body: string, original: CommentOriginal) => Promise<ChainResult<SentTransaction>>;
   remove: (sender: Sender, comment: CommentNode) => Promise<ChainResult<SentTransaction>>;
   /** Forgets new replies the loaded tree now contains. */
   prune: (loadedKeys: ReadonlySet<string>) => void;
@@ -158,13 +159,13 @@ export function CommentThreadProvider({ root, children, deps = {} }: { root: Tar
       }
       return result;
     },
-    async edit(sender, comment, body) {
+    async edit(sender, comment, body, original) {
       const before = latest.current;
       const parent = parseContentKey(comment.parentKey);
       update((current) => startEdit(current, comment.key, body));
       void render(body).then((html) => html !== null && update((current) => renderedEdit(current, comment.key, html)));
       await spaced();
-      const result = await send(asSender(sender), "comment", { mode: "edit", parentAuthor: parent.author, parentPermlink: parent.permlink, permlink: comment.permlink, body, root });
+      const result = await send(asSender(sender), "comment", { mode: "edit", parentAuthor: parent.author, parentPermlink: parent.permlink, permlink: comment.permlink, body, root, original });
       if (result.ok) update((current) => confirmEdit(current, comment.key));
       else {
         update((current) => rollBackEdit(current, comment.key, before));
