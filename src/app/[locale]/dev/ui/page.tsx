@@ -410,7 +410,6 @@ export default function DevUiPage() {
         <Stack label={t("labels.ownContentHeader")}>
           <OwnContentHeaderDemo
             posts={[samplePost, { ...samplePost, id: 53, community: toCommunityRef("hive-148441", META_LONG_COMMUNITY) }]}
-            snap={sampleSnap(s("postAuthor"), s("snapText"))}
             reference={SAMPLE_NOW}
           />
         </Stack>

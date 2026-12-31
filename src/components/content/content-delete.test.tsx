@@ -50,6 +50,25 @@ describe("ContentDeleteMenu", () => {
     expect(screen.queryByRole("button", { name: "Your post's options" })).toBeNull();
   });
 
+  it("a post's menu lists Edit (a link to the composer) first only with editInMenu, so it never shows twice", async () => {
+    const user = userEvent.setup();
+    const { unmount } = await renderWithApp(
+      <ContentDeleteMenu kind="post" author="alice" permlink="my-post" editHref="/submit?edit=my-post" afterDelete="/@alice" />,
+      { session: testSession("alice") },
+    );
+    await user.click(screen.getByRole("button", { name: "Your post's options" }));
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Delete"]);
+    unmount();
+    await renderWithApp(
+      <ContentDeleteMenu kind="post" author="alice" permlink="my-post" editHref="/submit?edit=my-post" editInMenu afterDelete="/@alice" />,
+      { session: testSession("alice") },
+    );
+    await user.click(screen.getByRole("button", { name: "Your post's options" }));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Edit", "Delete"]);
+    expect(items[0].getAttribute("href")).toBe("/submit?edit=my-post");
+  });
+
   it("states the rule, asks the chain, deletes with the root it named, then leaves the page", async () => {
     const { user, dialog } = await openDialog();
     expect(within(dialog).getByText(/only while it has no replies and no net upvotes/)).toBeTruthy();

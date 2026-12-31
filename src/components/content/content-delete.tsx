@@ -26,8 +26,9 @@ type DialogState =
   | { step: "blocked"; block: DeletionBlock | "refused" };
 
 /**
- * The author's Delete for their own root post or snap: a "more" menu with Delete (after Edit, when
- * `onEdit` is given: a snap edits in place), then a dialog
+ * The author's Delete for their own root post or snap: a "more" menu with Delete, after Edit when
+ * there is one (`onEdit`: a snap edits in place; `editHref` with `editInMenu`: the post's composer,
+ * listed only where the page shows no Edit button of its own), then a dialog
  * that states the chain's rule (no replies, no net upvotes, before payout), asks the chain whether
  * it still holds (`checkDeletion`, fresh from a Hive API node), and only then offers the button.
  * When the chain keeps it, the dialog says why and offers Edit instead (`editHref`, posts). The
@@ -42,6 +43,7 @@ export function ContentDeleteMenu({
   editHref,
   afterDelete,
   onEdit,
+  editInMenu = false,
 }: {
   kind: DeletableKind;
   author: string;
@@ -50,6 +52,8 @@ export function ContentDeleteMenu({
   afterDelete: string;
   /** Edit in place: the menu's first item, and the dialog's "Edit instead" when the chain keeps it. */
   onEdit?: () => void;
+  /** List `editHref` as the menu's first item (the post page on phones, where its Edit button gives way). */
+  editInMenu?: boolean;
 }) {
   const t = useTranslations("ContentDelete");
   const session = useSession();
@@ -64,6 +68,11 @@ export function ContentDeleteMenu({
         <DropdownMenuContent align="end">
           {onEdit ? (
             <DropdownMenuItem onClick={onEdit}>
+              <EditIcon aria-hidden />
+              {t("editItem")}
+            </DropdownMenuItem>
+          ) : editInMenu && editHref ? (
+            <DropdownMenuItem render={<Link href={editHref} />}>
               <EditIcon aria-hidden />
               {t("editItem")}
             </DropdownMenuItem>
