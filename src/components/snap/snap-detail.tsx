@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 
+import { ContentHeader } from "@/components/content/content-header";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { Card } from "@/components/ui/card";
@@ -32,12 +33,9 @@ function SnapDetailCard({ snap, repliesId }: { snap: SnapDetailDto; repliesId: s
       <div className="flex gap-3 max-sm:gap-2.5">
         <UserAvatar user={snap.author} size="lg" decorative />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <SnapDetailMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
-            </div>
-            <SnapOwnerMenu author={snap.author.name} permlink={snap.permlink} />
-          </div>
+          <ContentHeader actions={<SnapOwnerMenu author={snap.author.name} permlink={snap.permlink} />}>
+            <SnapDetailMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
+          </ContentHeader>
           <SnapEditableArea snap={{ author: snap.author.name, permlink: snap.permlink }}>
             <HiddenContent visibility={snap.visibility} kind="comment">
               <DoubleTapLike target={{ author: snap.author.name, permlink: snap.permlink }} count={snap.likeCount}>

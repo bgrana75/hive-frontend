@@ -805,7 +805,8 @@
       "templateList": "Drafts page: templates (open one to start a post; Rename, Delete)",
       "templateListEmpty": "Drafts page: no templates",
       "reputationDetails": "Reputation badge's panel: reading, with the KE ratio, after a failed read (reputation only)",
-      "snapEdit": "Your own snap on its page: Edit (first) and Delete in its menu; Edit opens the editor in place, Save shows the new text and “edited” (nothing is sent)"
+      "snapEdit": "Your own snap on its page: Edit (first) and Delete in its menu; Edit opens the editor in place, Save shows the new text and “edited” (nothing is sent)",
+      "ownContentHeader": "The top of the post page and the snap page as their author sees them: the meta line, Edit and \"more\" on one centre line (a long community name below)"
     },
     "fields": {
       "searchLabel": "Search",

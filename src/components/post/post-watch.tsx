@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { CardVideo } from "@/components/content/card-video";
+import { ContentHeader } from "@/components/content/content-header";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { ReadingTracker } from "@/components/reading/reading-tracker";
 import { TopicTags } from "@/components/topic/topic-tags";
@@ -38,7 +39,7 @@ export function PostWatch({ post, more }: { post: PostDetailDto & { video: PostV
           <h1 id="post-title" className="font-display text-xl leading-tight font-semibold [overflow-wrap:anywhere] sm:text-[22px]">
             {post.title}
           </h1>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <ContentHeader actions={<PostOwnerActions author={post.author.name} permlink={post.permlink} />}>
             <div className="flex min-w-0 items-center gap-3">
               <UserAvatar user={post.author} size="md" decorative />
               <span className="min-w-0 truncate text-sm">
@@ -46,8 +47,7 @@ export function PostWatch({ post, more }: { post: PostDetailDto & { video: PostV
               </span>
               <FollowButton account={post.author.name} />
             </div>
-            <PostOwnerActions author={post.author.name} permlink={post.permlink} />
-          </div>
+          </ContentHeader>
           <PostActions post={post} repliesHref={`#${COMMENTS_ID}`} />
         </div>
         <Card flushOnPhone className="flex flex-col gap-2.5">

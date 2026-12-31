@@ -805,7 +805,8 @@
       "templateList": "Página de borradores: plantillas (abre una para empezar un post; Renombrar, Borrar)",
       "templateListEmpty": "Página de borradores: sin plantillas",
       "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)",
-      "snapEdit": "Tu propio snap en su página: Editar (primero) y Eliminar en su menú; Editar abre el editor en el lugar, Guardar muestra el texto nuevo y “editado” (no se envía nada)"
+      "snapEdit": "Tu propio snap en su página: Editar (primero) y Eliminar en su menú; Editar abre el editor en el lugar, Guardar muestra el texto nuevo y “editado” (no se envía nada)",
+      "ownContentHeader": "La parte superior de la página del post y del snap como la ve su autor: la línea de datos, Editar y \"más\" en una sola línea central (abajo, un nombre de comunidad largo)"
     },
     "fields": {
       "searchLabel": "Buscar",

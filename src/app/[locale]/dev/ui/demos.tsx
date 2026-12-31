@@ -43,6 +43,16 @@ import { SnapDetail } from "@/components/snap/snap-detail";
 import { ContentSettings } from "@/components/content/content-settings";
 import { ReadingPrivacySettings } from "@/components/reading/reading-privacy-settings";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ContentDeleteMenu } from "@/components/content/content-delete";
+import { ContentHeader } from "@/components/content/content-header";
+import { PostMeta } from "@/components/post/post-meta";
+import { PostOwnerActions } from "@/components/post/post-owner-actions";
+import { PageTitle } from "@/components/shell/page-title";
+import { SnapMeta } from "@/components/snap/snap-meta";
+import { routes } from "@/config/routes";
+import type { PostSummary } from "@/domain/post/post";
+import type { SnapSummary } from "@/domain/snap/snap";
 import {
   Dialog,
   DialogClose,
@@ -1022,4 +1032,35 @@ export function ManaBarsDemo() {
       </div>
     </div>
   ));
+}
+
+/**
+ * The top of the post page and the snap page as their author sees them (a sample viewer for this
+ * demo only): the meta line with the owner's Edit and "more" on the same centre line.
+ */
+export function OwnContentHeaderDemo({ posts, snap, reference }: { posts: PostSummary[]; snap: SnapSummary; reference: string }) {
+  return (
+    <LoggedInDemo account={snap.author.name}>
+      <div className="flex flex-col gap-4">
+        {posts.map((post) => (
+          <Card key={post.id} as="article" padding="lg" flushOnPhone data-demo="own-post-header">
+            <ContentHeader actions={<PostOwnerActions author={post.author.name} permlink={post.permlink} />}>
+              <PostMeta post={post} reference={reference} />
+            </ContentHeader>
+            <PageTitle>{post.title}</PageTitle>
+          </Card>
+        ))}
+        <Card as="article" padding="lg" flushOnPhone data-demo="own-snap-header">
+          <div className="flex gap-3 max-sm:gap-2.5">
+            <UserAvatar user={snap.author} size="lg" decorative />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <ContentHeader actions={<ContentDeleteMenu kind="snap" author={snap.author.name} permlink={snap.permlink} afterDelete={routes.snaps()} />}>
+                <SnapMeta snap={snap} reference={reference} />
+              </ContentHeader>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </LoggedInDemo>
+  );
 }

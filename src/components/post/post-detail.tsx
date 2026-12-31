@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 
+import { ContentHeader } from "@/components/content/content-header";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { DoubleTapLike } from "@/components/like/double-tap-like";
 import { ReadingTracker } from "@/components/reading/reading-tracker";
@@ -29,10 +30,9 @@ export function PostDetail({ post }: { post: PostDetailDto }) {
   return (
     <Card as="article" padding="lg" flushOnPhone aria-labelledby="post-title" data-slot="post-detail">
       <ReadingTracker author={post.author.name} permlink={post.permlink} />
-      <div className="flex items-start justify-between gap-2">
+      <ContentHeader actions={<PostOwnerActions author={post.author.name} permlink={post.permlink} />}>
         <PostMeta post={post} reference={post.asOf} editedAt={post.editedAt} />
-        <PostOwnerActions author={post.author.name} permlink={post.permlink} />
-      </div>
+      </ContentHeader>
       <PageTitle id="post-title">
         {post.title}
       </PageTitle>
