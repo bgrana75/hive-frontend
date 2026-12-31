@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 
 import { ContentDeleteMenu } from "@/components/content/content-delete";
+import { ContentHeader } from "@/components/content/content-header";
 import { HiddenContent } from "@/components/content/hidden-content";
 import { RenderedBody } from "@/components/content/rendered-body";
 import { DoubleTapLike } from "@/components/like/double-tap-like";
@@ -27,12 +28,9 @@ export function SnapDetail({ snap, repliesId }: { snap: SnapDetailDto; repliesId
       <div className="flex gap-3 max-sm:gap-2.5">
         <UserAvatar user={snap.author} size="lg" decorative />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <SnapMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
-            </div>
-            <ContentDeleteMenu kind="snap" author={snap.author.name} permlink={snap.permlink} afterDelete={routes.snaps()} />
-          </div>
+          <ContentHeader actions={<ContentDeleteMenu kind="snap" author={snap.author.name} permlink={snap.permlink} afterDelete={routes.snaps()} />}>
+            <SnapMeta snap={snap} reference={snap.asOf} editedAt={snap.editedAt} />
+          </ContentHeader>
           <HiddenContent visibility={snap.visibility} kind="comment">
             <DoubleTapLike target={{ author: snap.author.name, permlink: snap.permlink }} count={snap.likeCount}>
               <RenderedBody html={snap.bodyHtml} variant="snap" />

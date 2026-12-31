@@ -804,7 +804,8 @@
       "governanceLoadingLists": "Carregando",
       "templateList": "Página de rascunhos: modelos (abra um para começar um post; Renomear, Apagar)",
       "templateListEmpty": "Página de rascunhos: nenhum modelo",
-      "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)"
+      "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)",
+      "ownContentHeader": "O topo da página do post e do snap como o autor os vê: a linha de dados, Editar e \"mais\" numa só linha central (abaixo, um nome de comunidade longo)"
     },
     "fields": {
       "searchLabel": "Buscar",

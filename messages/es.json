@@ -804,7 +804,8 @@
       "governanceLoadingLists": "Cargando",
       "templateList": "Página de borradores: plantillas (abre una para empezar un post; Renombrar, Borrar)",
       "templateListEmpty": "Página de borradores: sin plantillas",
-      "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)"
+      "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)",
+      "ownContentHeader": "La parte superior de la página del post y del snap como la ve su autor: la línea de datos, Editar y \"más\" en una sola línea central (abajo, un nombre de comunidad largo)"
     },
     "fields": {
       "searchLabel": "Buscar",

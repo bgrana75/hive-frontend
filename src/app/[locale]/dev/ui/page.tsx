@@ -153,6 +153,7 @@ import {
   ToastDemo,
   TooltipDemo,
   ManaBarsDemo,
+  OwnContentHeaderDemo,
   VotersDemo,
   VoteWeightDemo,
 } from "./demos";
@@ -404,6 +405,13 @@ export default function DevUiPage() {
               <PostCard post={{ ...samplePost, id: 52, authorReputation: undefined, community: null, topic: null, thumbnailUrl: null, mobileMedia: "excerpt" }} reference={SAMPLE_NOW} />
             </div>
           ))}
+        </Stack>
+        <Stack label={t("labels.ownContentHeader")}>
+          <OwnContentHeaderDemo
+            posts={[samplePost, { ...samplePost, id: 53, community: toCommunityRef("hive-148441", META_LONG_COMMUNITY) }]}
+            snap={sampleSnap(s("postAuthor"), s("snapText"))}
+            reference={SAMPLE_NOW}
+          />
         </Stack>
       </Section>
 
