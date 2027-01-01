@@ -12,10 +12,11 @@ const m = vi.hoisted(() => ({
   serverOrigin: undefined as string | undefined,
   indexing: false,
   browser: false,
+  csp: "report-only" as string,
 }));
 vi.mock("@/config/env", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/config/env")>();
-  const env = new Proxy(real.env, { get: (target, key) => (key === "SEARCH_INDEXING_ENABLED" ? m.indexing : key === "BROWSER_CHAIN_READS" ? m.browser : Reflect.get(target, key)) });
+  const env = new Proxy(real.env, { get: (target, key) => (key === "SEARCH_INDEXING_ENABLED" ? m.indexing : key === "BROWSER_CHAIN_READS" ? m.browser : key === "CSP_MODE" ? m.csp : Reflect.get(target, key)) });
   return { ...real, env };
 });
 vi.mock("@/domain/existence/existence.data", () => ({ targetExists: m.targetExists, mirrorHolds: m.mirrorHolds }));
@@ -37,6 +38,7 @@ beforeEach(() => {
   m.browser = false;
   m.serverOrigin = undefined;
   m.indexing = false;
+  m.csp = "report-only";
 });
 
 describe("proxy: login", () => {
@@ -354,5 +356,49 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
   it("gives an unverified claim to be a search engine the shell, like any anonymous reader", async () => {
     const response = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, "user-agent": "Googlebot/2.1" } }));
     expect(rewriteOf(response)).toBe("http://localhost:3400/en/chain-view/post");
+  });
+});
+
+describe("proxy: Content-Security-Policy", () => {
+  const nonceOf = (value: string | null) => value?.match(/'nonce-([^']+)'/)?.[1];
+
+  it("puts the same fresh policy on the response and on the request (Next.js reads the nonce there)", async () => {
+    const first = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: PAGE_LOAD }));
+    const sent = first.headers.get("content-security-policy-report-only");
+    expect(nonceOf(sent)).toBeTruthy();
+    expect(first.headers.get("x-middleware-request-content-security-policy-report-only")).toBe(sent);
+    const second = await proxy(new NextRequest("http://localhost:3400/snaps", { headers: PAGE_LOAD }));
+    expect(nonceOf(second.headers.get("content-security-policy-report-only"))).not.toBe(nonceOf(sent));
+  });
+
+  it("enforces when CSP_MODE=enforce, sends nothing when off", async () => {
+    m.csp = "enforce";
+    const enforced = await proxy(new NextRequest("http://localhost:3400/", { headers: PAGE_LOAD }));
+    expect(enforced.headers.get("content-security-policy")).toMatch(/script-src 'self' 'nonce-/);
+    expect(enforced.headers.get("content-security-policy-report-only")).toBeNull();
+    m.csp = "off";
+    const off = await proxy(new NextRequest("http://localhost:3400/", { headers: PAGE_LOAD }));
+    expect(off.headers.get("content-security-policy")).toBeNull();
+    expect(off.headers.get("content-security-policy-report-only")).toBeNull();
+  });
+
+  it("covers the browser-read shell and marked pages too (their nonce reaches the page through the request)", async () => {
+    m.browser = true;
+    m.mirrorHolds.mockResolvedValue("absent");
+    const shell = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: PAGE_LOAD }));
+    expect(rewriteOf(shell)).toBe("http://localhost:3400/en/chain-view/post");
+    expect(shell.headers.get("x-middleware-request-content-security-policy-report-only")).toBe(shell.headers.get("content-security-policy-report-only"));
+    m.mirrorHolds.mockResolvedValue("live");
+    const marked = await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: PAGE_LOAD }));
+    expect(marked.headers.get("x-middleware-request-content-security-policy-report-only")).toBeTruthy();
+    m.mirrorHolds.mockResolvedValue("deleted");
+    const gone = await proxy(new NextRequest("http://localhost:3400/@alice/gone", { headers: PAGE_LOAD }));
+    expect(gone.headers.get("x-middleware-request-content-security-policy-report-only")).toBeTruthy();
+  });
+
+  it("covers the not-found rewrite too", async () => {
+    const response = await proxy(new NextRequest("http://localhost:3400/@a", { headers: PAGE_LOAD }));
+    expect(missingHeaderOf(response)).toBe("account");
+    expect(response.headers.get("x-middleware-request-content-security-policy-report-only")).toBe(response.headers.get("content-security-policy-report-only"));
   });
 });

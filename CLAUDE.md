@@ -99,7 +99,7 @@ src/
 │                   redirects, the 404 status for unknown posts, accounts, communities and topics (src/domain/existence),
 │                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md). For an anonymous
 │                   reader's post, snap or profile the mirror does not hold it serves the light shell instead, and marks the rest (`renderModeOf`,
-│                   docs/HAFSQL_NOTES.md §20).
+│                   docs/HAFSQL_NOTES.md §20). Every page gets the Content-Security-Policy with a fresh nonce (docs/SECURITY.md).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 │                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
 ├── i18n/           Locales and their negotiation (locales.ts, pure), message loading with the English fallback,
@@ -685,6 +685,13 @@ Rules:
   Google tokens are never stored.
 - Session cookies hold a random token; the database stores only its hash. Logs never contain tokens,
   signatures, challenge texts or IPs.
+- **Content-Security-Policy** (`docs/SECURITY.md`): built in ONE module, `src/domain/security/content-security-policy.ts`,
+  from the hosts' own config modules, and set by the proxy on every page with a fresh nonce. Scripts: `'self'`, the
+  nonce, and by hash our fixed inline scripts (`ALL_DOCUMENT_SCRIPTS`, `src/components/shell/document-scripts.ts`: a new
+  inline script goes there or it is refused) and React's in the build's static shells; never `'unsafe-inline'` or
+  `'unsafe-eval'` for scripts. A new outside host (API, player, video host) is added to its config module and the
+  policy follows. `CSP_MODE`: `off`, `report-only` (default), `enforce`. Violations go to `/api/csp-report`
+  (validated, rate-limited, logged without queries or reader data) and are counted in `/api/health`.
 
 ---
 
@@ -702,6 +709,7 @@ Rules:
 | `docs/INGEST.md` | The ingest job: how it runs, streams, cursors, guarantees, measured timings. |
 | `docs/PWA.md` | The installable app: manifest, icons, the service worker's rules, update and recall, install entry, wallets in standalone mode, the push design. |
 | `docs/I18N.md` | Languages: how the locale is chosen and cached, the saved choice, guards, adding a language, the pt-BR glossary. |
+| `docs/SECURITY.md` | The Content-Security-Policy: directives and why, nonces and hashes with Cache Components, reports, what was checked. |
 | `docs/SEO.md` | Search engines: the indexing switch, robots.txt, sitemaps, canonical and hreflang policy, noindex pages, structured data, the launch checklist. |
 
 ---

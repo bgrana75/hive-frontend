@@ -6,6 +6,7 @@ import { AppDocument, AppProviders, siteMetadata, siteViewport } from "@/compone
 import { AppShell } from "@/components/shell/app-shell";
 import { MissingPage, missingMetadata } from "@/components/shell/missing-page";
 import { missingKindOfRequest } from "@/domain/existence/missing-request.data";
+import { langScript } from "@/components/shell/document-scripts";
 import { InlineScript } from "@/components/theme/inline-script";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/locales";
 
@@ -45,7 +46,7 @@ async function RequestedMissingPage() {
   const locale = isLocale(requested) ? requested : DEFAULT_LOCALE;
   return (
     <div lang={locale} className="contents">
-      <InlineScript html={`document.documentElement.lang=${JSON.stringify(locale)}`} />
+      <InlineScript html={langScript(locale)} />
       <AppProviders>
         <AppShell>
           <MissingPage kind={kind} />

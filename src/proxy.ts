@@ -15,11 +15,13 @@ import {
 } from "@/domain/existence/existence";
 import { mirrorHolds, targetExists } from "@/domain/existence/existence.data";
 import { readsInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
+import { allowedScriptHashes, pagePolicy, type PagePolicy } from "@/domain/security/content-security-policy";
 import { NOINDEX, ROBOTS_HEADER, robotsHeaderOf } from "@/domain/seo/indexing";
 import { SESSION_COOKIE } from "@/domain/session/session";
 import { crawlerVerifier } from "@/server/crawler-dns";
 import { clientIpFrom } from "@/server/request";
 import { countPageServed, markRequestAccess } from "@/server/request-access";
+import { buildShellScripts } from "@/server/static-shell-scripts";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocaleOf, withoutLocale, type Locale } from "@/i18n/locales";
 
 /**
@@ -49,9 +51,18 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocale
  *    query (it would show `/`'s page for `/?sort=following`).
  *
  * Every page it answers also carries the search-indexing header while the switch is off
- * (`SEARCH_INDEXING_ENABLED`, docs/SEO.md); the 404s always do.
+ * (`SEARCH_INDEXING_ENABLED`, docs/SEO.md); the 404s always do. Every response carries the
+ * Content-Security-Policy with a fresh nonce (`pagePolicy`, `CSP_MODE`; docs/SECURITY.md).
  */
+let scriptHashes: readonly string[] | null = null;
+
 export async function proxy(request: NextRequest) {
+  scriptHashes ??= allowedScriptHashes(buildShellScripts());
+  const policy = pagePolicy(env.CSP_MODE, env.NODE_ENV === "development", scriptHashes);
+  return withPolicy(await answer(request, policy), policy);
+}
+
+async function answer(request: NextRequest, policy: PagePolicy | null): Promise<NextResponse> {
   const { cookies, nextUrl } = request;
   const named = pathLocale(nextUrl.pathname);
   const pathname = withoutLocale(nextUrl.pathname);
@@ -60,13 +71,19 @@ export async function proxy(request: NextRequest) {
   }
   const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
   const browser = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await browserRead(request, pathname);
-  if (browser === "missing") return notFoundResponse(request, "post", locale);
-  if (browser === "shell") return shellResponse(request, pathname, locale);
-  if (browser === "server") return withIndexingHeader(routeResponse(request, locale, named));
+  if (browser === "missing") return notFoundResponse(request, "post", locale, policy);
+  if (browser === "shell") return shellResponse(request, pathname, locale, policy);
+  if (browser === "server") return withIndexingHeader(routeResponse(request, locale, named, policy));
   const verdict = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await existenceVerdict(request, pathname);
   if (verdict === "unavailable") return unavailableResponse();
-  if (verdict) return notFoundResponse(request, verdict, locale);
-  return withIndexingHeader(routeResponse(request, locale, named));
+  if (verdict) return notFoundResponse(request, verdict, locale, policy);
+  return withIndexingHeader(routeResponse(request, locale, named, policy));
+}
+
+/** The response with the page's Content-Security-Policy (docs/SECURITY.md); unchanged when CSP_MODE is off. */
+function withPolicy(response: NextResponse, policy: PagePolicy | null): NextResponse {
+  if (policy) response.headers.set(policy.header, policy.value);
+  return response;
 }
 
 /** The response with `X-Robots-Tag: noindex, nofollow` while search indexing is off (docs/SEO.md). */
@@ -76,10 +93,14 @@ function withIndexingHeader(response: NextResponse): NextResponse {
   return response;
 }
 
-/** The request's headers plus the chosen language, for the global not-found page (it has no locale segment). */
-function withLocale(request: NextRequest, locale: Locale): Headers {
+/**
+ * The request's headers plus the chosen language (for the global not-found page, which has no locale
+ * segment) and the page's policy (Next.js takes its nonce from the request's policy header).
+ */
+function withLocale(request: NextRequest, locale: Locale, policy: PagePolicy | null): Headers {
   const headers = new Headers(request.headers);
   headers.set(LOCALE_HEADER, locale);
+  if (policy) headers.set(policy.header, policy.value);
   return headers;
 }
 
@@ -88,11 +109,11 @@ function withLocale(request: NextRequest, locale: Locale): Headers {
  * (`/?sort=new` → `/en?sort=new`, `/@alice` → `/pt-BR/user/alice`). Where a rewrite cannot stay
  * internal, next.config.ts's rewrites serve the page in the language its URL names, else English.
  */
-function routeResponse(request: NextRequest, locale: Locale, named: Locale | null) {
-  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next({ request: { headers: withLocale(request, named ?? DEFAULT_LOCALE) } });
+function routeResponse(request: NextRequest, locale: Locale, named: Locale | null, policy: PagePolicy | null) {
+  if (!rewritesStayInternal(nextServerOrigin())) return NextResponse.next({ request: { headers: withLocale(request, named ?? DEFAULT_LOCALE, policy) } });
   const target = request.nextUrl.clone();
   target.pathname = routePathOf(request.nextUrl.pathname, locale);
-  const headers = withLocale(request, locale);
+  const headers = withLocale(request, locale, policy);
   return target.pathname === request.nextUrl.pathname ? NextResponse.next({ request: { headers } }) : NextResponse.rewrite(target, { request: { headers } });
 }
 
@@ -165,9 +186,9 @@ async function requesterOf(request: NextRequest, verify: boolean): Promise<Reque
  * header. Not stored by shared caches: the same URL is a server page for a signed-in reader or a
  * search engine. It reads no database row and makes no chain read.
  */
-function shellResponse(request: NextRequest, pathname: string, locale: Locale) {
+function shellResponse(request: NextRequest, pathname: string, locale: Locale, policy: PagePolicy | null) {
   const target = routeTargetOf(pathname);
-  const headers = withLocale(request, locale);
+  const headers = withLocale(request, locale, policy);
   const rewrite = request.nextUrl.clone();
   rewrite.pathname = `/${locale}${target?.kind === "account" ? SHELL_PATHS.account : SHELL_PATHS.post}`;
   rewrite.search = "";
@@ -219,9 +240,9 @@ async function withinBudget<T>(lookup: Promise<T>, budgetMs: number): Promise<T 
  * was started on a loopback IP) the request goes on to the page instead, which shows its own
  * not-found (200, noindex) rather than failing.
  */
-function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Locale) {
-  if (!rewritesStayInternal(nextServerOrigin())) return withIndexingHeader(NextResponse.next());
-  const headers = withLocale(request, locale);
+function notFoundResponse(request: NextRequest, kind: MissingKind, locale: Locale, policy: PagePolicy | null) {
+  if (!rewritesStayInternal(nextServerOrigin())) return withIndexingHeader(NextResponse.next({ request: { headers: withLocale(request, locale, policy) } }));
+  const headers = withLocale(request, locale, policy);
   headers.set(MISSING_HEADER, kind);
   const target = request.nextUrl.clone();
   target.pathname = `/${locale}${MISSING_PATH}`;

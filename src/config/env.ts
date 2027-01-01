@@ -152,6 +152,12 @@ const serverEnvSchema = z.object({
    * the sitemap index and the paths not to crawl. Read once at startup: a restart applies it.
    */
   SEARCH_INDEXING_ENABLED: z.stringbool().default(false),
+  /**
+   * The Content-Security-Policy on every page (src/domain/security/content-security-policy.ts): `off`,
+   * `report-only` (violations are reported to /api/csp-report and counted, nothing is blocked) or
+   * `enforce`. Default report-only until a clean day of reports; then `CSP_MODE=enforce`.
+   */
+  CSP_MODE: z.enum(["off", "report-only", "enforce"]).default("report-only"),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

@@ -1,7 +1,8 @@
+import { DOCUMENT_SCRIPTS } from "@/components/shell/document-scripts";
 import { THEME_BAR_COLOUR } from "@/config/theme-colours";
 
 import { InlineScript } from "./inline-script";
-import { DEFAULT_THEME, THEME_COLOR_META, themeScript } from "./theme";
+import { DEFAULT_THEME, THEME_COLOR_META } from "./theme";
 
 /**
  * Put in <head> of the root layout: the theme-color meta (the default theme's bar colour), then
@@ -12,7 +13,7 @@ export function ThemeScript() {
   return (
     <>
       <meta name={THEME_COLOR_META} content={THEME_BAR_COLOUR[DEFAULT_THEME]} suppressHydrationWarning />
-      <InlineScript html={themeScript(THEME_BAR_COLOUR)} />
+      <InlineScript html={DOCUMENT_SCRIPTS.theme} />
     </>
   );
 }

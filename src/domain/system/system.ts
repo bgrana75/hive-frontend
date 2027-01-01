@@ -1,4 +1,6 @@
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
+import type { CspMode } from "@/domain/security/content-security-policy";
+import type { CspReportStats } from "@/domain/security/csp-report";
 
 /** Who a request is for, as /api/health counts the server's chain reads: `job` outside a request. */
 export type ReaderClass = "signed-in" | "crawler" | "anonymous" | "job";
@@ -112,6 +114,8 @@ export interface SystemHealth {
      */
     refusedReads?: { total: number; reads: Record<string, Partial<Record<"reserved" | "busy", number>>> };
   };
+  /** The Content-Security-Policy's mode and the violations browsers reported (docs/SECURITY.md). */
+  csp?: { mode: CspMode; reports: CspReportStats };
   /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
   accountCreation: { enabled: boolean; tokens: number | null };
   /** The reader's browser reads the chain (docs/HAFSQL_NOTES.md §20): the switch, pages served by how, the server's own chain reads by reader class. */

@@ -49,6 +49,7 @@ describe("parseServerEnv", () => {
       SEARCH_INDEXING_ENABLED: false,
       BROWSER_CHAIN_READS: true,
       HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND: 4,
+      CSP_MODE: "report-only",
     });
   });
 
@@ -81,6 +82,7 @@ describe("parseServerEnv", () => {
       SEARCH_INDEXING_ENABLED: false,
       BROWSER_CHAIN_READS: true,
       HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND: 4,
+      CSP_MODE: "report-only",
     });
   });
 

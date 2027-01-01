@@ -47,6 +47,15 @@ const THREESPEAK_HOST_SET = new Set(THREESPEAK_HOSTS);
 /** An embed id as the browser receives it in `data-embed-id`; checked again before building a player URL. */
 const YOUTUBE_EMBED_ID = /^([A-Za-z0-9_-]{11})(?:\?start=(\d{1,6}))?$/;
 
+/** Where a pressed YouTube facade plays (no cookies until the reader plays it). */
+const YOUTUBE_PLAYER_ORIGIN = "https://www.youtube-nocookie.com";
+
+/**
+ * Every origin a player iframe can load from (`embedPlayerUrl`): the Content-Security-Policy's
+ * frame-src is exactly this list (src/domain/security). Video files play in `<video>`, not a frame.
+ */
+export const EMBED_FRAME_ORIGINS: readonly string[] = [YOUTUBE_PLAYER_ORIGIN, THREESPEAK_PLAYER_ORIGIN];
+
 /** 3Speak's player host: embeds and the plain watch page for a video id. */
 const threeSpeakWatchUrl = (author: string, id: string) => `${THREESPEAK_PLAYER_ORIGIN}/watch?v=${author}/${id}`;
 
@@ -158,7 +167,7 @@ export function embedPlayerUrl(provider: string, id: string, start: PlayerStart 
     const match = YOUTUBE_EMBED_ID.exec(id);
     if (!match) return null;
     const startAt = match[2] ? `&start=${match[2]}` : "";
-    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&enablejsapi=1${startAt}`;
+    return `${YOUTUBE_PLAYER_ORIGIN}/embed/${match[1]}?autoplay=1&enablejsapi=1${startAt}`;
   }
   if (provider === "3speak") {
     const [author, permlink, ...rest] = id.split("/");

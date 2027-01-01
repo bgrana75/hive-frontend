@@ -9,17 +9,16 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { PostingProvider } from "@/components/content/posting-provider";
 import { LikeStoreProvider } from "@/components/like/like-provider";
 import { LocaleSync } from "@/components/locale/locale-sync";
+import { DOCUMENT_SCRIPTS } from "@/components/shell/document-scripts";
 import { InlineScript } from "@/components/theme/inline-script";
 import { DEFAULT_THEME } from "@/components/theme/theme";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { ThemeSync } from "@/components/theme/theme-sync";
 import { PostViewSync } from "@/components/post/post-view-switch";
-import { postViewScript } from "@/components/post/post-view";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletActionsProvider } from "@/components/wallet/wallet-actions-provider";
 import { WalletApproval } from "@/components/wallet/wallet-approval";
-import { INSTALL_CAPTURE_SCRIPT } from "@/components/pwa/install-state";
 import { ServiceWorkerRegistrar } from "@/components/pwa/service-worker-registrar";
 import { StandaloneLinks } from "@/components/pwa/standalone-links";
 import { env } from "@/config/env";
@@ -109,8 +108,8 @@ export function AppDocument({ lang, children }: { lang: string; children: ReactN
       <head>
         <ThemeScript />
         {/* The posts feed's remembered view (Card / Compact), before the first paint like the theme. */}
-        <InlineScript html={postViewScript()} />
-        <InlineScript html={INSTALL_CAPTURE_SCRIPT} />
+        <InlineScript html={DOCUMENT_SCRIPTS.postView} />
+        <InlineScript html={DOCUMENT_SCRIPTS.installCapture} />
         <InstallableHead lang={lang} />
       </head>
       <body className="flex min-h-full flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">

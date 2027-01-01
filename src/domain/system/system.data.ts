@@ -8,6 +8,7 @@ import { getCreationHealth } from "@/domain/account-creation/account-creation.da
 import { getDb, isDbConfigured } from "@/server/db";
 import { readIngestSourceHealth, readHafsqlHeads } from "@/domain/ingest/ingest-source.data";
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
+import { cspReportStats } from "@/domain/security/csp-report.data";
 import { admissionStats } from "@/server/admission";
 import { HafsqlConfigError, fallbackReader, hafsql } from "@/server/hafsql";
 import { refusalLog } from "@/server/refusal";
@@ -108,6 +109,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     gateways,
     fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest },
     load: { admission: admissionStats(), hafsql: hafsql.stats(), hiveRpc: hiveRpc.stats(), refusedReads: refusalLog.stats() },
+    csp: { mode: env.CSP_MODE, reports: cspReportStats() },
     accountCreation,
     browserReads: { enabled: env.BROWSER_CHAIN_READS, pages: pageServeStats(), serverChainReads: chainReadStats() },
   };
