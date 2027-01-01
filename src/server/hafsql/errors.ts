@@ -27,9 +27,27 @@ export class HafsqlUnavailableError extends Error {
  * the node: not retried, and not counted by the circuit breaker.
  */
 export class HafsqlBusyError extends Error {
-  constructor() {
-    super("HafSQL is busy: every connection is in use and the queue is full.");
+  /** `queue`: the pool and its queue are full; `rate`: the queries-per-second budget is spent. */
+  readonly limit: "queue" | "rate";
+  constructor(limit: "queue" | "rate" = "queue") {
+    super(
+      limit === "rate"
+        ? "HafSQL is busy: this process's queries-per-second budget is spent."
+        : "HafSQL is busy: every connection is in use and the queue is full.",
+    );
     this.name = "HafsqlBusyError";
+    this.limit = limit;
+  }
+}
+
+/**
+ * The request may not query HafSQL: it is an anonymous one and HAFSQL_SIGNED_IN_ONLY is on
+ * (src/server/request-access.ts). Not an outage of the node: nothing was sent.
+ */
+export class HafsqlReservedError extends Error {
+  constructor() {
+    super("HafSQL is reserved for signed-in readers: this request is answered from the mirror and the Hive API.");
+    this.name = "HafsqlReservedError";
   }
 }
 
@@ -48,6 +66,7 @@ export class HafsqlAbandonedError extends Error {
 brandErrorClass(HafsqlConfigError, "HafsqlConfigError");
 brandErrorClass(HafsqlUnavailableError, "HafsqlUnavailableError");
 brandErrorClass(HafsqlBusyError, "HafsqlBusyError");
+brandErrorClass(HafsqlReservedError, "HafsqlReservedError");
 brandErrorClass(HafsqlAbandonedError, "HafsqlAbandonedError");
 
 interface ErrorLike {
@@ -105,7 +124,7 @@ export function isAtCapacity(error: unknown): boolean {
 }
 
 /** Why HafSQL could not answer, when the failure is about availability and not about the query. */
-export type HafsqlOutage = "breaker-open" | "not-configured" | "unavailable" | "timeout" | "busy";
+export type HafsqlOutage = "breaker-open" | "not-configured" | "unavailable" | "timeout" | "busy" | "reserved";
 
 /** SQLSTATE of a statement cancelled by its `statement_timeout`. */
 export const STATEMENT_TIMEOUT = "57014";
@@ -123,6 +142,7 @@ export function hafsqlOutageOf(error: unknown): HafsqlOutage | null {
   if (error instanceof HafsqlUnavailableError) return "breaker-open";
   if (error instanceof HafsqlConfigError) return "not-configured";
   if (error instanceof HafsqlBusyError || error instanceof HafsqlAbandonedError) return "busy";
+  if (error instanceof HafsqlReservedError) return "reserved";
   if (isStatementTimeout(error)) return "timeout";
   if (isRetryable(error) || isAtCapacity(error)) return "unavailable";
   return null;

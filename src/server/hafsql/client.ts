@@ -2,11 +2,13 @@ import "server-only";
 
 import type { QueryResultRow } from "pg";
 
+import { createRateWindow } from "@/lib/rate-window";
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
 import { detached } from "@/server/detached";
 import { currentReadSignal } from "@/server/read-signal";
+import type { RequestAccess } from "@/server/request-access";
 
-import { HafsqlAbandonedError, HafsqlBusyError, HafsqlUnavailableError, isAtCapacity, isRetryable, isStatementTimeout } from "./errors";
+import { HafsqlAbandonedError, HafsqlBusyError, HafsqlReservedError, HafsqlUnavailableError, isAtCapacity, isRetryable, isStatementTimeout } from "./errors";
 
 /** The slice of a `pg` pool client this gateway uses. Lets tests drive it without a network. */
 export interface HafsqlConnection {
@@ -50,10 +52,19 @@ export interface HafsqlClient {
 export interface HafsqlClientStats {
   /** Queries holding a pool connection or waiting for one. At most HAFSQL_POOL_SIZE + HAFSQL_MAX_WAITING. */
   inFlight: number;
-  /** Refused at once because the pool and its queue were full (HafsqlBusyError). */
+  /** Refused without reaching the node, since the process started: every reason together. */
   refused: number;
+  /**
+   * Refused by reason: `reserved` an anonymous request (HAFSQL_SIGNED_IN_ONLY), `rate` the
+   * queries-per-second budget, `busy` the pool and its queue were full.
+   */
+  refusedBy: { reserved: number; rate: number; busy: number };
   /** Given up because the caller stopped waiting (its read's budget ran out). */
   abandoned: number;
+  /** Request-time queries started per second, over the last 10 s. */
+  queriesPerSecond: number;
+  /** The request-time budget (HAFSQL_MAX_QUERIES_PER_SECOND). */
+  maxQueriesPerSecond: number;
 }
 
 export interface HafsqlClientDeps {
@@ -66,6 +77,15 @@ export interface HafsqlClientDeps {
   poolSize?: number;
   /** Queries that may wait for a connection once all are in use; the next one is refused (busy). */
   maxWaiting?: number;
+  /**
+   * The current request's access (src/server/request-access.ts): undefined outside an HTTP request
+   * (jobs), which is not request-time traffic and is neither reserved nor rate-limited.
+   */
+  access?: () => RequestAccess | undefined;
+  /** Whether that access may query HafSQL (`hafsqlAllowed`). */
+  allowed?: (access: RequestAccess | undefined) => boolean;
+  /** Request-time queries started per second at most; beyond, refused as busy. */
+  maxQueriesPerSecond?: number;
 }
 
 /** The public node is shared and has few connection slots: our pool opens at most this many. */
@@ -77,6 +97,8 @@ export const HAFSQL_POOL_SIZE = 5;
  * bound the pool's own queue grows with the request rate whenever the node is slow.
  */
 export const HAFSQL_MAX_WAITING = 10;
+/** Default request-time queries per second (the process's is HAFSQL_MAX_QUERIES_PER_SECOND). */
+export const HAFSQL_MAX_QUERIES_PER_SECOND = 4;
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export const DEFAULT_MAX_ATTEMPTS = 3;
@@ -129,20 +151,25 @@ export function createHafsqlClient({
   }),
   poolSize = HAFSQL_POOL_SIZE,
   maxWaiting = HAFSQL_MAX_WAITING,
+  access = () => undefined,
+  allowed = () => true,
+  maxQueriesPerSecond = HAFSQL_MAX_QUERIES_PER_SECOND,
 }: HafsqlClientDeps): HafsqlClient {
   let pool: HafsqlPool | undefined;
   const getPool = () => (pool ??= createPool());
-  const counts: HafsqlClientStats = { inFlight: 0, refused: 0, abandoned: 0 };
+  const counts = { inFlight: 0, abandoned: 0, refusedBy: { reserved: 0, rate: 0, busy: 0 } };
+  const rate = createRateWindow({ perSecond: maxQueriesPerSecond, now });
+  const refuse = (reason: keyof typeof counts.refusedBy, error: Error): never => {
+    counts.refusedBy[reason] += 1;
+    throw error;
+  };
 
   /**
    * A pool connection, counted in `inFlight` until `done` runs. Refused when the pool and its queue
    * are full; given up when `signal` aborts first (a connection that arrives later is released).
    */
   async function acquire(signal: AbortSignal | undefined): Promise<{ connection: HafsqlConnection; done: () => void }> {
-    if (counts.inFlight >= poolSize + maxWaiting) {
-      counts.refused += 1;
-      throw new HafsqlBusyError();
-    }
+    if (counts.inFlight >= poolSize + maxWaiting) refuse("busy", new HafsqlBusyError("queue"));
     counts.inFlight += 1;
     let counted = true;
     const done = () => {
@@ -255,6 +282,10 @@ export function createHafsqlClient({
       if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
         throw new RangeError(`timeoutMs must be a positive integer, got ${timeoutMs}`);
       }
+      // The sharing rules first (docs/HAFSQL_NOTES.md §16 "Sharing HafSQL"): nothing reaches the node for
+      // a request that may not use it.
+      const request = access();
+      if (!allowed(request)) refuse("reserved", new HafsqlReservedError());
       // Configuration problems surface here, before the breaker: they are not outages.
       getPool();
       const signal = currentReadSignal();
@@ -266,6 +297,8 @@ export function createHafsqlClient({
           throw new HafsqlAbandonedError();
         }
         if (!breaker.canRequest()) throw new HafsqlUnavailableError();
+        // Every attempt of a request-time query spends the budget; a job's do not.
+        if (request !== undefined && !rate.take()) refuse("rate", new HafsqlBusyError("rate"));
         const outcome = { missed: false };
         try {
           const rows = await runOnce(sql, params, timeoutMs, signal, outcome);
@@ -295,7 +328,17 @@ export function createHafsqlClient({
       throw lastError;
     },
 
-    stats: () => ({ ...counts }),
+    stats: () => {
+      const { reserved, rate: overRate, busy } = counts.refusedBy;
+      return {
+        inFlight: counts.inFlight,
+        refused: reserved + overRate + busy,
+        refusedBy: { ...counts.refusedBy },
+        abandoned: counts.abandoned,
+        queriesPerSecond: rate.perSecond(),
+        maxQueriesPerSecond,
+      };
+    },
 
     async end() {
       const current = pool;
