@@ -4,7 +4,7 @@ import { Pool } from "pg";
 
 import { env } from "@/config/env";
 import { perfTraceEnabled, sqlLabel, tracePerf, traced } from "@/server/perf-trace";
-import { currentRequestAccess, hafsqlAllowed } from "@/server/request-access";
+import { countChainRead, currentRequestAccess, hafsqlAllowed } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 import { createHafsqlClient, HAFSQL_POOL_SIZE, type HafsqlClient } from "./client";
@@ -86,8 +86,16 @@ export const hafsql: HafsqlClient = singleton("hafsql", () => {
     allowed: (access) => hafsqlAllowed(access),
     maxQueriesPerSecond: env.HAFSQL_MAX_QUERIES_PER_SECOND,
   });
-  if (!perfTraceEnabled()) return client;
-  return { ...client, query: (sql, params, options) => traced("hafsql", sqlLabel(sql), () => client.query(sql, params, options)) };
+  const counted: HafsqlClient = {
+    ...client,
+    query: (sql, params, options) => {
+      const access = currentRequestAccess();
+      if (hafsqlAllowed(access)) countChainRead("hafsql", access);
+      return client.query(sql, params, options);
+    },
+  };
+  if (!perfTraceEnabled()) return counted;
+  return { ...counted, query: (sql, params, options) => traced("hafsql", sqlLabel(sql), () => counted.query(sql, params, options)) };
 });
 export {
   FALLBACK_BUDGET_MS,

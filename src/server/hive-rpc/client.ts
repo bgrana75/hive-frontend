@@ -44,12 +44,14 @@ export interface HiveRpcClient {
 /**
  * Whose share of the budget a call uses (`hiveRpcShareOf`, src/server/request-access.ts): anonymous
  * page reads and the proxy's existence checks for anonymous requests each have a cap inside the
- * global budget, so a crawl cannot take it all; `priority` (signed-in readers, jobs) only the global one.
+ * global budget, so a crawl cannot take it all; verified search engines their own small one;
+ * `priority` (signed-in readers, jobs) only the global one. `browser`: a page whose chain reads the
+ * reader's browser makes (docs/HAFSQL_NOTES.md §20): never tried.
  */
-export type HiveRpcShare = "anonymous-page" | "anonymous-check" | "priority";
+export type HiveRpcShare = "anonymous-page" | "anonymous-check" | "crawler" | "browser" | "priority";
 
 /** Why a call was refused without trying a node. */
-export type HiveRpcRefusal = "budget" | "anonymous" | "anonymous-pages" | "nodes";
+export type HiveRpcRefusal = "budget" | "anonymous" | "anonymous-pages" | "crawlers" | "browser-reads" | "nodes";
 
 /** One node's state for /api/health. The nodes are public URLs. */
 export interface HiveRpcNodeStats {
@@ -74,6 +76,8 @@ export interface HiveRpcStats {
   /** The anonymous shares: every anonymous call, and anonymous page reads alone. */
   anonymous: { callsPerSecond: number; maxCallsPerSecond: number };
   anonymousPages: { callsPerSecond: number; maxCallsPerSecond: number };
+  /** Verified search engines' share. */
+  crawlers: { callsPerSecond: number; maxCallsPerSecond: number };
   nodes: HiveRpcNodeStats[];
 }
 
@@ -89,6 +93,8 @@ export interface HiveRpcLimits {
   anonymousMaxCallsPerSecond: number;
   /** Calls per second for anonymous page reads (the rest of the anonymous share is the existence checks'). */
   anonymousPageMaxCallsPerSecond: number;
+  /** Calls per second for verified search engines' page reads (their own share, inside the global budget). */
+  crawlerMaxCallsPerSecond: number;
 }
 
 export const DEFAULT_HIVE_RPC_LIMITS: HiveRpcLimits = {
@@ -97,6 +103,7 @@ export const DEFAULT_HIVE_RPC_LIMITS: HiveRpcLimits = {
   nodeMaxConcurrent: 4,
   anonymousMaxCallsPerSecond: 24,
   anonymousPageMaxCallsPerSecond: 16,
+  crawlerMaxCallsPerSecond: 4,
 };
 
 export type HiveRpcErrorKind =
@@ -227,11 +234,13 @@ export function createHiveRpcClient({
     all: capacity,
     anonymous: limits.anonymousMaxCallsPerSecond * scale,
     anonymousPages: limits.anonymousPageMaxCallsPerSecond * scale,
+    crawlers: limits.crawlerMaxCallsPerSecond * scale,
   };
   const budget = createRateWindow({ perSecond: maxPerSecond.all, now });
   const anonymous = createRateWindow({ perSecond: maxPerSecond.anonymous, now });
   const anonymousPages = createRateWindow({ perSecond: maxPerSecond.anonymousPages, now });
-  const refusedBy: Record<HiveRpcRefusal, number> = { budget: 0, anonymous: 0, "anonymous-pages": 0, nodes: 0 };
+  const crawlers = createRateWindow({ perSecond: maxPerSecond.crawlers, now });
+  const refusedBy: Record<HiveRpcRefusal, number> = { budget: 0, anonymous: 0, "anonymous-pages": 0, crawlers: 0, "browser-reads": 0, nodes: 0 };
   let next = 0;
   const firstIndex = startAt ?? (() => next++ % states.length);
 
@@ -248,7 +257,8 @@ export function createHiveRpcClient({
   /** The budgets a call of `share` spends, narrowest first, each with the refusal it means. */
   const budgetsOf = (share: HiveRpcShare): [RateWindow, HiveRpcRefusal][] => [
     ...(share === "anonymous-page" ? ([[anonymousPages, "anonymous-pages"]] as [RateWindow, HiveRpcRefusal][]) : []),
-    ...(share === "priority" ? [] : ([[anonymous, "anonymous"]] as [RateWindow, HiveRpcRefusal][])),
+    ...(share === "anonymous-page" || share === "anonymous-check" ? ([[anonymous, "anonymous"]] as [RateWindow, HiveRpcRefusal][]) : []),
+    ...(share === "crawler" ? ([[crawlers, "crawlers"]] as [RateWindow, HiveRpcRefusal][]) : []),
     [budget, "budget"],
   ];
 
@@ -353,7 +363,12 @@ export function createHiveRpcClient({
       const ambient = currentReadSignal();
       const signal = own && ambient ? AbortSignal.any([own, ambient]) : (own ?? ambient);
       const failures: string[] = [];
-      const budgets = budgetsOf(shareOf());
+      const share = shareOf();
+      if (share === "browser") {
+        refusedBy["browser-reads"] += 1;
+        throw new HiveRpcError("busy", method, "not tried (browser-reads): the reader's browser reads this page's chain data");
+      }
+      const budgets = budgetsOf(share);
       let tried = 0;
       let refusal: HiveRpcRefusal = "nodes";
 
@@ -421,6 +436,7 @@ export function createHiveRpcClient({
       refusedBy: { ...refusedBy },
       anonymous: { callsPerSecond: anonymous.perSecond(), maxCallsPerSecond: maxPerSecond.anonymous },
       anonymousPages: { callsPerSecond: anonymousPages.perSecond(), maxCallsPerSecond: maxPerSecond.anonymousPages },
+      crawlers: { callsPerSecond: crawlers.perSecond(), maxCallsPerSecond: maxPerSecond.crawlers },
       nodes: states.map((state) => ({
         node: state.node,
         state: state.coolingUntil > now() ? "cooling" : state.breaker.canRequest() ? "healthy" : "failing",

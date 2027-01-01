@@ -3,6 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { env } from "@/config/env";
 import { getCreationHealth } from "@/domain/account-creation/account-creation.data";
 import { getDb, isDbConfigured } from "@/server/db";
 import { readIngestSourceHealth, readHafsqlHeads } from "@/domain/ingest/ingest-source.data";
@@ -10,6 +11,7 @@ import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
 import { admissionStats } from "@/server/admission";
 import { HafsqlConfigError, fallbackReader, hafsql } from "@/server/hafsql";
 import { refusalLog } from "@/server/refusal";
+import { chainReadStats, pageServeStats } from "@/server/request-access";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { isFallbackActive, overallStatus, type GatewayHealth, type SystemHealth } from "./system";
@@ -107,5 +109,6 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest },
     load: { admission: admissionStats(), hafsql: hafsql.stats(), hiveRpc: hiveRpc.stats(), refusedReads: refusalLog.stats() },
     accountCreation,
+    browserReads: { enabled: env.BROWSER_CHAIN_READS, pages: pageServeStats(), serverChainReads: chainReadStats() },
   };
 }

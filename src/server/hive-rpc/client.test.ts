@@ -50,6 +50,7 @@ const GENEROUS: HiveRpcLimits = {
   nodeMaxConcurrent: 100,
   anonymousMaxCallsPerSecond: 1000,
   anonymousPageMaxCallsPerSecond: 1000,
+  crawlerMaxCallsPerSecond: 1000,
 };
 
 /** A client that always starts at the first node (rotation has its own test). */
@@ -272,6 +273,20 @@ describe("hive-rpc client", () => {
     share = "anonymous-page";
     await client.call("m", [], anything);
     await client.call("m", [], anything);
+  });
+
+  it("gives verified search engines their own share, and never tries a call whose page the browser reads", async () => {
+    let share: HiveRpcShare = "crawler";
+    const { client, calls } = setup({ "https://a.example": [ok(1)] }, { limits: { maxCallsPerSecond: 4, crawlerMaxCallsPerSecond: 1 }, share: () => share });
+    await expect(client.call("m", [], anything)).resolves.toBe(1);
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    share = "browser";
+    const before = calls.length;
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    expect(calls.length).toBe(before);
+    share = "priority";
+    await expect(client.call("m", [], anything)).resolves.toBe(1);
+    expect(client.stats()).toMatchObject({ refusedBy: { crawlers: 1, "browser-reads": 1 } });
   });
 
   it("keeps the budget within the nodes' own caps, shrinking the anonymous shares with it", () => {

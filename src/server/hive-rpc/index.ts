@@ -2,7 +2,7 @@ import "server-only";
 
 import { env } from "@/config/env";
 import { perfTraceEnabled, traced } from "@/server/perf-trace";
-import { hiveRpcShareOf } from "@/server/request-access";
+import { countChainRead, hiveRpcShareOf } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 import { fetchHeadBlock, sendTransaction, type HeadBlock } from "./chain";
@@ -33,11 +33,19 @@ export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () => {
       nodeMaxConcurrent: env.HIVE_RPC_NODE_MAX_CONCURRENT,
       anonymousMaxCallsPerSecond: env.HIVE_RPC_ANONYMOUS_MAX_CALLS_PER_SECOND,
       anonymousPageMaxCallsPerSecond: env.HIVE_RPC_ANONYMOUS_PAGE_MAX_CALLS_PER_SECOND,
+      crawlerMaxCallsPerSecond: env.HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND,
     },
     shareOf: () => hiveRpcShareOf(),
   });
-  if (!perfTraceEnabled()) return client;
-  return { ...client, call: (method, params, schema, options) => traced("rpc", method, () => client.call(method, params, schema, options)) };
+  const counted: HiveRpcClient = {
+    ...client,
+    call: (method, params, schema, options) => {
+      if (hiveRpcShareOf() !== "browser") countChainRead("hiveApi");
+      return client.call(method, params, schema, options);
+    },
+  };
+  if (!perfTraceEnabled()) return counted;
+  return { ...counted, call: (method, params, schema, options) => traced("rpc", method, () => counted.call(method, params, schema, options)) };
 });
 
 /** The head block's reference fields and time, for a new transaction (signer gateway only). */

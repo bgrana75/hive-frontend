@@ -47,6 +47,8 @@ describe("parseServerEnv", () => {
       SERVICE_WORKER_ENABLED: true,
       VIDEO_UPLOAD_ENABLED: false,
       SEARCH_INDEXING_ENABLED: false,
+      BROWSER_CHAIN_READS: true,
+      HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND: 4,
     });
   });
 
@@ -77,6 +79,8 @@ describe("parseServerEnv", () => {
       SERVICE_WORKER_ENABLED: true,
       VIDEO_UPLOAD_ENABLED: false,
       SEARCH_INDEXING_ENABLED: false,
+      BROWSER_CHAIN_READS: true,
+      HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND: 4,
     });
   });
 

@@ -3,13 +3,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LOGIN_REQUIRED_PATHS } from "@/config/routes";
 
-const m = vi.hoisted(() => ({ targetExists: vi.fn(), serverOrigin: undefined as string | undefined, indexing: false }));
+const m = vi.hoisted(() => ({
+  targetExists: vi.fn(),
+  mirrorHolds: vi.fn(),
+  verify: vi.fn(),
+  mark: vi.fn(),
+  served: vi.fn(),
+  serverOrigin: undefined as string | undefined,
+  indexing: false,
+  browser: false,
+}));
 vi.mock("@/config/env", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/config/env")>();
-  const env = new Proxy(real.env, { get: (target, key) => (key === "SEARCH_INDEXING_ENABLED" ? m.indexing : Reflect.get(target, key)) });
+  const env = new Proxy(real.env, { get: (target, key) => (key === "SEARCH_INDEXING_ENABLED" ? m.indexing : key === "BROWSER_CHAIN_READS" ? m.browser : Reflect.get(target, key)) });
   return { ...real, env };
 });
-vi.mock("@/domain/existence/existence.data", () => ({ targetExists: m.targetExists }));
+vi.mock("@/domain/existence/existence.data", () => ({ targetExists: m.targetExists, mirrorHolds: m.mirrorHolds }));
+vi.mock("@/server/crawler-dns", () => ({ crawlerVerifier: { verify: m.verify } }));
+vi.mock("@/server/request-access", () => ({ markRequestAccess: m.mark, countPageServed: m.served }));
 vi.mock("@/config/server-origin", () => ({ nextServerOrigin: () => m.serverOrigin }));
 
 import { config, proxy } from "./proxy";
@@ -21,6 +32,9 @@ const missingHeaderOf = (response: Response) => response.headers.get("x-middlewa
 beforeEach(() => {
   vi.clearAllMocks();
   m.targetExists.mockResolvedValue("exists");
+  m.mirrorHolds.mockResolvedValue("live");
+  m.verify.mockResolvedValue(false);
+  m.browser = false;
   m.serverOrigin = undefined;
   m.indexing = false;
 });
@@ -252,5 +266,72 @@ describe("proxy: the search-indexing header (docs/SEO.md)", () => {
     const response = await proxy(new NextRequest("http://localhost:3400/c/notacommunity", { headers: PAGE_LOAD }));
     expect(rewriteOf(response)).toBe("http://localhost:3400/en/_missing");
     expect(robotsOf(response)).toBe("noindex, nofollow");
+  });
+});
+
+describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs/HAFSQL_NOTES.md §20)", () => {
+  beforeEach(() => {
+    m.browser = true;
+    m.mirrorHolds.mockResolvedValue("absent");
+  });
+
+  it("serves an anonymous page load of a post the mirror does not hold the shell: no chain lookup, 200, noindex, canonical, not shared-cached", async () => {
+    const response = await proxy(new NextRequest("http://localhost:3400/pt-BR/@alice/old-post?sort=new", { headers: PAGE_LOAD }));
+    expect(response.status).toBe(200);
+    expect(rewriteOf(response)).toBe("http://localhost:3400/pt-BR/chain-view/post");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(response.headers.get("link")).toBe('<https://hivebr.app/@alice/old-post>; rel="canonical"');
+    expect(response.headers.get("cache-control")).toBe("private, no-cache");
+    expect(m.targetExists).not.toHaveBeenCalled();
+    expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
+    expect(m.served).toHaveBeenCalledWith("shell");
+  });
+
+  it("renders a post the mirror holds as before, unmarked; one the mirror knows deleted is its 404", async () => {
+    m.mirrorHolds.mockResolvedValue("live");
+    const live = await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: PAGE_LOAD }));
+    expect(rewriteOf(live)).toBe("http://localhost:3400/en/post/alice/a-post");
+    expect(m.mark).not.toHaveBeenCalled();
+    expect(m.served).toHaveBeenCalledWith("anonymous");
+    m.mirrorHolds.mockResolvedValue("deleted");
+    expect(missingHeaderOf(await proxy(new NextRequest("http://localhost:3400/@alice/gone", { headers: PAGE_LOAD })))).toBe("post");
+    expect(m.targetExists).not.toHaveBeenCalled();
+  });
+
+  it("marks client navigations and prefetches of such a post (their page renders the browser view), never a Server Action", async () => {
+    const navigation = await proxy(new NextRequest("http://localhost:3400/@alice/x", { headers: { accept: "*/*", "sec-fetch-dest": "empty" } }));
+    expect(rewriteOf(navigation)).toBe("http://localhost:3400/en/post/alice/x");
+    expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
+    m.mark.mockClear();
+    await proxy(new NextRequest("http://localhost:3400/@alice/x", { method: "POST", headers: { "next-action": "abc" } }));
+    expect(m.mark).not.toHaveBeenCalled();
+  });
+
+  it("leaves profiles, communities and topics to the usual checks", async () => {
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice", { headers: PAGE_LOAD })))).toBe("http://localhost:3400/en/user/alice");
+    expect(m.targetExists).toHaveBeenCalledTimes(1);
+    expect(m.mark).not.toHaveBeenCalled();
+  });
+
+  it("serves signed-in readers and verified search engines as before (the existence lookup, the server's reads)", async () => {
+    const signedIn = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, cookie: "session=abc" } }));
+    expect(rewriteOf(signedIn)).toBe("http://localhost:3400/en/post/alice/old-post");
+    expect(m.verify).not.toHaveBeenCalled();
+    expect(m.served).toHaveBeenCalledWith("signed-in");
+
+    m.verify.mockResolvedValue(true);
+    const crawler = await proxy(
+      new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, "user-agent": "Googlebot/2.1", "cf-connecting-ip": "66.249.66.1" } }),
+    );
+    expect(m.verify).toHaveBeenCalledWith("66.249.66.1", "Googlebot/2.1");
+    expect(rewriteOf(crawler)).toBe("http://localhost:3400/en/post/alice/old-post");
+    expect(m.mark).toHaveBeenCalledWith({ crawler: true });
+    expect(m.mark).not.toHaveBeenCalledWith({ browserReads: true });
+    expect(m.targetExists).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives an unverified claim to be a search engine the shell, like any anonymous reader", async () => {
+    const response = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, "user-agent": "Googlebot/2.1" } }));
+    expect(rewriteOf(response)).toBe("http://localhost:3400/en/chain-view/post");
   });
 });

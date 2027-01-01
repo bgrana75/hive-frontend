@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { env } from "@/config/env";
-import { LOGIN_REQUIRED_PATHS, routePathOf, routes } from "@/config/routes";
+import { absoluteUrl, LOGIN_REQUIRED_PATHS, routePathOf, routes } from "@/config/routes";
 import { nextServerOrigin } from "@/config/server-origin";
 import {
   EXISTENCE,
@@ -13,9 +13,13 @@ import {
   routeTargetOf,
   type MissingKind,
 } from "@/domain/existence/existence";
-import { targetExists } from "@/domain/existence/existence.data";
+import { mirrorHolds, targetExists } from "@/domain/existence/existence.data";
+import { mayReadInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
 import { NOINDEX, ROBOTS_HEADER, robotsHeaderOf } from "@/domain/seo/indexing";
 import { SESSION_COOKIE } from "@/domain/session/session";
+import { crawlerVerifier } from "@/server/crawler-dns";
+import { clientIpFrom } from "@/server/request";
+import { countPageServed, markRequestAccess } from "@/server/request-access";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocaleOf, withoutLocale, type Locale } from "@/i18n/locales";
 
 /**
@@ -33,6 +37,9 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocale
  *    anything uncertain is let through: the page then shows its not-found in the stream (200, noindex).
  *    An anonymous page load whose target no source can read now gets 503 + Retry-After instead, so
  *    crawlers back off from those deep URLs (docs/HAFSQL_NOTES.md §16 "Hive API nodes").
+ *    While BROWSER_CHAIN_READS is on, an anonymous reader's post or snap the mirror does not hold is
+ *    not looked up at all: a page load gets the light shell and the reader's browser reads the page
+ *    (`browserRead`, docs/HAFSQL_NOTES.md §20); search engines verified by DNS keep the server's path.
  * 3. The reader's language and the route (docs/I18N.md §2). Every page lives under
  *    `src/app/[locale]`; a URL that names no locale is served in the reader's choice (LOCALE_COOKIE,
  *    else Accept-Language, else English), a URL that starts with a locale in that locale. Every page
@@ -52,6 +59,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(routes.login(`${nextUrl.pathname}${nextUrl.search}`), request.url));
   }
   const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
+  const browser = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await browserRead(request, pathname);
+  if (browser === "missing") return notFoundResponse(request, "post", locale);
+  if (browser === "shell") return shellResponse(request, pathname, locale);
+  if (browser === "server") return withIndexingHeader(routeResponse(request, locale, named));
   const verdict = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await existenceVerdict(request, pathname);
   if (verdict === "unavailable") return unavailableResponse();
   if (verdict) return notFoundResponse(request, verdict, locale);
@@ -100,6 +111,68 @@ async function existenceVerdict(request: NextRequest, pathname: string): Promise
   const answer = await withinBudget(targetExists(target), EXISTENCE.proxyBudgetMs);
   if (answer === "missing") return target.kind;
   return answer === "unavailable" && !hasSession(request) ? "unavailable" : null;
+}
+
+/**
+ * The reader's browser reads the chain (src/domain/existence/render-mode.ts, docs/HAFSQL_NOTES.md
+ * §20). For an anonymous reader of a post or snap our mirror does not hold: the request is marked
+ * so the server makes no chain read for it, and a page load is the shell (`shell`); a client
+ * navigation or prefetch renders the page, which shows the same browser view (`server`). One the
+ * mirror knows was deleted is its 404 (`missing`); one it holds is its server page (`server`, no
+ * further lookup). No chain lookup either way. Null: anything else (signed in, a verified search
+ * engine, another page, the switch off),
+ * which goes on as before. A verified search engine is marked for its own Hive API share.
+ */
+async function browserRead(request: NextRequest, pathname: string): Promise<"server" | "shell" | "missing" | null> {
+  const target = routeTargetOf(pathname);
+  const read = request.method === "GET" || request.method === "HEAD";
+  const document = isDocumentRequest(request.method, request.headers);
+  const requester = await requesterOf(request, document && target !== null && target.kind !== "topic");
+  if (requester === "crawler") markRequestAccess({ crawler: true });
+  const facts = { enabled: env.BROWSER_CHAIN_READS, requester, target, read };
+  // A URL whose form names no post, or one its page redirects (upper case), is left to the usual checks.
+  if (!mayReadInBrowser(facts) || target?.kind !== "post" || formVerdict(target) !== "lookup") {
+    if (document && target?.kind === "post") countPageServed(requester);
+    return null;
+  }
+  const held = await mirrorHolds(target);
+  if (held === "deleted") return document ? "missing" : null;
+  if (held === "live") {
+    if (document) countPageServed(requester);
+    return "server";
+  }
+  markRequestAccess({ browserReads: true });
+  const mode = renderModeOf({ ...facts, document, mirrored: false });
+  if (document) countPageServed(mode === "shell" ? "shell" : "browser-reads");
+  return mode;
+}
+
+/** Who the request is for: a session cookie, else a search engine verified by DNS (only looked up when `verify`), else anonymous. */
+async function requesterOf(request: NextRequest, verify: boolean): Promise<RequesterClass> {
+  if (hasSession(request)) return "signed-in";
+  if (!verify) return "anonymous";
+  const ip = clientIpFrom((name) => request.headers.get(name));
+  return (await crawlerVerifier.verify(ip, request.headers.get("user-agent"))) ? "crawler" : "anonymous";
+}
+
+/**
+ * The light shell for a post or snap the reader's browser reads (status 200): a rewrite to the static
+ * shell route, not indexed (its content is not in the HTML), with the page's canonical URL in a Link
+ * header. Not stored by shared caches: the same URL is a server page for a signed-in reader or a
+ * search engine. It reads no database row and makes no chain read.
+ */
+function shellResponse(request: NextRequest, pathname: string, locale: Locale) {
+  const target = routeTargetOf(pathname);
+  const headers = withLocale(request, locale);
+  const rewrite = request.nextUrl.clone();
+  rewrite.pathname = `/${locale}${SHELL_PATHS.post}`;
+  rewrite.search = "";
+  const response = rewritesStayInternal(nextServerOrigin()) ? NextResponse.rewrite(rewrite, { request: { headers } }) : NextResponse.next({ request: { headers } });
+  response.headers.set("Cache-Control", "private, no-cache");
+  response.headers.set(ROBOTS_HEADER, NOINDEX);
+  const canonical = target?.kind === "post" ? routes.post(target.author, target.permlink) : pathname;
+  response.headers.set("Link", `<${absoluteUrl(canonical)}>; rel="canonical"`);
+  return response;
 }
 
 const hasSession = ({ cookies }: NextRequest) => cookies.has(SESSION_COOKIE.secure) || cookies.has(SESSION_COOKIE.insecure);

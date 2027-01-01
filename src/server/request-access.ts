@@ -3,6 +3,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { env } from "@/config/env";
+import type { ChainReadStats, PageServeStats, ReaderClass } from "@/domain/system/system";
 import type { HiveRpcShare } from "@/server/hive-rpc/client";
 import { singleton } from "@/server/singleton";
 
@@ -21,6 +22,14 @@ export interface RequestAccess {
   healthCheck?: boolean;
   /** Inside the proxy's existence check (src/domain/existence): it has its own share of the Hive API budget. */
   existenceCheck?: boolean;
+  /** A search engine verified by reverse and forward DNS (set by the proxy): its own small Hive API share. */
+  crawler?: boolean;
+  /**
+   * An anonymous reader's post, snap or profile page while BROWSER_CHAIN_READS is on (set by the
+   * proxy): its chain data comes from the reader's browser, so the server makes no chain read for it
+   * (the gateways refuse at once: HafSQL "reserved", the Hive API "not tried"). docs/HAFSQL_NOTES.md §20.
+   */
+  browserReads?: boolean;
 }
 
 // One instance for every bundle of the process (the server entry, the proxy, the app).
@@ -32,6 +41,15 @@ export function withRequestAccess<T>(access: RequestAccess, run: () => T): T {
 
 /** The current request's access, or undefined outside an HTTP request. */
 export const currentRequestAccess = (): RequestAccess | undefined => storage.getStore();
+
+/**
+ * Adds what the proxy learned about the request (a verified crawler, a page read in the browser) to
+ * its access, for the rest of the request (the page render runs in the same request context).
+ */
+export function markRequestAccess(patch: Pick<RequestAccess, "crawler" | "browserReads">): void {
+  const access = storage.getStore();
+  if (access) Object.assign(access, patch);
+}
 
 /** Runs the proxy's existence lookup marked as such (its Hive API calls use the existence share). */
 export function withExistenceCheck<T>(run: () => T): T {
@@ -46,6 +64,8 @@ export function withExistenceCheck<T>(run: () => T): T {
  */
 export function hiveRpcShareOf(access: RequestAccess | undefined = currentRequestAccess()): HiveRpcShare {
   if (access === undefined || access.signedIn || access.healthCheck === true) return "priority";
+  if (access.browserReads === true) return "browser";
+  if (access.crawler === true) return "crawler";
   return access.existenceCheck === true ? "anonymous-check" : "anonymous-page";
 }
 
@@ -55,5 +75,39 @@ export function hiveRpcShareOf(access: RequestAccess | undefined = currentReques
  * the HafSQL gateway and the fallback reader ask it.
  */
 export function hafsqlAllowed(access: RequestAccess | undefined = currentRequestAccess(), signedInOnly: boolean = env.HAFSQL_SIGNED_IN_ONLY): boolean {
-  return access === undefined || access.signedIn || access.healthCheck === true || !signedInOnly;
+  if (access === undefined || access.signedIn || access.healthCheck === true) return true;
+  return access.browserReads !== true && !signedInOnly;
 }
+
+export function readerClassOf(access: RequestAccess | undefined = currentRequestAccess()): ReaderClass {
+  if (access === undefined) return "job";
+  if (access.signedIn || access.healthCheck === true) return "signed-in";
+  return access.crawler === true ? "crawler" : "anonymous";
+}
+
+const chainReads = singleton<ChainReadStats>("chain-reads", () => ({
+  "signed-in": { hafsql: 0, hiveApi: 0 },
+  crawler: { hafsql: 0, hiveApi: 0 },
+  anonymous: { hafsql: 0, hiveApi: 0 },
+  job: { hafsql: 0, hiveApi: 0 },
+}));
+
+/** Counts one chain read the server makes (a HafSQL query or a Hive API call it tries), by reader class. */
+export function countChainRead(gateway: "hafsql" | "hiveApi", access: RequestAccess | undefined = currentRequestAccess()): void {
+  chainReads[readerClassOf(access)][gateway] += 1;
+}
+
+/** The server's chain reads since the process started, by reader class (/api/health). */
+export const chainReadStats = (): ChainReadStats =>
+  Object.fromEntries(Object.entries(chainReads).map(([reader, counts]) => [reader, { ...counts }])) as ChainReadStats;
+
+const pagesServed = singleton<PageServeStats>("pages-served", () => ({ shells: 0, browserReads: 0, server: { "signed-in": 0, crawler: 0, anonymous: 0 } }));
+
+/** Counts one page load of a post, snap or profile (the proxy, once per document request). */
+export function countPageServed(how: "shell" | "browser-reads" | Exclude<ReaderClass, "job">): void {
+  if (how === "shell") pagesServed.shells += 1;
+  else if (how === "browser-reads") pagesServed.browserReads += 1;
+  else pagesServed.server[how] += 1;
+}
+
+export const pageServeStats = (): PageServeStats => ({ ...pagesServed, server: { ...pagesServed.server } });

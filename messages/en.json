@@ -323,6 +323,14 @@
       "description": "There is no Hive account with this name. Account names are lower case, 3 to 16 characters."
     }
   },
+  "ChainRead": {
+    "failed": {
+      "title": "Hive could not be reached",
+      "description": "Your browser reads this page from public Hive nodes, and none of them answered. Check your connection and try again."
+    },
+    "loading": "Loading from Hive",
+    "shellTitle": "Loading"
+  },
   "UI": {
     "loading": "Loading",
     "close": "Close",

@@ -39,6 +39,8 @@ const BOUNDARY_RULES = {
   icons: "no-restricted-imports",
   "inline-svg": "no-restricted-syntax",
   "raw-colours": "no-restricted-syntax",
+  "client-chain": "no-restricted-imports",
+  "client-chain-inside": "no-restricted-imports",
   "ui-text": "no-restricted-syntax",
 };
 
@@ -267,6 +269,34 @@ export default defineConfig([
     ["src/chain/**"],
     restrictImports([{ group: ["@aioha/*"] }], "@aioha/* is only used in src/chain."),
   ),
+
+  // The browser's chain reads (docs/HAFSQL_NOTES.md §19): only browser components use them, and they
+  // reach nothing of the server (no gateway, no DAL, no request APIs), only pure domain modules.
+  boundary(
+    "client-chain",
+    ["src/client-chain/**", "src/components/**"],
+    restrictImports(
+      [{ regex: "^(@/|(\\.\\.?/)+)(.*/)?client-chain(/|$)" }],
+      "src/client-chain is used only by browser components (src/components).",
+    ),
+  ),
+  {
+    files: ["src/client-chain/**/*.{ts,tsx}"],
+    rules: {
+      "boundaries/client-chain-inside": [
+        "error",
+        ...restrictImports(
+          [
+            { regex: "^(@/|(\\.\\./)+)server(/|$)" },
+            { regex: DATA_IMPORT },
+            { regex: "\\.actions(\\.tsx?)?$" },
+            { group: ["server-only", "next/headers", "next/cache", "next/server"] },
+          ],
+          "src/client-chain runs in the browser: pure domain modules only, never the server, a DAL or a Server Action.",
+        ),
+      ],
+    },
+  },
 
   // Label providers live inside src/server/labels; everyone else uses its public index.
   boundary(

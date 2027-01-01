@@ -71,3 +71,27 @@ async function look(target: RouteTarget): Promise<ExistenceLookup | null> {
 export function forgetExistence(target: RouteTarget): void {
   memo.forget(targetKey(target));
 }
+
+/** What the mirror said of a target, remembered like the lookups (held: "exists", not held: "missing"). */
+const mirrorMemo = singleton("mirror-memo", () => createExistenceMemo());
+
+/**
+ * Whether our mirror holds a post or snap (docs/HAFSQL_NOTES.md §20): `live`,
+ * `deleted` (a post the mirror knows was deleted: its 404), or `absent` (the reader's browser reads
+ * it: the shell). Our database only, never the chain; remembered in the process; `absent` when the
+ * database is not configured or fails.
+ */
+export async function mirrorHolds(target: Extract<RouteTarget, { kind: "post" }>, now: number = Date.now()): Promise<"live" | "deleted" | "absent"> {
+  const key = targetKey(target);
+  const known = mirrorMemo.get(key, now);
+  if (known) return known === "exists" ? "live" : "absent";
+  if (!isDbConfigured()) return "absent";
+  try {
+    const state = await mirroredContentState(target.author, target.permlink);
+    if (state === "deleted") return "deleted";
+    mirrorMemo.set(key, target.kind, state === "live" ? "exists" : "missing", Date.now());
+    return state === "live" ? "live" : "absent";
+  } catch {
+    return "absent";
+  }
+}

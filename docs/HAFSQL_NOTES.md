@@ -948,3 +948,53 @@ HafSQL node; read them as "fast" or "slow".
 - **The funding line:** proposals are paid in order of votes (ties by id) from the day's budget; the return
   proposal (id 0, receiver `steem.dao`) asks for more than any budget, so everything below it is unfunded
   (`fundingOf`, `governance.ts`).
+
+## 20. The reader's browser reads the chain (2027-01-01, `feature/browser-read-posts`)
+
+Why: anonymous readers and crawlers opening deep posts (outside the mirror) made every such page a server
+chain read, so under load the anonymous Hive API share ran out and pages were refused (503). Now those reads
+happen in the reader's browser, against public Hive API nodes; the server makes none.
+
+**Who gets what** (one pure function, `renderModeOf` in `src/domain/existence/render-mode.ts`; applied by
+`browserRead` in `src/proxy.ts`):
+
+| Requester | Post or snap in the mirror | Not in the mirror |
+|---|---|---|
+| Signed in (session cookie) | server page | server page (HafSQL, then the Hive API) |
+| Verified search engine | server page | server page, Hive API only, its own share (`HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND`, default 4/s) |
+| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` |
+| Anyone else, client navigation or prefetch | server page | the page route, marked: it renders the browser view, no read |
+
+- **No lookup for the shell.** The proxy asks the mirror only (`mirrorHolds`, our DB, remembered like the
+  existence answers); a post the mirror knows was deleted is its 404. Nothing asks the chain, so "not found"
+  is decided by the browser (the shared not-found notice, status 200 + noindex).
+- **The mark.** A marked request (`RequestAccess.browserReads`) has the Hive API share `browser`, which is
+  refused at once without trying a node, and no HafSQL (`hafsqlAllowed`). The post page then shows the browser
+  view and calls no chain read (`shownPermalink`). Rule: a page in browser mode must never call a cached chain
+  read: its refusal would be cached for 5–15 s and shared with other readers.
+- **Search engines** are verified by reverse then forward DNS (`src/domain/seo/crawlers.ts`, pure, over
+  `src/server/crawler-dns.ts`): Google, Bing, Apple, Yandex, Baidu by host suffix; answers remembered 24 h,
+  at most 10,000, a page load waits at most 400 ms (then treated as anonymous), lookups time out at 2 s and
+  are shared while in flight. A claimed search engine that fails the check is anonymous.
+- **The browser client** is `src/client-chain/` (lint: only `src/components` imports it; it imports no server
+  module): `hive-api.ts` (the public node list `src/config/hive-nodes.ts`, the server's default too; rotation
+  from a random start, failover, a resting node last for 30 s, 4 calls in flight, 4 s timeout per node, zod on every
+  answer, `credentials: "omit"`, no referrer, no user identifier ever sent) and `reads.ts` (permalink, comment
+  tree) over the SAME pure mappers the server DAL uses (`src/domain/*/…-map.ts`, `content-record.ts`,
+  `bridge.ts`). What only our database knows (likes, automated accounts, our reblog index) shows as zero or
+  unknown in the browser view.
+- **The renderer** (`src/domain/content/content-renderer.ts`) is isomorphic and loaded with `import()` on first
+  use. `sanitize-html` pulls in postcss only for style attributes, which we drop (`parseStyleAttributes: false`);
+  the browser build aliases postcss to a stub that throws (`src/lib/postcss-browser-stub.ts`, next.config.ts).
+  The same corpus (ordinary bodies and XSS vectors, `src/test/render-corpus.ts`) must render to one stored file
+  in Node and in jsdom (`content-renderer.parity.test.ts`, `content-renderer.browser.test.tsx`), and
+  `src/client-chain/parity.test.ts` checks the browser reads build the same DTOs as the server's fallback path.
+- **Switch:** `BROWSER_CHAIN_READS` (default on). Off: every page as before.
+- **Counted in `/api/health`** under `browserReads`: `pages` (shells, marked page renders, server pages by
+  requester) and `serverChainReads` (HafSQL queries and Hive API calls by reader class: signed-in, crawler,
+  anonymous, job).
+
+Measured (local production build, fake Hive node, 2027-01-01; see the branch report): a shell costs about
+8–9 ms of server CPU, less than the static `/privacy` page (10 ms) and a mirrored post (11.6 ms). Under an
+anonymous overload of deep post loads the server made zero chain reads for them and shed under 1 %; with
+the switch off the same load was mostly 503.

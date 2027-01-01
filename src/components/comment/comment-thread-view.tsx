@@ -23,6 +23,8 @@ export type CommentThreadViewProps = {
   initialPage: CommentPage;
   /** When a comment's permalink is open: its key (highlighted) and the full discussion's URL. */
   focus?: { key: string; postUrl: string } | null;
+  /** Reads the page at `offset`: the Server Action by default; the thread the reader's browser read pages it itself. */
+  loadPage?: (offset: number) => Promise<{ success: boolean; data?: CommentPage }>;
 };
 
 /**
@@ -30,7 +32,7 @@ export type CommentThreadViewProps = {
  * more" for further top-level comments, which pages the same cached tree through a Server Action.
  * Remount it (`key={sort}`) to start over in another order.
  */
-export function CommentThreadView({ anchor, sort, initialPage, focus = null }: CommentThreadViewProps) {
+export function CommentThreadView({ anchor, sort, initialPage, focus = null, loadPage }: CommentThreadViewProps) {
   const t = useTranslations("Comments");
   const [pages, setPages] = useState<CommentPage[]>([initialPage]);
   const [loading, startLoading] = useTransition();
@@ -53,7 +55,7 @@ export function CommentThreadView({ anchor, sort, initialPage, focus = null }: C
     if (nextOffset === null) return Promise.resolve("loaded");
     return new Promise((resolve) => {
       startLoading(async () => {
-        const result = await loadMoreComments(anchor.author, anchor.permlink, sort, nextOffset);
+        const result = loadPage ? await loadPage(nextOffset) : await loadMoreComments(anchor.author, anchor.permlink, sort, nextOffset);
         const page = result.data;
         if (result.success && page) setPages((current) => [...current, page]);
         else toast.error(t("loadMoreError"));

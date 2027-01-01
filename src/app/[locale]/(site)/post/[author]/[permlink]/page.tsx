@@ -3,53 +3,49 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
-import { RootCommentComposer } from "@/components/comment/comment-composer";
-import { CommentHeading } from "@/components/comment/comment-heading";
-import { CommentThreadProvider } from "@/components/comment/comment-thread-context";
-import { CommentThreadSkeleton } from "@/components/comment/comment-thread-skeleton";
 import { CommentThreadView } from "@/components/comment/comment-thread-view";
-import { CommentSortTabs } from "@/components/comment/comment-sort-tabs";
+
 import { CommunityAboutCard } from "@/components/community/community-about-card";
-import { COMMENTS_ID, PostDetail } from "@/components/post/post-detail";
+import { BrowserPermalink } from "@/components/post/browser-permalink";
+import { PermalinkView, type PermalinkThread } from "@/components/post/permalink-view";
 import { PostPageSkeleton } from "@/components/post/post-page-skeleton";
-import { PendingPostSwitch } from "@/components/post/pending-post";
-import { PostPageHeader } from "@/components/post/post-page-header";
-import { PostWatch } from "@/components/post/post-watch";
+
 import { JsonLd } from "@/components/seo/json-ld";
 import { seoAlternates } from "@/components/seo/seo-metadata";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
-import { NavSection } from "@/components/shell/nav-location";
+
 import { PageLayout } from "@/components/shell/page-layout";
 import { UnavailableState } from "@/components/shell/unavailable-state";
-import { SnapDetail } from "@/components/snap/snap-detail";
-import { SnapPageHeader } from "@/components/snap/snap-page-header";
+
 import { SnapsAbout } from "@/components/snap/snaps-about";
-import { Card } from "@/components/ui/card";
+
 import { EmptyState } from "@/components/ui/empty";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { AuthorCard } from "@/components/user/author-card";
 import { MoreVideos } from "@/components/video/more-videos";
 import { routes } from "@/config/routes";
-import { parseCommentSort, type CommentSort } from "@/domain/comment/comment";
+import { parseCommentSort } from "@/domain/comment/comment";
 import { getComments } from "@/domain/comment/comment.data";
 import { getCommunity } from "@/domain/community/community.data";
-import { contentKey } from "@/domain/content/content";
-import { postLayoutOf, type PostDetail as PostDetailDto, type PostPage as PostPageDto } from "@/domain/post/post";
-import { getPostPage } from "@/domain/post/post.data";
+
+import { postLayoutOf, type PostDetail as PostDetailDto } from "@/domain/post/post";
+import type { Permalink } from "@/domain/post/permalink";
+import { getPermalink } from "@/domain/post/permalink.data";
 import { postJsonLd } from "@/domain/seo/json-ld";
 import type { SnapPage } from "@/domain/snap/snap";
-import { getSnapPage } from "@/domain/snap/snap.data";
-import { isExpectedRefusal } from "@/domain/source/source.data";
+
+import { readsChainInBrowser } from "@/domain/source/source.data";
 
 type Props = PageProps<"/[locale]/post/[author]/[permlink]">;
 
 /**
  * A post and its comments: `/@author/permlink` (rewritten here). The same page serves a comment's
  * permalink: it shows the root post with that comment's thread. A snap's permalink (and a reply's
- * in a snap's thread) shows the snap view instead: the snap and its replies (`loadPermalink`).
+ * in a snap's thread) shows the snap view instead: the snap and its replies (`PermalinkView`).
  * The frame paints at once; the post streams in (mirror, else HafSQL), and the comments stream
  * after it from HafSQL (read in parallel with the post), so a slow or failed thread never holds
- * back or breaks the post.
+ * back or breaks the post. An anonymous reader's post outside the mirror is read by the
+ * reader's browser instead (`shownPermalink`, docs/HAFSQL_NOTES.md §20).
  */
 export default async function PostPage({ params, searchParams }: Props) {
   const t = await getTranslations("Post");
@@ -64,135 +60,47 @@ export default async function PostPage({ params, searchParams }: Props) {
   );
 }
 
-type Permalink = { kind: "post"; page: PostPageDto } | { kind: "snap"; page: SnapPage };
+/** What this request shows: the server's reads, or the browser view. */
+type Shown = { source: "server"; permalink: Permalink } | { source: "browser" };
 
 /**
- * What a Hive permalink is: a post (or a reply in a post's thread), else a snap (or a reply in a
- * snap's thread), else null. The post DAL hands snap threads over (it returns null for them), so a
- * post costs one lookup and only a URL that is not a post tries the snap DAL.
+ * The permalink this request shows, or null (not found). An anonymous reader's post or snap that our
+ * mirror does not hold (`readsChainInBrowser`: the proxy marked it, docs/HAFSQL_NOTES.md §20) is the
+ * browser view, with no read on the server, never "could not load". `unavailable`: the server's chain
+ * reads were refused now.
  */
-async function permalinkOf(author: string, permlink: string): Promise<Permalink | null | "unavailable"> {
-  try {
-    const post = await getPostPage(author, permlink);
-    if (post) return { kind: "post", page: post };
-    const snap = await getSnapPage(author, permlink);
-    return snap ? { kind: "snap", page: snap } : null;
-  } catch (error) {
-    // The chain reads were refused now (an expected refusal): the page's error state, not thrown.
-    if (isExpectedRefusal(error)) return "unavailable";
-    throw error;
-  }
-}
-
-async function loadPermalink(params: Props["params"]): Promise<Permalink | "unavailable"> {
+async function shownPermalink(params: Props["params"]): Promise<Shown | "unavailable" | null> {
   const { author, permlink } = await params;
-  const found = await permalinkOf(author, permlink);
-  if (!found) notFound();
-  return found;
+  if (await readsChainInBrowser()) return { source: "browser" };
+  const found = await getPermalink(author, permlink);
+  return found === null || found === "unavailable" ? found : { source: "server", permalink: found };
 }
 
 async function PostView({ params, searchParams }: Props) {
-  // The thread hangs under the URL's own key whatever the URL turns out to be (a post, a reply in
-  // focus, a snap), so it is read alongside the post rather than after it: a post outside the
-  // mirror then costs one HafSQL round trip before its comments, not two. `FirstComments` gets
-  // the same cached read.
   const { author, permlink } = await params;
-  void getComments(author, permlink, parseCommentSort((await searchParams).sort)).catch(() => null);
-  const found = await loadPermalink(params);
-  if (found === "unavailable") return <UnavailableState messages="Post" />;
-  if (found.kind === "snap") {
-    const { snap, focus } = found.page;
-    const root = { author: snap.author.name, permlink: snap.permlink };
-    return (
-      <>
-        <NavSection section="snaps" />
-        <SnapPageHeader rootUrl={focus ? snap.url : null} />
-        <SnapDetail snap={snap} repliesId={COMMENTS_ID} />
-        <CommentSection
-          root={root}
-          anchor={focus ?? root}
-          total={snap.replyCount}
-          focusKey={focus ? contentKey(focus.author, focus.permlink) : null}
-          postUrl={snap.url}
-          searchParams={searchParams}
-        />
-      </>
-    );
-  }
-  const { post, focus } = found.page;
-  return (
-    <>
-      {focus ? null : <JsonLd data={postJsonLd(post)} />}
-      <PostPageHeader community={post.community} rootUrl={focus ? post.url : null} />
-      <PendingPostSwitch state="found" url={post.url}>
-        {post.video && postLayoutOf(post) === "watch" ? (
-          <>
-            <NavSection section="videos" />
-            <PostWatch post={{ ...post, video: post.video }} more={<MoreVideosBox post={post} />} />
-          </>
-        ) : (
-          <PostDetail post={post} />
-        )}
-      </PendingPostSwitch>
-      <CommentSection
-        root={{ author: post.author.name, permlink: post.permlink }}
-        anchor={focus ?? { author: post.author.name, permlink: post.permlink }}
-        total={post.replyCount}
-        focusKey={focus ? contentKey(focus.author, focus.permlink) : null}
-        postUrl={post.url}
-        searchParams={searchParams}
-      />
-    </>
-  );
-}
-
-/** The comment section under a post or a snap (`root`): composer, heading, sort, and the thread under `anchor`. */
-async function CommentSection({
-  root,
-  anchor,
-  total,
-  focusKey,
-  postUrl,
-  searchParams,
-}: {
-  root: { author: string; permlink: string };
-  anchor: { author: string; permlink: string };
-  total: number;
-  focusKey: string | null;
-  postUrl: string;
-  searchParams: Props["searchParams"];
-}) {
-  const t = await getTranslations("Comments");
   const sort = parseCommentSort((await searchParams).sort);
+  // The thread hangs under the URL's own key whatever the URL turns out to be (a post, a reply in
+  // focus, a snap), so the server reads it alongside the post rather than after it: a post outside
+  // the mirror then costs one HafSQL round trip before its comments, not two. `FirstComments` gets
+  // the same cached read.
+  if (!(await readsChainInBrowser())) void getComments(author, permlink, sort).catch(() => null);
+  const shown = await shownPermalink(params);
+  if (shown === null) notFound();
+  if (shown === "unavailable") return <UnavailableState messages="Post" />;
+  if (shown.source === "browser") return <BrowserPermalink target={{ author, permlink, sort }} />;
   return (
-    <Card as="section" padding="lg" flushOnPhone id={COMMENTS_ID} aria-labelledby="comments-heading" className="scroll-mt-20">
-      <CommentThreadProvider root={root}>
-        <RootCommentComposer post={root} />
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <CommentHeading total={total} />
-          <CommentSortTabs sort={sort} />
-        </div>
-        <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-          <Suspense key={sort} fallback={<CommentThreadSkeleton />}>
-            <FirstComments anchor={anchor} sort={sort} focusKey={focusKey} postUrl={postUrl} />
-          </Suspense>
-        </ErrorBoundary>
-      </CommentThreadProvider>
-    </Card>
+    <PermalinkView
+      permalink={shown.permalink}
+      sort={sort}
+      structuredData={(post) => <JsonLd data={postJsonLd(post)} />}
+      more={(post) => <MoreVideosBox post={post} />}
+      thread={(thread) => <FirstComments {...thread} />}
+    />
   );
 }
 
-async function FirstComments({
-  anchor,
-  sort,
-  focusKey,
-  postUrl,
-}: {
-  anchor: { author: string; permlink: string };
-  sort: CommentSort;
-  focusKey: string | null;
-  postUrl: string;
-}) {
+/** The first page of the thread under `anchor`, read on the server. */
+async function FirstComments({ anchor, sort, focus }: PermalinkThread) {
   const page = await getComments(anchor.author, anchor.permlink, sort);
   if (!page) {
     const t = await getTranslations("Comments");
@@ -201,13 +109,7 @@ async function FirstComments({
   return (
     <>
       {page.degraded ? <DegradedNotice area="comments" /> : null}
-      <CommentThreadView
-        key={sort}
-        anchor={{ author: anchor.author, permlink: anchor.permlink }}
-        sort={sort}
-        initialPage={page}
-        focus={focusKey ? { key: focusKey, postUrl } : null}
-      />
+      <CommentThreadView key={sort} anchor={{ author: anchor.author, permlink: anchor.permlink }} sort={sort} initialPage={page} focus={focus} />
     </>
   );
 }
@@ -237,10 +139,11 @@ async function PostSidebar({ params }: Pick<Props, "params">) {
 
 async function SidebarBoxes({ params }: Pick<Props, "params">) {
   const t = await getTranslations("Sidebar");
-  const { author, permlink } = await params;
-  // When the post itself fails, the main column says so; the sidebar just stays empty.
-  const found = await permalinkOf(author, permlink).catch(() => null);
-  if (!found || found === "unavailable") return null;
+  // When the post itself fails, the main column says so; the sidebar just stays empty (and so it
+  // does for the browser view, which has no sidebar).
+  const shown = await shownPermalink(params).catch(() => null);
+  if (!shown || shown === "unavailable" || shown.source === "browser") return null;
+  const found = shown.permalink;
   if (found.kind === "snap") {
     return (
       <>
@@ -268,22 +171,27 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
  * hide (muted, grey, NSFW …) is never indexed.
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { author, permlink } = await params;
-  let found: Permalink | null | "unavailable";
+  let shown: Shown | null | "unavailable";
   try {
-    found = await permalinkOf(author, permlink);
+    shown = await shownPermalink(params);
   } catch {
     const t = await getTranslations("Post");
     return { title: t("error.title") };
   }
-  if (found === "unavailable") {
+  if (shown === "unavailable") {
     const t = await getTranslations("Post");
     return { title: t("error.title") };
   }
-  if (!found) {
+  if (!shown) {
     const t = await getTranslations("NotBuilt");
     return { title: t("postNotFound.title") };
   }
+  // The browser view: its content is not in the HTML, so it is not indexed (the view sets the title).
+  if (shown.source === "browser") {
+    const { author, permlink } = await params;
+    return { title: (await getTranslations("ChainRead"))("shellTitle"), robots: { index: false }, alternates: await seoAlternates(routes.post(author, permlink), "content") };
+  }
+  const found = shown.permalink;
   if (found.kind === "snap") return snapMetadata(found.page);
   const { post, focus } = found.page;
   const url = focus ? routes.post(focus.author, focus.permlink) : post.url;

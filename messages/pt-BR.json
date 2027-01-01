@@ -323,6 +323,14 @@
       "description": "Não há nenhuma conta Hive com este nome. Nomes de conta usam letras minúsculas, de 3 a 16 caracteres."
     }
   },
+  "ChainRead": {
+    "failed": {
+      "title": "Não foi possível acessar a Hive",
+      "description": "Seu navegador lê esta página em nós públicos da Hive, e nenhum deles respondeu. Verifique sua conexão e tente de novo."
+    },
+    "loading": "Carregando da Hive",
+    "shellTitle": "Carregando"
+  },
   "UI": {
     "loading": "Carregando",
     "close": "Fechar",

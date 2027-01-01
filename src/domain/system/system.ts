@@ -1,5 +1,18 @@
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
 
+/** Who a request is for, as /api/health counts the server's chain reads: `job` outside a request. */
+export type ReaderClass = "signed-in" | "crawler" | "anonymous" | "job";
+
+/** The server's chain reads since the process started (a HafSQL query, a Hive API call it tries), by reader class. */
+export type ChainReadStats = Record<ReaderClass, { hafsql: number; hiveApi: number }>;
+
+/** Post and snap page loads since the process started: shells, and server pages by reader class. */
+export interface PageServeStats {
+  shells: number;
+  browserReads: number;
+  server: Record<Exclude<ReaderClass, "job">, number>;
+}
+
 /** Health of one outside dependency. No hostnames, errors or settings: status and timing only. */
 export type GatewayStatus = "ok" | "not-configured" | "failing";
 
@@ -95,6 +108,8 @@ export interface SystemHealth {
   };
   /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
   accountCreation: { enabled: boolean; tokens: number | null };
+  /** The reader's browser reads the chain (docs/HAFSQL_NOTES.md §20): the switch, pages served by how, the server's own chain reads by reader class. */
+  browserReads?: { enabled: boolean; pages: PageServeStats; serverChainReads: ChainReadStats };
 }
 
 const anyGatewayFailing = (gateways: SystemHealth["gateways"]): boolean =>

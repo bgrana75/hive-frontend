@@ -1,10 +1,12 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
 
 import { createRecentShare } from "@/lib/recent-share";
 import type { ReadSource } from "@/server/hafsql";
 import { expectedRefusal, ReadRefusedError, refusalLog } from "@/server/refusal";
+import { currentRequestAccess } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 import { FALLBACK_CACHE_LIFE, REFUSED_CACHE_LIFE } from "./source";
@@ -81,3 +83,15 @@ export function unlessRefused<T>(name: string, value: T | Refused): T {
  * one's answer (or joins it while it runs) instead of asking HafSQL again. Failures are not shared.
  */
 export const shareRecentRead = singleton("recent-reads", () => createRecentShare({ ttlMs: 10_000 }));
+
+/**
+ * Whether this page's chain data is read by the reader's browser (docs/HAFSQL_NOTES.md §20): the
+ * proxy marked the request (an anonymous reader of a post, snap or profile page, BROWSER_CHAIN_READS
+ * on). Such a page reads our mirror only and renders the browser views for the rest; it must never
+ * call a chain-backed read (the gateways would refuse it, and a cached refusal is shared). Request
+ * data: call it outside any `"use cache"` function.
+ */
+export async function readsChainInBrowser(): Promise<boolean> {
+  await connection();
+  return currentRequestAccess()?.browserReads === true;
+}

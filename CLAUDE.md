@@ -97,7 +97,9 @@ Version-matched Next.js docs are in `node_modules/next/dist/docs/`; read them in
 src/
 ├── proxy.ts        The Next.js request proxy: the reader's language (rewrite to /<locale>/…), optimistic auth
 │                   redirects, the 404 status for unknown posts, accounts, communities and topics (src/domain/existence),
-│                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md).
+│                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md). For an anonymous
+│                   reader's post or snap outside the mirror it serves the light shell instead (`renderModeOf`,
+│                   docs/HAFSQL_NOTES.md §20).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 │                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
 ├── i18n/           Locales and their negotiation (locales.ts, pure), message loading with the English fallback,
@@ -119,6 +121,8 @@ src/
 ├── jobs/           Entry points of processes run outside Next.js (`ingest.ts` = `pnpm ingest`). They only call
 │                   `*.data.ts` functions and the logger; no SQL, no gateways. Nothing imports a job.
 ├── chain/          The single browser gateway for signing and broadcasting (wraps Aioha).
+├── client-chain/   The browser's Hive reads (docs/HAFSQL_NOTES.md §20): the one browser Hive API client (public nodes,
+│                   rotation, failover, zod) and the page reads over the shared pure mappers. Browser only.
 ├── lib/            Pure helpers with no business meaning (date and number formatters). `cn` comes from the
 │                   `cn` package, not from here.
 ├── test/           Test helpers only (renderWithIntl, renderWithApp, the fake DB and chain).
@@ -144,6 +148,7 @@ Hard boundaries, enforced by ESLint `no-restricted-imports` so they cannot drift
 | The 3Speak gateway (`@/server/threespeak`) | `src/domain/media/*.data.ts` |
 | The 3Speak API key (`src/config/threespeak-key.ts`) | `src/server/threespeak` |
 | `@aioha/*` | `src/chain` |
+| `src/client-chain` | `src/components` (and itself); it imports no server module, `*.data.ts`, `*.actions.ts`, `next/headers`, `next/cache` or `next/server` |
 | Raw form elements (`<input>`, `<select>`, `<textarea>`, `<button>`) | `src/components/ui` |
 | Icon libraries (`lucide-react`) and inline `<svg>` | `src/components/ui/icons.tsx` |
 | Raw colours (palette classes, hex, `rgb()`/`oklch()`, `[#…]`) and the `dark:` variant | nowhere in `src`; values live in `src/app/globals.css` |
@@ -286,7 +291,9 @@ Rules:
   says "missing" only when HafSQL and the Hive API both do (`missConfirmed`); the page's own read of the same
   row reuses that answer for 10 s (`shareRecentRead`, `src/domain/source/source.data.ts`). Answers are remembered in the
   process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
-  is let through to the page's in-stream not-found (200 + noindex). An anonymous page load whose target no source
+  is let through to the page's in-stream not-found (200 + noindex). While `BROWSER_CHAIN_READS` is on, an
+  anonymous reader's post or snap outside the mirror is not looked up at all: it gets the light shell and the
+  reader's browser reads it and decides "not found" (docs/HAFSQL_NOTES.md §20). An anonymous page load whose target no source
   can read now (not mirrored, HafSQL reserved, the Hive API refusing or failing) gets 503 + Retry-After for that URL
   alone (`EXISTENCE.unavailableRetryAfterSeconds`). A missing target is rewritten to
   `/<locale>/_missing` (the global not-found page `src/app/global-not-found.tsx`, status 404,
@@ -300,7 +307,9 @@ Rules:
 - **Entity UI lives with the entity:** `components/user/` owns `UserAvatar`, `UserName`, `UserLink`, `UserCard`.
   Nothing else renders a user.
 - **Shared behaviour across entities** (post, snap and comment are all Hive "comments") goes in a shared module
-  that their mappers call, not three copies. That module is `src/domain/content/`: `content.ts` (pure: kind,
+  that their mappers call, not three copies. Mappers the browser also runs are pure modules next to the DAL
+  (`post-map.ts`, `snap-map.ts`, `comment-map.ts`, `content-record.ts`, `bridge.ts`, `moderation.ts`); the DAL
+  imports them, so the server and the browser build the same DTOs. That module is `src/domain/content/`: `content.ts` (pure: kind,
   tags, images, word count, payout parsing, `SNAP_CONTAINERS`) and `content.data.ts` (the mirror table `content`,
   one row per post or snap, `kind` tells them apart). Replies are mirrored without bodies by
   `src/domain/comment/comment.data.ts`. Ingest bookkeeping lives in `src/domain/ingest/` (with the
@@ -582,7 +591,9 @@ Rules:
   per Load more, cached per scope and cursor, never a backfill (`docs/HAFSQL_NOTES.md` §13, §18).
 - **HafSQL is a free public service: use it sparingly** (`docs/HAFSQL_NOTES.md` §16 "Sharing HafSQL").
   Request-time HafSQL is for signed-in readers only (a session cookie; `src/server/request-access.ts`, switch
-  `HAFSQL_SIGNED_IN_ONLY`). Anonymous and crawler traffic is served from the mirror and the public Hive API,
+  `HAFSQL_SIGNED_IN_ONLY`). An anonymous reader's post or snap outside the mirror makes no server chain read at
+  all: their browser reads it from public Hive API nodes (`src/client-chain`, `BROWSER_CHAIN_READS`,
+  docs/HAFSQL_NOTES.md §20); verified search engines get the server page with their own small Hive API share. Anonymous and crawler traffic is served from the mirror and the public Hive API,
   within per-node and global call budgets, anonymous traffic capped to a share of them (`src/server/hive-rpc`);
   over budget a read degrades, a page is never shed for it. Request-time HafSQL has a global
   queries-per-second budget (`HAFSQL_MAX_QUERIES_PER_SECOND`) on top of the pool. Every new request-time HafSQL

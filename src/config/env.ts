@@ -2,22 +2,10 @@ import "server-only";
 
 import { z } from "zod";
 
-/**
- * Public Hive API nodes. Each call starts at the next one in turn and fails over to the others
- * (src/server/hive-rpc/client.ts). Only full nodes: each answered every API we call (condenser_api,
- * database_api, rc_api, bridge, account_history_api, block_api.get_block_range) when checked on
- * 2027-01-01 (docs/HAFSQL_NOTES.md §16 "Hive API nodes"). Override with HIVE_RPC_NODES.
- */
-export const DEFAULT_HIVE_RPC_NODES = [
-  "https://api.hive.blog",
-  "https://api.deathwing.me",
-  "https://api.syncad.com",
-  "https://techcoderx.com",
-  "https://rpc.mahdiyari.info",
-  "https://api.c0ff33a.uk",
-  "https://hiveapi.actifit.io",
-  "https://api.openhive.network",
-];
+import { PUBLIC_HIVE_NODES } from "./hive-nodes";
+
+/** The server's Hive API nodes by default: the public list (src/config/hive-nodes.ts). Override with HIVE_RPC_NODES. */
+export const DEFAULT_HIVE_RPC_NODES: string[] = [...PUBLIC_HIVE_NODES];
 
 /** Comma-separated list of http(s) URLs, at least one. */
 const urlList = z
@@ -63,6 +51,13 @@ const serverEnvSchema = z.object({
   /** Request-time HafSQL queries per second the web process starts at most; beyond, refused as busy (the Hive API answers). */
   HAFSQL_MAX_QUERIES_PER_SECOND: z.coerce.number().positive().default(4),
   /**
+   * The reader's browser reads the chain (docs/HAFSQL_NOTES.md §20): an anonymous reader's post or snap
+   * page that our mirror does not hold is a light shell, and the browser reads it from public Hive API
+   * nodes; the server makes no chain read for it. Verified search engines and signed-in readers are
+   * served by the server as before. Off: every page as before.
+   */
+  BROWSER_CHAIN_READS: z.stringbool().default(true),
+  /**
    * Hive API calls per second across all nodes (the 8 default nodes × 4), and per node; calls running at once per
    * node; the anonymous shares inside the global budget (all anonymous calls, and anonymous page reads alone: the rest
    * of the anonymous share is the proxy's existence checks', the rest of the global one signed-in readers').
@@ -73,6 +68,8 @@ const serverEnvSchema = z.object({
   HIVE_RPC_NODE_MAX_CONCURRENT: z.coerce.number().int().positive().default(4),
   HIVE_RPC_ANONYMOUS_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(24),
   HIVE_RPC_ANONYMOUS_PAGE_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(16),
+  /** Verified search engines' page reads (docs/SEO.md "Who gets what"): their own share of the budget. */
+  HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(4),
 
   /**
    * Admission control (src/server/admission.ts): page renders the web process runs at once, and
