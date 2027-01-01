@@ -157,7 +157,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 |---|---|---|
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5 (3 kept open while idle: a new connection costs ~0.7 s), retry, circuit breaker, per-query timeout; rows return before the COMMIT's round trip. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | HafSQL → Hive API fallback | `readWithFallback({ name, budget, primary, fallback, isMiss? })` from `@/server/hafsql` (`fallback.ts`) | The ONE way a request-time read falls back to Hive API nodes when HafSQL is unavailable (breaker open, timeout, connection) or slower than its budget (`FALLBACK_BUDGET_MS`); any other error is rethrown. Both readers map to the same row and DTO. Returns `{ value, source, reason? }`; cached callers then call `shortenOnFallback(source)` (`src/domain/source/source.data.ts`), and partial answers set `degraded` (shown by the one `DegradedNotice`). Bridge reads shared by entities live in `src/domain/content/bridge.data.ts`. `HAFSQL_FORCE_FALLBACK` forces it; counts in `/api/health`. Rules and the per-path table: `docs/HAFSQL_NOTES.md` §16. |
-| Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Each call starts at the next node in turn and fails over; a node that rate-limits us cools down; per-node and global call budgets, over them `HiveRpcError` kind `busy` at once. The result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
+| Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Each call starts at the next node in turn and fails over; a node that rate-limits us cools down; per-node and global call budgets with capped shares for anonymous page reads and anonymous existence checks (`hiveRpcShareOf`); over them `HiveRpcError` kind `busy` at once, and that one read degrades (never a page shed). The result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
 | Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account), `signer.signImageUpload(bytes)` (only the image hoster's challenge for exactly those bytes, under the app account's name) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key or a signature. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit); image uploads through `signImageForUpload` (`image-signing.data.ts`), which also needs `IMAGE_UPLOAD_ENABLED`. |
@@ -286,7 +286,9 @@ Rules:
   says "missing" only when HafSQL and the Hive API both do (`missConfirmed`); the page's own read of the same
   row reuses that answer for 10 s (`shareRecentRead`, `src/domain/source/source.data.ts`). Answers are remembered in the
   process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
-  is let through to the page's in-stream not-found (200 + noindex). A missing target is rewritten to
+  is let through to the page's in-stream not-found (200 + noindex). An anonymous page load whose target no source
+  can read now (not mirrored, HafSQL reserved, the Hive API refusing or failing) gets 503 + Retry-After for that URL
+  alone (`EXISTENCE.unavailableRetryAfterSeconds`). A missing target is rewritten to
   `/<locale>/_missing` (the global not-found page `src/app/global-not-found.tsx`, status 404,
   `Cache-Control: private, no-store`) with its kind and language in request headers; every not-found page renders the one `MissingPage` (`src/components/shell`). The proxy
   and the app are separate bundles sharing the gateway singletons, so gateway error classes are branded
@@ -581,7 +583,8 @@ Rules:
 - **HafSQL is a free public service: use it sparingly** (`docs/HAFSQL_NOTES.md` §16 "Sharing HafSQL").
   Request-time HafSQL is for signed-in readers only (a session cookie; `src/server/request-access.ts`, switch
   `HAFSQL_SIGNED_IN_ONLY`). Anonymous and crawler traffic is served from the mirror and the public Hive API,
-  within per-node and global call budgets (`src/server/hive-rpc`). Request-time HafSQL has a global
+  within per-node and global call budgets, anonymous traffic capped to a share of them (`src/server/hive-rpc`);
+  over budget a read degrades, a page is never shed for it. Request-time HafSQL has a global
   queries-per-second budget (`HAFSQL_MAX_QUERIES_PER_SECOND`) on top of the pool. Every new request-time HafSQL
   read goes through the gateway (`hafsql.query`, or `readWithFallback` when the Hive API has an equivalent),
   never its own connection.

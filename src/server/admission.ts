@@ -46,11 +46,8 @@ export interface AdmissionStats {
   inFlight: number;
   /** Page loads waiting for a slot. */
   queued: number;
-  /**
-   * Refused with 503 since the process started: page loads and prefetches beyond the limits, and
-   * anonymous requests refused because the Hive API budget was spent (`overload`).
-   */
-  shed: { page: number; prefetch: number; overload: number };
+  /** Refused with 503 since the process started: page loads and prefetches beyond the limits. */
+  shed: { page: number; prefetch: number };
   maxInFlight: number;
   maxQueued: number;
 }
@@ -63,15 +60,13 @@ export interface Admission {
    */
   admit(kind: AdmissionClass, gone?: AbortSignal): Promise<boolean>;
   done(): void;
-  /** Counts a request refused for overload (see `installAdmission`'s `overloaded`). */
-  shedOverload(): void;
   stats(): AdmissionStats;
 }
 
 /** The counting and queueing, without HTTP. */
 export function createAdmission(limits: AdmissionLimits = ADMISSION): Admission {
   let inFlight = 0;
-  const shed = { page: 0, prefetch: 0, overload: 0 };
+  const shed = { page: 0, prefetch: 0 };
   const queue: { start: () => void }[] = [];
 
   const start = () => {
@@ -114,9 +109,6 @@ export function createAdmission(limits: AdmissionLimits = ADMISSION): Admission 
         gone?.addEventListener("abort", onGone, { once: true });
         queue.push(entry);
       });
-    },
-    shedOverload() {
-      shed.overload += 1;
     },
     done() {
       inFlight = Math.max(0, inFlight - 1);
@@ -161,11 +153,7 @@ export function admissionStats(): AdmissionStats | null {
  * Puts admission control in front of every HTTP server of this process (Next.js's included): each
  * `request` event reaches its listeners only once admitted. Called once, from src/instrumentation.ts.
  */
-export function installAdmission(
-  server: { prototype: Server } = Server,
-  admission: Admission = processAdmission(),
-  { overloaded = () => false }: { overloaded?: () => boolean } = {},
-): void {
+export function installAdmission(server: { prototype: Server } = Server, admission: Admission = processAdmission()): void {
   if (patched.has(server.prototype)) return;
   patched.add(server.prototype);
   if (server === Server) store.__admissionInstalled = true;
@@ -180,13 +168,6 @@ export function installAdmission(
     const forward = () => withRequestAccess(access, () => emit(this, event, args));
     const kind = admissionClassOf(request.url ?? "", request.headers);
     if (kind === null) return forward();
-    if (kind !== "exempt" && !access.signedIn && overloaded()) {
-      // The Hive API budget is spent and anonymous pages are served from it: refuse now rather
-      // than render a page of errors (docs/HAFSQL_NOTES.md §16 "Sharing HafSQL").
-      admission.shedOverload();
-      refuseWith503(request, response);
-      return true;
-    }
     // Watch the connection from the start: a client that leaves while queued gives up its place, and
     // one that leaves at any later point frees its slot, exactly once.
     const gone = new AbortController();
@@ -214,7 +195,8 @@ export function installAdmission(
         return;
       }
       if (!admitted) {
-        refuseWith503(request, response);
+        response.writeHead(503, { "Retry-After": String(ADMISSION.retryAfterSeconds), "Cache-Control": "no-store", "Content-Type": "text/plain" });
+        response.end(request.method === "HEAD" ? undefined : "Busy, please retry later.\n");
         return;
       }
       forward();
@@ -222,11 +204,6 @@ export function installAdmission(
     return true;
   } as Server["emit"];
 }
-
-const refuseWith503 = (request: IncomingMessage, response: ServerResponse) => {
-  response.writeHead(503, { "Retry-After": String(ADMISSION.retryAfterSeconds), "Cache-Control": "no-store", "Content-Type": "text/plain" });
-  response.end(request.method === "HEAD" ? undefined : "Busy, please retry later.\n");
-};
 
 /** Whether the client has gone: nothing more can be written to it. */
 const isClosed = (request: IncomingMessage, response: ServerResponse): boolean =>

@@ -65,7 +65,7 @@ async function targetFacts(community: string, account: string): Promise<CrossPos
 /** Whether the cross-post's derived permlink is on chain already (a deleted one may be written again). */
 async function crossPostExists(account: string, input: CrossPostInput): Promise<boolean | "unknown"> {
   const presence = await chainContentPresence(account, crossPostPermlink(input.permlink, input.community));
-  return presence === "unknown" ? "unknown" : presence === "live";
+  return presence === "unknown" || presence === "unavailable" ? "unknown" : presence === "live";
 }
 
 /**

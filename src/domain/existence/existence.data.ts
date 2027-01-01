@@ -4,9 +4,10 @@ import { isCommunityMirrored } from "@/domain/community/community.data";
 import { chainContentPresence, isMirroredAuthor, mirroredContentState } from "@/domain/content/content.data";
 import { accountPresence } from "@/domain/user/user.data";
 import { isDbConfigured } from "@/server/db";
+import { withExistenceCheck } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
-import { createExistenceMemo, targetKey, type Existence, type RouteTarget } from "./existence";
+import { createExistenceMemo, targetKey, type ExistenceLookup, type RouteTarget } from "./existence";
 
 /**
  * Does a URL's target exist (src/domain/existence/existence.ts has the rules)? The data half, for
@@ -14,25 +15,27 @@ import { createExistenceMemo, targetKey, type Existence, type RouteTarget } from
  * own readers, which say "missing" only when HafSQL and the Hive API both do not have it. Answers
  * are remembered in the process (EXISTENCE): a page that exists pays for a lookup once.
  *
- * `null` means "cannot tell" (a source failed, or only one could answer): the proxy then lets the
- * request through and the page decides in the stream. Never throws.
+ * `null` means "cannot tell" (only one source could answer): the proxy then lets the request through
+ * and the page decides in the stream. `unavailable` means no source could answer now (HafSQL may
+ * not or cannot, and the Hive API refused or failed): the proxy answers an anonymous page load 503.
+ * The chain reads run with the existence checks' share of the Hive API budget. Never throws.
  */
 
 const memo = singleton("existence-memo", () => createExistenceMemo());
 
 /** Lookups already running, so concurrent requests for one target share it. */
-const running = singleton("existence-running", () => new Map<string, Promise<Existence | null>>());
+const running = singleton("existence-running", () => new Map<string, Promise<ExistenceLookup | null>>());
 
-export function targetExists(target: RouteTarget, now: number = Date.now()): Promise<Existence | null> {
+export function targetExists(target: RouteTarget, now: number = Date.now()): Promise<ExistenceLookup | null> {
   const key = targetKey(target);
   const known = memo.get(key, now);
   if (known) return Promise.resolve(known);
   const pending = running.get(key);
   if (pending) return pending;
-  const lookup = look(target)
+  const lookup = withExistenceCheck(() => look(target))
     .catch(() => null)
     .then((answer) => {
-      if (answer) memo.set(key, target.kind, answer, Date.now());
+      if (answer && answer !== "unavailable") memo.set(key, target.kind, answer, Date.now());
       return answer;
     })
     .finally(() => running.delete(key));
@@ -40,7 +43,7 @@ export function targetExists(target: RouteTarget, now: number = Date.now()): Pro
   return lookup;
 }
 
-async function look(target: RouteTarget): Promise<Existence | null> {
+async function look(target: RouteTarget): Promise<ExistenceLookup | null> {
   switch (target.kind) {
     case "community": {
       // The community page reads the mirror only; a community it does not hold is its 404.
@@ -51,6 +54,7 @@ async function look(target: RouteTarget): Promise<Existence | null> {
       if (isDbConfigured() && (await mirroredContentState(target.author, target.permlink)) === "live") return "exists";
       const chain = await chainContentPresence(target.author, target.permlink);
       if (chain === "live") return "exists";
+      if (chain === "unavailable") return "unavailable";
       return chain === "deleted" || chain === "missing" ? "missing" : null;
     }
     case "account": {

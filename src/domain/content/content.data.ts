@@ -32,7 +32,7 @@ import { CHAIN_REFRESH_NEWEST, CHAIN_REFRESH_ROTATING } from "@/domain/ingest/in
 import { shareRecentRead } from "@/domain/source/source.data";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
-import { hafsql, readWithFallback, type ReadSource } from "@/server/hafsql";
+import { hafsql, hafsqlOutageOf, readWithFallback, type ReadSource } from "@/server/hafsql";
 
 import { detectLanguage } from "./language";
 import {
@@ -1282,16 +1282,17 @@ export async function chainContentByKey(author: string, permlink: string): Promi
 /**
  * Whether one Hive comment exists on chain, for the proxy's existence check (src/domain/existence):
  * `live` or `deleted` when found, `missing` only when HafSQL and the Hive API both do not have it
- * (`missConfirmed`), `unknown` when only one source could answer. Never throws.
+ * (`missConfirmed`), `unknown` when only one source could answer, `unavailable` when none could
+ * (an outage, or HafSQL reserved and the Hive API refusing). Never throws.
  */
-export async function chainContentPresence(author: string, permlink: string): Promise<"live" | "deleted" | "missing" | "unknown"> {
+export async function chainContentPresence(author: string, permlink: string): Promise<"live" | "deleted" | "missing" | "unknown" | "unavailable"> {
   try {
     const { value: rows, missConfirmed } = await readLookupRows([{ author, permlink }], true);
     const [row] = rows;
     if (row) return row.deleted ? "deleted" : "live";
     return missConfirmed ? "missing" : "unknown";
-  } catch {
-    return "unknown";
+  } catch (error) {
+    return hafsqlOutageOf(error) === null ? "unknown" : "unavailable";
   }
 }
 

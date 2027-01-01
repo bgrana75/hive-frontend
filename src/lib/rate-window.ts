@@ -6,6 +6,8 @@
 export interface RateWindow {
   /** Takes one unit and returns true, or returns false (and takes nothing) when the budget is spent. */
   take(): boolean;
+  /** Gives back the last unit taken (a call that took it could not go ahead after all). */
+  untake(): void;
   /** Takes per second over the last window (for /api/health). */
   perSecond(): number;
 }
@@ -28,6 +30,10 @@ export function createRateWindow({ perSecond, windowMs = 10_000, now = Date.now 
       trim(at);
       recent.push(at);
       return true;
+    },
+    untake() {
+      tokens = Math.min(capacity, tokens + 1);
+      recent.pop();
     },
     perSecond() {
       trim(now());

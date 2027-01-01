@@ -1,6 +1,7 @@
 "use client";
 
 import { catchError, type ErrorInfo } from "next/error";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -49,6 +50,16 @@ function ErrorFallbackView({ title, description, retry }: { title: string; descr
       }
     />
   );
+}
+
+/**
+ * The same failure state for a data view that caught an expected failure itself (a source that
+ * cannot answer now) instead of throwing it: nothing is thrown or logged as a render error, and
+ * "Try again" re-renders the route. Pass translated strings.
+ */
+export function RetryErrorState({ title, description }: { title: string; description?: string }) {
+  const router = useRouter();
+  return <ErrorFallbackView title={title} description={description} retry={() => router.refresh()} />;
 }
 
 /**

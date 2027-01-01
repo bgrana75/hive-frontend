@@ -117,19 +117,40 @@ export function toUserProfile(row: HafsqlProfileRow, ownHp: bigint | null = null
  * The profile header of `account`, or null when there is no such account. One query by unique
  * indexes (hive_accounts.name, account_reputations); the post count is hivemind's own count over
  * `hive_posts (author_id)` (20 ms for an account with 40,000 posts and comments, 2026-12-23).
- * Throws when HafSQL fails.
+ * Throws `ProfileUnavailableError` when no source can read it now and no last good row is kept
+ * (`isProfileUnavailable`); other errors as they are.
  */
 export async function getUserProfile(account: string): Promise<UserProfile | null> {
   await connection();
   if (!isAccountName(account)) return null;
-  return cachedUserProfile(account);
+  const profile = await cachedUserProfile(account);
+  if (profile === "unavailable") throw new ProfileUnavailableError(account);
+  return profile;
 }
 
-async function cachedUserProfile(account: string): Promise<UserProfile | null> {
+/** No source can read the profile now (HafSQL reserved or down, and the Hive API refusing or failing). */
+export class ProfileUnavailableError extends Error {
+  constructor(account: string) {
+    super(`The profile of ${account} cannot be read now`);
+    this.name = "ProfileUnavailableError";
+  }
+}
+
+async function cachedUserProfile(account: string): Promise<UserProfile | null | "unavailable"> {
   "use cache";
   cacheLife(PROFILE_CACHE_LIFE);
   cacheTag(userTag(account));
-  const [{ value: row, source }, ownHp] = await Promise.all([readProfileRow(account), readOwnHp(account)]);
+  let read: [Sourced<HafsqlProfileRow | null>, Awaited<ReturnType<typeof readOwnHp>>];
+  try {
+    read = await Promise.all([readProfileRow(account), readOwnHp(account)]);
+  } catch (error) {
+    if (hafsqlOutageOf(error) === null) throw error;
+    // An expected failure is an answer, kept as briefly as a fallback answer (repeats are cheap), so
+    // nothing is thrown out of the cache and logged as a render error.
+    shortenOnFallback("fallback");
+    return "unavailable";
+  }
+  const [{ value: row, source }, ownHp] = read;
   // A profile whose Hive Power could not be read is kept only as long as a fallback answer, so the
   // number comes back soon instead of after the full cache life.
   shortenOnFallback(source, row && ownHp === null ? "fallback" : undefined);
@@ -139,17 +160,22 @@ async function cachedUserProfile(account: string): Promise<UserProfile | null> {
 /**
  * Whether `account` exists, by the same read as its profile (hivemind, else `bridge.get_profile`),
  * uncached: for the proxy's existence check (src/domain/existence), which keeps its own memo.
- * `missing` only when both sources say so (`missConfirmed`); `unknown` when one could not answer.
- * Never throws.
+ * `missing` only when both sources say so (`missConfirmed`); `unknown` when one could not answer;
+ * `unavailable` when none could and no last good row is kept. Never throws.
  */
-export async function accountPresence(account: string): Promise<"exists" | "missing" | "unknown"> {
+export async function accountPresence(account: string): Promise<"exists" | "missing" | "unknown" | "unavailable"> {
   try {
     const { value, missConfirmed } = await readProfileRow(account);
     if (value) return "exists";
     return missConfirmed ? "missing" : "unknown";
-  } catch {
-    return "unknown";
+  } catch (error) {
+    return hafsqlOutageOf(error) === null ? "unknown" : "unavailable";
   }
+}
+
+/** Whether getUserProfile failed because no source can answer now (`ProfileUnavailableError`, or an outage error). */
+export function isProfileUnavailable(error: unknown): boolean {
+  return error instanceof ProfileUnavailableError || hafsqlOutageOf(error) !== null;
 }
 
 /** The profile row of `account`, or null when it does not exist: the ONE read behind getUserProfile and accountPresence. */

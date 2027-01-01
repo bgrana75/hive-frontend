@@ -20,7 +20,7 @@ vi.mock("@/server/hive-rpc", async () => {
 
 const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { HiveRpcError } = await import("@/server/hive-rpc/client");
-const { getUserList, getUserProfile, toUserProfile } = await import("./user.data");
+const { getUserList, getUserProfile, isProfileUnavailable, ProfileUnavailableError, toUserProfile } = await import("./user.data");
 const { rawReputationOf, reputationScore } = await import("./user");
 
 const metadata = { profile: { name: "A. Feng", about: "Experience is everything.", location: "Earth", website: "https://hive.blog/@aafeng", cover_image: "https://images.hive.blog/c.png" } };
@@ -125,11 +125,12 @@ describe("getUserProfile with the Hive API fallback", () => {
     expect(await getUserProfile("nobody")).toBeNull();
   });
 
-  it("both down, for an account never read before: HafSQL's error (the header shows its error state)", async () => {
-    const outage = new HafsqlUnavailableError();
-    m.query.mockRejectedValue(outage);
+  it("both down, for an account never read before: unavailable (the header shows its error state, nothing thrown from the cache)", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
     m.call.mockRejectedValue(new HiveRpcError("unavailable", "bridge.get_profile", "no node answered"));
-    await expect(getUserProfile("neverread")).rejects.toBe(outage);
+    const error = await getUserProfile("neverread").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ProfileUnavailableError);
+    expect(isProfileUnavailable(error)).toBe(true);
   });
 
   it("both down, for an account read before: the last good row", async () => {

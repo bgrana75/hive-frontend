@@ -2,12 +2,13 @@ import "server-only";
 
 import { env } from "@/config/env";
 import { perfTraceEnabled, traced } from "@/server/perf-trace";
+import { hiveRpcShareOf } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 import { fetchHeadBlock, sendTransaction, type HeadBlock } from "./chain";
 import { createHiveRpcClient, type HiveRpcClient } from "./client";
 
-export type { CallOptions, HiveRpcClient, HiveRpcErrorKind, HiveRpcNodeStats, HiveRpcStats, RpcParams } from "./client";
+export type { CallOptions, HiveRpcClient, HiveRpcErrorKind, HiveRpcNodeStats, HiveRpcRefusal, HiveRpcStats, RpcParams } from "./client";
 export { HiveRpcError } from "./client";
 export type { HeadBlock } from "./chain";
 
@@ -30,7 +31,10 @@ export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () => {
       maxCallsPerSecond: env.HIVE_RPC_MAX_CALLS_PER_SECOND,
       nodeMaxCallsPerSecond: env.HIVE_RPC_NODE_MAX_CALLS_PER_SECOND,
       nodeMaxConcurrent: env.HIVE_RPC_NODE_MAX_CONCURRENT,
+      anonymousMaxCallsPerSecond: env.HIVE_RPC_ANONYMOUS_MAX_CALLS_PER_SECOND,
+      anonymousPageMaxCallsPerSecond: env.HIVE_RPC_ANONYMOUS_PAGE_MAX_CALLS_PER_SECOND,
     },
+    shareOf: () => hiveRpcShareOf(),
   });
   if (!perfTraceEnabled()) return client;
   return { ...client, call: (method, params, schema, options) => traced("rpc", method, () => client.call(method, params, schema, options)) };

@@ -11,7 +11,7 @@ import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { getDb } from "@/server/db";
-import { hafsql, readWithFallback } from "@/server/hafsql";
+import { hafsql, hafsqlOutageOf, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import {
@@ -331,8 +331,15 @@ export function invalidateVoters(author: string, permlink: string): void {
  * most-voted recent posts (57,767 votes) 350 ms cold / 207 ms warm; 200 recent items 174–183 ms.
  * `targets` must be sorted by the caller (the cache key) and at most MAX_VOTE_COUNT_TARGETS.
  * No Hive API fallback on purpose: it would be one get_active_votes per item (up to the whole
- * list, each returning every vote); when HafSQL is down the route answers 503 and badges show no number.
+ * list, each returning every vote), and the mirror does not keep vote counts. When HafSQL is down the
+ * route answers 503; for an anonymous request it is never asked (a signed-in reader's cached answer
+ * still serves), and the route answers "no counts" (`voteCountsUnavailableReason`). Badges then show no number.
  */
+/** Why getVoteCounts threw, for the route: HafSQL is kept for signed-in readers, or it is failing. */
+export function voteCountsUnavailableReason(error: unknown): "signed-in-only" | "unavailable" {
+  return hafsqlOutageOf(error) === "reserved" ? "signed-in-only" : "unavailable";
+}
+
 export async function getVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);

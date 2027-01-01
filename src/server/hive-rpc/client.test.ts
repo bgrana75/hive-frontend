@@ -9,6 +9,8 @@ import {
   NODE_FAILURE_THRESHOLD,
   RATE_LIMIT_COOLDOWN_MS,
   retryAfterMs,
+  type HiveRpcLimits,
+  type HiveRpcShare,
 } from "./client";
 
 const NODES = ["https://a.example", "https://b.example", "https://c.example", "https://d.example"];
@@ -42,13 +44,29 @@ function fakeFetch(replies: Record<string, Reply[]>) {
   return { fetchFn: fetchFn as unknown as typeof fetch, calls };
 }
 
-const GENEROUS = { maxCallsPerSecond: 1000, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 100 };
+const GENEROUS: HiveRpcLimits = {
+  maxCallsPerSecond: 1000,
+  nodeMaxCallsPerSecond: 1000,
+  nodeMaxConcurrent: 100,
+  anonymousMaxCallsPerSecond: 1000,
+  anonymousPageMaxCallsPerSecond: 1000,
+};
 
 /** A client that always starts at the first node (rotation has its own test). */
-function setup(replies: Record<string, Reply[]>, { limits = GENEROUS, rotate = false } = {}) {
+function setup(
+  replies: Record<string, Reply[]>,
+  { limits = {}, rotate = false, share = () => "priority" }: { limits?: Partial<HiveRpcLimits>; rotate?: boolean; share?: () => HiveRpcShare } = {},
+) {
   let time = 0;
   const fake = fakeFetch(replies);
-  const client = createHiveRpcClient({ nodes: NODES, fetch: fake.fetchFn, now: () => time, limits, startAt: rotate ? undefined : () => 0 });
+  const client = createHiveRpcClient({
+    nodes: NODES,
+    fetch: fake.fetchFn,
+    now: () => time,
+    limits: { ...GENEROUS, ...limits },
+    startAt: rotate ? undefined : () => 0,
+    shareOf: share,
+  });
   return { client, ...fake, advance: (ms: number) => (time += ms) };
 }
 
@@ -205,19 +223,19 @@ describe("hive-rpc client", () => {
 
   it("fails fast (busy) when every node is rate-limiting us", async () => {
     const limited = [{ status: 429 }];
-    const { client, calls } = setup(Object.fromEntries(NODES.map((node) => [node, limited])), { limits: { ...GENEROUS } });
+    const { client, calls } = setup(Object.fromEntries(NODES.map((node) => [node, limited])), {});
     await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "unavailable" });
     await client.call("m", [], anything).catch(() => {});
     calls.length = 0;
     await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
     expect(calls).toHaveLength(0);
-    expect(client.stats().refused).toBe(1);
+    expect(client.stats()).toMatchObject({ refused: 1, refusedBy: { nodes: 1 } });
   });
 
   it("keeps to the per-node concurrency cap and the global per-second budget", async () => {
     const hang = ["hang"];
     const capped = setup({ "https://a.example": hang, "https://b.example": hang, "https://c.example": hang, "https://d.example": hang }, {
-      limits: { maxCallsPerSecond: 1000, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 1 },
+      limits: { nodeMaxConcurrent: 1 },
     });
     const controller = new AbortController();
     for (let i = 0; i < 4; i++) void capped.client.call("m", [], anything, { signal: controller.signal }).catch(() => {});
@@ -225,12 +243,47 @@ describe("hive-rpc client", () => {
     await expect(capped.client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
     controller.abort();
 
-    const budget = setup({ "https://a.example": [ok(1)] }, { limits: { maxCallsPerSecond: 2, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 100 } });
+    const budget = setup({ "https://a.example": [ok(1)] }, { limits: { maxCallsPerSecond: 2 } });
     await budget.client.call("m", [], anything);
     await budget.client.call("m", [], anything);
     await expect(budget.client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
     budget.advance(500);
     await expect(budget.client.call("m", [], anything)).resolves.toBe(1);
+  });
+
+  it("caps anonymous page reads and anonymous calls inside the budget, keeping room for existence checks and signed-in readers", async () => {
+    let share: HiveRpcShare = "anonymous-page";
+    const { client, advance } = setup(
+      { "https://a.example": [ok(1)] },
+      { limits: { maxCallsPerSecond: 4, anonymousMaxCallsPerSecond: 3, anonymousPageMaxCallsPerSecond: 2 }, share: () => share },
+    );
+    await client.call("m", [], anything);
+    await client.call("m", [], anything);
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    share = "anonymous-check";
+    await expect(client.call("m", [], anything)).resolves.toBe(1);
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    share = "priority";
+    await expect(client.call("m", [], anything)).resolves.toBe(1);
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    expect(client.stats()).toMatchObject({ refusedBy: { "anonymous-pages": 1, anonymous: 1, budget: 1, nodes: 0 } });
+    // A refused call spends nothing: after a second each share has its full room again.
+    advance(1_000);
+    share = "anonymous-page";
+    await client.call("m", [], anything);
+    await client.call("m", [], anything);
+  });
+
+  it("keeps the budget within the nodes' own caps, shrinking the anonymous shares with it", () => {
+    const { client } = setup({}, { limits: { maxCallsPerSecond: 32, nodeMaxCallsPerSecond: 4, anonymousMaxCallsPerSecond: 24, anonymousPageMaxCallsPerSecond: 16 } });
+    expect(client.stats()).toMatchObject({ maxCallsPerSecond: 16, anonymous: { maxCallsPerSecond: 12 }, anonymousPages: { maxCallsPerSecond: 8 } });
+  });
+
+  it("spends no budget on a node without room: the next node takes the call", async () => {
+    const { client } = setup({ "https://a.example": [ok("a")], "https://b.example": [ok("b")] }, { limits: { maxCallsPerSecond: 2, nodeMaxCallsPerSecond: 1 } });
+    await expect(client.call("m", [], anything)).resolves.toBe("a");
+    await expect(client.call("m", [], anything)).resolves.toBe("b");
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
   });
 
   it("reads Retry-After as seconds or an HTTP date", () => {

@@ -107,6 +107,40 @@ describe("proxy: a 404 status for unknown pages", () => {
   });
 });
 
+describe("proxy: a deep page no source can read now (the Hive API budget spent)", () => {
+  it("answers an anonymous page load 503 + Retry-After for that URL only, not cached, not indexed", async () => {
+    m.targetExists.mockResolvedValue("unavailable");
+    const response = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: PAGE_LOAD }));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("120");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(rewriteOf(response)).toBeNull();
+  });
+
+  it("renders it for a signed-in reader, and for client navigations (the page shows its own state)", async () => {
+    m.targetExists.mockResolvedValue("unavailable");
+    const signedIn = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, cookie: "session=abc" } }));
+    expect(signedIn.status).toBe(200);
+    expect(rewriteOf(signedIn)).toBe("http://localhost:3400/en/post/alice/old-post");
+    const navigation = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { rsc: "1" } }));
+    expect(navigation.status).toBe(200);
+  });
+
+  it("leaves pages that need no chain read alone: the home page, Snaps, Videos; a mirrored target answers from the mirror", async () => {
+    m.targetExists.mockResolvedValue("unavailable");
+    for (const path of ["/", "/snaps", "/videos", "/t/photography"]) {
+      const response = await proxy(new NextRequest(`http://localhost:3400${path}`, { headers: PAGE_LOAD }));
+      expect(response.status, path).toBe(200);
+    }
+    expect(m.targetExists).not.toHaveBeenCalled();
+    m.targetExists.mockResolvedValue("exists");
+    for (const path of ["/c/hive-1", "/@mengao", "/@mengao/a-mirrored-post"]) {
+      expect((await proxy(new NextRequest(`http://localhost:3400${path}`, { headers: PAGE_LOAD }))).status, path).toBe(200);
+    }
+  });
+});
+
 describe("proxy: the reader's language", () => {
   const PT = { "accept-language": "pt-BR,pt;q=0.9,en;q=0.8" };
 

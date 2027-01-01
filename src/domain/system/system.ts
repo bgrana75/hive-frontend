@@ -55,11 +55,11 @@ export interface SystemHealth {
    * The process's load (docs/HAFSQL_NOTES.md §16 "Overload", "Sharing HafSQL"): requests being
    * rendered, waiting and refused by admission control (null where it is not installed); HafSQL
    * queries holding or waiting for a connection, started per second against the budget, and refused
-   * by reason (anonymous request, rate, busy); Hive API calls per second against the budget, and each
-   * public node's state.
+   * by reason (anonymous request, rate, busy); Hive API calls per second against the budget and the
+   * anonymous shares, refusals by reason, and each public node's state.
    */
   load?: {
-    admission: { inFlight: number; queued: number; shed: { page: number; prefetch: number; overload: number }; maxInFlight: number; maxQueued: number } | null;
+    admission: { inFlight: number; queued: number; shed: { page: number; prefetch: number }; maxInFlight: number; maxQueued: number } | null;
     hafsql: {
       inFlight: number;
       refused: number;
@@ -72,6 +72,10 @@ export interface SystemHealth {
       callsPerSecond: number;
       maxCallsPerSecond: number;
       refused: number;
+      /** Calls not tried: global budget, anonymous share, anonymous page share, no node with room. */
+      refusedBy: { budget: number; anonymous: number; "anonymous-pages": number; nodes: number };
+      anonymous: { callsPerSecond: number; maxCallsPerSecond: number };
+      anonymousPages: { callsPerSecond: number; maxCallsPerSecond: number };
       nodes: {
         node: string;
         state: "healthy" | "cooling" | "failing";

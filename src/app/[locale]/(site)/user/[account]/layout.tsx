@@ -4,12 +4,12 @@ import { Suspense } from "react";
 
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageLayout } from "@/components/shell/page-layout";
-import { ErrorBoundary } from "@/components/ui/error-state";
+import { ErrorBoundary, RetryErrorState } from "@/components/ui/error-state";
 import { ProfileCard, ProfileHeaderContent, ProfileHeaderContentSkeleton } from "@/components/user/profile-header";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { profileJsonLd } from "@/domain/seo/json-ld";
-import { getUserProfile } from "@/domain/user/user.data";
+import { getUserProfile, isProfileUnavailable } from "@/domain/user/user.data";
 
 type Props = LayoutProps<"/[locale]/user/[account]">;
 
@@ -54,7 +54,16 @@ async function Header({ params }: Pick<Props, "params">) {
   const account = await accountOf(params);
   if (account === null) return null;
   if (!isAccountName(account)) notFound();
-  const profile = await getUserProfile(account);
+  const profile = await getUserProfile(account).catch((error: unknown) => {
+    // No source can read it now (HafSQL kept for signed-in readers or down, the Hive API refusing):
+    // the header's error state, without a render error for an expected failure.
+    if (isProfileUnavailable(error)) return undefined;
+    throw error;
+  });
+  if (profile === undefined) {
+    const t = await getTranslations("Profile");
+    return <RetryErrorState title={t("error.title")} description={t("error.description")} />;
+  }
   if (!profile) notFound();
   // Structured data from the header's own read (docs/SEO.md): every section is the account's profile page.
   return (

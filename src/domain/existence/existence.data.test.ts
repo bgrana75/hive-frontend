@@ -73,4 +73,21 @@ describe("targetExists", () => {
     m.mirroredState.mockRejectedValue(new Error("db down"));
     expect(await targetExists({ kind: "post", author: "a", permlink: "other" })).toBeNull();
   });
+
+  it("'unavailable' when no source can read it now: passed on, never remembered, and looked up with the existence share", async () => {
+    const { currentRequestAccess, withRequestAccess } = await import("@/server/request-access");
+    const targetExists = await load();
+    m.mirroredState.mockResolvedValue(null);
+    let seen: unknown;
+    m.chainPresence.mockImplementation(async () => {
+      seen = currentRequestAccess();
+      return "unavailable";
+    });
+    const target = { kind: "post", author: "a", permlink: "deep" } as const;
+    expect(await withRequestAccess({ signedIn: false }, () => targetExists(target))).toBe("unavailable");
+    expect(seen).toEqual({ signedIn: false, existenceCheck: true });
+    m.chainPresence.mockResolvedValue("live");
+    expect(await targetExists(target)).toBe("exists");
+    expect(m.chainPresence).toHaveBeenCalledTimes(2);
+  });
 });

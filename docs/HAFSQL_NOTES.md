@@ -703,11 +703,13 @@ owner: "we need to make good use of hafsql, its a free service and we need to re
 
 What anonymous readers lose: anything only HafSQL holds, where no Hive API read exists: an author's posts,
 snaps and comments older than the mirror (the Posts, Snaps and Comments tabs stop at the mirror with the
-notice), live vote counts next to the arrows (`/api/votes/counts` answers 503 unless a signed-in reader's
-answer is cached), people search beyond names already known, incoming delegations on a wallet tab. Everything
-else reads the same data from the Hive API, within its budget.
+notice), live vote counts next to the arrows (the mirror keeps none and a Hive API read would be one
+`get_active_votes` per item: `/api/votes/counts` answers `{ counts: null }` with 200, kept 5 minutes by the
+browser, unless a signed-in reader's answer is cached; the badges show no number), people search beyond names
+already known, incoming delegations on a wallet tab. Everything else reads the same data from the Hive API,
+within its share of the budget.
 
-**Hive API nodes: rotation, rate limits and a budget (2027-01-01).** Every call used to start at the first node,
+**Hive API nodes: rotation, rate limits and a budget with shares (2027-01-01).** Every call used to start at the first node,
 so our whole load landed on api.hive.blog and got rate-limited (429) first. Now (`src/server/hive-rpc/client.ts`):
 
 - each call starts at the next node in turn and fails over to the following healthy ones (at most 3);
@@ -715,11 +717,28 @@ so our whole load landed on api.hive.blog and got rate-limited (429) first. Now 
   on each further rate limit in a row, up to 10 minutes; not counted as a failure (failures keep the old rule:
   2 in a row, 30 s);
 - politeness limits: `HIVE_RPC_NODE_MAX_CONCURRENT` (4) calls at once and `HIVE_RPC_NODE_MAX_CALLS_PER_SECOND` (4)
-  per node, `HIVE_RPC_MAX_CALLS_PER_SECOND` (12) across all; when no node has room the call is refused at once
-  (`HiveRpcError` kind `busy`) and, while that happens, admission refuses anonymous page loads with 503 +
-  Retry-After (`shed.overload`) rather than render pages of errors;
-- `/api/health` `load.hiveRpc`: calls per second against the budget, refused, and per node its state
-  (healthy, cooling until, failing), calls, rate limits and failures.
+  per node, `HIVE_RPC_MAX_CALLS_PER_SECOND` (32 = 8 nodes × 4) across all, never more than the listed nodes' caps
+  add up to;
+- **shares, so a crawl cannot starve anyone** (`hiveRpcShareOf`, `src/server/request-access.ts`): anonymous
+  requests may use `HIVE_RPC_ANONYMOUS_MAX_CALLS_PER_SECOND` (24) of it, and their page reads alone
+  `HIVE_RPC_ANONYMOUS_PAGE_MAX_CALLS_PER_SECOND` (16), so the proxy's existence checks always have 8 and signed-in
+  readers, the health check and jobs 8 more (the shares shrink in proportion when fewer nodes are listed). The
+  ingest job is another process with its own client and budget, so it never competes with the web process;
+- **over budget, one read degrades, never a page**: a call with no room is refused at once (`HiveRpcError` kind
+  `busy`) and that read behaves as when its node fails: the thread shows the degraded notice, the profile header
+  its last good row, and so on, each cached briefly as a fallback answer is (a refused call costs nothing, so
+  repeats are cheap). Pages from the mirror (home feeds, Snaps, Videos, communities, search, mirrored posts and
+  profiles) need no Hive API call to render and are never refused. Admission control counts renders only;
+  an earlier version also refused anonymous page loads while calls were being refused, and under a continuous
+  crawl that took the whole site down for anonymous readers for the 2.5 minutes it was live (reverted);
+- **a deep URL no source can read now** answers 503: the proxy's existence check (a post or account not in the
+  mirror, read with the checks' share) finds HafSQL reserved and the Hive API refusing or failing, and an
+  anonymous page load then gets 503 + `Retry-After: 120`, `no-store` and noindex for that URL alone, so crawlers
+  back off from exactly those pages (`EXISTENCE.unavailableRetryAfterSeconds`, src/proxy.ts). A signed-in reader,
+  and a lookup that is only slow (over its 1.5 s), still get the page;
+- `/api/health` `load.hiveRpc`: calls per second against the budget and each share, refusals by reason
+  (`budget`, `anonymous`, `anonymous-pages`, `nodes`), and per node its state (healthy, cooling until, failing),
+  calls, rate limits and failures.
 
 The default list (`DEFAULT_HIVE_RPC_NODES`) holds only full nodes. Checked 2027-01-01 with one request per API
 (condenser_api get_dynamic_global_properties, get_accounts, get_content; database_api list_proposals; rc_api
@@ -734,11 +753,13 @@ get_account_history; block_api get_block_range):
 | anyx.io | every request timed out: not listed |
 | hived.emre.sh | no connection: not listed |
 
-With 8 nodes at 4 calls a second each the per-node caps allow 32 a second; the global 12 is the binding limit.
-Measured locally (production build, 4 fake nodes at 300–800 ms that sometimes answer 429, 10 anonymous clients
-on post and profile pages outside the mirror for 60 s, plus one signed-in page a second): 176 anonymous pages
-answered and 418 refused with 503 (`shed.overload`); HafSQL received 175 queries, all from the 60 signed-in
-pages; a second run with anonymous clients only sent HafSQL none.
+Measured locally (production build, 4 fake nodes at 300–800 ms, so the budget is 16 a second with shares of 12
+and 8; 10 anonymous deep URLs a second (posts and profiles not in the mirror, no cookie) for 60 s, six mirror
+pages a second (home, Snaps, Videos, communities, a mirrored profile and post) and one signed-in deep page a
+second): mirror pages 354 of 354 answered 200 (p50 77 ms); deep pages 388 answered 200 and 207 got the 503 +
+Retry-After; signed-in pages 55 of 55 answered 200; admission shed nothing; HafSQL received 159 queries, all
+from the signed-in pages (634 anonymous reads answered by the Hive API without asking it); no render error
+logged. Refusals: 815 by the anonymous share, 8 by the page share, 147 with no node free, 0 by the global budget.
 
 ## 17. Page load timings: cold loads, per read (2026-12-23, `feature/first-load-speed`)
 

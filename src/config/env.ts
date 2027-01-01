@@ -62,10 +62,17 @@ const serverEnvSchema = z.object({
   HAFSQL_SIGNED_IN_ONLY: z.stringbool().default(true),
   /** Request-time HafSQL queries per second the web process starts at most; beyond, refused as busy (the Hive API answers). */
   HAFSQL_MAX_QUERIES_PER_SECOND: z.coerce.number().positive().default(4),
-  /** Hive API calls per second across all nodes, and per node; calls running at once per node. Beyond: refused at once. */
-  HIVE_RPC_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(12),
+  /**
+   * Hive API calls per second across all nodes (the 8 default nodes × 4), and per node; calls running at once per
+   * node; the anonymous shares inside the global budget (all anonymous calls, and anonymous page reads alone: the rest
+   * of the anonymous share is the proxy's existence checks', the rest of the global one signed-in readers').
+   * Beyond: refused at once, and that read degrades.
+   */
+  HIVE_RPC_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(32),
   HIVE_RPC_NODE_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(4),
   HIVE_RPC_NODE_MAX_CONCURRENT: z.coerce.number().int().positive().default(4),
+  HIVE_RPC_ANONYMOUS_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(24),
+  HIVE_RPC_ANONYMOUS_PAGE_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(16),
 
   /**
    * Admission control (src/server/admission.ts): page renders the web process runs at once, and

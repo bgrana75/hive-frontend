@@ -1,14 +1,16 @@
 import { contentKey } from "@/domain/content/content";
 import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import { voteCountsRequestSchema } from "@/domain/vote/vote";
-import { getVoteCounts } from "@/domain/vote/vote.data";
+import { getVoteCounts, voteCountsUnavailableReason } from "@/domain/vote/vote.data";
 
 /**
  * The vote counts of the items on a page (the number next to the vote arrows), in one request:
  * POST `{ targets: [{ author, permlink }] }` (at most 100) → `{ counts: { "<author>/<permlink>": n } }`.
- * Public chain data: works logged out, counted per account or IP (`voteCounts`); 429 over the limit,
- * 503 when HafSQL did not answer (the badges then show no count). Pages stay cached; the browser
- * asks after first paint, beside the viewer-state batch.
+ * Public chain data, counted per account or IP (`voteCounts`); 429 over the limit. Logged out the
+ * counts come only from a signed-in reader's cached answer (HafSQL is for signed-in readers, and no
+ * other source has them): otherwise `{ counts: null }` with 200, kept by the browser for a few
+ * minutes, and the badges show no number. 503 when HafSQL did not answer. Pages stay cached; the
+ * browser asks after first paint, beside the viewer-state batch.
  */
 export async function POST(request: Request) {
   const parsed = voteCountsRequestSchema.safeParse(await request.json().catch(() => null));
@@ -22,7 +24,10 @@ export async function POST(request: Request) {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, target]) => target);
     return Response.json({ counts: await getVoteCounts(targets) }, { headers: { "Cache-Control": "private, max-age=30" } });
-  } catch {
+  } catch (error) {
+    if (voteCountsUnavailableReason(error) === "signed-in-only") {
+      return Response.json({ counts: null }, { headers: { "Cache-Control": "private, max-age=300" } });
+    }
     return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

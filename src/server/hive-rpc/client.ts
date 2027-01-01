@@ -39,12 +39,17 @@ export interface HiveRpcClient {
     options?: CallOptions,
   ): Promise<z.infer<Schema>>;
   stats(): HiveRpcStats;
-  /** True while calls are being refused (within the last SATURATED_WINDOW_MS): admission sheds anonymous page loads then. */
-  saturated(): boolean;
 }
 
-/** How long after a refused call the client still counts as saturated. */
-export const SATURATED_WINDOW_MS = 1_000;
+/**
+ * Whose share of the budget a call uses (`hiveRpcShareOf`, src/server/request-access.ts): anonymous
+ * page reads and the proxy's existence checks for anonymous requests each have a cap inside the
+ * global budget, so a crawl cannot take it all; `priority` (signed-in readers, jobs) only the global one.
+ */
+export type HiveRpcShare = "anonymous-page" | "anonymous-check" | "priority";
+
+/** Why a call was refused without trying a node. */
+export type HiveRpcRefusal = "budget" | "anonymous" | "anonymous-pages" | "nodes";
 
 /** One node's state for /api/health. The nodes are public URLs. */
 export interface HiveRpcNodeStats {
@@ -65,6 +70,10 @@ export interface HiveRpcStats {
   maxCallsPerSecond: number;
   /** Calls refused without trying a node (budget spent or no node with room), since the process started. */
   refused: number;
+  refusedBy: Record<HiveRpcRefusal, number>;
+  /** The anonymous shares: every anonymous call, and anonymous page reads alone. */
+  anonymous: { callsPerSecond: number; maxCallsPerSecond: number };
+  anonymousPages: { callsPerSecond: number; maxCallsPerSecond: number };
   nodes: HiveRpcNodeStats[];
 }
 
@@ -76,9 +85,19 @@ export interface HiveRpcLimits {
   nodeMaxCallsPerSecond: number;
   /** Calls running at once on one node. */
   nodeMaxConcurrent: number;
+  /** Calls per second for anonymous requests (page reads and existence checks together). */
+  anonymousMaxCallsPerSecond: number;
+  /** Calls per second for anonymous page reads (the rest of the anonymous share is the existence checks'). */
+  anonymousPageMaxCallsPerSecond: number;
 }
 
-export const DEFAULT_HIVE_RPC_LIMITS: HiveRpcLimits = { maxCallsPerSecond: 12, nodeMaxCallsPerSecond: 4, nodeMaxConcurrent: 4 };
+export const DEFAULT_HIVE_RPC_LIMITS: HiveRpcLimits = {
+  maxCallsPerSecond: 32,
+  nodeMaxCallsPerSecond: 4,
+  nodeMaxConcurrent: 4,
+  anonymousMaxCallsPerSecond: 24,
+  anonymousPageMaxCallsPerSecond: 16,
+};
 
 export type HiveRpcErrorKind =
   /** The node answered with a JSON-RPC error: the request itself was refused. Not retried. */
@@ -120,6 +139,8 @@ export interface HiveRpcClientDeps {
   limits?: HiveRpcLimits;
   /** Index of the node a call starts at (default: the next one, round robin). Tests pin it. */
   startAt?: () => number;
+  /** The current call's share of the budget (default `priority`). */
+  shareOf?: () => HiveRpcShare;
 }
 
 export const DEFAULT_RPC_TIMEOUT_MS = 8_000;
@@ -171,6 +192,7 @@ export function createHiveRpcClient({
   now = Date.now,
   limits = DEFAULT_HIVE_RPC_LIMITS,
   startAt,
+  shareOf = () => "priority",
 }: HiveRpcClientDeps): HiveRpcClient {
   if (nodes.length === 0) throw new Error("Hive RPC needs at least one node");
 
@@ -197,9 +219,19 @@ export function createHiveRpcClient({
     rateLimited: 0,
     failures: 0,
   }));
-  const budget = createRateWindow({ perSecond: limits.maxCallsPerSecond, now });
-  let refused = 0;
-  let refusedAt = Number.NEGATIVE_INFINITY;
+  // The budget can never exceed what the nodes' own caps allow (a shorter HIVE_RPC_NODES list): the
+  // anonymous shares shrink with it, so the room kept for signed-in readers and checks stays real.
+  const capacity = Math.min(limits.maxCallsPerSecond, nodes.length * limits.nodeMaxCallsPerSecond);
+  const scale = capacity / limits.maxCallsPerSecond;
+  const maxPerSecond = {
+    all: capacity,
+    anonymous: limits.anonymousMaxCallsPerSecond * scale,
+    anonymousPages: limits.anonymousPageMaxCallsPerSecond * scale,
+  };
+  const budget = createRateWindow({ perSecond: maxPerSecond.all, now });
+  const anonymous = createRateWindow({ perSecond: maxPerSecond.anonymous, now });
+  const anonymousPages = createRateWindow({ perSecond: maxPerSecond.anonymousPages, now });
+  const refusedBy: Record<HiveRpcRefusal, number> = { budget: 0, anonymous: 0, "anonymous-pages": 0, nodes: 0 };
   let next = 0;
   const firstIndex = startAt ?? (() => next++ % states.length);
 
@@ -209,9 +241,27 @@ export function createHiveRpcClient({
     return [...states.slice(start), ...states.slice(0, start)].filter((state) => state.coolingUntil <= now());
   };
 
-  /** Whether `state` may take a call now; spends its per-second budget when it may. */
-  const admit = (state: NodeState): boolean =>
-    state.inFlight < limits.nodeMaxConcurrent && state.breaker.canRequest() && state.rate.take();
+  /** Whether `state` has room for a call now (spends nothing). */
+  const hasRoom = (state: NodeState): boolean =>
+    state.coolingUntil <= now() && state.inFlight < limits.nodeMaxConcurrent && state.breaker.canRequest();
+
+  /** The budgets a call of `share` spends, narrowest first, each with the refusal it means. */
+  const budgetsOf = (share: HiveRpcShare): [RateWindow, HiveRpcRefusal][] => [
+    ...(share === "anonymous-page" ? ([[anonymousPages, "anonymous-pages"]] as [RateWindow, HiveRpcRefusal][]) : []),
+    ...(share === "priority" ? [] : ([[anonymous, "anonymous"]] as [RateWindow, HiveRpcRefusal][])),
+    [budget, "budget"],
+  ];
+
+  /** Takes one unit from every budget of the call, or none (the refusal) when one is spent. */
+  const spend = (budgets: [RateWindow, HiveRpcRefusal][]): HiveRpcRefusal | null => {
+    for (const [index, [window, refusal]] of budgets.entries()) {
+      if (window.take()) continue;
+      budgets.slice(0, index).forEach(([taken]) => taken.untake());
+      return refusal;
+    }
+    return null;
+  };
+  const refund = (budgets: [RateWindow, HiveRpcRefusal][]) => budgets.forEach(([window]) => window.untake());
 
   const coolDown = (state: NodeState, failure: NodeRateLimited) => {
     state.rateLimited += 1;
@@ -303,13 +353,23 @@ export function createHiveRpcClient({
       const ambient = currentReadSignal();
       const signal = own && ambient ? AbortSignal.any([own, ambient]) : (own ?? ambient);
       const failures: string[] = [];
+      const budgets = budgetsOf(shareOf());
       let tried = 0;
+      let refusal: HiveRpcRefusal = "nodes";
 
       for (const state of order()) {
         if (tried >= MAX_NODES_PER_CALL) break;
         signal?.throwIfAborted();
-        if (state.coolingUntil > now() || !admit(state)) continue;
-        if (!budget.take()) break;
+        if (!hasRoom(state)) continue;
+        const spent = spend(budgets);
+        if (spent) {
+          refusal = spent;
+          break;
+        }
+        if (!state.rate.take()) {
+          refund(budgets);
+          continue;
+        }
         tried += 1;
         state.calls += 1;
         state.inFlight += 1;
@@ -348,19 +408,19 @@ export function createHiveRpcClient({
       }
 
       if (tried === 0) {
-        refused += 1;
-        refusedAt = now();
-        throw new HiveRpcError("busy", method, "no node has room: the call budget is spent, or every node is rate-limiting us, failing or at its cap");
+        refusedBy[refusal] += 1;
+        throw new HiveRpcError("busy", method, `not tried (${refusal}): the call budget is spent, or every node is rate-limiting us, failing or at its cap`);
       }
       throw new HiveRpcError("unavailable", method, `no node answered (${failures.join("; ")})`);
     },
 
-    saturated: () => now() - refusedAt < SATURATED_WINDOW_MS,
-
     stats: () => ({
       callsPerSecond: budget.perSecond(),
-      maxCallsPerSecond: limits.maxCallsPerSecond,
-      refused,
+      maxCallsPerSecond: maxPerSecond.all,
+      refused: Object.values(refusedBy).reduce((sum, count) => sum + count, 0),
+      refusedBy: { ...refusedBy },
+      anonymous: { callsPerSecond: anonymous.perSecond(), maxCallsPerSecond: maxPerSecond.anonymous },
+      anonymousPages: { callsPerSecond: anonymousPages.perSecond(), maxCallsPerSecond: maxPerSecond.anonymousPages },
       nodes: states.map((state) => ({
         node: state.node,
         state: state.coolingUntil > now() ? "cooling" : state.breaker.canRequest() ? "healthy" : "failing",

@@ -20,7 +20,7 @@ const row = { name: "alice", created_at: new Date("2020-01-01T00:00:00Z"), reput
 afterEach(() => vi.useRealTimers());
 
 describe("user.profile when every source fails", () => {
-  it("answers from the last good row for an account read before, and stays unknown for one never read", async () => {
+  it("answers from the last good row for an account read before, and is unavailable for one never read", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     m.query.mockResolvedValueOnce([row]);
     await expect(accountPresence("alice")).resolves.toBe("exists");
@@ -28,6 +28,6 @@ describe("user.profile when every source fails", () => {
     m.query.mockRejectedValue(new HafsqlReservedError());
     m.call.mockRejectedValue(new HiveRpcError("busy", "bridge.get_profile", "no node has room"));
     await expect(accountPresence("alice")).resolves.toBe("exists");
-    await expect(accountPresence("bob")).resolves.toBe("unknown");
+    await expect(accountPresence("bob")).resolves.toBe("unavailable");
   });
 });

@@ -38,7 +38,7 @@ describe("createAdmission", () => {
     expect(await admission.admit("prefetch")).toBe(true);
     expect(await admission.admit("page")).toBe(true);
     expect(await admission.admit("prefetch")).toBe(false);
-    expect(admission.stats().shed).toEqual({ page: 0, prefetch: 1, overload: 0 });
+    expect(admission.stats().shed).toEqual({ page: 0, prefetch: 1 });
   });
 
   it("always starts exempt requests (signed in, health), counting them", async () => {
@@ -64,10 +64,10 @@ describe("admissionClassOf", () => {
 
 describe("installAdmission on a real server", () => {
   /** A server whose `/slow` answers only when the test says so; `/fast` answers at once. */
-  async function harness(limits = { maxInFlight: 2, maxQueued: 4, maxWaitMs: 5_000, retryAfterSeconds: 30 }, overloaded = () => false) {
+  async function harness(limits = { maxInFlight: 2, maxQueued: 4, maxWaitMs: 5_000, retryAfterSeconds: 30 }) {
     const admission = createAdmission(limits);
     class TestServer extends Server {}
-    installAdmission(TestServer, admission, { overloaded });
+    installAdmission(TestServer, admission);
     const pending: ServerResponse[] = [];
     let served = 0;
     const server = new TestServer((request, response) => {
@@ -167,14 +167,6 @@ describe("installAdmission on a real server", () => {
     await expect(h.get("/access", { cookie: "theme=night; __Host-session=abc" })).resolves.toMatchObject({ body: JSON.stringify({ signedIn: true, healthCheck: false }) });
     await expect(h.get("/access")).resolves.toMatchObject({ body: JSON.stringify({ signedIn: false, healthCheck: false }) });
     expect(currentRequestAccess()).toBeUndefined();
-    await h.close();
-  });
-
-  it("sheds anonymous requests while overloaded (the Hive API budget is spent), never signed-in ones", async () => {
-    const h = await harness(undefined, () => true);
-    await expect(h.get("/fast")).resolves.toMatchObject({ status: 503 });
-    await expect(h.get("/fast", { cookie: "session=abc" })).resolves.toMatchObject({ status: 200 });
-    expect(h.admission.stats().shed.overload).toBe(1);
     await h.close();
   });
 });

@@ -31,6 +31,8 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, pathLocale, requestLocale
  *    "Status codes"); this check runs before it. Only page loads (not client navigations or
  *    prefetches) are checked, a lookup is bounded by EXISTENCE.proxyBudgetMs and remembered, and
  *    anything uncertain is let through: the page then shows its not-found in the stream (200, noindex).
+ *    An anonymous page load whose target no source can read now gets 503 + Retry-After instead, so
+ *    crawlers back off from those deep URLs (docs/HAFSQL_NOTES.md §16 "Hive API nodes").
  * 3. The reader's language and the route (docs/I18N.md §2). Every page lives under
  *    `src/app/[locale]`; a URL that names no locale is served in the reader's choice (LOCALE_COOKIE,
  *    else Accept-Language, else English), a URL that starts with a locale in that locale. Every page
@@ -46,12 +48,13 @@ export async function proxy(request: NextRequest) {
   const { cookies, nextUrl } = request;
   const named = pathLocale(nextUrl.pathname);
   const pathname = withoutLocale(nextUrl.pathname);
-  if (LOGIN_REQUIRED_PATHS.includes(pathname) && !cookies.has(SESSION_COOKIE.secure) && !cookies.has(SESSION_COOKIE.insecure)) {
+  if (LOGIN_REQUIRED_PATHS.includes(pathname) && !hasSession(request)) {
     return NextResponse.redirect(new URL(routes.login(`${nextUrl.pathname}${nextUrl.search}`), request.url));
   }
   const locale = named ?? requestLocaleOf(cookies.get(LOCALE_COOKIE)?.value, request.headers.get("accept-language"));
-  const missing = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await missingKind(request, pathname);
-  if (missing) return notFoundResponse(request, missing, locale);
+  const verdict = LOGIN_REQUIRED_PATHS.includes(pathname) ? null : await existenceVerdict(request, pathname);
+  if (verdict === "unavailable") return unavailableResponse();
+  if (verdict) return notFoundResponse(request, verdict, locale);
   return withIndexingHeader(routeResponse(request, locale, named));
 }
 
@@ -82,8 +85,12 @@ function routeResponse(request: NextRequest, locale: Locale, named: Locale | nul
   return target.pathname === request.nextUrl.pathname ? NextResponse.next({ request: { headers } }) : NextResponse.rewrite(target, { request: { headers } });
 }
 
-/** The kind of a page load whose target surely does not exist, else null. */
-async function missingKind(request: NextRequest, pathname: string): Promise<MissingKind | null> {
+/**
+ * The kind of a page load whose target surely does not exist; `unavailable` for an anonymous page
+ * load whose target no source can read now (not in the mirror, HafSQL reserved for signed-in readers,
+ * the Hive API refusing or failing); else null (the page renders).
+ */
+async function existenceVerdict(request: NextRequest, pathname: string): Promise<MissingKind | "unavailable" | null> {
   if (!isDocumentRequest(request.method, request.headers)) return null;
   const target = routeTargetOf(pathname);
   if (!target) return null;
@@ -91,7 +98,26 @@ async function missingKind(request: NextRequest, pathname: string): Promise<Miss
   if (verdict === "missing") return target.kind;
   if (verdict === "pass") return null;
   const answer = await withinBudget(targetExists(target), EXISTENCE.proxyBudgetMs);
-  return answer === "missing" ? target.kind : null;
+  if (answer === "missing") return target.kind;
+  return answer === "unavailable" && !hasSession(request) ? "unavailable" : null;
+}
+
+const hasSession = ({ cookies }: NextRequest) => cookies.has(SESSION_COOKIE.secure) || cookies.has(SESSION_COOKIE.insecure);
+
+/**
+ * 503 + Retry-After for that one URL, not indexed, not cached: a page whose main entity cannot be
+ * read now would otherwise stream its error state with 200. A signed-in reader gets the page.
+ */
+function unavailableResponse() {
+  return new NextResponse("Temporarily unavailable, please retry later.\n", {
+    status: 503,
+    headers: {
+      "Retry-After": String(EXISTENCE.unavailableRetryAfterSeconds),
+      "Cache-Control": "no-store",
+      "Content-Type": "text/plain; charset=utf-8",
+      [ROBOTS_HEADER]: NOINDEX,
+    },
+  });
 }
 
 /** The lookup's answer, or null once the budget runs out (the lookup still finishes and fills the memo). */

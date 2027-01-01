@@ -135,9 +135,18 @@ export const EXISTENCE = {
    * still fills the memo.
    */
   proxyBudgetMs: 1_500,
+  /**
+   * Retry-After of the 503 an anonymous page load gets when its target is in neither our mirror nor
+   * readable from the Hive API now (its share of the budget spent, or every node failing): crawlers
+   * back off from exactly those deep URLs while every other page keeps working.
+   */
+  unavailableRetryAfterSeconds: 120,
 } as const;
 
 export type Existence = "exists" | "missing";
+
+/** A lookup's answer: `unavailable` when no source could answer now (not remembered). */
+export type ExistenceLookup = Existence | "unavailable";
 
 /** A small time-bounded memo of lookups, oldest dropped first. Pure (the clock is passed in). */
 export interface ExistenceMemo {
