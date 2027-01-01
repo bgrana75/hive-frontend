@@ -49,6 +49,15 @@ export interface SystemHealth {
     database: GatewayHealth;
   };
   fallback: FallbackHealth;
+  /**
+   * The process's load (docs/HAFSQL_NOTES.md §16 "Overload"): requests being rendered, waiting and
+   * refused by admission control (null where it is not installed), and HafSQL queries holding or
+   * waiting for a pool connection, refused when the queue was full, and given up by their caller.
+   */
+  load?: {
+    admission: { inFlight: number; queued: number; shed: { page: number; prefetch: number }; maxInFlight: number; maxQueued: number } | null;
+    hafsql: { inFlight: number; refused: number; abandoned: number };
+  };
   /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
   accountCreation: { enabled: boolean; tokens: number | null };
 }

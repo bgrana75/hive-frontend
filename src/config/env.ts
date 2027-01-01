@@ -47,6 +47,14 @@ const serverEnvSchema = z.object({
   HAFSQL_FORCE_FALLBACK: z.stringbool().default(false),
 
   /**
+   * Admission control (src/server/admission.ts): page renders the web process runs at once, and
+   * requests that may wait for a slot; beyond both, 503 with Retry-After. Signed-in readers and
+   * /api/health are never refused. About 8 MB of heap per render in progress (docs/HAFSQL_NOTES.md §16 "Overload").
+   */
+  RENDER_MAX_IN_FLIGHT: z.coerce.number().int().min(1).default(16),
+  RENDER_MAX_QUEUED: z.coerce.number().int().min(0).default(32),
+
+  /**
    * Logs one `perf` line per gateway read (HafSQL connect and query, our DB query, Hive API call,
    * each fallback read) with its start time and duration, so a cold page load can be attributed
    * per read (`scripts/perf-cold-load.mjs`, docs/HAFSQL_NOTES.md §17). Off by default; never on in production.

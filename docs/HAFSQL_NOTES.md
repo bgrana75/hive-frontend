@@ -615,8 +615,30 @@ hung node may cost the process, all in the gateway:
   60 s: pages held at once max 45 → 16, hold p90 9.4 s → 2.8 s, max 15.7 s → 3.5 s, pool waiters up to 79 →
   ≤ 10, profile pages failing 284 → 0, log lines 579 → 9. Hung node: max hold 5.5 s → 3.5 s, breaker open
   within ~10 s in both versions. Gateway tests: `src/server/hafsql/outage-bounds.test.ts`.
-- Not established: these bounds did not reproduce the **unbounded** heap growth seen in production (below
-  the gateway, both versions plateau). See the incident report for what remains to measure.
+- These bounds alone did not stop the production growth: that was overload (next bullet).
+
+**Overload: admission control (2027-01-01, same branch).** The process died because requests arrived faster
+than it renders pages and nothing limited how many it rendered at once: Node renders on one thread, Next.js
+starts every request it is given, and each render in progress holds its page (about 8 MB of heap for a post
+page outside the mirror, measured). Reproduced locally (production build, empty mirror in a throwaway
+PGlite database, fake HafSQL and Hive API on localhost, distinct `/@user/permlink` and `/@user` URLs plus
+segment prefetches): within capacity memory plateaus (after a forced GC: heap ~190–200 MB, array buffers up to
+~100 MB, the two 50 MB `cacheMaxMemorySize` caches, whether 1,200 or 4,800 requests were served); past it
+(70 requests/s) ~900 requests were in flight after 30 s and the heap went 385 → 1,229 MB in 30 s.
+
+`src/server/admission.ts`, installed in front of the HTTP server by `src/instrumentation.ts` (the proxy runs
+before the render and never sees it end, so it cannot count renders in progress):
+
+- at most `RENDER_MAX_IN_FLIGHT` (16) requests rendered at once; a page load beyond that waits up to 5 s in a
+  queue of `RENDER_MAX_QUEUED` (32), then gets 503 with `Retry-After: 30` and `Cache-Control: no-store`;
+- router prefetches are shed first: never queued, refused once half the slots are taken;
+- signed-in readers (a session cookie) and `/api/health` are counted but never queued or refused; Next.js's
+  static files are not counted;
+- `/api/health` shows `load.admission` (in flight, queued, shed per kind) and `load.hafsql` (the gateway's
+  in flight, refused, abandoned).
+
+Same 70 requests/s overload with it: heap 220–330 MB throughout (RSS plateau ~780 MB), 2,785 page loads shed,
+retained after the load and a forced GC the same as a normal load (heap 201 MB, array buffers 88 MB).
 
 **Ingest fallback (built 2026-12-23, `docs/INGEST.md` §9):** the ingest job decides its source once per
 pass with the same `hafsqlOutageOf`, plus a staleness trigger (HafSQL more than 100 blocks behind the

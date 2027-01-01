@@ -100,8 +100,9 @@ export default defineConfig([
 
   { plugins: { boundaries } },
 
-  // process.env is read once, in src/config.
-  boundary("process-env", ["src/config/**"], [
+  // process.env is read once, in src/config. src/instrumentation.ts reads NEXT_RUNTIME, which
+  // Next.js inlines at build time so the edge build drops the Node-only branch (instrumentation.md).
+  boundary("process-env", ["src/config/**", "src/instrumentation.ts"], [
     {
       object: "process",
       property: "env",
