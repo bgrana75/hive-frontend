@@ -14,7 +14,7 @@ vi.mock("./vote.data", () => ({ getVotersPage: m.page, getVotersSummary: m.summa
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: m.hitRateLimit }));
 vi.mock("@/domain/session/session.data", () => ({ getSession: m.getSession, authorizeAction: vi.fn() }));
 vi.mock("@/server/request", () => ({ isSameOrigin: m.isSameOrigin, clientIp: async () => "203.0.113.9" }));
-vi.mock("@/server/logger", () => ({ createLogger: () => ({ error: () => undefined, warn: () => undefined }) }));
+vi.mock("@/server/logger", async (original) => ({ ...(await original<typeof import("@/server/logger")>()), createLogger: () => ({ error: () => undefined, warn: () => undefined }) }));
 
 const { loadVoters } = await import("./vote.actions");
 

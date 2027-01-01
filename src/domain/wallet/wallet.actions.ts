@@ -7,6 +7,7 @@ import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
+import { logUnlessRefused } from "@/server/refusal";
 
 import { isHistoryCursor, isHistoryFilter, type HistoryPage, type WalletBalances } from "./wallet";
 import { accountExists, getWallet, getWalletHistory, invalidateWallet } from "./wallet.data";
@@ -27,7 +28,7 @@ export async function refreshWallet(): Promise<ActionResult> {
     invalidateWallet(account);
     return { success: true, data: undefined };
   } catch (error) {
-    log.error(`refreshWallet failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "refreshWallet", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -40,9 +41,9 @@ export async function loadMyWallet(): Promise<ActionResult<WalletBalances>> {
   try {
     if (!(await hitRateLimit("walletRead", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
     const wallet = await getWallet(account);
-    return wallet ? { success: true, data: wallet } : { success: false, error: "unavailable" };
+    return wallet && wallet !== "unavailable" ? { success: true, data: wallet } : { success: false, error: "unavailable" };
   } catch (error) {
-    log.error(`loadMyWallet failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadMyWallet", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -56,7 +57,7 @@ export async function checkAccountExists(name: string): Promise<ActionResult<{ e
     if (!(await hitRateLimit("walletRecipientCheck", `account:${auth.session.account}`)).allowed) return { success: false, error: "rate-limited" };
     return { success: true, data: { exists: await accountExists(name) } };
   } catch (error) {
-    log.error(`checkAccountExists failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "checkAccountExists", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -75,9 +76,10 @@ export async function loadMoreWalletHistory(account: string, filter: string, cur
   const input = historyInput.safeParse({ account, filter, cursor });
   if (!input.success || !isHistoryFilter(input.data.filter)) return { success: false, error: "invalid-input" };
   try {
-    return { success: true, data: await getWalletHistory(input.data.account, input.data.filter, input.data.cursor) };
+    const page = await getWalletHistory(input.data.account, input.data.filter, input.data.cursor);
+    return page ? { success: true, data: page } : { success: false, error: "unavailable" };
   } catch (error) {
-    log.error(`loadMoreWalletHistory failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadMoreWalletHistory", error);
     return { success: false, error: "unavailable" };
   }
 }

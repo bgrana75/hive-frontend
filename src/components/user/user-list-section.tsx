@@ -12,8 +12,9 @@ export async function UserListSection({ account, list }: { account: string; list
   return (
     <>
       <h2 className="px-3 text-base font-semibold sm:px-0">{t(`lists.${list}.title`, { name: account })}</h2>
-      {page.degraded ? <DegradedNotice area="userList" /> : null}
-      <UserList account={account} list={list} initialPage={page} />
+      {page.degraded ? <DegradedNotice area="userList" degraded={page.degraded} /> : null}
+      {/* Refused: nothing was read, so no list (its empty state would claim there are none). */}
+      {page.degraded === "refused" ? null : <UserList account={account} list={list} initialPage={page} />}
     </>
   );
 }

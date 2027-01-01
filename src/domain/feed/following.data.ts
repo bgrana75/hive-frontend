@@ -8,7 +8,7 @@ import { decodeCursor } from "@/domain/post/post";
 import { authoredEntries, entriesPage } from "@/domain/post/post.data";
 import { reblogEntries } from "@/domain/reblog/reblog.data";
 import { getSession } from "@/domain/session/session.data";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { pendingActions } from "@/domain/viewer/viewer.data";
 import { Prisma } from "@/generated/prisma/client";
 import { hafsql, readWithFallback } from "@/server/hafsql";
@@ -116,12 +116,22 @@ export async function readChainFollowGraph(account: string, { muteLists = false 
  * (follower, following) indexes; measured 170–390 ms for lists of 70 to 1,950 rows (2026-12-22),
  * and 0.5–0.7 s with two followed mute lists (1,870 accounts, 2026-12-23). When HafSQL is
  * unavailable, from a Hive API node (`readChainFollowGraph`), degraded when a list is longer than
- * the fallback reads or a mute list could not be read.
+ * the fallback reads or a mute list could not be read. `ReadRefusedError` when the reads were
+ * refused now.
  */
 export async function readFollowGraph(account: string): Promise<FollowGraph> {
+  return unlessRefused("follow.graph", await cachedFollowGraph(account));
+}
+
+/** The follow graph, or REFUSED when the reads were refused now (cached seconds). */
+async function cachedFollowGraph(account: string): Promise<FollowGraph | Refused> {
   "use cache";
   cacheLife(FOLLOW_LIST_CACHE_LIFE);
   cacheTag(followingTag(account));
+  return refusable("follow.graph", () => readFollowGraphNow(account), REFUSED);
+}
+
+async function readFollowGraphNow(account: string): Promise<FollowGraph> {
   const { value, source } = await readWithFallback<FollowGraph>({
     name: "follow.graph",
     budget: "list",
@@ -162,7 +172,11 @@ export async function getFollowingFeed(cursor: string | null): Promise<Following
   await connection();
   const session = await getSession();
   if (!session) return { status: "not-logged-in" };
-  const [graph, pending] = await Promise.all([readFollowGraph(session.account), pendingActions(session.account).catch(() => [])]);
+  const [graph, pending] = await Promise.all([cachedFollowGraph(session.account), pendingActions(session.account).catch(() => [])]);
+  if (graph === REFUSED) {
+    // Nothing could be read now: an empty page that says so (not "you follow no one").
+    return { status: "ok", followingCount: 0, page: { posts: [], nextCursor: null, asOf: new Date().toISOString() }, degraded: "refused" };
+  }
   const authors = followedAuthors(graph, pending);
   if (authors.length === 0) {
     return { status: "ok", followingCount: 0, page: { posts: [], nextCursor: null, asOf: new Date().toISOString() }, ...(graph.degraded ? { degraded: true } : {}) };

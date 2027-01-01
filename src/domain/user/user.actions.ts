@@ -6,6 +6,7 @@ import { isAccountName } from "@/domain/content/hive-identifiers";
 import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import type { ActionResult } from "@/domain/session/session";
 import { createLogger } from "@/server/logger";
+import { logUnlessRefused } from "@/server/refusal";
 import { isSameOrigin } from "@/server/request";
 
 import { PROFILE_LISTS } from "./profile-tabs";
@@ -33,9 +34,11 @@ export async function loadMoreUsers(
   const decoded = input.success ? decodeUserListCursor(input.data.cursor) : null;
   if (!input.success || !decoded) return { success: false, error: "invalid-input" };
   try {
-    return { success: true, data: await getUserList(input.data.account, input.data.list, decoded) };
+    const page = await getUserList(input.data.account, input.data.list, decoded);
+    // Refused now: an error, so Load more stops with its retry instead of ending the list.
+    return page.degraded === "refused" ? { success: false, error: "unavailable" } : { success: true, data: page };
   } catch (error) {
-    log.error(`loadMoreUsers failed: ${error instanceof Error ? error.message : String(error)}`);
+    logUnlessRefused(log, "loadMoreUsers", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -54,7 +57,7 @@ export async function loadAuthorKe(account: string): Promise<ActionResult<Author
     const ke = await getAuthorKe(parsed.data);
     return ke ? { success: true, data: ke } : { success: false, error: "not-found" };
   } catch (error) {
-    log.error(`loadAuthorKe failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadAuthorKe", error);
     return { success: false, error: "unavailable" };
   }
 }

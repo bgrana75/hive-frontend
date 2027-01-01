@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { assetSchema, decimalTextToUnits, formatUnits, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { DOWNVOTE_POOL_PERCENT, effectiveVests, FULL_WEIGHT, MANA_REGENERATION_SECONDS, RC_REGENERATION_SECONDS, regeneratedMana } from "@/domain/vote/vote";
 import { accountsSchema as votingAccountsSchema, toVotingAccount } from "@/domain/vote/vote.data";
@@ -84,15 +84,28 @@ export interface ChainFacts {
   price: { baseUnits: string; quoteUnits: string } | null;
 }
 
-/** The current share price (cached 60 s with the other chain-wide facts): VESTS → HP for any reader. */
+/**
+ * The current share price (cached 60 s with the other chain-wide facts): VESTS → HP for any reader.
+ * Throws `ReadRefusedError` when the Hive API refused the read (an expected refusal: callers that can
+ * do without Hive Power catch it, `refusable` does inside a cache).
+ */
 export async function getVestingRatio(): Promise<VestingRatio> {
-  return (await getChainFacts()).ratio;
+  return (await chainFacts()).ratio;
 }
 
-async function getChainFacts(): Promise<ChainFacts> {
+/** The chain-wide facts, or `ReadRefusedError` when the Hive API refused them (cached briefly as "refused"). */
+async function chainFacts(): Promise<ChainFacts> {
+  return unlessRefused("wallet.chain", await getChainFacts());
+}
+
+async function getChainFacts(): Promise<ChainFacts | Refused> {
   "use cache";
   cacheLife(GLOBAL_CACHE_LIFE);
   cacheTag("wallet-chain");
+  return refusable("wallet.chain", readChainFacts, REFUSED);
+}
+
+async function readChainFacts(): Promise<ChainFacts> {
   const [globals, price] = await Promise.all([
     hiveRpc.call("condenser_api.get_dynamic_global_properties", [], globalsSchema, RPC_OPTIONS),
     hiveRpc.call("condenser_api.get_current_median_history_price", [], priceSchema, RPC_OPTIONS).catch(() => null),
@@ -116,10 +129,15 @@ export interface AccountFacts {
   rc: { maxRc: number; currentMana: number; lastUpdate: number } | null;
 }
 
-async function getAccountFacts(account: string): Promise<AccountFacts | null> {
+/** An account's balances from the Hive API; null for no such account, "refused" when the Hive API refused the read. */
+async function getAccountFacts(account: string): Promise<AccountFacts | null | Refused> {
   "use cache";
   cacheLife(ACCOUNT_CACHE_LIFE);
   cacheTag(walletTag(account));
+  return refusable("wallet.account", () => readAccountFacts(account), REFUSED);
+}
+
+async function readAccountFacts(account: string): Promise<AccountFacts | null> {
   // All in parallel, but the account decides: for an unknown account the node rejects the
   // delegation reads (an assertion), which must give "no such account", not an error.
   const details = Promise.all([
@@ -152,11 +170,19 @@ export interface IncomingRow {
   timestamp: Date | null;
 }
 
-/** Delegations to `account`, largest first (HafSQL, by the delegatee index; 170–270 ms measured 2026-12-22). */
-async function getIncomingDelegations(account: string): Promise<IncomingRow[]> {
+/**
+ * Delegations to `account`, largest first (HafSQL, by the delegatee index; 170–270 ms measured
+ * 2026-12-22). Null when HafSQL refused the read (an anonymous reader, or busy): the wallet shows
+ * the list as unavailable.
+ */
+async function getIncomingDelegations(account: string): Promise<IncomingRow[] | null> {
   "use cache";
   cacheLife(ACCOUNT_CACHE_LIFE);
   cacheTag(walletTag(account));
+  return refusable("wallet.incoming", () => readIncomingDelegations(account), null);
+}
+
+function readIncomingDelegations(account: string): Promise<IncomingRow[]> {
   return hafsql.query<IncomingRow>(
     `SELECT delegator, vests::text AS vests, "timestamp" FROM hafsql.delegations WHERE delegatee = $1 ORDER BY vests DESC LIMIT $2`,
     [account, DELEGATION_LIST_LIMIT],
@@ -289,17 +315,19 @@ export function toWalletBalances(
 }
 
 /**
- * The wallet of `account` (public: balances are on chain), or null when there is no such account.
- * Throws when no Hive API node answers; incoming delegations alone may be missing (null) if HafSQL
- * fails.
+ * The wallet of `account` (public: balances are on chain), null when there is no such account, or
+ * "unavailable" when the Hive API refused the reads now (the page shows its error notice; nothing
+ * is thrown). Throws when no Hive API node answers; incoming delegations alone may be missing (null)
+ * if HafSQL fails or refuses.
  */
-export async function getWallet(account: string): Promise<WalletBalances | null> {
+export async function getWallet(account: string): Promise<WalletBalances | null | "unavailable"> {
   if (!isAccountName(account)) return null;
   const [facts, chain, incoming] = await Promise.all([
     getAccountFacts(account),
     getChainFacts(),
     getIncomingDelegations(account).catch(() => null),
   ]);
+  if (facts === REFUSED || chain === REFUSED) return "unavailable";
   return facts ? toWalletBalances(facts, chain, incoming, new Date()) : null;
 }
 
@@ -332,10 +360,14 @@ interface HistoryQueryRow {
  * up to ~3.5 s for the transfers filter on accounts with millions of operations (2026-12-22,
  * docs/HAFSQL_NOTES.md).
  */
-async function readHistory(account: string, filter: HistoryFilter, cursor: string | null): Promise<HistoryPage> {
+async function readHistory(account: string, filter: HistoryFilter, cursor: string | null): Promise<HistoryPage | null> {
   "use cache";
   cacheLife(HISTORY_CACHE_LIFE);
   cacheTag(walletTag(account));
+  return refusable("wallet.history", () => readHistoryPage(account, filter, cursor), null);
+}
+
+async function readHistoryPage(account: string, filter: HistoryFilter, cursor: string | null): Promise<HistoryPage> {
   const [{ value: rows, source }, chain] = await Promise.all([
     readWithFallback<HistoryQueryRow[]>({
       name: "wallet.history",
@@ -360,7 +392,7 @@ async function readHistory(account: string, filter: HistoryFilter, cursor: strin
         ),
       fallback: () => chainHistoryRows(account, historyOpTypes(filter), cursor),
     }),
-    getChainFacts(),
+    chainFacts(),
   ]);
   shortenOnFallback(source);
   const kept = rows.slice(0, HISTORY_PAGE_SIZE);
@@ -437,8 +469,12 @@ export async function chainHistoryRows(account: string, opTypes: readonly number
     .reverse();
 }
 
-/** A page of history (public). Throws when HafSQL is unavailable or too slow. */
-export async function getWalletHistory(account: string, filter: HistoryFilter, cursor: string | null): Promise<HistoryPage> {
+/**
+ * A page of history (public), or null when the reads were refused now (an anonymous reader and a
+ * spent Hive API budget; the page shows its error notice). Throws when HafSQL is unavailable or too
+ * slow and the fallback fails.
+ */
+export async function getWalletHistory(account: string, filter: HistoryFilter, cursor: string | null): Promise<HistoryPage | null> {
   if (!isAccountName(account)) return { entries: [], cursor: null, asOf: new Date().toISOString() };
   return readHistory(account, filter, cursor);
 }

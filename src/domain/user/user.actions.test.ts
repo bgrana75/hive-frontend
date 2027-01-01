@@ -11,7 +11,7 @@ vi.mock("./user.data", () => ({ getAuthorKe: m.getAuthorKe, getUserList: m.getUs
 vi.mock("@/domain/rate-limit/rate-limit.data", () => ({ hitRateLimit: m.hitRateLimit }));
 vi.mock("@/domain/session/session.data", () => ({ getSession: m.getSession }));
 vi.mock("@/server/request", () => ({ isSameOrigin: m.isSameOrigin, clientIp: async () => "203.0.113.9" }));
-vi.mock("@/server/logger", () => ({ createLogger: () => ({ error: () => undefined }) }));
+vi.mock("@/server/logger", async (original) => ({ ...(await original<typeof import("@/server/logger")>()), createLogger: () => ({ error: () => undefined }) }));
 
 import { loadAuthorKe } from "./user.actions";
 

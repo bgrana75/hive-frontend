@@ -5,6 +5,7 @@ import { CommunityRowsSkeleton } from "@/components/community/community-skeleton
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { getAccountCommunities } from "@/domain/community/community.data";
 
 type Props = PageProps<"/[locale]/user/[account]/communities">;
@@ -27,6 +28,7 @@ export default async function ProfileCommunitiesPage({ params }: Props) {
 async function Communities({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "communities");
   const [t, communities] = await Promise.all([getTranslations("Profile"), getAccountCommunities(account)]);
+  if (communities === null) return <DegradedNotice area="subscriptions" degraded="refused" />;
   if (communities.length === 0) {
     return (
       <div className="px-3 sm:px-0">

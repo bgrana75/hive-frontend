@@ -1,7 +1,7 @@
 import { contentKey } from "@/domain/content/content";
 import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import { voteCountsRequestSchema } from "@/domain/vote/vote";
-import { getVoteCounts, voteCountsUnavailableReason } from "@/domain/vote/vote.data";
+import { getVoteCounts } from "@/domain/vote/vote.data";
 
 /**
  * The vote counts of the items on a page (the number next to the vote arrows), in one request:
@@ -23,11 +23,11 @@ export async function POST(request: Request) {
     const targets = [...new Map(parsed.data.targets.map((target) => [contentKey(target.author, target.permlink), target])).entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, target]) => target);
-    return Response.json({ counts: await getVoteCounts(targets) }, { headers: { "Cache-Control": "private, max-age=30" } });
-  } catch (error) {
-    if (voteCountsUnavailableReason(error) === "signed-in-only") {
-      return Response.json({ counts: null }, { headers: { "Cache-Control": "private, max-age=300" } });
-    }
+    const counts = await getVoteCounts(targets);
+    // Null: HafSQL refused the read (an anonymous reader with no signed-in answer cached, or busy).
+    if (counts === null) return Response.json({ counts: null }, { headers: { "Cache-Control": "private, max-age=300" } });
+    return Response.json({ counts }, { headers: { "Cache-Control": "private, max-age=30" } });
+  } catch {
     return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

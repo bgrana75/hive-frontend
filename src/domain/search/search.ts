@@ -6,6 +6,7 @@ import { capPage, explainHot, START_CAP_CURSOR, type HotInputs } from "@/domain/
 import type { PostSummary } from "@/domain/post/post";
 import type { TopicResult } from "@/domain/post/topic-directory";
 import type { SnapSummary } from "@/domain/snap/snap";
+import type { Degradable } from "@/domain/source/source";
 import type { PersonResult } from "@/domain/user/user-directory";
 
 /**
@@ -190,7 +191,7 @@ export function pageOfList<T>(items: readonly T[], page: number, size: number = 
 // DTOs
 
 /** One page of a result tab. */
-export interface SearchPage<T> {
+export interface SearchPage<T> extends Degradable {
   items: T[];
   /** 1-based. */
   page: number;

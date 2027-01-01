@@ -24,6 +24,7 @@ export async function loadMoreFollowingPosts(cursor: string): Promise<{ success:
   try {
     const result = await getFollowingFeed(input.data);
     if (result.status !== "ok") return { success: false, error: "not-logged-in" };
+    if (result.degraded === "refused") return { success: false, error: "unavailable" };
     return { success: true, data: result.page };
   } catch (error) {
     log.error(`loadMoreFollowingPosts failed: ${error instanceof Error ? error.message : String(error)}`);

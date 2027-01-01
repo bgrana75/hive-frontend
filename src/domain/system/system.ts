@@ -87,6 +87,11 @@ export interface SystemHealth {
         failures: number;
       }[];
     };
+    /**
+     * Optional reads answered without their fact because a gateway refused them on purpose (HafSQL
+     * reserved, a budget spent: `refusable`, src/domain/source/source.data.ts), per read and reason.
+     */
+    refusedReads?: { total: number; reads: Record<string, Partial<Record<"reserved" | "busy", number>>> };
   };
   /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
   accountCreation: { enabled: boolean; tokens: number | null };

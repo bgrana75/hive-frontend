@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CommunityRows } from "@/components/community/community-row";
 import { PostCard } from "@/components/post/post-card";
 import { SnapCard } from "@/components/snap/snap-card";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { SnapList } from "@/components/snap/snap-list";
 import { TopicRows } from "@/components/topic/topic-row";
 import { Button } from "@/components/ui/button";
@@ -116,6 +117,7 @@ export function CommunityResults({ page, query }: { page: CommunitySearchPage; q
 
 export function PeopleResults({ page, query }: { page: PeopleSearchPage; query: string }) {
   const t = useTranslations("Search.tabs");
+  if (page.degraded) return <DegradedNotice area="archive" degraded={page.degraded} />;
   if (page.items.length === 0) return <NoSearchResults type="people" query={query} />;
   return (
     <ListResults title={t("people")} type="people" query={query} page={page.page} hasNext={page.hasNext}>

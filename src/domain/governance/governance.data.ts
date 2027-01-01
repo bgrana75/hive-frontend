@@ -8,13 +8,14 @@ import { assetSchema, unitsOf, vestsToHp, type VestingRatio } from "@/domain/ass
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { refusable, shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { amountOf } from "@/domain/wallet/wallet";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeText, fromChainTime } from "@/lib/hive-time";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
+import { logUnlessRefused, ReadRefusedError } from "@/server/refusal";
 import { createLogger } from "@/server/logger";
 
 import {
@@ -158,16 +159,24 @@ export function toProposal(row: ProposalRow, ratio: VestingRatio, funding: Reado
 // ---------------------------------------------------------------------------------------------
 // Witnesses
 
-/** A page of witnesses by votes: the top 100 first, then the next 100 after `cursor`. Throws when no node answers. */
-export async function getWitnessPage(cursor: string | null): Promise<WitnessPage> {
+/**
+ * A page of witnesses by votes: the top 100 first, then the next 100 after `cursor`. Null when the
+ * Hive API refused the reads now (an expected refusal: the page shows its error notice). Throws when
+ * no node answers.
+ */
+export async function getWitnessPage(cursor: string | null): Promise<WitnessPage | null> {
   await connection();
   return cachedWitnessPage(cursor && parseWitnessCursor(cursor) ? cursor : null);
 }
 
-async function cachedWitnessPage(cursor: string | null): Promise<WitnessPage> {
+async function cachedWitnessPage(cursor: string | null): Promise<WitnessPage | null> {
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
   cacheTag(GOVERNANCE_TAGS.witnesses);
+  return refusable("governance.witnesses", () => readWitnessPage(cursor), null);
+}
+
+async function readWitnessPage(cursor: string | null): Promise<WitnessPage> {
   const after = cursor ? parseWitnessCursor(cursor) : null;
   const size = GOVERNANCE.witnessPageSize;
   // The call starts AT `from` (inclusive): ask one more and drop the cursor's own row.
@@ -187,17 +196,24 @@ async function cachedWitnessPage(cursor: string | null): Promise<WitnessPage> {
   };
 }
 
-/** One witness by account name (the search box, for a name outside the pages read), or null when it is not a witness. */
-export async function findWitness(name: string): Promise<{ witness: Witness | null; asOf: string }> {
+/**
+ * One witness by account name (the search box, for a name outside the pages read): `witness` null
+ * when it is not a witness; the whole answer null when the Hive API refused the reads now.
+ */
+export async function findWitness(name: string): Promise<{ witness: Witness | null; asOf: string } | null> {
   await connection();
   if (!isAccountName(name)) return { witness: null, asOf: new Date().toISOString() };
   return cachedWitness(name);
 }
 
-async function cachedWitness(name: string): Promise<{ witness: Witness | null; asOf: string }> {
+async function cachedWitness(name: string): Promise<{ witness: Witness | null; asOf: string } | null> {
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
   cacheTag(GOVERNANCE_TAGS.witnesses);
+  return refusable("governance.witness", () => readWitness(name), null);
+}
+
+async function readWitness(name: string): Promise<{ witness: Witness | null; asOf: string }> {
   const [row, head, ratio] = await Promise.all([
     hiveRpc.call("condenser_api.get_witness_by_account", [name], witnessRowSchema.nullable(), RPC_OPTIONS),
     hiveRpc.call("condenser_api.get_dynamic_global_properties", [], headSchema, RPC_OPTIONS),
@@ -209,16 +225,23 @@ async function cachedWitness(name: string): Promise<{ witness: Witness | null; a
 // ---------------------------------------------------------------------------------------------
 // Proposals
 
-/** A page of proposals in a status tab, most votes first. Throws when no node answers. */
-export async function getProposalPage(tab: ProposalTab, cursor: string | null): Promise<ProposalPage> {
+/**
+ * A page of proposals in a status tab, most votes first. Null when the Hive API refused the reads now
+ * (the page shows its error notice). Throws when no node answers.
+ */
+export async function getProposalPage(tab: ProposalTab, cursor: string | null): Promise<ProposalPage | null> {
   await connection();
   return cachedProposalPage(tab, cursor && parseProposalCursor(cursor) ? cursor : null);
 }
 
-async function cachedProposalPage(tab: ProposalTab, cursor: string | null): Promise<ProposalPage> {
+async function cachedProposalPage(tab: ProposalTab, cursor: string | null): Promise<ProposalPage | null> {
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
   cacheTag(GOVERNANCE_TAGS.proposals);
+  return refusable("governance.proposals", () => readProposalPage(tab, cursor), null);
+}
+
+async function readProposalPage(tab: ProposalTab, cursor: string | null): Promise<ProposalPage> {
   const after = cursor ? parseProposalCursor(cursor) : null;
   const size = GOVERNANCE.proposalPageSize;
   const [list, funding, ratio] = await Promise.all([
@@ -235,7 +258,7 @@ async function cachedProposalPage(tab: ProposalTab, cursor: string | null): Prom
       proposalListSchema,
       RPC_OPTIONS,
     ),
-    readFunding(),
+    cachedFunding().then((funding) => funding ?? Promise.reject(new ReadRefusedError("governance.funding", "busy"))),
     getVestingRatio(),
   ]);
   const rows = after && list.proposals[0]?.id === after.id ? list.proposals.slice(1) : list.proposals.slice(0, size);
@@ -251,7 +274,7 @@ async function cachedProposalPage(tab: ProposalTab, cursor: string | null): Prom
 export async function getFundingFacts(): Promise<FundingFacts> {
   await connection();
   try {
-    return (await readFunding()).facts;
+    return (await cachedFunding())?.facts ?? { thresholdHp: null, dailyBudget: null };
   } catch (error) {
     log.error(`funding read failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { thresholdHp: null, dailyBudget: null };
@@ -263,10 +286,15 @@ interface FundingRead {
   byId: Map<number, Funding>;
 }
 
-async function readFunding(): Promise<FundingRead> {
+/** The funding read, or null when the Hive API refused it now (the header shows no funding line). */
+async function cachedFunding(): Promise<FundingRead | null> {
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
   cacheTag(GOVERNANCE_TAGS.proposals);
+  return refusable("governance.funding", readFunding, null);
+}
+
+async function readFunding(): Promise<FundingRead> {
   const [active, treasury, ratio] = await Promise.all([
     hiveRpc.call(
       "database_api.list_proposals",
@@ -275,7 +303,7 @@ async function readFunding(): Promise<FundingRead> {
       RPC_OPTIONS,
     ),
     hiveRpc.call("condenser_api.get_accounts", [[GOVERNANCE.treasuryAccount]], treasurySchema, RPC_OPTIONS).catch((error: unknown) => {
-      log.error(`treasury read failed: ${error instanceof Error ? error.name : "unknown"}`);
+      logUnlessRefused(log, "treasury read", error);
       return null;
     }),
     getVestingRatio(),
@@ -309,17 +337,22 @@ export async function getViewerGovernance(): Promise<ViewerGovernanceResult> {
   const { account } = session;
   if (!(await hitRateLimit("viewerState", `account:${account}`)).allowed) return { status: "rate-limited" };
   try {
-    return { status: "ok", governance: await readViewerGovernance(account) };
+    const governance = await cachedViewerGovernance(account);
+    return governance ? { status: "ok", governance } : { status: "unavailable" };
   } catch (error) {
     log.error(`viewer governance read failed: ${error instanceof Error ? error.name : "unknown"}`);
     return { status: "unavailable" };
   }
 }
 
-async function readViewerGovernance(account: string): Promise<ViewerGovernance> {
+async function cachedViewerGovernance(account: string): Promise<ViewerGovernance | null> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(governanceViewerTag(account));
+  return refusable("governance.viewer", () => readViewerGovernance(account), null);
+}
+
+async function readViewerGovernance(account: string): Promise<ViewerGovernance> {
   const [accounts, proposals] = await Promise.all([
     hiveRpc.call("condenser_api.get_accounts", [[account]], viewerAccountSchema, RPC_OPTIONS),
     readWithFallback<number[]>({

@@ -106,7 +106,9 @@ async function NewUsersFirstPage({ window }: { window: NewUsersWindow }) {
 async function FollowingFirstPage() {
   const result = await getFollowingFeed(null);
   const reason = followingEmptyReason(result);
-  const notice = result.status === "ok" && result.degraded ? <DegradedNotice area="following" /> : null;
+  const notice = result.status === "ok" && result.degraded ? <DegradedNotice area="following" degraded={result.degraded} /> : null;
+  // Refused now: the notice alone (an empty state would claim there is nothing to show).
+  if (result.status === "ok" && result.degraded === "refused") return notice;
   if (result.status === "ok" && reason === null) {
     return (
       <div className="flex flex-col gap-2 sm:gap-3.5">

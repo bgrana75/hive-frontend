@@ -7,11 +7,11 @@ import { assetSchema } from "@/domain/asset/asset";
 import { BRIDGE_OPTIONS } from "@/domain/content/bridge.data";
 import { contentKey } from "@/domain/content/content";
 import { isAccountName } from "@/domain/content/hive-identifiers";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { getDb } from "@/server/db";
-import { hafsql, hafsqlOutageOf, readWithFallback } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import {
@@ -82,10 +82,19 @@ const satoshis = (asset: { units: string }) => Number(asset.units);
 /** The chain writes "no power-down" as the maximum time. */
 const NO_WITHDRAWAL = "1969-12-31T23:59:59";
 
+/** The reward pool facts (cached 60 s), or `ReadRefusedError` when the Hive API refused them now. */
 async function getRewardFacts(): Promise<RewardFacts> {
+  return unlessRefused("vote.rewards", await cachedRewardFacts());
+}
+
+async function cachedRewardFacts(): Promise<RewardFacts | Refused> {
   "use cache";
   cacheLife(GLOBAL_CACHE_LIFE);
   cacheTag("vote-rewards");
+  return refusable("vote.rewards", readRewardFacts, REFUSED);
+}
+
+async function readRewardFacts(): Promise<RewardFacts> {
   const [fund, price, globals] = await Promise.all([
     hiveRpc.call("condenser_api.get_reward_fund", ["post"], rewardFundSchema, RPC_OPTIONS),
     hiveRpc.call("condenser_api.get_current_median_history_price", [], priceSchema, RPC_OPTIONS),
@@ -117,10 +126,21 @@ export function toVotingAccount(row: z.infer<typeof accountsSchema>[number]): Vo
 /** Tag of the account's chain facts (manabars, RC). */
 const votePowerTag = (account: string) => `vote-power:${account}`;
 
-async function getAccountFacts(account: string): Promise<{ voting: VotingAccount; rc: { maxRc: number; manabar: { currentMana: number; lastUpdate: number } } | null } | null> {
+type AccountVoteFacts = { voting: VotingAccount; rc: { maxRc: number; manabar: { currentMana: number; lastUpdate: number } } | null };
+
+/** The account's manabars and RC, null for no such account, or `ReadRefusedError` when the Hive API refused them now. */
+async function getAccountFacts(account: string): Promise<AccountVoteFacts | null> {
+  return unlessRefused("vote.account", await cachedAccountFacts(account));
+}
+
+async function cachedAccountFacts(account: string): Promise<AccountVoteFacts | null | Refused> {
   "use cache";
   cacheLife(ACCOUNT_CACHE_LIFE);
   cacheTag(votePowerTag(account));
+  return refusable("vote.account", () => readAccountFacts(account), REFUSED);
+}
+
+async function readAccountFacts(account: string): Promise<AccountVoteFacts | null> {
   const [accounts, rc] = await Promise.all([
     hiveRpc.call("condenser_api.get_accounts", [[account]], accountsSchema, RPC_OPTIONS),
     hiveRpc.call("rc_api.find_rc_accounts", { accounts: [account] }, rcSchema, RPC_OPTIONS).catch(() => null),
@@ -254,11 +274,22 @@ export function voterRowsPage(rows: readonly VoterRow[], sort: VoterSort, after:
     .map(({ row }) => row);
 }
 
-/** How many current votes the item has and their net rshares (the base of each vote's share). */
+/**
+ * How many current votes the item has and their net rshares (the base of each vote's share). The
+ * voters reads throw `ReadRefusedError` when they were refused now (the list says it is unavailable).
+ */
 export async function getVotersSummary(author: string, permlink: string): Promise<VotersSummary> {
+  return unlessRefused("vote.votersSummary", await cachedVotersSummary(author, permlink));
+}
+
+async function cachedVotersSummary(author: string, permlink: string): Promise<VotersSummary | Refused> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(votersTag(author, permlink));
+  return refusable("vote.votersSummary", () => readVotersSummary(author, permlink), REFUSED);
+}
+
+async function readVotersSummary(author: string, permlink: string): Promise<VotersSummary> {
   const { value, source } = await readWithFallback<VotersSummary>({
     name: "vote.votersSummary",
     budget: "list",
@@ -281,9 +312,17 @@ export async function getVotersSummary(author: string, permlink: string): Promis
 
 /** One page of voters in `sort` order, after `cursor` (keyset); `next` is null at the end. */
 export async function getVotersPage(author: string, permlink: string, sort: VoterSort, cursor: string | null): Promise<VotersPage> {
+  return unlessRefused("vote.votersPage", await cachedVotersPage(author, permlink, sort, cursor));
+}
+
+async function cachedVotersPage(author: string, permlink: string, sort: VoterSort, cursor: string | null): Promise<VotersPage | Refused> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(votersTag(author, permlink));
+  return refusable("vote.votersPage", () => readVotersPage(author, permlink, sort, cursor), REFUSED);
+}
+
+async function readVotersPage(author: string, permlink: string, sort: VoterSort, cursor: string | null): Promise<VotersPage> {
   const order = ORDER[sort];
   const after = cursor ? parseVotersCursor(sort, cursor) : null;
   if (cursor && !after) return { voters: [], next: null };
@@ -303,11 +342,15 @@ export async function getVotersPage(author: string, permlink: string, sort: Vote
   return { voters, next: rows.length > VOTERS_PAGE_SIZE ? votersCursor(sort, voters[voters.length - 1]) : null };
 }
 
-/** The account's own current vote on the item, or null (pinned first in the list). */
+/** The account's own current vote on the item, or null (pinned first in the list; also when refused now). */
 export async function getVoterOf(author: string, permlink: string, account: string): Promise<Voter | null> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(votersTag(author, permlink));
+  return refusable("vote.voterOf", () => readVoterOf(author, permlink, account), null);
+}
+
+async function readVoterOf(author: string, permlink: string, account: string): Promise<Voter | null> {
   const { value: row, source } = await readWithFallback<VoterRow | null>({
     name: "vote.voterOf",
     budget: "list",
@@ -333,17 +376,17 @@ export function invalidateVoters(author: string, permlink: string): void {
  * No Hive API fallback on purpose: it would be one get_active_votes per item (up to the whole
  * list, each returning every vote), and the mirror does not keep vote counts. When HafSQL is down the
  * route answers 503; for an anonymous request it is never asked (a signed-in reader's cached answer
- * still serves), and the route answers "no counts" (`voteCountsUnavailableReason`). Badges then show no number.
+ * still serves), and the route answers "no counts": null, the refusal value (also when HafSQL is
+ * busy). Badges then show no number.
  */
-/** Why getVoteCounts threw, for the route: HafSQL is kept for signed-in readers, or it is failing. */
-export function voteCountsUnavailableReason(error: unknown): "signed-in-only" | "unavailable" {
-  return hafsqlOutageOf(error) === "reserved" ? "signed-in-only" : "unavailable";
-}
-
-export async function getVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts> {
+export async function getVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts | null> {
   "use cache";
   cacheLife(VOTERS_CACHE_LIFE);
   cacheTag(...targets.map(({ author, permlink }) => votersTag(author, permlink)));
+  return refusable("vote.counts", () => readVoteCounts(targets), null);
+}
+
+async function readVoteCounts(targets: readonly { author: string; permlink: string }[]): Promise<VoteCounts> {
   const rows = await hafsql.query<{ author: string; permlink: string; votes: number }>(
     `SELECT k.author, k.permlink,
        (SELECT count(*) FROM hivemind_app.hive_votes hv WHERE hv.post_id = hp.id AND ${CURRENT_VOTE})::int AS votes

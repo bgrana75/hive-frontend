@@ -6,6 +6,7 @@ import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction, getSession } from "@/domain/session/session.data";
 import { isSameOrigin } from "@/server/request";
 import { createLogger } from "@/server/logger";
+import { logUnlessRefused } from "@/server/refusal";
 
 import {
   DEFAULT_VOTE_PREFERENCES,
@@ -36,14 +37,14 @@ export async function loadVoteContext(): Promise<ActionResult<{ power: VotePower
     if (!(await hitRateLimit("votePower", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
     const [power, preferences] = await Promise.all([
       getVotePower(account).catch((error: unknown) => {
-        log.error(`getVotePower failed: ${error instanceof Error ? error.name : "unknown"}`);
+        logUnlessRefused(log, "getVotePower", error);
         return null;
       }),
       getVotePreferences(account).catch(() => DEFAULT_VOTE_PREFERENCES),
     ]);
     return { success: true, data: { power, preferences } };
   } catch (error) {
-    log.error(`loadVoteContext failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadVoteContext", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -61,7 +62,7 @@ export async function loadViewerMana(): Promise<ActionResult<ViewerMana | null>>
     if (!(await hitRateLimit("viewerMana", `account:${account}`)).allowed) return { success: false, error: "rate-limited" };
     return { success: true, data: await getViewerMana(account) };
   } catch (error) {
-    log.error(`loadViewerMana failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadViewerMana", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -77,7 +78,7 @@ export async function saveVotePreferences(input: VotePreferences): Promise<Actio
     await storeVotePreferences(auth.session.account, parsed.data);
     return { success: true, data: undefined };
   } catch (error) {
-    log.error(`saveVotePreferences failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "saveVotePreferences", error);
     return { success: false, error: "unavailable" };
   }
 }
@@ -112,7 +113,7 @@ export async function loadVoters(input: VotersQuery): Promise<ActionResult<Voter
     ]);
     return { success: true, data: { ...page, summary, mine, asOf: new Date().toISOString() } };
   } catch (error) {
-    log.error(`loadVoters failed: ${error instanceof Error ? error.name : "unknown"}`);
+    logUnlessRefused(log, "loadVoters", error);
     return { success: false, error: "unavailable" };
   }
 }

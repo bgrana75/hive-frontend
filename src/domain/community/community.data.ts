@@ -22,7 +22,7 @@ import { bridgePostSchema, BRIDGE_OPTIONS, isUnknownOnChain } from "@/domain/con
 import { communityOf } from "@/domain/content/content";
 import { getContentRenderer } from "@/domain/content/content-render";
 import { avatarUrl } from "@/domain/media/media";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { refusable, shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback, type Sourced } from "@/server/hafsql";
@@ -269,7 +269,11 @@ export function toCommunityExtras(row: HafsqlCommunityExtrasRow): CommunityExtra
 const EXTRAS_CACHE_LIFE = { stale: 300, revalidate: 900, expire: 86_400 } as const;
 const EXTRAS_TIMEOUT_MS = 5_000;
 
-/** A community's rules, team and pinned post keys from hivemind, or null for an unknown community. Throws when HafSQL fails. */
+/**
+ * A community's rules, team and pinned post keys from hivemind, or null for an unknown community or
+ * when the reads were refused now (the page omits rules and team; no pinned posts). Throws when
+ * HafSQL fails.
+ */
 export async function getCommunityExtras(name: string): Promise<CommunityExtras | null> {
   await connection();
   if (communityOf(name) === null) return null;
@@ -280,6 +284,10 @@ async function cachedCommunityExtras(name: string): Promise<CommunityExtras | nu
   "use cache";
   cacheLife(EXTRAS_CACHE_LIFE);
   cacheTag("communities");
+  return refusable("community.extras", () => readCommunityExtras(name), null);
+}
+
+async function readCommunityExtras(name: string): Promise<CommunityExtras | null> {
   const { value: row, source } = await readWithFallback<HafsqlCommunityExtrasRow | null>({
     name: "community.extras",
     budget: "lookup",
@@ -492,17 +500,22 @@ const ACCOUNT_COMMUNITIES_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_6
 /**
  * The communities `account` subscribes to, newest subscription first, as directory rows with the
  * account's team role (owner, admin, moderator) where it has one. Titles and counts from our
- * community mirror; a community it does not hold yet shows by name. Throws when HafSQL fails.
+ * community mirror; a community it does not hold yet shows by name. Null when the reads were refused
+ * now (the tab says it could not be read). Throws when HafSQL fails.
  */
-export async function getAccountCommunities(account: string): Promise<AccountCommunity[]> {
+export async function getAccountCommunities(account: string): Promise<AccountCommunity[] | null> {
   await connection();
   return cachedAccountCommunities(account);
 }
 
-async function cachedAccountCommunities(account: string): Promise<AccountCommunity[]> {
+async function cachedAccountCommunities(account: string): Promise<AccountCommunity[] | null> {
   "use cache";
   cacheLife(ACCOUNT_COMMUNITIES_CACHE_LIFE);
   cacheTag("communities");
+  return refusable("community.accountCommunities", () => readAccountCommunities(account), null);
+}
+
+async function readAccountCommunities(account: string): Promise<AccountCommunity[]> {
   const { value: subscriptions, source } = await readSubscriptions(account, MAX_ACCOUNT_COMMUNITIES, { timeoutMs: 5_000, maxAttempts: 2 });
   shortenOnFallback(source);
   if (subscriptions.length === 0) return [];

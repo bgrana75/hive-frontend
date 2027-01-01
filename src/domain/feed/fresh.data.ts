@@ -56,7 +56,7 @@ async function firstPage(list: FreshList): Promise<PostFeedPage | SnapTimelinePa
       return getSnapTimeline(null, parseSnapFilter({ app: list.app, community: list.community }), list.hideAutomated);
     case "following": {
       const result = await getFollowingFeed(null);
-      return result.status === "ok" ? result.page : null;
+      return result.status === "ok" && result.degraded !== "refused" ? result.page : null;
     }
     case "for-you": {
       const result = await getForYouFeed(null);

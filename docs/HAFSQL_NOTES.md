@@ -761,6 +761,29 @@ Retry-After; signed-in pages 55 of 55 answered 200; admission shed nothing; HafS
 from the signed-in pages (634 anonymous reads answered by the Hive API without asking it); no render error
 logged. Refusals: 815 by the anonymous share, 8 by the page share, 147 with no node free, 0 by the global budget.
 
+**Expected refusals never reach the render (2027-01-01, `fix/expected-refusals`).** In production the budgets
+above worked, but reads that called `hafsql.query` or `hiveRpc.call` inside a `"use cache"` function let the
+refusal out: Next.js logs every error thrown out of a cache or a render with its stack, even when a caller
+catches it (52,714 log lines in 5 minutes: `HafsqlReservedError` and "not tried" `HiveRpcError`s from the
+wallet, followers, people search, governance pages). The rule now:
+- An **expected refusal** is HafSQL reserved for signed-in readers, HafSQL busy (rate or queue), or a Hive API
+  call not tried (`HiveRpcError` kind `busy`): `expectedRefusal(error)` in `src/server/refusal.ts`, the ONE
+  classifier. Outages and bad answers are not refusals and still surface.
+- **Every cached read goes through `refusable(name, read, whenRefused)`** (`src/domain/source/source.data.ts`):
+  the cached function returns it over a plain reader and never calls a gateway itself (a guard test,
+  `refusable-guard.test.ts`, fails otherwise). On a refusal it returns the read's documented "not available
+  now" value (null, `REFUSED`, or a page with `degraded: "refused"`), caches it for seconds
+  (`REFUSED_CACHE_LIFE`: entries are shared, and the next signed-in reader reads for real), counts it
+  (`/api/health` → `load.refusedReads`) and writes one summary line per read and reason per minute (the
+  `[refused]` logger). Outside the cache, `unlessRefused` turns `REFUSED` into `ReadRefusedError` (itself an
+  expected refusal) for callers that catch; Server Actions log with `logUnlessRefused`.
+- **What the reader sees:** the fact is simply missing, or the view's existing notice: the wallet tab and the
+  witnesses and proposals lists show their error state with "Try again" (`UnavailableState`), followers /
+  following, a profile's communities, people search and the Following feed show the one `DegradedNotice`
+  with its "could not be read right now" text (`Degraded.refused`) instead of an empty state; community rules
+  and team, the funding line, incoming delegations, vote counts, the KE popover and the viewer's per-item
+  state are left out. Every read moved is tested under refusal (`src/domain/source/refusals.test.ts`).
+
 ## 17. Page load timings: cold loads, per read (2026-12-23, `feature/first-load-speed`)
 
 **Method.** `PERF_TRACE=true` (env, off by default) makes the gateways log one line per read: HafSQL

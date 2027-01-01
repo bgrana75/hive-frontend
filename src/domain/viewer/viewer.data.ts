@@ -11,12 +11,13 @@ import { getContentPreferences } from "@/domain/content/content-preference.data"
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { FALLBACK_CACHE_LIFE } from "@/domain/source/source";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { chainTimeSchema } from "@/lib/hive-time";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 import { createLogger } from "@/server/logger";
+import { expectedRefusal } from "@/server/refusal";
 
 import { viewerTag } from "./pending-action.data";
 import {
@@ -50,6 +51,10 @@ async function readVotes(account: string, targets: readonly { author: string; pe
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.votes", () => readVotesNow(account, targets), null);
+}
+
+async function readVotesNow(account: string, targets: readonly { author: string; permlink: string }[]): Promise<Record<string, ViewerVote | null> | null> {
   const { value: votes, source } = await readWithFallback<Map<string, ViewerVote | null> | null>({
     name: "viewer.votes",
     budget: "viewer",
@@ -66,7 +71,7 @@ async function readVotes(account: string, targets: readonly { author: string; pe
       return new Map(rows.map((row) => [voteTargetKey(row.author, row.permlink), row.percent === 0 ? null : { weight: row.percent, rshares: Number(row.rshares) }]));
     },
     fallback: async () => {
-      const recent = await readChainVotes(account);
+      const recent = unlessRefused("viewer.chainVotes", await readChainVotes(account));
       return recent.complete ? recent.votes : null;
     },
   });
@@ -106,10 +111,14 @@ const voteHistorySchema = z.object({
  * reaching back further than the payout window. Otherwise the part stays unknown, never "not voted".
  * Cached per viewer, so a page and the next share one call.
  */
-async function readChainVotes(account: string): Promise<{ votes: Map<string, ViewerVote | null>; complete: boolean }> {
+async function readChainVotes(account: string): Promise<{ votes: Map<string, ViewerVote | null>; complete: boolean } | Refused> {
   "use cache";
   cacheLife(FALLBACK_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.chainVotes", () => readChainVotesNow(account), REFUSED);
+}
+
+async function readChainVotesNow(account: string): Promise<{ votes: Map<string, ViewerVote | null>; complete: boolean }> {
   const { history } = await hiveRpc.call(
     "account_history_api.get_account_history",
     { account, start: -1, limit: VOTE_HISTORY_LIMIT, ...VOTE_HISTORY_FILTER },
@@ -135,6 +144,10 @@ async function readFollows(account: string, names: readonly string[]): Promise<R
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.follows", () => readFollowsNow(account, names), null);
+}
+
+async function readFollowsNow(account: string, names: readonly string[]): Promise<Record<string, boolean> | null> {
   const { value: followed, source } = await readWithFallback<Set<string> | null>({
     name: "viewer.follows",
     budget: "viewer",
@@ -158,10 +171,14 @@ async function readFollows(account: string, names: readonly string[]): Promise<R
   return followed && Object.fromEntries(names.map((name) => [name, followed.has(name)]));
 }
 
-async function readCommunities(account: string, names: readonly string[]): Promise<Record<string, boolean>> {
+async function readCommunities(account: string, names: readonly string[]): Promise<Record<string, boolean> | null> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.communities", () => readCommunitiesNow(account, names), null);
+}
+
+async function readCommunitiesNow(account: string, names: readonly string[]): Promise<Record<string, boolean>> {
   const { value: joined, source } = await readWithFallback<Set<string>>({
     name: "viewer.communities",
     budget: "viewer",
@@ -192,6 +209,10 @@ async function readReblogs(account: string, targets: readonly { author: string; 
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.reblogs", () => readReblogsNow(account, targets), null);
+}
+
+async function readReblogsNow(account: string, targets: readonly { author: string; permlink: string }[]): Promise<Record<string, boolean> | null> {
   const { value: reblogged, source } = await readWithFallback<Set<string> | null>({
     name: "viewer.reblogs",
     budget: "viewer",
@@ -220,7 +241,8 @@ async function orUnknown<T>(part: string, read: () => Promise<T>): Promise<T | n
   try {
     return await read();
   } catch (error) {
-    log.info(`${part} unavailable: ${error instanceof Error ? error.name : "unknown"}`);
+    // An expected refusal is summarised by the refusal log; anything else is written here.
+    if (expectedRefusal(error) === null) log.info(`${part} unavailable: ${error instanceof Error ? error.name : "unknown"}`);
     return null;
   }
 }
@@ -295,9 +317,17 @@ async function readMuted(account: string, names: readonly string[]): Promise<Rec
 
 /** The communities the account joined (HafSQL, cached briefly per viewer), newest first; also read by the For-you feed. Throws when HafSQL fails. */
 export async function readJoined(account: string): Promise<string[]> {
+  return unlessRefused("viewer.joined", await cachedJoined(account));
+}
+
+async function cachedJoined(account: string): Promise<string[] | Refused> {
   "use cache";
   cacheLife(VIEWER_CACHE_LIFE);
   cacheTag(viewerTag(account));
+  return refusable("viewer.joined", () => readJoinedNow(account), REFUSED);
+}
+
+async function readJoinedNow(account: string): Promise<string[]> {
   const { value, source } = await readSubscriptions(account, MAX_JOINED_COMMUNITIES, READ_OPTIONS);
   shortenOnFallback(source);
   return value.map(({ community }) => community);

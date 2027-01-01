@@ -2375,7 +2375,8 @@
     "userList": "O banco de dados da Hive não está respondendo: esta lista é lida de um nó da Hive, em ordem alfabética em vez de por data, e pode estar incompleta.",
     "subscriptions": "O banco de dados da Hive não está respondendo: estas comunidades são lidas de um nó da Hive, fora da ordem em que você entrou nelas.",
     "shorts": "O 3Speak não está respondendo: estes são os shorts que ele listou há alguns minutos.",
-    "archive": "Não foi possível ler os itens mais antigos na Hive agora, então eles ainda não aparecem. Tente de novo em alguns minutos."
+    "archive": "Não foi possível ler os itens mais antigos na Hive agora, então eles ainda não aparecem. Tente de novo em alguns minutos.",
+    "refused": "Não foi possível ler isto da Hive agora, por isso não aparece. Tente de novo em alguns minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",

@@ -4,7 +4,8 @@ import { Suspense } from "react";
 
 import { JsonLd } from "@/components/seo/json-ld";
 import { PageLayout } from "@/components/shell/page-layout";
-import { ErrorBoundary, RetryErrorState } from "@/components/ui/error-state";
+import { UnavailableState } from "@/components/shell/unavailable-state";
+import { ErrorBoundary } from "@/components/ui/error-state";
 import { ProfileCard, ProfileHeaderContent, ProfileHeaderContentSkeleton } from "@/components/user/profile-header";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
@@ -60,10 +61,7 @@ async function Header({ params }: Pick<Props, "params">) {
     if (isProfileUnavailable(error)) return undefined;
     throw error;
   });
-  if (profile === undefined) {
-    const t = await getTranslations("Profile");
-    return <RetryErrorState title={t("error.title")} description={t("error.description")} />;
-  }
+  if (profile === undefined) return <UnavailableState messages="Profile" />;
   if (!profile) notFound();
   // Structured data from the header's own read (docs/SEO.md): every section is the account's profile page.
   return (

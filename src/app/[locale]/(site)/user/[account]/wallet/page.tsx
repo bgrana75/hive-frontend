@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { UnavailableState } from "@/components/shell/unavailable-state";
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
 import { WalletHistory, WalletHistoryError } from "@/components/wallet/wallet-history";
 import { WalletHistorySkeleton } from "@/components/wallet/wallet-history-skeleton";
@@ -37,6 +38,7 @@ async function Balances({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "wallet");
   const wallet = await getWallet(account);
   if (!wallet) notFound();
+  if (wallet === "unavailable") return <UnavailableState messages="WalletPage" />;
   return <WalletOverview wallet={wallet} />;
 }
 

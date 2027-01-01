@@ -9,7 +9,7 @@ import { BRIDGE_OPTIONS, isUnknownOnChain } from "@/domain/content/bridge.data";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { avatarUrl } from "@/domain/media/media";
 import type { PostingAuthority } from "@/domain/session/challenge";
-import { shareRecentRead, shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shareRecentRead, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { amountOf } from "@/domain/wallet/wallet";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeSchema } from "@/lib/hive-time";
@@ -271,8 +271,9 @@ interface HafsqlListRow extends Pick<HafsqlProfileRow, "name" | "reputation" | "
  * page after `cursor`. `hivemind_app.follows` by its `(following)` or `(follower, following)` index,
  * sorted by the follow's block, with each account's profile from `hive_accounts_view` by primary
  * key. When HafSQL is unavailable, the first page comes from a Hive API node, degraded (by name,
- * not by date, and no further pages: the node's order and cursor are not ours). Throws when both
- * fail, or for a later page while HafSQL is down.
+ * not by date, and no further pages: the node's order and cursor are not ours). An empty page
+ * degraded "refused" when the reads were refused now. Throws when both fail, or for a later page
+ * while HafSQL is down.
  */
 export async function getUserList(account: string, list: ProfileList, cursor: UserListCursor | null): Promise<UserListPage> {
   await connection();
@@ -286,6 +287,11 @@ async function cachedUserList(account: string, list: ProfileList, blockNum: numb
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
   cacheTag(userTag(account));
+  const refused: UserListPage = { users: [], nextCursor: null, degraded: "refused" };
+  return refusable("user.list", () => readUserList(account, list, blockNum, id), refused);
+}
+
+async function readUserList(account: string, list: ProfileList, blockNum: number | null, id: number | null): Promise<UserListPage> {
   const [self, other] = list === "followers" ? ["following", "follower"] : ["follower", "following"];
   const { value: page, source } = await readWithFallback<UserListPage>({
     name: "user.list",
@@ -391,13 +397,22 @@ async function readOwnHp(account: string): Promise<bigint | null> {
  * An account's KE ratio (`keRatio`), read when a reader opens its reputation badge, never while
  * rendering a list: one `condenser_api.get_accounts` (the lifetime rewards and own VESTS; HafSQL has
  * no lifetime totals) and the cached share price, cached an hour per account. Null for an unknown
- * account. Throws when no Hive API node answers.
+ * account. `ReadRefusedError` when the Hive API refused the read now (the popover shows no KE).
+ * Throws when no Hive API node answers.
  */
 export async function getAuthorKe(account: string): Promise<AuthorKe | null> {
+  if (!isAccountName(account)) return null;
+  return unlessRefused("user.ke", await cachedAuthorKe(account));
+}
+
+async function cachedAuthorKe(account: string): Promise<AuthorKe | null | Refused> {
   "use cache";
   cacheLife(KE_CACHE_LIFE);
   cacheTag(userTag(account));
-  if (!isAccountName(account)) return null;
+  return refusable("user.ke", () => readAuthorKe(account), REFUSED);
+}
+
+async function readAuthorKe(account: string): Promise<AuthorKe | null> {
   const stake = await readAccountStake(account, KE_READ_TIMEOUT_MS);
   return stake ? { ke: keRatio({ postingRewards: stake.postingRewards, curationRewards: stake.curationRewards }, stake.ownHp) } : null;
 }

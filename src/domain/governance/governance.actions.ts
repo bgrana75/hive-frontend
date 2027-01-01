@@ -8,6 +8,7 @@ import { hitRequesterRateLimit } from "@/domain/rate-limit/requester.data";
 import type { ActionResult } from "@/domain/session/session";
 import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
+import { logUnlessRefused } from "@/server/refusal";
 
 import { GOVERNANCE_TAGS, parseProposalCursor, parseWitnessCursor, PROPOSAL_TABS, type ProposalPage, type Witness, type WitnessPage } from "./governance";
 import { findWitness, getProposalPage, getWitnessPage, invalidateGovernance } from "./governance.data";
@@ -15,16 +16,19 @@ import { findWitness, getProposalPage, getWitnessPage, invalidateGovernance } fr
 const log = createLogger("governance.actions");
 
 const failure = (name: string, error: unknown): ActionResult<never> => {
-  log.error(`${name} failed: ${error instanceof Error ? error.name : "unknown"}`);
+  logUnlessRefused(log, name, error);
   return { success: false, error: "unavailable" };
 };
+
+/** A read's answer, or "unavailable" when it was refused now (null; nothing to log). */
+const orUnavailable = <T>(data: T | null): ActionResult<T> => (data === null ? { success: false, error: "unavailable" } : { success: true, data });
 
 /** The next page of witnesses (Load more). Public: the same cached pages the page reads. */
 export async function loadMoreWitnesses(cursor: string): Promise<ActionResult<WitnessPage>> {
   if (typeof cursor !== "string" || !parseWitnessCursor(cursor)) return { success: false, error: "invalid-input" };
   try {
     if (!(await hitRequesterRateLimit("governanceRead")).allowed) return { success: false, error: "rate-limited" };
-    return { success: true, data: await getWitnessPage(cursor) };
+    return orUnavailable(await getWitnessPage(cursor));
   } catch (error) {
     return failure("loadMoreWitnesses", error);
   }
@@ -35,7 +39,7 @@ export async function lookupWitness(name: string): Promise<ActionResult<{ witnes
   if (typeof name !== "string" || !isAccountName(name)) return { success: true, data: { witness: null, asOf: new Date().toISOString() } };
   try {
     if (!(await hitRequesterRateLimit("governanceRead")).allowed) return { success: false, error: "rate-limited" };
-    return { success: true, data: await findWitness(name) };
+    return orUnavailable(await findWitness(name));
   } catch (error) {
     return failure("lookupWitness", error);
   }
@@ -49,7 +53,7 @@ export async function loadMoreProposals(tab: string, cursor: string): Promise<Ac
   if (!input.success) return { success: false, error: "invalid-input" };
   try {
     if (!(await hitRequesterRateLimit("governanceRead")).allowed) return { success: false, error: "rate-limited" };
-    return { success: true, data: await getProposalPage(input.data.tab, input.data.cursor) };
+    return orUnavailable(await getProposalPage(input.data.tab, input.data.cursor));
   } catch (error) {
     return failure("loadMoreProposals", error);
   }

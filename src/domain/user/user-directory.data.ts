@@ -4,8 +4,10 @@ import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 
 import { ACCOUNT_NAME_MIN_LENGTH, isAccountName } from "@/domain/content/hive-identifiers";
+import { REFUSED, refusable, type Refused } from "@/domain/source/source.data";
 import { getDb } from "@/server/db";
 import { hafsql } from "@/server/hafsql";
+import { ReadRefusedError } from "@/server/refusal";
 
 import type { User } from "./user";
 import { toUser } from "./user.data";
@@ -73,26 +75,33 @@ async function authorCounts(): Promise<Record<string, number>> {
   return Object.fromEntries(rows.map((row) => [row.author, Number(row.posts)]));
 }
 
-/** Every author in our mirror as a User with followers, from hivemind. Throws when HafSQL fails (nothing cached then). */
-async function knownAuthors(): Promise<Person[]> {
+/**
+ * Every author in our mirror as a User with followers, from hivemind. "refused" when HafSQL refused
+ * the read now (cached briefly); throws when HafSQL fails (nothing cached then).
+ */
+async function knownAuthors(): Promise<Person[] | Refused> {
   "use cache";
   cacheLife(KNOWN_AUTHORS_CACHE_LIFE);
   cacheTag("people");
   const names = Object.keys(await authorCounts());
   if (names.length === 0) return [];
-  const rows = await hafsql.query<PersonRow>(
-    `SELECT ${PERSON_COLUMNS} FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1::text[])`,
-    [names],
-    PROFILES_READ,
-  );
+  return refusable("user.knownAuthors", () => readPeople(names), REFUSED);
+}
+
+async function readPeople(names: string[]): Promise<Person[]> {
+  const rows = await hafsql.query<PersonRow>(`SELECT ${PERSON_COLUMNS} FROM hivemind_app.hive_accounts_view v WHERE v.name = ANY($1::text[])`, [names], PROFILES_READ);
   return rows.map(toPerson);
 }
 
-/** Any Hive account whose name starts with `prefix`, the exact name first, then by followers. */
-async function accountsByPrefix(prefix: string): Promise<Person[]> {
+/** Any Hive account whose name starts with `prefix`, the exact name first, then by followers; "refused" as above. */
+async function accountsByPrefix(prefix: string): Promise<Person[] | Refused> {
   "use cache";
   cacheLife(PREFIX_CACHE_LIFE);
   cacheTag("people");
+  return refusable("user.accountsByPrefix", () => readAccountsByPrefix(prefix), REFUSED);
+}
+
+async function readAccountsByPrefix(prefix: string): Promise<Person[]> {
   const rows = await hafsql.query<PersonRow>(
     `SELECT ${PERSON_COLUMNS}
      FROM (SELECT name FROM hivemind_app.hive_accounts
@@ -111,17 +120,21 @@ async function accountsByPrefix(prefix: string): Promise<Person[]> {
  * best first: the exact account; then mirror authors whose name starts with it, then whose display
  * name contains it (most active here first); then other Hive accounts by name prefix (most
  * followed first). At most `limit`. When hivemind cannot be read, mirror authors still match by
- * name (without display names); it throws only when that leaves nothing to show.
+ * name (without display names); it throws only when that leaves nothing to show (`ReadRefusedError`
+ * when the reads were refused, an expected refusal).
  */
 export async function findPeople(text: string, limit: number = PEOPLE_RESULT_LIMIT): Promise<PersonResult[]> {
   await connection();
   const prefix = accountPrefixOf(text);
   const lookup = prefix !== null && prefix.length >= ACCOUNT_NAME_MIN_LENGTH;
-  const [counts, profiles, byPrefix] = await Promise.all([
+  const [counts, profilesRead, prefixRead] = await Promise.all([
     authorCounts(),
     knownAuthors().catch(() => null),
     lookup ? accountsByPrefix(prefix).catch(() => null) : Promise.resolve([] as Person[]),
   ]);
+  const refused = profilesRead === REFUSED || prefixRead === REFUSED;
+  const profiles = profilesRead === REFUSED ? null : profilesRead;
+  const byPrefix = prefixRead === REFUSED ? null : prefixRead;
 
   // Without hivemind, mirror authors still match by name, as Users with nothing but the name.
   const known: Person[] = profiles ?? Object.keys(counts).map((name) => ({ ...toUser({ name, reputation: "0", posting_json_metadata: null, json_metadata: null }), followers: null }));
@@ -145,6 +158,8 @@ export async function findPeople(text: string, limit: number = PEOPLE_RESULT_LIM
     people.push({ ...person, recentPosts: recent(person.name) });
     if (people.length === limit) break;
   }
-  if (people.length === 0 && (byPrefix === null || (profiles === null && !lookup))) throw new Error("people-unavailable");
+  if (people.length === 0 && (byPrefix === null || (profiles === null && !lookup))) {
+    throw refused ? new ReadRefusedError("user.people", "busy") : new Error("people-unavailable");
+  }
   return people;
 }

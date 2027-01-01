@@ -15,6 +15,7 @@ import { IS_PUBLIC_SNAP, SNAPS_CACHE_TAG, snapSummariesByIds } from "@/domain/sn
 import { findPeople } from "@/domain/user/user-directory.data";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
+import { expectedRefusal } from "@/server/refusal";
 
 import {
   orderSearchResults,
@@ -158,7 +159,15 @@ export async function searchCommunities(text: string, page: number, size: number
 /** People by name, name prefix or display name (`findPeople`), one page. */
 export async function searchPeople(text: string, page: number, size: number = SEARCH_PAGE_SIZE): Promise<PeopleSearchPage> {
   await connection();
-  const slice = pageOfList(await findPeople(text, SEARCH_LIST_LIMIT), page, size);
+  let people: Awaited<ReturnType<typeof findPeople>>;
+  try {
+    people = await findPeople(text, SEARCH_LIST_LIMIT);
+  } catch (error) {
+    // Nothing could be read now (an expected refusal): an empty page that says so, nothing thrown.
+    if (expectedRefusal(error) === null) throw error;
+    return { items: [], page, hasNext: false, asOf: new Date().toISOString(), degraded: "refused" };
+  }
+  const slice = pageOfList(people, page, size);
   return { items: slice.items, page, hasNext: slice.hasNext, asOf: new Date().toISOString() };
 }
 

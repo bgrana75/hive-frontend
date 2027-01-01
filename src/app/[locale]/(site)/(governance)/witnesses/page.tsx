@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { WitnessList, WitnessListSkeleton } from "@/components/governance/witness-list";
 import { WitnessViewerCard } from "@/components/governance/witness-viewer-card";
 import { seoAlternates } from "@/components/seo/seo-metadata";
+import { UnavailableState } from "@/components/shell/unavailable-state";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
 import { getWitnessPage } from "@/domain/governance/governance.data";
@@ -25,7 +26,8 @@ export default async function WitnessesPage() {
 }
 
 async function Witnesses() {
-  return <WitnessList initialPage={await getWitnessPage(null)} />;
+  const page = await getWitnessPage(null);
+  return page ? <WitnessList initialPage={page} /> : <UnavailableState messages="Governance.witnesses" />;
 }
 
 export async function generateMetadata(): Promise<Metadata> {

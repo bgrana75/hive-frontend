@@ -10,11 +10,13 @@ import { mutedAccounts } from "@/domain/feed/following";
 import { readFollowGraph } from "@/domain/feed/following.data";
 import { getSession } from "@/domain/session/session.data";
 import { amountOf, LIQUID_PRECISION, VESTS_PRECISION } from "@/domain/wallet/wallet";
+import { REFUSED, refusable, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 import { hafsql } from "@/server/hafsql";
 import { createLogger } from "@/server/logger";
+import { expectedRefusal } from "@/server/refusal";
 
 import {
   contentExcerpt,
@@ -184,10 +186,14 @@ function toSocialEvent(row: SocialRow): NotificationEvent | null {
   };
 }
 
-async function readSocial(account: string, types: readonly number[], before: string | null): Promise<SourceRead> {
+async function readSocial(account: string, types: readonly number[], before: string | null): Promise<SourceRead | Refused> {
   "use cache";
   cacheLife(NOTIFICATION_CACHE_LIFE);
   cacheTag(notificationsTag(account));
+  return refusable("notification.social", () => readSocialNow(account, types, before), REFUSED);
+}
+
+async function readSocialNow(account: string, types: readonly number[], before: string | null): Promise<SourceRead> {
   const rows = await hafsql.query<SocialRow>(
     SOCIAL_SQL,
     [account, [...types], HIVEMIND_MIN_SCORE, before, VOTE_MIN_USD, NOTIFICATION_PAGE_SIZE + 1, SHARED_MUTE_LISTS],
@@ -258,10 +264,14 @@ export function toWalletEvent(row: WalletRow, ratio: VestingRatio): Notification
   return { ...base, amount: amountOf(decimalTextToUnits(row.amount, LIQUID_PRECISION), symbol), ...notificationMemo(row.memo) };
 }
 
-async function readWallet(account: string, before: string | null): Promise<SourceRead[]> {
+async function readWallet(account: string, before: string | null): Promise<SourceRead[] | Refused> {
   "use cache";
   cacheLife(NOTIFICATION_CACHE_LIFE);
   cacheTag(notificationsTag(account));
+  return refusable("notification.wallet", () => readWalletNow(account, before), REFUSED);
+}
+
+async function readWalletNow(account: string, before: string | null): Promise<SourceRead[]> {
   const [rows, ratio] = await Promise.all([
     hafsql.query<WalletRow>(WALLET_SQL, [account, NOTIFICATION_WINDOW_DAYS, before, TRANSFER_MIN_AMOUNT, NOTIFICATION_PAGE_SIZE + 1], READ_OPTIONS),
     getVestingRatio(),
@@ -368,7 +378,8 @@ async function settled<T>(source: NotificationSource, read: () => Promise<T>): P
   try {
     return { source, value: await read() };
   } catch (error) {
-    log.info(`${source} unavailable: ${error instanceof Error ? error.name : "unknown"}`);
+    // An expected refusal is summarised by the refusal log; anything else is written here.
+    if (expectedRefusal(error) === null) log.info(`${source} unavailable: ${error instanceof Error ? error.name : "unknown"}`);
     return { source, value: null };
   }
 }
@@ -388,8 +399,8 @@ export async function readNotificationPage(
   const sources = new Set([...kinds].map((kind) => SOURCE_OF[kind]));
   const types = [...kinds].flatMap((kind) => HIVEMIND_TYPES[kind] ?? []).sort((a, b) => a - b);
   const [social, wallet, likes, graph] = await Promise.all([
-    sources.has("social") ? settled("social", () => readSocial(account, types, cursor)) : null,
-    sources.has("wallet") ? settled("wallet", () => readWallet(account, cursor)) : null,
+    sources.has("social") ? settled("social", async () => unlessRefused("notification.social", await readSocial(account, types, cursor))) : null,
+    sources.has("wallet") ? settled("wallet", async () => unlessRefused("notification.wallet", await readWallet(account, cursor))) : null,
     sources.has("likes") ? settled("likes", () => readLikes(account, cursor)) : null,
     readFollowGraph(account).catch(() => null),
   ]);

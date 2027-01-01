@@ -11,11 +11,19 @@
 export const FALLBACK_CACHE_LIFE = { stale: 15, revalidate: 30, expire: 120 } as const;
 
 /**
+ * A result whose read was refused (`refusable` in source.data.ts) lives only seconds: cached entries
+ * are shared by every reader, and the next signed-in reader (or the next second's budget) can read it
+ * for real. Long enough that a burst of anonymous requests does not retry the refused read each time.
+ */
+export const REFUSED_CACHE_LIFE = { stale: 5, revalidate: 5, expire: 15 } as const;
+
+/**
  * Set on a DTO when the fallback could give only part of it (a capped list, an unknown order, a
  * thread too big to read): the UI says so with the one `DegradedNotice` instead of showing a
  * wrong count or an empty list as if it were complete. Absent when the data is complete, from
  * either source.
  */
 export interface Degradable {
-  degraded?: true;
+  /** `"refused"`: nothing could be read now (an expected refusal, `refusable` in source.data.ts): the notice says so. */
+  degraded?: true | "refused";
 }

@@ -9,6 +9,7 @@ import { readIngestSourceHealth, readHafsqlHeads } from "@/domain/ingest/ingest-
 import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
 import { admissionStats } from "@/server/admission";
 import { HafsqlConfigError, fallbackReader, hafsql } from "@/server/hafsql";
+import { refusalLog } from "@/server/refusal";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { isFallbackActive, overallStatus, type GatewayHealth, type SystemHealth } from "./system";
@@ -104,7 +105,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     checkedAt: new Date().toISOString(),
     gateways,
     fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest },
-    load: { admission: admissionStats(), hafsql: hafsql.stats(), hiveRpc: hiveRpc.stats() },
+    load: { admission: admissionStats(), hafsql: hafsql.stats(), hiveRpc: hiveRpc.stats(), refusedReads: refusalLog.stats() },
     accountCreation,
   };
 }

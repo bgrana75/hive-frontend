@@ -6,6 +6,7 @@ import { FundingCard, FundingCardSkeleton } from "@/components/governance/fundin
 import { ProposalList, ProposalListSkeleton, ProposalTabs } from "@/components/governance/proposal-list";
 import { QueryBoundary } from "@/components/shell/query-boundary";
 import { seoAlternates } from "@/components/seo/seo-metadata";
+import { UnavailableState } from "@/components/shell/unavailable-state";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { routes } from "@/config/routes";
 import { parseProposalTab } from "@/domain/governance/governance";
@@ -49,7 +50,8 @@ async function TabsFromParams({ searchParams }: Pick<Props, "searchParams">) {
 
 async function Proposals({ searchParams }: Pick<Props, "searchParams">) {
   const tab = parseProposalTab((await searchParams).status);
-  return <ProposalList key={tab} tab={tab} initialPage={await getProposalPage(tab, null)} />;
+  const page = await getProposalPage(tab, null);
+  return page ? <ProposalList key={tab} tab={tab} initialPage={page} /> : <UnavailableState messages="Governance.proposals" />;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
