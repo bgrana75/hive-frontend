@@ -1,5 +1,3 @@
-import "server-only";
-
 import render from "dom-serializer";
 import { Element, isTag, isText, Text, type ChildNode } from "domhandler";
 import { parseDocument } from "htmlparser2";
@@ -16,8 +14,10 @@ import { embedOf, EXTERNAL_REL, type Embed } from "./embed";
 /**
  * THE content renderer (CLAUDE.md §4, §7): the one place a Hive body (markdown mixed with raw
  * HTML, written by anyone) becomes HTML we put on a page. Posts and comments use it; snaps will.
- * Server only: it runs inside the cached data access layer, so a body is rendered once per cache
- * entry, not per request, and the libraries never reach the browser.
+ * Isomorphic: on the server it runs inside the cached data access layer (a body is rendered once per
+ * cache entry); in a reader's browser the client chain reads (src/client-chain) load it with
+ * `import()` only when a page is read there (docs/HAFSQL_NOTES.md §20), so it is never in a page's
+ * first bundle. Same code, same output on both sides (parity tests in Node and jsdom).
  *
  * Every body is hostile. The pipeline:
  * 1. `prepareSource`: NUL and HTML comments removed, length capped, `<center>` / `<div>` wrappers
@@ -47,6 +47,9 @@ export type RenderVariant = "post" | "comment" | "snap";
  * language (docs/I18N.md §3). A video facade's accessible name ("Play the YouTube video") is set in
  * the browser by RenderedBody, from the messages file.
  */
+/** A body renderer as a mapper holds it: the body, and what only the item's row knows (its video's still). */
+export type BodyRender = (body: string, extras?: Pick<RenderOptions, "leadStill" | "withoutLeadVideo">) => string;
+
 export interface RenderOptions {
   variant: RenderVariant;
   /**
@@ -555,6 +558,9 @@ const SANITIZE: sanitizeHtml.IOptions = {
   allowedSchemesAppliedToAttributes: ["href", "src"],
   allowProtocolRelative: false,
   disallowedTagsMode: "discard",
+  // No `style` attribute is ever allowed, so sanitize-html never needs postcss to parse one (the
+  // browser build replaces postcss with a stub: next.config.ts).
+  parseStyleAttributes: false,
   nonTextTags: [...DROPPED, "iframe", "video", "audio"],
   exclusiveFilter: (frame) => frame.tag === "img" && !(frame.attribs.src ?? "").startsWith(PROXY_PREFIX),
   transformTags: {

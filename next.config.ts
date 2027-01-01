@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
     return [...PATH_REWRITES];
   },
   turbopack: {
+    // sanitize-html imports postcss only to parse `style` attributes, which the content renderer never
+    // allows (`parseStyleAttributes: false`): in the browser it gets a stub instead of ~100 KB.
+    resolveAlias: {
+      postcss: { browser: "./src/lib/postcss-browser-stub.ts" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

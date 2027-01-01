@@ -3,7 +3,6 @@ import "server-only";
 import type { QueryResultRow } from "pg";
 
 import { humanReplyStats } from "@/domain/comment/comment.data";
-import { crossPostOf, type CrossPostOrigin } from "@/domain/cross-post/cross-post";
 import { SERIES, TEMPLATE } from "@/domain/feed/feed";
 import {
   bulkUpdate,
@@ -32,22 +31,30 @@ import { CHAIN_REFRESH_NEWEST, CHAIN_REFRESH_ROTATING } from "@/domain/ingest/in
 import { nullWhenRefused, shareRecentRead } from "@/domain/source/source.data";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
-import { hafsql, hafsqlOutageOf, readWithFallback, type ReadSource } from "@/server/hafsql";
+import { hafsql, hafsqlOutageOf, readWithFallback } from "@/server/hafsql";
 
-import { detectLanguage } from "./language";
+import {
+  bridgeLookupRow,
+  toChainContent,
+  toContentRecord,
+  storedTitleFingerprint,
+  type ChainContent,
+  type ContentRecord,
+  type HafsqlContentRow,
+  type HafsqlLookupRow,
+} from "./content-record";
 import {
   BRIDGE_MAX_KEYS,
   bridgeEditedAt,
   bridgeModerationFacts,
   bridgePayout,
   bridgeRoot,
-  bridgeSourceId,
-  bridgeTags,
   readBridgePosts,
   BRIDGE_RANKED_MAX,
   readBridgeRankedPosts,
   type BridgePost,
 } from "./bridge.data";
+import { detectLanguage } from "./language";
 import {
   authorStandingColumns,
   HIVEMIND_POST_COLUMNS,
@@ -57,22 +64,13 @@ import {
   type HivemindPostFacts,
 } from "./moderation.data";
 import {
-  appOf,
-  bodyFingerprint,
-  bodyImages,
-  communityOf,
-  contentImages,
   contentKey,
-  contentKindOf,
   excerptOf,
   leadVideoOf,
-  normaliseTags,
   taggedCommunityOf,
   SHARED_MUTE_LISTS,
   SNAP_CONTAINERS,
-  titleFingerprint,
   toMilliHbd,
-  wordCount,
   type ChainAfter,
   type ContentKind,
 } from "./content";
@@ -92,24 +90,6 @@ const REFRESH_BATCH_SIZE = 1_000;
 const EDIT_BATCH_SIZE = 100;
 const HAFSQL_TIMEOUT_MS = 30_000;
 
-/** A row of hafsql.comments_table with the columns the mirror reads. */
-interface HafsqlContentRow {
-  id: number;
-  author: string;
-  permlink: string;
-  parent_author: string;
-  parent_permlink: string;
-  title: string | null;
-  body: string | null;
-  category: string | null;
-  tags: unknown;
-  metadata: unknown;
-  created: Date;
-  last_edited: Date | null;
-  deleted: boolean;
-  pending_payout_value: string | null;
-  payout: string | null;
-}
 
 const CONTENT_COLUMNS = `c.id, c.author, c.permlink, c.parent_author, c.parent_permlink, c.title,
   c.body, c.category, c.tags, c.metadata, c.created, c.last_edited, c.deleted,
@@ -214,90 +194,6 @@ export async function newestMirroredAt(): Promise<Date | null> {
   return _max.createdAt;
 }
 
-/** What we store for a post or snap, before the reply stats the refresh pass adds. */
-export interface ContentRecord {
-  kind: ContentKind;
-  author: string;
-  permlink: string;
-  sourceId: number;
-  parentAuthor: string | null;
-  parentPermlink: string | null;
-  title: string;
-  body: string;
-  excerpt: string;
-  category: string;
-  community: string | null;
-  tags: string[];
-  /** Snaps: the community their tags name, "" when none (`taggedCommunityOf`); null for posts. */
-  snapCommunity: string | null;
-  /** "pt" | "en" | "es" | "und" (`detectLanguage`); display and filters only, never ranking. */
-  language: string;
-  app: string | null;
-  appName: string | null;
-  images: string[];
-  /** The video the body leads with (`leadVideoOf`), "" when none. */
-  videoEmbed: string;
-  /** Posts: the post this one cross-posts (`crossPostOf`), null for any other post and for snaps. */
-  crossPost: CrossPostOrigin | null;
-  imageCount: number;
-  wordCount: number;
-  bodyFingerprint: string;
-  /** "" when the title gives none (titleFingerprint returned null); null is "not derived yet". */
-  titleFingerprint: string;
-  createdAt: Date;
-  editedAt: Date | null;
-  deleted: boolean;
-  pendingPayoutHbd: bigint;
-  payoutHbd: bigint;
-}
-
-/** Postgres text cannot hold NUL; a few old bodies contain it. */
-const withoutNul = (text: string | null) => (text ?? "").replaceAll("\u0000", "");
-
-/** What `content.title_fingerprint` holds for a title: its fingerprint, or "" when it has none. */
-const storedTitleFingerprint = (title: string) => titleFingerprint(title) ?? "";
-
-/**
- * The ONE place a HafSQL comment row becomes a stored post or snap. Returns null for an ordinary
- * reply. Add a mirrored field or rule here and nowhere else.
- */
-export function toContentRecord(row: HafsqlContentRow): ContentRecord | null {
-  const kind = contentKindOf(row.parent_author);
-  if (kind === null) return null;
-  const body = withoutNul(row.body);
-  const category = withoutNul(row.category);
-  const { app, appName } = appOf(row.metadata);
-  return {
-    kind,
-    author: row.author,
-    permlink: row.permlink,
-    sourceId: row.id,
-    parentAuthor: kind === "SNAP" ? row.parent_author : null,
-    parentPermlink: kind === "SNAP" ? row.parent_permlink : null,
-    title: kind === "SNAP" ? "" : withoutNul(row.title),
-    body,
-    excerpt: excerptOf(body),
-    category,
-    community: communityOf(category),
-    tags: normaliseTags(row.tags),
-    snapCommunity: kind === "SNAP" ? (taggedCommunityOf(row.tags) ?? "") : null,
-    language: detectLanguage(kind === "SNAP" ? "" : withoutNul(row.title), body),
-    app,
-    appName,
-    images: contentImages(row.metadata, body),
-    videoEmbed: leadVideoOf(body) ?? "",
-    crossPost: kind === "POST" ? crossPostOf({ metadata: row.metadata, body }) : null,
-    imageCount: bodyImages(body).length,
-    wordCount: wordCount(body),
-    bodyFingerprint: bodyFingerprint(body),
-    titleFingerprint: storedTitleFingerprint(kind === "SNAP" ? "" : withoutNul(row.title)),
-    createdAt: row.created,
-    editedAt: row.last_edited,
-    deleted: row.deleted,
-    pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
-    payoutHbd: toMilliHbd(row.payout),
-  };
-}
 
 const CONTENT_WRITE: BulkWrite = {
   table: "content",
@@ -1122,43 +1018,12 @@ export async function pruneContent(now: Date = new Date()): Promise<number> {
 // ---------------------------------------------------------------------------------------------
 // Request-time reads (pages), for content outside the mirror.
 
+export { bridgeLookupRow, toContentRecord, type ChainContent, type ContentRecord };
+
 /** A request waits at most this long for one key lookup; a page must not hang on the shared node. */
 const LOOKUP_TIMEOUT_MS = 5_000;
 
-/** A Hive comment (post, snap or reply) read from the chain by its key. */
-export interface ChainContent {
-  /** The post or snap as the mirror would store it; null for an ordinary reply. */
-  record: ContentRecord | null;
-  author: string;
-  permlink: string;
-  parentAuthor: string;
-  parentPermlink: string;
-  rootAuthor: string;
-  rootPermlink: string;
-  deleted: boolean;
-  /** MODERATION mask, from hivemind and the author's standing (0 when hivemind has no row yet). */
-  moderation: number;
-  /** Replies under it at every depth (hivemind's `children`); 0 when hivemind has no row yet. */
-  replyCount: number;
-  /** The markdown body (also in `record` for a post or snap; a reply has only this). */
-  body: string;
-  createdAt: Date;
-  editedAt: Date | null;
-  /** Milli-HBD, as the mirror stores them. */
-  pendingPayoutHbd: bigint;
-  payoutHbd: bigint;
-  /**
-   * Where it was read: HafSQL, or the Hive API fallback (src/server/hafsql/fallback.ts). A fallback read
-   * is never written to the mirror (its `record.sourceId` is a stand-in) and is cached shorter.
-   */
-  source: ReadSource;
-}
 
-interface HafsqlLookupRow extends HafsqlContentRow, HivemindPostFacts, AuthorStandingFacts {
-  root_author: string;
-  root_permlink: string;
-  children: number | null;
-}
 
 /** What `chainContentByKeys` reads per key. */
 const CHAIN_LOOKUP_SQL = `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_permlink, hp.children, ${HIVEMIND_POST_COLUMNS},
@@ -1168,56 +1033,7 @@ const CHAIN_LOOKUP_SQL = `SELECT ${CONTENT_COLUMNS}, c.root_author, c.root_perml
   LEFT JOIN hivemind_app.hive_accounts_view ha ON ha.name = c.author
   ${hivemindPostJoins("c", "ha")}`;
 
-/** The ONE place a lookup row becomes a ChainContent. */
-function toChainContent(row: HafsqlLookupRow, source: ReadSource): ChainContent {
-  return {
-    record: toContentRecord(row),
-    author: row.author,
-    permlink: row.permlink,
-    parentAuthor: row.parent_author,
-    parentPermlink: row.parent_permlink,
-    rootAuthor: row.root_author,
-    rootPermlink: row.root_permlink,
-    deleted: row.deleted,
-    moderation: moderationOfFacts(row, row),
-    replyCount: row.children ?? 0,
-    body: withoutNul(row.body),
-    createdAt: row.created,
-    editedAt: row.last_edited,
-    pendingPayoutHbd: toMilliHbd(row.pending_payout_value),
-    payoutHbd: toMilliHbd(row.payout),
-    source,
-  };
-}
 
-/**
- * A bridge post (the Hive API fallback) as the lookup row HafSQL would give, so it goes through
- * the same mapper. The bridge has no root key for a root post and no id: the root is the post
- * itself, the id a stand-in (`bridgeSourceId`). A deleted post does not exist for the bridge.
- */
-export function bridgeLookupRow(post: BridgePost, root: { author: string; permlink: string } | null): HafsqlLookupRow {
-  const parentAuthor = post.parent_author ?? "";
-  return {
-    id: bridgeSourceId(post.author, post.permlink),
-    author: post.author,
-    permlink: post.permlink,
-    parent_author: parentAuthor,
-    parent_permlink: post.parent_permlink ?? post.category,
-    title: post.title,
-    body: post.body,
-    category: post.category,
-    tags: bridgeTags(post),
-    metadata: post.json_metadata,
-    created: post.created,
-    last_edited: bridgeEditedAt(post),
-    deleted: false,
-    ...bridgePayout(post),
-    root_author: root?.author ?? post.author,
-    root_permlink: root?.permlink ?? post.permlink,
-    children: post.children,
-    ...bridgeModerationFacts(post),
-  };
-}
 
 /** Keys per request-time lookup: a page's worth (profile tabs ask for 21, likes for 20). */
 const LOOKUP_MAX_KEYS = 100;

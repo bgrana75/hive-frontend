@@ -8,6 +8,9 @@
  * mirror) soon after it recovers: revalidate within 30 s, drop an idle entry after 2 minutes.
  * Applied on top of the function's own cache life; Next.js keeps the shorter of each value.
  */
+/** Where a result came from: HafSQL (or our mirror), or the Hive API fallback. */
+export type ReadSource = "primary" | "fallback";
+
 export const FALLBACK_CACHE_LIFE = { stale: 15, revalidate: 30, expire: 120 } as const;
 
 /**

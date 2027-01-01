@@ -3,18 +3,13 @@ import "server-only";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 
-import { routes } from "@/config/routes";
 import { SNAP_COMPOSE_CONTAINER } from "@/config/snaps";
 import {
   afterId,
   archivePage,
   contentKey,
   decodeArchiveCursor,
-  displayedEditTime,
   encodeArchiveCursor,
-  excerptOf,
-  leadStillOf,
-  payoutDisplay,
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   visibilityOf,
@@ -22,12 +17,12 @@ import {
 } from "@/domain/content/content";
 import { readBridgeAccountPosts, readBridgePost } from "@/domain/content/bridge.data";
 import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
-import { getContentRenderer, type BodyRender } from "@/domain/content/content-render";
+import { getContentRenderer } from "@/domain/content/content-render";
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
 import { toCommunityRef } from "@/domain/community/community";
 import { refusable, type Refused, REFUSED, shortenOnFallback, unlessRefused } from "@/domain/source/source.data";
-import { toUserRef } from "@/domain/user/user";
+
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 import { hafsql, readWithFallback } from "@/server/hafsql";
@@ -35,7 +30,6 @@ import { hafsql, readWithFallback } from "@/server/hafsql";
 import {
   AUTO_THREADS,
   decodeSnapCursor,
-  displayedSnapBody,
   encodeSnapCursor,
   isSnapContainer,
   NO_SNAP_FILTER,
@@ -44,12 +38,14 @@ import {
   type SnapCommunity,
   type SnapComposeTarget,
   type SnapCursor,
-  type SnapDetail,
   type SnapFilter,
   type SnapPage,
   type SnapSummary,
   type SnapTimelinePage,
 } from "./snap";
+import { toChainSnapRow, toSnapDetail, toSnapSummary, type SnapDetailRow, type SnapRow } from "./snap-map";
+
+export { toSnapDetail, toSnapSummary };
 
 /**
  * The snaps DAL. The timeline reads our mirror (`content`, kind SNAP, written by the light ingest
@@ -123,66 +119,9 @@ export function publicSnapRule(hideAutomated: boolean): Prisma.Sql {
     WHERE c.parent_author = t.container AND starts_with(c.parent_permlink, t.prefix))`;
 }
 
-/** A timeline row. */
-interface SnapRow {
-  id: number;
-  author: string;
-  permlink: string;
-  parent_author: string;
-  body: string;
-  /** The stored first image (`content.images[1]`): the still of a video the snap leads with (`leadStillOf`). */
-  image: string | null;
-  created_at: Date;
-  reply_count: number;
-  like_count: number | bigint;
-  pending_payout_hbd: bigint;
-  payout_hbd: bigint;
-}
-
 const SNAP_COLUMNS = Prisma.sql`c.id, c.author, c.permlink, c.parent_author, c.body, c.images[1] AS image, c.created_at, c.reply_count,
   COALESCE(l.count, 0) AS like_count, c.pending_payout_hbd, c.payout_hbd`;
 const LIKE_COUNT_JOIN = Prisma.sql`LEFT JOIN like_count l ON l.author = c.author AND l.permlink = c.permlink`;
-
-/**
- * The ONE place a snap row becomes a SnapSummary. Add a field or rule here and nowhere else.
- * `render` is the content renderer; `asOf` is when the page was computed (payout state).
- */
-export function toSnapSummary(row: SnapRow, asOf: Date, render: BodyRender): SnapSummary {
-  return {
-    id: row.id,
-    author: toUserRef(row.author),
-    permlink: row.permlink,
-    url: routes.snap(row.author, row.permlink),
-    source: snapSourceOf(row.parent_author),
-    createdAt: row.created_at.toISOString(),
-    bodyHtml: render(displayedSnapBody(row.body), { leadStill: leadStillOf(row.body, row.image) }),
-    replyCount: row.reply_count,
-    likeCount: Number(row.like_count),
-    payout: payoutDisplay(
-      { createdAt: row.created_at, pendingPayoutHbd: row.pending_payout_hbd, payoutHbd: row.payout_hbd },
-      asOf,
-    ),
-  };
-}
-
-/** A snap page's row: a timeline row plus what only the page needs. */
-interface SnapDetailRow extends SnapRow {
-  tags: string[];
-  edited_at: Date | null;
-  moderation: number | null;
-  deleted: boolean;
-}
-
-/** The ONE place a snap row becomes a SnapDetail: `toSnapSummary` plus the page's fields. */
-export function toSnapDetail(row: SnapDetailRow, asOf: Date, render: BodyRender): SnapDetail {
-  return {
-    ...toSnapSummary(row, asOf, render),
-    visibility: visibilityOf(row.moderation, row.tags.includes("nsfw")),
-    editedAt: displayedEditTime(row.created_at, row.edited_at),
-    excerpt: excerptOf(displayedSnapBody(row.body)),
-    asOf: asOf.toISOString(),
-  };
-}
 
 // ---------------------------------------------------------------------------------------------
 // The timeline
@@ -436,27 +375,6 @@ async function chainSnapRows(chains: readonly ChainContent[]): Promise<SnapDetai
   if (chains.length === 0) return [];
   const likes = await likeCounts(chains);
   return chains.map((chain) => toChainSnapRow(chain, likes));
-}
-
-function toChainSnapRow(chain: ChainContent, likes: ReadonlyMap<string, number>): SnapDetailRow {
-  const record = chain.record;
-  return {
-    id: record?.sourceId ?? 0,
-    author: chain.author,
-    permlink: chain.permlink,
-    parent_author: chain.parentAuthor,
-    body: record?.body ?? "",
-    image: record?.images[0] ?? null,
-    created_at: record?.createdAt ?? new Date(0),
-    reply_count: chain.replyCount,
-    like_count: likes.get(contentKey(chain.author, chain.permlink)) ?? 0,
-    pending_payout_hbd: record?.pendingPayoutHbd ?? BigInt(0),
-    payout_hbd: record?.payoutHbd ?? BigInt(0),
-    tags: record?.tags ?? [],
-    edited_at: record?.editedAt ?? null,
-    moderation: chain.moderation,
-    deleted: chain.deleted,
-  };
 }
 
 async function chainSnapRowByKey(author: string, permlink: string): Promise<SnapDetailRow | null> {

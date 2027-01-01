@@ -1,6 +1,7 @@
 import "server-only";
 
 import { env } from "@/config/env";
+import type { ReadSource } from "@/domain/source/source";
 import { HafsqlReservedError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
 import { createLogger, throttledLogger, type Logger } from "@/server/logger";
 import { perfTraceEnabled, tracePerf } from "@/server/perf-trace";
@@ -40,8 +41,7 @@ import { singleton } from "@/server/singleton";
 
 export type FallbackReason = HafsqlOutage | "budget" | "forced" | "miss";
 
-/** Where a result came from. */
-export type ReadSource = "primary" | "fallback";
+export type { ReadSource };
 
 export interface Sourced<T> {
   value: T;
