@@ -7,12 +7,14 @@ import {
   MAX_NODES_PER_CALL,
   NODE_COOLDOWN_MS,
   NODE_FAILURE_THRESHOLD,
+  RATE_LIMIT_COOLDOWN_MS,
+  retryAfterMs,
 } from "./client";
 
 const NODES = ["https://a.example", "https://b.example", "https://c.example", "https://d.example"];
 const anything = z.unknown();
 
-type Reply = unknown | Error | "hang" | { status: number };
+type Reply = unknown | Error | "hang" | { status: number; retryAfter?: string };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -32,17 +34,21 @@ function fakeFetch(replies: Record<string, Reply[]>) {
     }
     if (reply instanceof Error) throw reply;
     if (typeof reply === "object" && reply !== null && "status" in reply) {
-      return new Response("busy", { status: (reply as { status: number }).status });
+      const { status, retryAfter } = reply as { status: number; retryAfter?: string };
+      return new Response("busy", { status, headers: retryAfter ? { "Retry-After": retryAfter } : {} });
     }
     return json(reply);
   });
   return { fetchFn: fetchFn as unknown as typeof fetch, calls };
 }
 
-function setup(replies: Record<string, Reply[]>) {
+const GENEROUS = { maxCallsPerSecond: 1000, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 100 };
+
+/** A client that always starts at the first node (rotation has its own test). */
+function setup(replies: Record<string, Reply[]>, { limits = GENEROUS, rotate = false } = {}) {
   let time = 0;
   const fake = fakeFetch(replies);
-  const client = createHiveRpcClient({ nodes: NODES, fetch: fake.fetchFn, now: () => time });
+  const client = createHiveRpcClient({ nodes: NODES, fetch: fake.fetchFn, now: () => time, limits, startAt: rotate ? undefined : () => 0 });
   return { client, ...fake, advance: (ms: number) => (time += ms) };
 }
 
@@ -154,5 +160,83 @@ describe("hive-rpc client", () => {
     controller.abort(new Error("caller gave up"));
     await expect(pending).rejects.toThrow("caller gave up");
     expect(calls).toHaveLength(1);
+  });
+
+  it("spreads calls: each call starts at the next node", async () => {
+    const replies = Object.fromEntries(NODES.map((node) => [node, [ok(node)]]));
+    const { client, calls } = setup(replies, { rotate: true });
+    for (let i = 0; i < NODES.length + 1; i++) await client.call("m", [], anything);
+    expect(calls.map((call) => call.node)).toEqual([...NODES, NODES[0]]);
+  });
+
+  it("leaves a node that rate-limits us alone for its Retry-After, not counting it as a failure", async () => {
+    const { client, calls, advance } = setup({
+      "https://a.example": [{ status: 429, retryAfter: "120" }, ok("a")],
+      "https://b.example": [ok("b")],
+    });
+    await expect(client.call("m", [], anything)).resolves.toBe("b");
+    expect(client.stats().nodes[0]).toMatchObject({ state: "cooling", rateLimited: 1, failures: 0 });
+    calls.length = 0;
+    advance(119_000);
+    await client.call("m", [], anything);
+    expect(calls.map((call) => call.node)).toEqual(["https://b.example"]);
+    advance(1_000);
+    calls.length = 0;
+    await expect(client.call("m", [], anything)).resolves.toBe("a");
+    expect(client.stats().nodes[0].state).toBe("healthy");
+  });
+
+  it("backs off longer on each rate limit in a row without Retry-After, and 503 + Retry-After is a rate limit too", async () => {
+    const { client, calls, advance } = setup({
+      "https://a.example": [{ status: 429 }, { status: 503, retryAfter: "1" }, { status: 429 }],
+      "https://b.example": [ok("b")],
+    });
+    await client.call("m", [], anything);
+    advance(RATE_LIMIT_COOLDOWN_MS);
+    await client.call("m", [], anything); // a: 503 + Retry-After 1 s
+    advance(1_000);
+    await client.call("m", [], anything); // a: 429 again, third in a row: 4 × the base
+    calls.length = 0;
+    advance(RATE_LIMIT_COOLDOWN_MS * 4 - 1);
+    await client.call("m", [], anything);
+    expect(calls.map((call) => call.node)).toEqual(["https://b.example"]);
+    expect(client.stats().nodes[0]).toMatchObject({ rateLimited: 3, failures: 0 });
+  });
+
+  it("fails fast (busy) when every node is rate-limiting us", async () => {
+    const limited = [{ status: 429 }];
+    const { client, calls } = setup(Object.fromEntries(NODES.map((node) => [node, limited])), { limits: { ...GENEROUS } });
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "unavailable" });
+    await client.call("m", [], anything).catch(() => {});
+    calls.length = 0;
+    await expect(client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    expect(calls).toHaveLength(0);
+    expect(client.stats().refused).toBe(1);
+  });
+
+  it("keeps to the per-node concurrency cap and the global per-second budget", async () => {
+    const hang = ["hang"];
+    const capped = setup({ "https://a.example": hang, "https://b.example": hang, "https://c.example": hang, "https://d.example": hang }, {
+      limits: { maxCallsPerSecond: 1000, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 1 },
+    });
+    const controller = new AbortController();
+    for (let i = 0; i < 4; i++) void capped.client.call("m", [], anything, { signal: controller.signal }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+    await expect(capped.client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    controller.abort();
+
+    const budget = setup({ "https://a.example": [ok(1)] }, { limits: { maxCallsPerSecond: 2, nodeMaxCallsPerSecond: 1000, nodeMaxConcurrent: 100 } });
+    await budget.client.call("m", [], anything);
+    await budget.client.call("m", [], anything);
+    await expect(budget.client.call("m", [], anything)).rejects.toMatchObject({ kind: "busy" });
+    budget.advance(500);
+    await expect(budget.client.call("m", [], anything)).resolves.toBe(1);
+  });
+
+  it("reads Retry-After as seconds or an HTTP date", () => {
+    expect(retryAfterMs("30", 0)).toBe(30_000);
+    expect(retryAfterMs(new Date(90_000).toUTCString(), 0)).toBe(90_000);
+    expect(retryAfterMs(null, 0)).toBeNull();
+    expect(retryAfterMs("soon", 0)).toBeNull();
   });
 });

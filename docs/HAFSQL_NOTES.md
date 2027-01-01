@@ -626,7 +626,7 @@ segment prefetches): within capacity memory plateaus (after a forced GC: heap ~1
 ~100 MB, the two 50 MB `cacheMaxMemorySize` caches, whether 1,200 or 4,800 requests were served); past it
 (70 requests/s) ~900 requests were in flight after 30 s and the heap went 385 → 1,229 MB in 30 s.
 
-`src/server/admission.ts`, installed in front of the HTTP server by `src/instrumentation.ts` (the proxy runs
+`src/server/admission.ts`, installed in front of the HTTP server by `src/server/startup.ts`, called from `src/instrumentation.ts` (the proxy runs
 before the render and never sees it end, so it cannot count renders in progress):
 
 - at most `RENDER_MAX_IN_FLIGHT` (16) requests rendered at once; a page load beyond that waits up to 5 s in a
@@ -660,7 +660,7 @@ API fake at 300–800 ms with 7 % 503/429 and realistic bodies, 10 distinct post
 | `--experimental-async-context-frame` | 18 | 70 | 1,191 | 8 | 98 MB | 141 MB |
 | the flag + gateway I/O detached (`src/server/detached.ts`) | 4 | 28 | 968 | 2 | 97 MB | 138 MB |
 
-`src/instrumentation.ts` logs an error at startup when the flag is missing (`src/server/async-context.ts`).
+`src/server/startup.ts` logs an error at startup when the flag is missing (`src/server/async-context.ts`); it is a Node-only module imported only on the Node runtime, so the edge build no longer reports "Ecmascript file had an error" for it.
 The gateways also open connections, start timers and release pooled connections outside the request's
 context (`detached`), and Hive API timeouts are cleared when the call ends; an unread error body is cancelled.
 
@@ -672,6 +672,73 @@ through the content mirror's own mapper and write; the refresh re-reads a bounde
 `bridge.get_post`. Its own cursor is a block number in `ingest_state` (`chain`); HafSQL's cursors do not move
 during a fallback, so HafSQL re-reads the outage once it is back. Unlike request-time fallback answers, these
 rows ARE mirrored: the ingest's job is to keep the mirror fresh, and the next HafSQL pass rewrites them.
+
+**Sharing HafSQL: signed-in readers only, and a budget (2027-01-01).** HafSQL is a free public service; the
+owner: "we need to make good use of hafsql, its a free service and we need to respect it". Rules:
+
+- **Request-time HafSQL is for signed-in readers.** A request without a session cookie (anonymous visitors and
+  every crawler) never sends a query: `installAdmission` records who each request is for
+  (`src/server/request-access.ts`, set once where the request enters the process), `readWithFallback` answers
+  such a request from the Hive API straight away (reason `reserved`, counted under `fallback.byReason`, not in
+  `total`/`lastAt`), and a direct `hafsql.query` refuses it (`HafsqlReservedError`, an outage to callers, so they
+  degrade as they do for one). The proxy's existence checks follow the same rule (mirror, then the Hive API,
+  whose "not found" is then the answer). The cookie is only looked at, not verified: a forged one gains HafSQL
+  reads within the budget below. `/api/health` keeps its own HafSQL check (the deploy script calls it).
+  `HAFSQL_SIGNED_IN_ONLY=false` turns the rule off (to compare; default on). Jobs run outside a request and are
+  not affected.
+- **A budget on request-time HafSQL whoever asks:** at most `HAFSQL_MAX_QUERIES_PER_SECOND` (4) queries started
+  per second, on top of the pool of 5 and its queue of 10; beyond, refused as busy and the Hive API answers. Four
+  a second is about half what the pool can run at ~0.6 s a query from our server, and far above what signed-in
+  readers need (each page reads 1–3 things from HafSQL, most of them cached). The ingest job is its own process
+  with its own client and no budget: light pass 3–5 queries every 30 s, full pass ~25 every 5 minutes (about
+  0.2 a second together, docs/INGEST.md §1).
+- **Cache entries are shared**: `'use cache'` keys do not include who asked. An anonymous fill is a Hive API
+  answer, cached briefly as every fallback answer is (`shortenOnFallback`), and a signed-in reader may get it
+  for those seconds: the same DTO, and a partial one keeps its `degraded` notice. A signed-in fill serves
+  anonymous readers at its normal life.
+- **When both sources fail** for an anonymous request (HafSQL reserved, the Hive API refused or failing): the
+  thread is empty and marked degraded (the shared notice), the profile header uses the last good row of that
+  account (`createLastGood`, plain values, 2,000 accounts), and archive pages show the mirror's items plus the
+  notice. Nothing is thrown into the render for these; the fallback reader logs one line per read a minute.
+
+What anonymous readers lose: anything only HafSQL holds, where no Hive API read exists: an author's posts,
+snaps and comments older than the mirror (the Posts, Snaps and Comments tabs stop at the mirror with the
+notice), live vote counts next to the arrows (`/api/votes/counts` answers 503 unless a signed-in reader's
+answer is cached), people search beyond names already known, incoming delegations on a wallet tab. Everything
+else reads the same data from the Hive API, within its budget.
+
+**Hive API nodes: rotation, rate limits and a budget (2027-01-01).** Every call used to start at the first node,
+so our whole load landed on api.hive.blog and got rate-limited (429) first. Now (`src/server/hive-rpc/client.ts`):
+
+- each call starts at the next node in turn and fails over to the following healthy ones (at most 3);
+- a node that rate-limits us (429, or 503 with Retry-After) is left alone for its Retry-After, else 60 s doubling
+  on each further rate limit in a row, up to 10 minutes; not counted as a failure (failures keep the old rule:
+  2 in a row, 30 s);
+- politeness limits: `HIVE_RPC_NODE_MAX_CONCURRENT` (4) calls at once and `HIVE_RPC_NODE_MAX_CALLS_PER_SECOND` (4)
+  per node, `HIVE_RPC_MAX_CALLS_PER_SECOND` (12) across all; when no node has room the call is refused at once
+  (`HiveRpcError` kind `busy`) and, while that happens, admission refuses anonymous page loads with 503 +
+  Retry-After (`shed.overload`) rather than render pages of errors;
+- `/api/health` `load.hiveRpc`: calls per second against the budget, refused, and per node its state
+  (healthy, cooling until, failing), calls, rate limits and failures.
+
+The default list (`DEFAULT_HIVE_RPC_NODES`) holds only full nodes. Checked 2027-01-01 with one request per API
+(condenser_api get_dynamic_global_properties, get_accounts, get_content; database_api list_proposals; rc_api
+find_rc_accounts; bridge get_post, get_discussion, get_profile, get_ranked_posts; account_history_api
+get_account_history; block_api get_block_range):
+
+| Node | Result |
+|---|---|
+| api.hive.blog, api.deathwing.me, api.syncad.com, techcoderx.com, rpc.mahdiyari.info, api.c0ff33a.uk, hiveapi.actifit.io, api.openhive.network | every API answered (80–930 ms) |
+| hive-api.arcange.eu | every request timed out (8 s): dropped from the list |
+| hive.roelandp.nl | condenser get_accounts / get_content and account history answered HTTP 500: not listed |
+| anyx.io | every request timed out: not listed |
+| hived.emre.sh | no connection: not listed |
+
+With 8 nodes at 4 calls a second each the per-node caps allow 32 a second; the global 12 is the binding limit.
+Measured locally (production build, 4 fake nodes at 300–800 ms that sometimes answer 429, 10 anonymous clients
+on post and profile pages outside the mirror for 60 s, plus one signed-in page a second): 176 anonymous pages
+answered and 418 refused with 503 (`shed.overload`); HafSQL received 175 queries, all from the 60 signed-in
+pages; a second run with anonymous clients only sent HafSQL none.
 
 ## 17. Page load timings: cold loads, per read (2026-12-23, `feature/first-load-speed`)
 

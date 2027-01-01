@@ -2370,12 +2370,12 @@
     "keLoading": "Leyendo KE…"
   },
   "Degraded": {
-    "comments": "La base de datos de Hive no responde y este hilo es demasiado grande para leerlo desde un nodo de Hive, así que no se muestran sus comentarios. Inténtalo de nuevo en unos minutos.",
+    "comments": "Ahora mismo no se pudieron leer de Hive los comentarios de esta publicación, así que no se muestran. Inténtalo de nuevo en unos minutos.",
     "following": "La base de datos de Hive no responde, así que este feed usa las primeras miles de cuentas que sigues. Inténtalo de nuevo en unos minutos para tener la lista completa.",
     "userList": "La base de datos de Hive no responde: esta lista se lee desde un nodo de Hive, ordenada por nombre en lugar de por fecha, y puede estar incompleta.",
     "subscriptions": "La base de datos de Hive no responde: estas comunidades se leen desde un nodo de Hive, no en el orden en que te uniste.",
     "shorts": "3Speak no responde: estos son los shorts que listó hace unos minutos.",
-    "archive": "La base de datos de Hive no responde, así que los elementos más antiguos que solo ella guarda aún no se muestran. Vuelve a intentarlo en unos minutos."
+    "archive": "Ahora mismo no se pudieron leer de Hive los elementos más antiguos, así que aún no se muestran. Vuelve a intentarlo en unos minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",

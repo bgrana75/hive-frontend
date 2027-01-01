@@ -7,7 +7,7 @@ import { singleton } from "@/server/singleton";
 import { fetchHeadBlock, sendTransaction, type HeadBlock } from "./chain";
 import { createHiveRpcClient, type HiveRpcClient } from "./client";
 
-export type { CallOptions, HiveRpcClient, HiveRpcErrorKind, RpcParams } from "./client";
+export type { CallOptions, HiveRpcClient, HiveRpcErrorKind, HiveRpcNodeStats, HiveRpcStats, RpcParams } from "./client";
 export { HiveRpcError } from "./client";
 export type { HeadBlock } from "./chain";
 
@@ -24,7 +24,14 @@ export type { HeadBlock } from "./chain";
  * ```
  */
 export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () => {
-  const client = createHiveRpcClient({ nodes: env.HIVE_RPC_NODES });
+  const client = createHiveRpcClient({
+    nodes: env.HIVE_RPC_NODES,
+    limits: {
+      maxCallsPerSecond: env.HIVE_RPC_MAX_CALLS_PER_SECOND,
+      nodeMaxCallsPerSecond: env.HIVE_RPC_NODE_MAX_CALLS_PER_SECOND,
+      nodeMaxConcurrent: env.HIVE_RPC_NODE_MAX_CONCURRENT,
+    },
+  });
   if (!perfTraceEnabled()) return client;
   return { ...client, call: (method, params, schema, options) => traced("rpc", method, () => client.call(method, params, schema, options)) };
 });

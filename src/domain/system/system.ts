@@ -21,6 +21,8 @@ export interface FallbackHealth {
   total: number;
   lastAt: string | null;
   reads: Record<string, { count: number; lastAt: string; lastReason: string }>;
+  /** Fallback answers per reason; "reserved" are anonymous requests, never sent to HafSQL (not counted above). */
+  byReason?: Record<string, number>;
   /**
    * The ingest job (another process, so read from its state rows): whether it is reading the chain
    * instead of HafSQL, and how far the mirror is behind the chain (docs/INGEST.md §9). Null
@@ -50,13 +52,37 @@ export interface SystemHealth {
   };
   fallback: FallbackHealth;
   /**
-   * The process's load (docs/HAFSQL_NOTES.md §16 "Overload"): requests being rendered, waiting and
-   * refused by admission control (null where it is not installed), and HafSQL queries holding or
-   * waiting for a pool connection, refused when the queue was full, and given up by their caller.
+   * The process's load (docs/HAFSQL_NOTES.md §16 "Overload", "Sharing HafSQL"): requests being
+   * rendered, waiting and refused by admission control (null where it is not installed); HafSQL
+   * queries holding or waiting for a connection, started per second against the budget, and refused
+   * by reason (anonymous request, rate, busy); Hive API calls per second against the budget, and each
+   * public node's state.
    */
   load?: {
-    admission: { inFlight: number; queued: number; shed: { page: number; prefetch: number }; maxInFlight: number; maxQueued: number } | null;
-    hafsql: { inFlight: number; refused: number; abandoned: number };
+    admission: { inFlight: number; queued: number; shed: { page: number; prefetch: number; overload: number }; maxInFlight: number; maxQueued: number } | null;
+    hafsql: {
+      inFlight: number;
+      refused: number;
+      refusedBy: { reserved: number; rate: number; busy: number };
+      abandoned: number;
+      queriesPerSecond: number;
+      maxQueriesPerSecond: number;
+    };
+    hiveRpc: {
+      callsPerSecond: number;
+      maxCallsPerSecond: number;
+      refused: number;
+      nodes: {
+        node: string;
+        state: "healthy" | "cooling" | "failing";
+        coolingUntil: string | null;
+        inFlight: number;
+        callsPerSecond: number;
+        calls: number;
+        rateLimited: number;
+        failures: number;
+      }[];
+    };
   };
   /** Account creation (docs/AUTH.md §10): on or off, and the app account's claimed tokens (null when off or unknown). Nothing else. */
   accountCreation: { enabled: boolean; tokens: number | null };

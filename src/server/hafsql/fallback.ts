@@ -1,10 +1,11 @@
 import "server-only";
 
 import { env } from "@/config/env";
-import { hafsqlOutageOf, type HafsqlOutage } from "./errors";
+import { HafsqlReservedError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
 import { createLogger, throttledLogger, type Logger } from "@/server/logger";
 import { perfTraceEnabled, tracePerf } from "@/server/perf-trace";
 import { withReadSignal } from "@/server/read-signal";
+import { hafsqlAllowed } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 /**
@@ -33,7 +34,8 @@ import { singleton } from "@/server/singleton";
  *
  * Gateways never cache (CLAUDE.md §3): the caller learns the `source` and gives a fallback result
  * a shorter cache life (`src/domain/source/source.data.ts`). Every fallback is counted for
- * /api/health and logged, one line per read and reason per minute (an outage makes thousands). HAFSQL_FORCE_FALLBACK skips the primary (local testing).
+ * /api/health and logged, one line per read and reason per minute (an outage makes thousands). HAFSQL_FORCE_FALLBACK skips the primary (local testing);
+ * so does an anonymous request while HAFSQL_SIGNED_IN_ONLY is on (reason "reserved", `hafsqlAllowed`).
  */
 
 export type FallbackReason = HafsqlOutage | "budget" | "forced" | "miss";
@@ -104,6 +106,8 @@ export interface FallbackStats {
   /** ISO time of the latest fallback, or null. */
   lastAt: string | null;
   reads: Record<string, { count: number; lastAt: string; lastReason: FallbackReason }>;
+  /** Fallback answers per reason since the process started ("reserved": anonymous requests, HafSQL never asked). */
+  byReason: Partial<Record<FallbackReason, number>>;
 }
 
 export interface FallbackReader {
@@ -115,6 +119,11 @@ export interface FallbackReaderDeps {
   forced: boolean;
   log: Logger;
   now?: () => number;
+  /**
+   * Whether the current request may query HafSQL (`hafsqlAllowed`, src/server/request-access.ts).
+   * When not, the primary is never started: the Hive API answers, reason "reserved".
+   */
+  allowed?: () => boolean;
 }
 
 /** The budget ran out before the primary answered. Internal: never thrown to callers. */
@@ -130,13 +139,18 @@ class FallbackDeadlineExceeded extends Error {
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : "unknown");
 
-export function createFallbackReader({ forced, log: plainLog, now = Date.now }: FallbackReaderDeps): FallbackReader {
+export function createFallbackReader({ forced, log: plainLog, now = Date.now, allowed = () => true }: FallbackReaderDeps): FallbackReader {
   const log = throttledLogger(plainLog, { intervalMs: FALLBACK_LOG_INTERVAL_MS, now });
   let total = 0;
   let lastAt: string | null = null;
   const reads = new Map<string, { count: number; lastAt: string; lastReason: FallbackReason }>();
+  const byReason: Partial<Record<FallbackReason, number>> = {};
 
   const record = (name: string, reason: FallbackReason) => {
+    byReason[reason] = (byReason[reason] ?? 0) + 1;
+    // Anonymous requests answered by design are not HafSQL trouble: only counted by reason, so
+    // `lastAt` (and "running on fallback" in /api/health) still means HafSQL failed us.
+    if (reason === "reserved") return;
     const at = new Date(now()).toISOString();
     total += 1;
     lastAt = at;
@@ -183,6 +197,12 @@ export function createFallbackReader({ forced, log: plainLog, now = Date.now }: 
   return {
     async read<T>(request: FallbackRead<T>): Promise<Sourced<T>> {
       if (forced) return runFallback(request, "forced", new Error(`${request.name}: forced fallback failed`));
+      if (!allowed()) {
+        // An anonymous request (docs/HAFSQL_NOTES.md §16 "Sharing HafSQL"): the Hive API is the only
+        // source, so its "not found" is the answer (the chain has it first; HafSQL only lags it).
+        const result = await runFallback(request, "reserved", new HafsqlReservedError());
+        return request.isMiss?.(result.value) ? { ...result, missConfirmed: true } : result;
+      }
       let value: T;
       try {
         value = await within(request.primary, FALLBACK_BUDGET_MS[request.budget], () => new BudgetExceeded());
@@ -206,13 +226,13 @@ export function createFallbackReader({ forced, log: plainLog, now = Date.now }: 
       }
     },
 
-    stats: () => ({ forced, total, lastAt, reads: Object.fromEntries(reads) }),
+    stats: () => ({ forced, total, lastAt, reads: Object.fromEntries(reads), byReason: { ...byReason } }),
   };
 }
 
 /** The process's fallback reader. HAFSQL_FORCE_FALLBACK is read here and nowhere else. */
 export const fallbackReader: FallbackReader = singleton("fallback-reader", () =>
-  createFallbackReader({ forced: env.HAFSQL_FORCE_FALLBACK, log: createLogger("fallback") }),
+  createFallbackReader({ forced: env.HAFSQL_FORCE_FALLBACK, log: createLogger("fallback"), allowed: () => hafsqlAllowed() }),
 );
 
 /** Runs a read with its Hive API fallback (see the module comment). */

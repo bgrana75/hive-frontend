@@ -13,8 +13,10 @@ import { shareRecentRead, shortenOnFallback } from "@/domain/source/source.data"
 import { amountOf } from "@/domain/wallet/wallet";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeSchema } from "@/lib/hive-time";
-import { hafsql, readWithFallback } from "@/server/hafsql";
+import { createLastGood } from "@/lib/last-good";
+import { hafsql, hafsqlOutageOf, readWithFallback, type Sourced } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
+import { singleton } from "@/server/singleton";
 
 import type { ProfileList } from "./profile-tabs";
 import {
@@ -156,7 +158,25 @@ function readProfileRow(account: string) {
   return shareRecentRead(`user.profile:${account}`, () => readProfileRowNow(account));
 }
 
-function readProfileRowNow(account: string) {
+/**
+ * The last profile row read per account: when HafSQL may not or cannot answer and the Hive API fails
+ * too, the header still renders from it (marked as a fallback answer, so it is cached briefly).
+ */
+const lastGoodProfiles = singleton("user.profile.last-good", () => createLastGood<HafsqlProfileRow>({ max: 2_000 }));
+
+async function readProfileRowNow(account: string): Promise<Sourced<HafsqlProfileRow | null>> {
+  try {
+    const read = await readProfileRowFromSources(account);
+    if (read.value) lastGoodProfiles.set(account, read.value);
+    return read;
+  } catch (error) {
+    const kept = hafsqlOutageOf(error) !== null ? lastGoodProfiles.get(account) : undefined;
+    if (kept) return { value: kept, source: "fallback" };
+    throw error;
+  }
+}
+
+function readProfileRowFromSources(account: string) {
   return readWithFallback<HafsqlProfileRow | null>({
     name: "user.profile",
     budget: "lookup",

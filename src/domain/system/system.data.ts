@@ -104,7 +104,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
     checkedAt: new Date().toISOString(),
     gateways,
     fallback: { ...stats, active: stats.forced || isFallbackActive(stats.lastAt, Date.now()), ingest },
-    load: { admission: admissionStats(), hafsql: hafsql.stats() },
+    load: { admission: admissionStats(), hafsql: hafsql.stats(), hiveRpc: hiveRpc.stats() },
     accountCreation,
   };
 }

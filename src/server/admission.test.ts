@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Agent, Server, request as httpRequest, type ClientRequest, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { currentRequestAccess } from "./request-access";
 import { admissionClassOf, createAdmission, installAdmission } from "./admission";
 
 const limits = { maxInFlight: 4, maxQueued: 2, maxWaitMs: 5_000, retryAfterSeconds: 30 };
@@ -37,7 +38,7 @@ describe("createAdmission", () => {
     expect(await admission.admit("prefetch")).toBe(true);
     expect(await admission.admit("page")).toBe(true);
     expect(await admission.admit("prefetch")).toBe(false);
-    expect(admission.stats().shed).toEqual({ page: 0, prefetch: 1 });
+    expect(admission.stats().shed).toEqual({ page: 0, prefetch: 1, overload: 0 });
   });
 
   it("always starts exempt requests (signed in, health), counting them", async () => {
@@ -63,23 +64,24 @@ describe("admissionClassOf", () => {
 
 describe("installAdmission on a real server", () => {
   /** A server whose `/slow` answers only when the test says so; `/fast` answers at once. */
-  async function harness(limits = { maxInFlight: 2, maxQueued: 4, maxWaitMs: 5_000, retryAfterSeconds: 30 }) {
+  async function harness(limits = { maxInFlight: 2, maxQueued: 4, maxWaitMs: 5_000, retryAfterSeconds: 30 }, overloaded = () => false) {
     const admission = createAdmission(limits);
     class TestServer extends Server {}
-    installAdmission(TestServer, admission);
+    installAdmission(TestServer, admission, { overloaded });
     const pending: ServerResponse[] = [];
     let served = 0;
     const server = new TestServer((request, response) => {
       served += 1;
       if (request.url === "/slow") pending.push(response);
+      else if (request.url === "/access") response.end(JSON.stringify(currentRequestAccess() ?? null));
       else response.end("ok");
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     const agent = new Agent({ keepAlive: true, maxSockets: 20 });
-    const get = (path: string, options: { signal?: AbortSignal; method?: string } = {}) =>
+    const get = (path: string, options: { signal?: AbortSignal; method?: string; cookie?: string } = {}) =>
       new Promise<{ status: number; body: string; request: ClientRequest }>((resolve, reject) => {
-        const request = httpRequest({ host: "127.0.0.1", port, path, agent, method: options.method ?? "GET", signal: options.signal }, (response) => {
+        const request = httpRequest({ host: "127.0.0.1", port, path, agent, method: options.method ?? "GET", signal: options.signal, headers: options.cookie ? { cookie: options.cookie } : {} }, (response) => {
           let body = "";
           response.on("data", (chunk: Buffer) => (body += chunk.toString()));
           response.on("end", () => resolve({ status: response.statusCode ?? 0, body, request }));
@@ -158,5 +160,21 @@ describe("installAdmission on a real server", () => {
     await Promise.allSettled([slow, queued, leaving]);
     await h.settle(() => h.admission.stats().inFlight === 0 && h.admission.stats().queued === 0);
     expect(h.admission.stats().inFlight).toBeGreaterThanOrEqual(0);
+  });
+
+  it("tells the gateways who each request is for: a session cookie is a signed-in reader", async () => {
+    const h = await harness();
+    await expect(h.get("/access", { cookie: "theme=night; __Host-session=abc" })).resolves.toMatchObject({ body: JSON.stringify({ signedIn: true, healthCheck: false }) });
+    await expect(h.get("/access")).resolves.toMatchObject({ body: JSON.stringify({ signedIn: false, healthCheck: false }) });
+    expect(currentRequestAccess()).toBeUndefined();
+    await h.close();
+  });
+
+  it("sheds anonymous requests while overloaded (the Hive API budget is spent), never signed-in ones", async () => {
+    const h = await harness(undefined, () => true);
+    await expect(h.get("/fast")).resolves.toMatchObject({ status: 503 });
+    await expect(h.get("/fast", { cookie: "session=abc" })).resolves.toMatchObject({ status: 200 });
+    expect(h.admission.stats().shed.overload).toBe(1);
+    await h.close();
   });
 });
