@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { commentOperation, MAX_COMMENT_BODY_BYTES, utf8Length } from "@/domain/comment/comment-operation";
 import { routes } from "@/config/routes";
+import type { Degradable } from "@/domain/source/source";
 import { SNAP_COMPOSE_CONTAINER, SNAP_CONTAINER_CONFIG } from "@/config/snaps";
 import { payoutDisplay, SNAP_CONTAINERS, withoutImages, type ContentVisibility, type PayoutDisplay } from "@/domain/content/content";
 import { isCommunityName, isPermlink } from "@/domain/content/hive-identifiers";
@@ -105,7 +106,7 @@ export interface SnapPage {
 }
 
 /** One page of the timeline, newest first. */
-export interface SnapTimelinePage {
+export interface SnapTimelinePage extends Degradable {
   snaps: SnapSummary[];
   /** Opaque; pass back to get the next page. Null at the end. */
   nextCursor: string | null;

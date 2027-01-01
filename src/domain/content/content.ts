@@ -792,8 +792,11 @@ export const afterId = (beforeId: number | null): ChainAfter | null => (beforeId
 export interface ArchivePageSources<MirrorRow extends ArchiveMirrorRow, ChainItem extends ArchiveKeyed> {
   /** Up to `limit` mirror rows after the keyset (null = from the newest). */
   mirror: (after: { createdAt: Date; id: number } | null, limit: number) => Promise<MirrorRow[]>;
-  /** One chain page of at most `limit` items after `after`, and where the next starts (null: the chain's end). */
-  chain: (after: ChainAfter, limit: number) => Promise<{ items: ChainItem[]; next: ChainAfter | null }>;
+  /**
+   * One chain page of at most `limit` items after `after`, and where the next starts (null: the
+   * chain's end). Null when the chain cannot be read now (HafSQL unavailable and no fallback).
+   */
+  chain: (after: ChainAfter, limit: number) => Promise<{ items: ChainItem[]; next: ChainAfter | null } | null>;
 }
 
 /** An item's content key, when it has one (`contentKey`): what the pager de-duplicates by. */
@@ -803,6 +806,14 @@ export type ArchiveKeyed = { author?: string; permlink?: string };
 export type ArchiveMirrorRow = ArchiveKeyed & { created_at: Date; id: number };
 
 const keyOfItem = ({ author, permlink }: ArchiveKeyed): string | null => (author && permlink ? contentKey(author, permlink) : null);
+
+export interface ArchivePageResult<MirrorRow, ChainItem> {
+  mirror: MirrorRow[];
+  chain: ChainItem[];
+  nextCursor: ArchiveCursor | null;
+  /** The page needed the chain and could not read it (the list shows a notice; the cursor retries). */
+  chainUnavailable?: true;
+}
 
 export interface ArchivePageOptions {
   /**
@@ -827,10 +838,13 @@ export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem 
   size: number,
   sources: ArchivePageSources<MirrorRow, ChainItem>,
   { fillFirstPage = true }: ArchivePageOptions = {},
-): Promise<{ mirror: MirrorRow[]; chain: ChainItem[]; nextCursor: ArchiveCursor | null }> {
+): Promise<ArchivePageResult<MirrorRow, ChainItem>> {
   if (cursor?.phase === "chain") {
     const createdBefore = cursor.createdBefore === null ? null : new Date(cursor.createdBefore);
-    const page = await sources.chain({ beforeId: cursor.beforeId, createdBefore, last: cursor.last ?? null }, size);
+    const after = { beforeId: cursor.beforeId, createdBefore, last: cursor.last ?? null };
+    const page = await sources.chain(after, size);
+    // The chain cannot be read now: nothing this time, and the same place next time.
+    if (page === null) return { mirror: [], chain: [], nextCursor: chainCursor(after), chainUnavailable: true };
     return { mirror: [], chain: page.items, nextCursor: chainCursor(page.next) };
   }
   const after = cursor ? { createdAt: new Date(cursor.createdAt), id: cursor.id } : null;
@@ -848,6 +862,8 @@ export async function archivePage<MirrorRow extends ArchiveMirrorRow, ChainItem 
   };
   if (rows.length === size || (cursor === null && !fillFirstPage)) return { mirror: rows, chain: [], nextCursor: chainCursor(handover) };
   const page = await sources.chain(handover, size - rows.length);
+  // The chain cannot be read now: the mirror's rows, and the chain's part on the next page.
+  if (page === null) return { mirror: rows, chain: [], nextCursor: chainCursor(handover), chainUnavailable: true };
   // The chain starts after the mirror's last item by key (exclusive); an item both sources hold is
   // still shown once, from the mirror (the browser's list de-duplicates across pages: `uniqueItems`).
   const mirrored = new Set(rows.map(keyOfItem));

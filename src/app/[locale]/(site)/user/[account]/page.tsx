@@ -7,6 +7,8 @@ import { ErrorBoundary } from "@/components/ui/error-state";
 import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
 import { ProfileBlogPosts, ProfilePostViewTabs, ProfileTabControls } from "@/components/user/profile-post-views";
 import { getAuthorBlog, getAuthorPosts } from "@/domain/post/post.data";
+import type { PostFeedPage } from "@/domain/post/post";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { parseProfilePostView } from "@/domain/user/profile-tabs";
 
 type Props = PageProps<"/[locale]/user/[account]">;
@@ -52,6 +54,15 @@ async function PostList({ account, searchParams }: { account: string; searchPara
   return view === "blog" ? (
     <ProfileBlogPosts account={account} initialPage={await getAuthorBlog(account, null)} />
   ) : (
-    <PostFeed sort="new" scope={{ kind: "author", name: account }} initialPage={await getAuthorPosts(account, null, await viewerIs(account))} />
+    <AuthorPosts account={account} page={await getAuthorPosts(account, null, await viewerIs(account))} />
+  );
+}
+
+function AuthorPosts({ account, page }: { account: string; page: PostFeedPage }) {
+  return (
+    <>
+      {page.degraded ? <DegradedNotice area="archive" /> : null}
+      <PostFeed sort="new" scope={{ kind: "author", name: account }} initialPage={page} />
+    </>
   );
 }

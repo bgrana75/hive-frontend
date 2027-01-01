@@ -2,8 +2,9 @@ import "server-only";
 
 import { env } from "@/config/env";
 import { hafsqlOutageOf, type HafsqlOutage } from "./errors";
-import { createLogger, type Logger } from "@/server/logger";
+import { createLogger, throttledLogger, type Logger } from "@/server/logger";
 import { perfTraceEnabled, tracePerf } from "@/server/perf-trace";
+import { withReadSignal } from "@/server/read-signal";
 import { singleton } from "@/server/singleton";
 
 /**
@@ -14,7 +15,13 @@ import { singleton } from "@/server/singleton";
  * - the circuit breaker is open, HAFSQL_* is not set, the connection failed or the node is full,
  *   or the statement timed out (`hafsqlOutageOf`);
  * - or the primary did not answer within the read's budget (`FALLBACK_BUDGET_MS`): a slow node
- *   must not hold the page. The abandoned query ends at its own statement timeout.
+ *   must not hold the page. The primary runs under a read signal (src/server/read-signal.ts) that
+ *   aborts then, so the HafSQL client stops retrying and waiting for a connection, and counts the
+ *   miss for its breaker; a statement already running ends at its own statement timeout.
+ *
+ * The fallback runs under a signal that aborts at FALLBACK_DEADLINE_MS (the Hive RPC client stops
+ * its call), and the caller stops waiting for it then: a read holds its page for at most its
+ * budget plus the deadline, whatever both sources do (docs/HAFSQL_NOTES.md §16 "Outage bounds").
  *
  * Any other primary error (bad SQL, a mapping bug, a validation error) is rethrown as it is: a
  * fallback must never hide wrong data. When the fallback fails too, the PRIMARY's error is thrown,
@@ -25,8 +32,8 @@ import { singleton } from "@/server/singleton";
  * has the item.
  *
  * Gateways never cache (CLAUDE.md §3): the caller learns the `source` and gives a fallback result
- * a shorter cache life (`src/domain/source/source.data.ts`). Every fallback is logged and counted
- * for /api/health. HAFSQL_FORCE_FALLBACK skips the primary (local testing).
+ * a shorter cache life (`src/domain/source/source.data.ts`). Every fallback is counted for
+ * /api/health and logged, one line per read and reason per minute (an outage makes thousands). HAFSQL_FORCE_FALLBACK skips the primary (local testing).
  */
 
 export type FallbackReason = HafsqlOutage | "budget" | "forced" | "miss";
@@ -70,6 +77,16 @@ export const FALLBACK_BUDGET_MS = {
 
 export type FallbackBudget = keyof typeof FALLBACK_BUDGET_MS;
 
+/**
+ * How long the Hive API reader may take before the read gives up (the primary's error is thrown).
+ * A keyed bridge call is 0.2–0.8 s; the Hive RPC client tries up to three nodes at BRIDGE_TIMEOUT_MS
+ * (3 s) each, so this allows one full failover of one call, or a few healthy calls in a row.
+ */
+export const FALLBACK_DEADLINE_MS = 10_000;
+
+/** Repeated fallback log lines (same read, same reason) are summarised once per this interval. */
+export const FALLBACK_LOG_INTERVAL_MS = 60_000;
+
 export interface FallbackRead<T> {
   /** Stable name of the read for logs and /api/health, e.g. "content.byKey". */
   name: string;
@@ -103,9 +120,18 @@ export interface FallbackReaderDeps {
 /** The budget ran out before the primary answered. Internal: never thrown to callers. */
 class BudgetExceeded extends Error {}
 
+/** The fallback did not answer by FALLBACK_DEADLINE_MS. */
+class FallbackDeadlineExceeded extends Error {
+  constructor() {
+    super(`the Hive API did not answer within ${FALLBACK_DEADLINE_MS} ms`);
+    this.name = "FallbackDeadlineExceeded";
+  }
+}
+
 const errorName = (error: unknown) => (error instanceof Error ? error.name : "unknown");
 
-export function createFallbackReader({ forced, log, now = Date.now }: FallbackReaderDeps): FallbackReader {
+export function createFallbackReader({ forced, log: plainLog, now = Date.now }: FallbackReaderDeps): FallbackReader {
+  const log = throttledLogger(plainLog, { intervalMs: FALLBACK_LOG_INTERVAL_MS, now });
   let total = 0;
   let lastAt: string | null = null;
   const reads = new Map<string, { count: number; lastAt: string; lastReason: FallbackReason }>();
@@ -117,30 +143,39 @@ export function createFallbackReader({ forced, log, now = Date.now }: FallbackRe
     reads.set(name, { count: (reads.get(name)?.count ?? 0) + 1, lastAt: at, lastReason: reason });
   };
 
-  /** The primary, or BudgetExceeded once its budget runs out. A late primary result or error is dropped. */
-  async function withinBudget<T>(primary: () => Promise<T>, budgetMs: number): Promise<T> {
+  /**
+   * `run` under a read signal that aborts after `ms`; rejects with `expired()` then. A late result or
+   * error is dropped: the caller has moved on, and the gateways stop what they can.
+   */
+  async function within<T>(run: () => Promise<T>, ms: number, expired: () => Error): Promise<T> {
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const running = primary();
+    const running = withReadSignal(controller.signal, run);
     running.catch(() => {});
-    const expired = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new BudgetExceeded()), budgetMs);
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(expired());
+        controller.abort();
+      }, ms);
     });
     try {
-      return await Promise.race([running, expired]);
+      return await Promise.race([running, deadline]);
     } finally {
       clearTimeout(timer);
     }
   }
 
+  const fallbackOf = <T>(request: FallbackRead<T>) => within(request.fallback, FALLBACK_DEADLINE_MS, () => new FallbackDeadlineExceeded());
+
   async function runFallback<T>(request: FallbackRead<T>, reason: FallbackReason, primaryError: unknown): Promise<Sourced<T>> {
     const started = now();
     try {
-      const value = await request.fallback();
+      const value = await fallbackOf(request);
       record(request.name, reason);
-      log.info(`${request.name}: HafSQL ${reason}, answered by the Hive API in ${now() - started} ms`);
+      log.info(`${request.name}:${reason}`, `${request.name}: HafSQL ${reason}, answered by the Hive API in ${now() - started} ms`);
       return { value, source: "fallback", reason };
     } catch (fallbackError) {
-      log.error(`${request.name}: HafSQL ${reason} and the Hive API failed too (${errorName(fallbackError)})`);
+      log.error(`${request.name}:${reason}:failed`, `${request.name}: HafSQL ${reason} and the Hive API failed too (${errorName(fallbackError)})`);
       throw primaryError;
     }
   }
@@ -150,7 +185,7 @@ export function createFallbackReader({ forced, log, now = Date.now }: FallbackRe
       if (forced) return runFallback(request, "forced", new Error(`${request.name}: forced fallback failed`));
       let value: T;
       try {
-        value = await withinBudget(request.primary, FALLBACK_BUDGET_MS[request.budget]);
+        value = await within(request.primary, FALLBACK_BUDGET_MS[request.budget], () => new BudgetExceeded());
       } catch (error) {
         const reason = error instanceof BudgetExceeded ? "budget" : hafsqlOutageOf(error);
         if (reason === null) throw error;
@@ -160,13 +195,13 @@ export function createFallbackReader({ forced, log, now = Date.now }: FallbackRe
       // HafSQL answered without the item; the chain may have it already. The miss stands when the
       // Hive API has nothing better or fails (it is an extra, not a replacement here).
       try {
-        const fresh = await request.fallback();
+        const fresh = await fallbackOf(request);
         if (request.isMiss(fresh)) return { value, source: "primary", missConfirmed: true };
         record(request.name, "miss");
-        log.info(`${request.name}: not in HafSQL yet, answered by the Hive API`);
+        log.info(`${request.name}:miss`, `${request.name}: not in HafSQL yet, answered by the Hive API`);
         return { value: fresh, source: "fallback", reason: "miss" };
       } catch (error) {
-        log.info(`${request.name}: not in HafSQL yet, and the Hive API failed (${errorName(error)})`);
+        log.info(`${request.name}:miss:failed`, `${request.name}: not in HafSQL yet, and the Hive API failed (${errorName(error)})`);
         return { value, source: "primary" };
       }
     },

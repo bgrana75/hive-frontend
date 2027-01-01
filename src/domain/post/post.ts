@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { CommunityRef } from "@/domain/community/community";
+import type { Degradable } from "@/domain/source/source";
 import type { ContentVisibility, PayoutDisplay } from "@/domain/content/content";
 import type { EmbedProvider } from "@/domain/content/embed";
 // Relative, not "@/": next.config imports this module through src/config/routes.ts, and the
@@ -221,7 +222,7 @@ export interface PostPage {
 }
 
 /** One page of a posts feed. */
-export interface PostFeedPage {
+export interface PostFeedPage extends Degradable {
   posts: PostSummary[];
   /** Opaque; pass back to get the next page. Null at the end. */
   nextCursor: string | null;

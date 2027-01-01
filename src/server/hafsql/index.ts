@@ -6,12 +6,12 @@ import { env } from "@/config/env";
 import { perfTraceEnabled, sqlLabel, tracePerf, traced } from "@/server/perf-trace";
 import { singleton } from "@/server/singleton";
 
-import { createHafsqlClient, type HafsqlClient } from "./client";
+import { createHafsqlClient, HAFSQL_POOL_SIZE, type HafsqlClient } from "./client";
 import { HafsqlConfigError } from "./errors";
 import { hafsqlTypes } from "./type-parsers";
 
-export type { HafsqlClient, QueryOptions } from "./client";
-export { HafsqlConfigError, HafsqlUnavailableError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
+export type { HafsqlClient, HafsqlClientStats, QueryOptions } from "./client";
+export { HafsqlBusyError, HafsqlConfigError, HafsqlUnavailableError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
 
 const REQUIRED = ["HAFSQL_HOST", "HAFSQL_DB", "HAFSQL_USER", "HAFSQL_PASSWORD"] as const;
 
@@ -34,8 +34,8 @@ function createPool(): Pool {
     // not verification turned off.
     ssl: env.HAFSQL_SSL,
     types: hafsqlTypes,
-    // The public node is shared and has few connection slots.
-    max: 5,
+    // The public node is shared and has few connection slots; the client bounds the queue (client.ts).
+    max: HAFSQL_POOL_SIZE,
     // A new connection costs ~0.7 s (TCP, TLS, authentication: about four round trips) before the
     // query's own two, so with a 5 s idle timeout a quiet site paid it on nearly every page. Three
     // connections stay open while idle: a page reads at most two things from HafSQL at once, and a

@@ -61,7 +61,8 @@ export function toAuthorComment(
 
 /**
  * One page of `account`'s replies (not snaps, not replies in snap threads), newest first, after
- * `cursor` (null for the first page). Throws when HafSQL fails; the tab shows its error state.
+ * `cursor` (null for the first page). When HafSQL cannot answer, an empty page with `degraded` and a
+ * cursor that tries again (the tab shows the notice).
  */
 export async function getAuthorComments(account: string, cursor: string | null): Promise<AuthorCommentPage> {
   await connection();
@@ -79,6 +80,11 @@ async function cachedAuthorComments(account: string, beforeId: number | null): P
     getContentRenderer("comment"),
     authorChainPage(account, "comment", { beforeId, createdBefore: null }, AUTHOR_COMMENT_PAGE_SIZE),
   ]);
+  if (page === null) {
+    // HafSQL cannot answer: nothing this time, kept briefly, and the same place next time.
+    shortenOnFallback("fallback");
+    return { comments: [], nextCursor: encodeArchiveCursor({ phase: "chain", beforeId, createdBefore: null }), asOf: asOf.toISOString(), degraded: true };
+  }
   shortenOnFallback(...page.items.map(({ content }) => content.source));
   const likes = await likeCounts(page.items.map(({ content }) => content));
   return {

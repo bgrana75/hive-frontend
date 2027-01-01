@@ -3,8 +3,9 @@ import "server-only";
 import type { QueryResultRow } from "pg";
 
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
+import { currentReadSignal } from "@/server/read-signal";
 
-import { HafsqlUnavailableError, isAtCapacity, isRetryable } from "./errors";
+import { HafsqlAbandonedError, HafsqlBusyError, HafsqlUnavailableError, isAtCapacity, isRetryable, isStatementTimeout } from "./errors";
 
 /** The slice of a `pg` pool client this gateway uses. Lets tests drive it without a network. */
 export interface HafsqlConnection {
@@ -41,6 +42,17 @@ export interface HafsqlClient {
   ): Promise<Row[]>;
   /** Closes the pool. For scripts and tests; the app never needs it. */
   end(): Promise<void>;
+  /** Queries holding or waiting for a connection now, and counts since start, for /api/health and tests. */
+  stats(): HafsqlClientStats;
+}
+
+export interface HafsqlClientStats {
+  /** Queries holding a pool connection or waiting for one. At most HAFSQL_POOL_SIZE + HAFSQL_MAX_WAITING. */
+  inFlight: number;
+  /** Refused at once because the pool and its queue were full (HafsqlBusyError). */
+  refused: number;
+  /** Given up because the caller stopped waiting (its read's budget ran out). */
+  abandoned: number;
 }
 
 export interface HafsqlClientDeps {
@@ -49,7 +61,21 @@ export interface HafsqlClientDeps {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   breaker?: CircuitBreaker;
+  /** Connections the pool opens at most (the pool is created with the same number). */
+  poolSize?: number;
+  /** Queries that may wait for a connection once all are in use; the next one is refused (busy). */
+  maxWaiting?: number;
 }
+
+/** The public node is shared and has few connection slots: our pool opens at most this many. */
+export const HAFSQL_POOL_SIZE = 5;
+/**
+ * Queries that may wait for a pool connection when all are in use. A page load reads at most a few
+ * things from HafSQL at once, so this is several pages' worth; beyond it a query is refused at once
+ * (HafsqlBusyError) and a read with a fallback goes to the Hive API without waiting. Without this
+ * bound the pool's own queue grows with the request rate whenever the node is slow.
+ */
+export const HAFSQL_MAX_WAITING = 10;
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
 export const DEFAULT_MAX_ATTEMPTS = 3;
@@ -63,13 +89,25 @@ const CLIENT_TIMEOUT_MARGIN_MS = 5_000;
 
 export const BREAKER_FAILURE_THRESHOLD = 5;
 export const BREAKER_COOLDOWN_MS = 60_000;
+/** After the cooldown one trial query runs at a time; a trial without a verdict is replaced after this. */
+export const BREAKER_TRIAL_TIMEOUT_MS = DEFAULT_TIMEOUT_MS + CLIENT_TIMEOUT_MARGIN_MS + 5_000;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const toError = (value: unknown) => (value instanceof Error ? value : new Error(String(value)));
 
 /**
- * The HafSQL client: retry on transient errors, circuit breaker, per-query statement timeout.
+ * The HafSQL client: retry on transient errors, circuit breaker, per-query statement timeout, and
+ * bounds for when the node is slow or down (docs/HAFSQL_NOTES.md §16 "Outage bounds"):
+ *
+ * - at most `poolSize + maxWaiting` queries hold or wait for a connection; the next is refused at
+ *   once (HafsqlBusyError);
+ * - a query run under a read signal (src/server/read-signal.ts) whose caller stopped waiting is not
+ *   retried, stops waiting for a connection (one that arrives later goes straight back to the pool),
+ *   and counts as a failure for the breaker when it was already running; a statement timeout counts
+ *   too. A running statement is left to its own statement timeout: cancelling it would cost the
+ *   shared node a new connection;
+ * - after the cooldown the breaker lets one trial query through at a time.
  *
  * The timeout is set with `SET LOCAL` inside a read-only transaction, in the same round trip as
  * `BEGIN`, so a query costs three round trips (BEGIN + SET LOCAL, the query, COMMIT), of which
@@ -85,16 +123,90 @@ export function createHafsqlClient({
   breaker = createCircuitBreaker({
     failureThreshold: BREAKER_FAILURE_THRESHOLD,
     cooldownMs: BREAKER_COOLDOWN_MS,
+    trialTimeoutMs: BREAKER_TRIAL_TIMEOUT_MS,
     now,
   }),
+  poolSize = HAFSQL_POOL_SIZE,
+  maxWaiting = HAFSQL_MAX_WAITING,
 }: HafsqlClientDeps): HafsqlClient {
   let pool: HafsqlPool | undefined;
   const getPool = () => (pool ??= createPool());
+  const counts: HafsqlClientStats = { inFlight: 0, refused: 0, abandoned: 0 };
 
-  async function runOnce(sql: string, params: readonly unknown[], timeoutMs: number) {
-    const connection = await getPool().connect();
+  /**
+   * A pool connection, counted in `inFlight` until `done` runs. Refused when the pool and its queue
+   * are full; given up when `signal` aborts first (a connection that arrives later is released).
+   */
+  async function acquire(signal: AbortSignal | undefined): Promise<{ connection: HafsqlConnection; done: () => void }> {
+    if (counts.inFlight >= poolSize + maxWaiting) {
+      counts.refused += 1;
+      throw new HafsqlBusyError();
+    }
+    counts.inFlight += 1;
+    let counted = true;
+    const done = () => {
+      if (counted) counts.inFlight -= 1;
+      counted = false;
+    };
+    const connecting = getPool().connect();
+    if (!signal) {
+      try {
+        return { connection: await connecting, done };
+      } catch (error) {
+        done();
+        throw error;
+      }
+    }
+    let onAbort: () => void = () => {};
+    const abandoned = new Promise<never>((_, reject) => {
+      onAbort = () => reject(new HafsqlAbandonedError());
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      return { connection: await Promise.race([connecting, abandoned]), done };
+    } catch (error) {
+      if (error instanceof HafsqlAbandonedError) {
+        counts.abandoned += 1;
+        // The pool still owes us this connection (or an error): hand it straight back. A failed
+        // connect still counts for the breaker, so a node that is down opens it.
+        connecting.then(
+          (connection) => {
+            connection.release();
+            done();
+          },
+          (error: unknown) => {
+            if (isRetryable(error)) breaker.recordFailure();
+            done();
+          },
+        );
+      } else {
+        done();
+      }
+      throw error;
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  /** `missed`: set when the caller stopped waiting while the node ran the query (already counted as a failure). */
+  async function runOnce(sql: string, params: readonly unknown[], timeoutMs: number, signal: AbortSignal | undefined, attempt: { missed: boolean }) {
+    const { connection: pooled, done } = await acquire(signal);
+    const connection: HafsqlConnection = {
+      query: (config) => pooled.query(config),
+      release: (error) => {
+        pooled.release(error);
+        done();
+      },
+    };
     const control = (text: string) =>
       connection.query({ text, query_timeout: CLIENT_TIMEOUT_MARGIN_MS });
+    // The caller stopped waiting while the node was working on it: the node missed the budget.
+    const onAbort = () => {
+      attempt.missed = true;
+      breaker.recordFailure();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     let rows: QueryResultRow[];
     try {
       await control(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${timeoutMs}`);
@@ -116,6 +228,8 @@ export function createHafsqlClient({
         );
       }
       throw error;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
     }
     // The rows are final already, so the caller does not wait for COMMIT (one round trip, ~165 ms
     // from our server): the connection goes back to the pool once it has ended the transaction,
@@ -138,27 +252,45 @@ export function createHafsqlClient({
       }
       // Configuration problems surface here, before the breaker: they are not outages.
       getPool();
+      const signal = currentReadSignal();
 
       let lastError: unknown;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (signal?.aborted) {
+          counts.abandoned += 1;
+          throw new HafsqlAbandonedError();
+        }
         if (!breaker.canRequest()) throw new HafsqlUnavailableError();
+        const outcome = { missed: false };
         try {
-          const rows = await runOnce(sql, params, timeoutMs);
+          const rows = await runOnce(sql, params, timeoutMs, signal, outcome);
           breaker.recordSuccess();
           return rows as Row[];
         } catch (error) {
           lastError = error;
+          if (error instanceof HafsqlBusyError || error instanceof HafsqlAbandonedError) throw error;
           if (isAtCapacity(error)) {
             breaker.trip();
             throw error;
           }
-          if (!isRetryable(error)) throw error;
-          breaker.recordFailure();
+          if (isStatementTimeout(error)) {
+            // The node is up but too slow for this query: not retried (more load), but a failure.
+            if (!outcome.missed) breaker.recordFailure();
+            throw error;
+          }
+          if (!isRetryable(error)) {
+            // The node answered (bad SQL, a type error): it is up.
+            breaker.recordSuccess();
+            throw error;
+          }
+          if (!outcome.missed) breaker.recordFailure();
           if (attempt < maxAttempts) await sleep(attempt * RETRY_BACKOFF_MS);
         }
       }
       throw lastError;
     },
+
+    stats: () => ({ ...counts }),
 
     async end() {
       const current = pool;

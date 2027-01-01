@@ -1416,27 +1416,36 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
  * hivemind (AUTHOR_KEYS_SQL), then the content by key (`chainContentByKeys`), in two round trips
  * (about 0.2 s each). At most `limit` items, plus whether there is more. Deleted content is left
  * out; visibility is the caller's (the public rule, or everything on the owner's own profile).
- * Throws when HafSQL fails.
+ * Null when HafSQL is unavailable or slower than its budget (there is no Hive API reader for these
+ * pages): the list shows what it has with a notice, and its cursor tries again later.
  */
 export async function authorChainPage(
   author: string,
   kind: AuthorContentKind,
   after: ChainAfter,
   limit: number,
-): Promise<AuthorChainPage> {
-  const keyRows = await hafsql.query<HafsqlAuthorKeyRow>(
-    AUTHOR_KEYS_SQL[kind],
-    [
-      author,
-      after.beforeId,
-      after.createdBefore?.toISOString() ?? null,
-      limit + 1,
-      ...(kind === "post" ? [] : [AUTHOR_SCAN_BUDGET, SNAP_CONTAINERS]),
-      // The key the page goes on after (the mirror's last item): its id is the exclusive start.
-      after.last?.author === author ? after.last.permlink : null,
-    ],
-    { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
-  );
+): Promise<AuthorChainPage | null> {
+  const { value: keyRows } = await readWithFallback<HafsqlAuthorKeyRow[] | null>({
+    name: `content.author${kind === "post" ? "Posts" : kind === "snap" ? "Snaps" : "Comments"}Page`,
+    budget: "list",
+    primary: () =>
+      hafsql.query<HafsqlAuthorKeyRow>(
+        AUTHOR_KEYS_SQL[kind],
+        [
+          author,
+          after.beforeId,
+          after.createdBefore?.toISOString() ?? null,
+          limit + 1,
+          ...(kind === "post" ? [] : [AUTHOR_SCAN_BUDGET, SNAP_CONTAINERS]),
+          // The key the page goes on after (the mirror's last item): its id is the exclusive start.
+          after.last?.author === author ? after.last.permlink : null,
+        ],
+        { timeoutMs: LOOKUP_TIMEOUT_MS, maxAttempts: 2 },
+      ),
+    // No Hive API read pages like hivemind's ids (docs/HAFSQL_NOTES.md §16): "cannot read now".
+    fallback: async () => null,
+  });
+  if (keyRows === null) return null;
   const matches = keyRows.filter((row): row is HafsqlAuthorKeyRow & { id: number; permlink: string } => row.id !== null && row.permlink !== null);
   const shown = matches.slice(0, limit);
   const contents = await chainContentByKeys(shown.map(({ permlink }) => ({ author, permlink })));

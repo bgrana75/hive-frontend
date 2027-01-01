@@ -323,7 +323,8 @@ const isHiddenSnap = (row: SnapDetailRow) => row.deleted || visibilityOf(row.mod
  * null for the first page): the mirror for the recent pages, then HafSQL by author (`archivePage`),
  * both mapped by `toSnapSummary`. Others see the snaps IS_VISIBLE_SNAP allows (the timeline's own
  * leaving-out of automated accounts and auto threads does not apply on a profile); with `own`
- * every snap that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
+ * every snap that is not deleted. When a page needs HafSQL and it cannot answer, the page has what
+ * the mirror gave and `degraded`, and its cursor tries the chain again.
  */
 export async function getAuthorSnaps(account: string, cursor: string | null, own = false): Promise<SnapTimelinePage> {
   await connection();
@@ -348,17 +349,22 @@ async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, 
         ORDER BY c.created_at DESC, c.id DESC
         LIMIT ${limit}`,
       chain: async (after, limit) => {
-        const { items, nextBeforeId } = await authorChainPage(account, "snap", after, limit);
+        const chain = await authorChainPage(account, "snap", after, limit);
+        if (chain === null) return null;
+        const { items, nextBeforeId } = chain;
         shortenOnFallback(...items.map(({ content }) => content.source));
         const rows = await chainSnapRows(items.map(({ content }) => content));
         return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), next: afterId(nextBeforeId) };
       },
     }),
   ]);
+  // A page whose chain part could not be read is kept only briefly, then read again.
+  if (page.chainUnavailable) shortenOnFallback("fallback");
   return {
     snaps: [...page.mirror, ...page.chain].map((row) => toSnapSummary(row, asOf, render)),
     nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
     asOf: asOf.toISOString(),
+    ...(page.chainUnavailable ? { degraded: true as const } : {}),
   };
 }
 

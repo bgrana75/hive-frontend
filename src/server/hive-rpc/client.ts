@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { brandErrorClass } from "@/lib/branded-error";
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
+import { currentReadSignal } from "@/server/read-signal";
 
 /**
  * JSON-RPC params. Most APIs take an array (`condenser_api.get_accounts`, `[["alice"]]`);
@@ -15,7 +16,10 @@ export type RpcParams = readonly unknown[] | Readonly<Record<string, unknown>>;
 export interface CallOptions {
   /** Per-node timeout for this call. Default 8 s. */
   timeoutMs?: number;
-  /** Aborts the whole call, across all nodes. */
+  /**
+   * Aborts the whole call, across all nodes. Combined with the read signal in force
+   * (src/server/read-signal.ts: a `readWithFallback` whose deadline passed stops its calls).
+   */
   signal?: AbortSignal;
 }
 
@@ -161,7 +165,9 @@ export function createHiveRpcClient({
   }
 
   return {
-    async call(method, params, schema, { timeoutMs = DEFAULT_RPC_TIMEOUT_MS, signal } = {}) {
+    async call(method, params, schema, { timeoutMs = DEFAULT_RPC_TIMEOUT_MS, signal: own } = {}) {
+      const ambient = currentReadSignal();
+      const signal = own && ambient ? AbortSignal.any([own, ambient]) : (own ?? ambient);
       const failures: string[] = [];
 
       for (const node of candidates()) {

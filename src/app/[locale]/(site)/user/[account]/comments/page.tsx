@@ -4,6 +4,7 @@ import { AuthorCommentFeed } from "@/components/comment/author-comment-feed";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
 import { getAuthorComments } from "@/domain/comment/author-comments.data";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 
 type Props = PageProps<"/[locale]/user/[account]/comments">;
 
@@ -21,5 +22,11 @@ export default async function ProfileCommentsPage({ params }: Props) {
 
 async function Comments({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "comments");
-  return <AuthorCommentFeed author={account} initialPage={await getAuthorComments(account, null)} />;
+  const page = await getAuthorComments(account, null);
+  return (
+    <>
+      {page.degraded ? <DegradedNotice area="archive" /> : null}
+      <AuthorCommentFeed author={account} initialPage={page} />
+    </>
+  );
 }

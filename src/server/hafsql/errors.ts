@@ -21,9 +21,34 @@ export class HafsqlUnavailableError extends Error {
   }
 }
 
+/**
+ * Every pool connection is in use and the queue for one is full (HAFSQL_MAX_WAITING): the query is
+ * refused at once instead of waiting behind the others. Back-pressure of our own, not a failure of
+ * the node: not retried, and not counted by the circuit breaker.
+ */
+export class HafsqlBusyError extends Error {
+  constructor() {
+    super("HafSQL is busy: every connection is in use and the queue is full.");
+    this.name = "HafsqlBusyError";
+  }
+}
+
+/**
+ * The caller stopped waiting (its read's budget ran out, src/server/read-signal.ts) before the query
+ * got a connection or between attempts: it was not sent, or not sent again.
+ */
+export class HafsqlAbandonedError extends Error {
+  constructor() {
+    super("HafSQL query abandoned: the caller stopped waiting.");
+    this.name = "HafsqlAbandonedError";
+  }
+}
+
 // The hafsql client is a process singleton shared with the proxy bundle (src/lib/branded-error.ts).
 brandErrorClass(HafsqlConfigError, "HafsqlConfigError");
 brandErrorClass(HafsqlUnavailableError, "HafsqlUnavailableError");
+brandErrorClass(HafsqlBusyError, "HafsqlBusyError");
+brandErrorClass(HafsqlAbandonedError, "HafsqlAbandonedError");
 
 interface ErrorLike {
   code?: unknown;
@@ -80,21 +105,25 @@ export function isAtCapacity(error: unknown): boolean {
 }
 
 /** Why HafSQL could not answer, when the failure is about availability and not about the query. */
-export type HafsqlOutage = "breaker-open" | "not-configured" | "unavailable" | "timeout";
+export type HafsqlOutage = "breaker-open" | "not-configured" | "unavailable" | "timeout" | "busy";
 
 /** SQLSTATE of a statement cancelled by its `statement_timeout`. */
-const STATEMENT_TIMEOUT = "57014";
+export const STATEMENT_TIMEOUT = "57014";
+
+/** The statement ran out of its `statement_timeout` on the node. */
+export const isStatementTimeout = (error: unknown): boolean => asErrorLike(error).code === STATEMENT_TIMEOUT;
 
 /**
  * Whether `error` means HafSQL is not answering (so another source may answer instead), and why:
- * the circuit is open, HAFSQL_* is not set, the connection failed or the node is full, or the
- * statement ran out of time. Null for every other error (bad SQL, a type error, a bug): those must
+ * the circuit is open, HAFSQL_* is not set, the connection failed or the node is full, the
+ * statement ran out of time, or our pool is saturated (busy). Null for every other error (bad SQL, a type error, a bug): those must
  * surface, never be hidden behind a fallback.
  */
 export function hafsqlOutageOf(error: unknown): HafsqlOutage | null {
   if (error instanceof HafsqlUnavailableError) return "breaker-open";
   if (error instanceof HafsqlConfigError) return "not-configured";
-  if (asErrorLike(error).code === STATEMENT_TIMEOUT) return "timeout";
+  if (error instanceof HafsqlBusyError || error instanceof HafsqlAbandonedError) return "busy";
+  if (isStatementTimeout(error)) return "timeout";
   if (isRetryable(error) || isAtCapacity(error)) return "unavailable";
   return null;
 }

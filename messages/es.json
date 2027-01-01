@@ -2374,7 +2374,8 @@
     "following": "La base de datos de Hive no responde, así que este feed usa las primeras miles de cuentas que sigues. Inténtalo de nuevo en unos minutos para tener la lista completa.",
     "userList": "La base de datos de Hive no responde: esta lista se lee desde un nodo de Hive, ordenada por nombre en lugar de por fecha, y puede estar incompleta.",
     "subscriptions": "La base de datos de Hive no responde: estas comunidades se leen desde un nodo de Hive, no en el orden en que te uniste.",
-    "shorts": "3Speak no responde: estos son los shorts que listó hace unos minutos."
+    "shorts": "3Speak no responde: estos son los shorts que listó hace unos minutos.",
+    "archive": "La base de datos de Hive no responde, así que los elementos más antiguos que solo ella guarda aún no se muestran. Vuelve a intentarlo en unos minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",

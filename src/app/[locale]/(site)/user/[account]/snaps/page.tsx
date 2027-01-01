@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import { SnapTimeline } from "@/components/snap/snap-timeline";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
 import { getAuthorSnaps } from "@/domain/snap/snap.data";
@@ -22,5 +23,10 @@ export default async function ProfileSnapsPage({ params }: Props) {
 async function Snaps({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "snaps");
   const page = await getAuthorSnaps(account, null, await viewerIs(account));
-  return <SnapTimeline author={account} initialPage={page} />;
+  return (
+    <>
+      {page.degraded ? <DegradedNotice area="archive" /> : null}
+      <SnapTimeline author={account} initialPage={page} />
+    </>
+  );
 }

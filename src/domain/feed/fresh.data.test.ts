@@ -29,7 +29,7 @@ vi.mock("@/domain/snap/snap.data", () => ({ getSnapTimeline: m.snaps }));
 vi.mock("./following.data", () => ({ getFollowingFeed: m.following }));
 vi.mock("./for-you.data", () => ({ getForYouFeed: m.forYou }));
 vi.mock("./new-users.data", () => ({ getNewUsersFeed: m.newUsers }));
-vi.mock("@/server/logger", () => ({ createLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) }));
+vi.mock("@/server/logger", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/server/logger")>()), createLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) }));
 
 const { readFreshList } = await import("./fresh.data");
 

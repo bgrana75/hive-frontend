@@ -610,10 +610,13 @@ async function cachedScopeArchive(scope: ArchiveScope, cursor: ArchiveCursor | n
     },
     { fillFirstPage: cursor !== null },
   );
+  // A page whose chain part could not be read is kept only briefly, then read again.
+  if (page.chainUnavailable) shortenOnFallback("fallback");
   return {
     posts: (await withCrossPostOriginals([...page.mirror, ...page.chain])).map((row) => toPostSummary(row, asOf)),
     nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
     asOf: asOf.toISOString(),
+    ...(page.chainUnavailable ? { degraded: true as const } : {}),
   };
 }
 
@@ -652,7 +655,8 @@ const CHAIN_PAGE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as c
  * first page): our mirror for the recent pages, then HafSQL by author past it (`archivePage`), both
  * mapped by `toPostSummary`. Others see what the public feeds would show (IS_PUBLIC_POST, or its
  * pure form `visibilityOf` for posts read from the chain); with `own` (the profile's owner, from the
- * session) every post that is not deleted. Throws when a page needs HafSQL and HafSQL fails.
+ * session) every post that is not deleted. When a page needs HafSQL and it cannot answer, the page
+ * has what the mirror gave and `degraded`, and its cursor tries the chain again.
  */
 export async function getAuthorPosts(account: string, cursor: string | null, own = false): Promise<PostFeedPage> {
   await connection();
@@ -675,16 +679,21 @@ async function cachedAuthorPosts(account: string, cursor: ArchiveCursor | null, 
       ORDER BY c.created_at DESC, c.id DESC
       LIMIT ${limit}`,
     chain: async (after, limit) => {
-      const { items, nextBeforeId } = await authorChainPage(account, "post", after, limit);
+      const chain = await authorChainPage(account, "post", after, limit);
+      if (chain === null) return null;
+      const { items, nextBeforeId } = chain;
       shortenOnFallback(...items.map(({ content }) => content.source));
       const rows = await chainPostRows(items.flatMap(({ content }) => (content.record ? [{ chain: content, record: content.record }] : [])));
       return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), next: afterId(nextBeforeId) };
     },
   });
+  // A page whose chain part could not be read is kept only briefly, then read again.
+  if (page.chainUnavailable) shortenOnFallback("fallback");
   return {
     posts: (await withCrossPostOriginals([...page.mirror, ...page.chain])).map((row) => toPostSummary(row, asOf)),
     nextCursor: page.nextCursor && encodeArchiveCursor(page.nextCursor),
     asOf: asOf.toISOString(),
+    ...(page.chainUnavailable ? { degraded: true as const } : {}),
   };
 }
 

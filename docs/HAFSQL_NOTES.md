@@ -583,10 +583,40 @@ a slow-but-working HafSQL is not abandoned, but a hung one does not cost more th
 | Vote counts on cards (`getVoteCounts`) | one batched count query | none on purpose: one `get_active_votes` per item, each returning every vote | Not wired: the route answers 503 and badges show no number |
 | Wallet history (`wallet.history`) | `haf_operations` by account sequence | `account_history_api.get_account_history` with the op-type bitmask | Yes, assuming the node's history index equals HafSQL's `account_op_seq_no` (not verified) |
 
+| Author tabs past the mirror (`content.authorPostsPage`, `…SnapsPage`, `…CommentsPage`) | hivemind keys by author | none: hivemind id cursors do not map onto `get_account_posts` paging, so the fallback answers "cannot read now" (null) | No: the tab shows the mirror's items and the `archive` notice; its cursor tries the chain again (kept 30 s) |
+
 **Not wired (and why):** notifications (`bridge.account_notifications` lacks reply targets, excerpts and
-moderation; incoming transfers would need history parsing; the page already degrades with a notice); author
-tabs past the mirror (`authorChainPage`: hivemind id cursors do not map onto `get_account_posts` paging);
+moderation; incoming transfers would need history parsing; the page already degrades with a notice);
 incoming delegations (no RPC lists them by delegatee); people search and the user directory. (The ingest job has its own fallback, below.)
+
+**Outage bounds (2027-01-01, after the production incident; `fix/hafsql-outage-memory`).** What a slow or
+hung node may cost the process, all in the gateway:
+
+- **Bounded queue.** At most `HAFSQL_POOL_SIZE` (5) queries hold a connection and `HAFSQL_MAX_WAITING` (10) wait
+  for one (`client.ts`); the next is refused at once with `HafsqlBusyError` (outage `busy`: a read with a
+  fallback goes to the Hive API without waiting; not retried, not a breaker failure). Before, pg's own queue
+  grew with the request rate and every waiter held its page for the 5 s connect timeout, then retried.
+- **Abandoned reads stop.** `readWithFallback` runs the primary under a read signal (`src/server/read-signal.ts`,
+  AsyncLocalStorage) that aborts when the budget runs out. The client then makes no further attempt, stops
+  waiting for a connection (one that arrives later goes straight back to the pool; a connect that fails later
+  still counts for the breaker), and counts a query already running as a breaker failure. A running
+  statement is left to its statement timeout: cancelling it would cost the shared node a new connection.
+- **Breaker.** Budget misses and statement timeouts (57014) count as failures (5 in a row open it for 60 s); a
+  query error that is not an outage (bad SQL) proves the node up. Half-open lets **one** trial query through at
+  a time (`trialTimeoutMs` in `src/server/circuit-breaker.ts`), not every request.
+- **Fallback deadline.** The Hive API reader runs under a signal that aborts at `FALLBACK_DEADLINE_MS` (10 s;
+  the Hive RPC client honours the read signal), and the caller stops waiting then (the primary's error is
+  thrown). A read holds its page for at most its budget plus 10 s, whatever both sources do.
+- **Logs.** Fallback lines are summarised per read and reason, one line a minute with the count left out
+  (`throttledLogger`, `src/server/logger.ts`).
+- **No throw into the render where nothing can answer:** the author tabs past the mirror (table above).
+- Reproduction: `scripts/hafsql-outage-repro.ts` (fake hung or slow HafSQL and a fake Hive API node on
+  localhost, the real gateway and DAL reads, 10 page loads/s of distinct keys). Slow node (4 s mean queries),
+  60 s: pages held at once max 45 → 16, hold p90 9.4 s → 2.8 s, max 15.7 s → 3.5 s, pool waiters up to 79 →
+  ≤ 10, profile pages failing 284 → 0, log lines 579 → 9. Hung node: max hold 5.5 s → 3.5 s, breaker open
+  within ~10 s in both versions. Gateway tests: `src/server/hafsql/outage-bounds.test.ts`.
+- Not established: these bounds did not reproduce the **unbounded** heap growth seen in production (below
+  the gateway, both versions plateau). See the incident report for what remains to measure.
 
 **Ingest fallback (built 2026-12-23, `docs/INGEST.md` §9):** the ingest job decides its source once per
 pass with the same `hafsqlOutageOf`, plus a staleness trigger (HafSQL more than 100 blocks behind the

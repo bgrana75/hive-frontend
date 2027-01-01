@@ -253,7 +253,7 @@ export interface AuthorComment {
 }
 
 /** One page of an author's comments, newest first. */
-export interface AuthorCommentPage {
+export interface AuthorCommentPage extends Degradable {
   comments: AuthorComment[];
   /** Opaque; pass back for the next page. Null at the end. */
   nextCursor: string | null;
