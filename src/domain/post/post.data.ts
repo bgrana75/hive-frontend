@@ -56,7 +56,7 @@ import { likeCounts } from "@/domain/like/like.data";
 import { proxiedImageUrl } from "@/domain/media/media";
 import { rebloggedByOf } from "@/domain/reblog/reblog";
 import { ON_AUTHORS_BLOG, REBLOG_COUNT_COLUMN, reblogCounts, reblogEntries } from "@/domain/reblog/reblog.data";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { refusable, type Refused, REFUSED, shortenOnFallback, unlessRefused } from "@/domain/source/source.data";
 import { AUTHOR_REPUTATION_COLUMN, storedReputations } from "@/domain/user/author-reputation.data";
 import { reputationScore, toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
@@ -398,18 +398,22 @@ export function invalidatePost(author: string, permlink: string, feeds: "soon" |
  * What `/@author/permlink` shows, or null for an unknown or deleted post: the root post, read from
  * our mirror first and from HafSQL by key when the mirror does not hold it (so any Hive post URL
  * works); for a reply's URL, its root post with the reply in focus. Throws when the mirror misses
- * and HafSQL fails.
+ * and HafSQL fails; `ReadRefusedError` when the chain reads were refused now (the page catches it).
  */
 export async function getPostPage(author: string, permlink: string): Promise<PostPage | null> {
   await connection();
   if (!isAccountName(author) || !isPermlink(permlink)) return null;
-  return cachedPostPage(author, permlink);
+  return unlessRefused("post.page", await cachedPostPage(author, permlink));
 }
 
-async function cachedPostPage(author: string, permlink: string): Promise<PostPage | null> {
+async function cachedPostPage(author: string, permlink: string): Promise<PostPage | null | Refused> {
   "use cache";
   cacheLife(POST_PAGE_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG, postCacheTag(author, permlink));
+  return refusable("post.page", () => readPostPage(author, permlink), REFUSED);
+}
+
+async function readPostPage(author: string, permlink: string): Promise<PostPage | null> {
   const asOf = new Date();
   const render = await getContentRenderer("post");
   const mirrored = await mirroredPostRow(author, permlink);
@@ -439,7 +443,7 @@ async function crossPostPage(row: PostDetailRow): Promise<PostPage | null> {
   if (!row.cross_post_author || !row.cross_post_permlink) return null;
   if (!isAccountName(row.cross_post_author) || !isPermlink(row.cross_post_permlink)) return null;
   const original = await cachedPostPage(row.cross_post_author, row.cross_post_permlink);
-  if (!original || original.focus !== null || original.post.crossPost) return null;
+  if (!original || original === REFUSED || original.focus !== null || original.post.crossPost) return null;
   return { post: { ...original.post, crossPost: toCrossPostHeader(crossPostRowOf(row)) }, focus: null };
 }
 
@@ -603,7 +607,9 @@ async function cachedScopeArchive(scope: ArchiveScope, cursor: ArchiveCursor | n
         ORDER BY c.created_at DESC, c.id DESC
         LIMIT ${limit}`,
       chain: async (after, limit) => {
-        const { items, next } = await scopeChainPage(scope, after, limit);
+        const chainPage = await scopeChainPage(scope, after, limit);
+        if (chainPage === null) return null;
+        const { items, next } = chainPage;
         shortenOnFallback(...items.map(({ source }) => source));
         return { items: scopeChainRows(scope, await chainPostRows(chainPosts(items))), next };
       },
@@ -874,6 +880,10 @@ async function cachedPinnedPosts(community: string, keys: { author: string; perm
   "use cache";
   cacheLife(POST_PAGE_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
+  return refusable("post.pinned", () => readPinnedPosts(community, keys), []);
+}
+
+async function readPinnedPosts(community: string, keys: { author: string; permlink: string }[]): Promise<PostSummary[]> {
   const asOf = new Date();
   const rows = await rootPostRowsByKeys(keys);
   return rows.flatMap((row) => (row.community !== community || isHiddenPost(row) ? [] : [toPostSummary(row, asOf)]));

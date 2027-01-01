@@ -29,7 +29,13 @@ vi.mock("@/server/hive-rpc", async (original) => {
 vi.mock("@/server/db", () => ({
   getDb: () => ({
     // The mirror's author counts (people search); every other query of ours answers nothing.
-    $queryRaw: async (sql: TemplateStringsArray) => (sql.join("").includes("GROUP BY author") ? [{ author: "alice", posts: BigInt(3) }] : []),
+    $queryRaw: async (sql: TemplateStringsArray) => {
+      const text = sql.join("");
+      if (text.includes("GROUP BY author")) return [{ author: "alice", posts: BigInt(3) }];
+      // One like of an item older than the mirror (the Likes tab then reads it from the chain).
+      if (text.includes('FROM "like" k')) return [{ author: "bob", permlink: "old", liked_at: new Date("2026-01-01T00:00:00Z") }];
+      return [];
+    },
     community: { findMany: async () => [] },
     pendingAction: { findMany: async () => [] },
   }),
@@ -55,6 +61,11 @@ const viewer = await import("@/domain/viewer/viewer.data");
 const following = await import("@/domain/feed/following.data");
 const notification = await import("@/domain/notification/notification.data");
 const { NOTIFICATION_DEFAULTS } = await import("@/domain/notification/notification");
+const post = await import("@/domain/post/post.data");
+const snap = await import("@/domain/snap/snap.data");
+const liked = await import("@/domain/like/liked.data");
+const content = await import("@/domain/content/content.data");
+const appAuthority = await import("@/domain/app-authority/app-authority.data");
 
 /** Fails when `read` rejects with anything but ReadRefusedError (a raw gateway refusal escaped). */
 async function settle<T>(read: Promise<T>): Promise<unknown> {
@@ -93,8 +104,18 @@ describe("reads refused now answer their 'not available' value", () => {
     ["header mana (the action catches)", () => vote.getViewerMana("alice"), "threw ReadRefusedError"],
     ["follow graph (callers catch)", () => following.readFollowGraph("alice"), "threw ReadRefusedError"],
     ["joined communities (callers catch)", () => viewer.readJoined("alice"), "threw ReadRefusedError"],
+    ["a post outside the mirror (the page catches)", () => post.getPostPage("bob", "old-post"), "threw ReadRefusedError"],
+    ["a snap outside the mirror (the page catches)", () => snap.getSnapPage("bob", "old-snap"), "threw ReadRefusedError"],
+    ["a community's pinned posts", () => post.getPinnedPosts("hive-123456"), []],
+    ["an author's older posts (the list's chain part)", () => content.authorChainPage("bob", "post", { beforeId: null, createdBefore: null, last: null }, 20), null],
+    ["a community's older posts (the list's chain part)", () => content.scopeChainPage({ kind: "community", name: "hive-123456" }, { beforeId: null, createdBefore: null, last: null }, 20), null],
+    ["the app's posting authority (callers treat it as unknown)", () => appAuthority.getAppAuthorityStatus("alice"), "threw ReadRefusedError"],
   ] as [string, () => Promise<unknown>, unknown][])("%s", async (_name, read, expected) => {
     await expect(settle(read())).resolves.toEqual(expected);
+  });
+
+  it("the Likes tab keeps what the mirror has and says the older likes could not be read", async () => {
+    await expect(settle(liked.getLikedContent("alice", null))).resolves.toMatchObject({ items: [], degraded: "refused" });
   });
 
   it("people search says so instead of 'no results'", async () => {

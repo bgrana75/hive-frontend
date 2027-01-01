@@ -26,7 +26,7 @@ import { getContentRenderer, type BodyRender } from "@/domain/content/content-re
 import { isAccountName, isPermlink } from "@/domain/content/hive-identifiers";
 import { likeCounts } from "@/domain/like/like.data";
 import { toCommunityRef } from "@/domain/community/community";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { refusable, type Refused, REFUSED, shortenOnFallback, unlessRefused } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
@@ -379,13 +379,17 @@ async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, 
 export async function getSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
   await connection();
   if (!isAccountName(author) || !isPermlink(permlink)) return null;
-  return cachedSnapPage(author, permlink);
+  return unlessRefused("snap.page", await cachedSnapPage(author, permlink));
 }
 
-async function cachedSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
+async function cachedSnapPage(author: string, permlink: string): Promise<SnapPage | null | Refused> {
   "use cache";
   cacheLife(SNAP_PAGE_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG, snapCacheTag(author, permlink));
+  return refusable("snap.page", () => readSnapPage(author, permlink), REFUSED);
+}
+
+async function readSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
   const asOf = new Date();
   const render = await getContentRenderer("snap");
   const mirrored = await mirroredSnapRow(author, permlink);

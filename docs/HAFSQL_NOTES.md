@@ -783,6 +783,14 @@ wallet, followers, people search, governance pages). The rule now:
   with its "could not be read right now" text (`Degraded.refused`) instead of an empty state; community rules
   and team, the funding line, incoming delegations, vote counts, the KE popover and the viewer's per-item
   state are left out. Every read moved is tested under refusal (`src/domain/source/refusals.test.ts`).
+- **Through helpers too (`fix/refusals-via-helpers`).** After d2d76ba about 20 a minute still escaped: the post
+  and snap pages of content outside the mirror read it by key through `shareRecentRead` (`chainContentByKey`),
+  out of their caches. Now `cachedPostPage` / `cachedSnapPage` return `refusable(…, REFUSED)` and the page shows
+  its error state (`UnavailableState`, "Post"); the Likes tab's older likes, a community's pinned posts and the
+  app-authority status too; the chain part of an author's or a community's list (`authorChainPage`,
+  `scopeChainPage`) answers its "cannot read now" null on a refusal (`nullWhenRefused`). The guard test now
+  follows every chain of DAL helpers by name from each cached function to a gateway, so a read behind a helper
+  fails it as well; the few helpers and caches that catch in their own body are listed in it with the reason.
 
 ## 17. Page load timings: cold loads, per read (2026-12-23, `feature/first-load-speed`)
 

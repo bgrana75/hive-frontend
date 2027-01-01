@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 
 import { SITE } from "@/config/site";
+import { REFUSED, refusable, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { getPostingAuthority } from "@/domain/user/user.data";
 
 import { hasAppAuthority, planAuthorityChange, type AppAuthorityStatus, type AuthorityChange, type AuthorityPlan } from "./app-authority";
@@ -20,11 +21,22 @@ import { hasAppAuthority, planAuthorityChange, type AppAuthorityStatus, type Aut
 const APP_AUTHORITY_CACHE_LIFE = { stale: 30, revalidate: 30, expire: 60 } as const;
 const appAuthorityTag = (account: string) => `app-authority:${account}`;
 
-/** Whether the app account currently signs alone for `account` at posting level. Throws when no node answers. */
+/**
+ * Whether the app account currently signs alone for `account` at posting level. Throws when no node
+ * answers; `ReadRefusedError` when the Hive API refused the read now (callers treat both as unknown).
+ */
 export async function getAppAuthorityStatus(account: string): Promise<AppAuthorityStatus> {
+  return unlessRefused("app-authority.status", await cachedAppAuthorityStatus(account));
+}
+
+async function cachedAppAuthorityStatus(account: string): Promise<AppAuthorityStatus | Refused> {
   "use cache";
   cacheLife(APP_AUTHORITY_CACHE_LIFE);
   cacheTag(appAuthorityTag(account));
+  return refusable("app-authority.status", () => readAppAuthorityStatus(account), REFUSED);
+}
+
+async function readAppAuthorityStatus(account: string): Promise<AppAuthorityStatus> {
   const authority = await getPostingAuthority(account);
   return authority && hasAppAuthority(authority, SITE.appAccount) ? "granted" : "missing";
 }

@@ -29,7 +29,7 @@ import {
   type StreamResult,
 } from "@/domain/ingest/ingest";
 import { CHAIN_REFRESH_NEWEST, CHAIN_REFRESH_ROTATING } from "@/domain/ingest/ingest-source";
-import { shareRecentRead } from "@/domain/source/source.data";
+import { nullWhenRefused, shareRecentRead } from "@/domain/source/source.data";
 import { chunks } from "@/lib/chunks";
 import { getDb } from "@/server/db";
 import { hafsql, hafsqlOutageOf, readWithFallback, type ReadSource } from "@/server/hafsql";
@@ -1420,12 +1420,11 @@ const AUTHOR_KEYS_SQL: Readonly<Record<AuthorContentKind, string>> = {
  * Null when HafSQL is unavailable or slower than its budget (there is no Hive API reader for these
  * pages): the list shows what it has with a notice, and its cursor tries again later.
  */
-export async function authorChainPage(
-  author: string,
-  kind: AuthorContentKind,
-  after: ChainAfter,
-  limit: number,
-): Promise<AuthorChainPage | null> {
+export async function authorChainPage(author: string, kind: AuthorContentKind, after: ChainAfter, limit: number): Promise<AuthorChainPage | null> {
+  return (await nullWhenRefused(`content.author.${kind}`, () => readAuthorChainPage(author, kind, after, limit))) ?? null;
+}
+
+async function readAuthorChainPage(author: string, kind: AuthorContentKind, after: ChainAfter, limit: number): Promise<AuthorChainPage | null> {
   const { value: keyRows } = await readWithFallback<HafsqlAuthorKeyRow[] | null>({
     name: `content.author${kind === "post" ? "Posts" : kind === "snap" ? "Snaps" : "Comments"}Page`,
     budget: "list",
@@ -1529,7 +1528,11 @@ export interface ChainListPage {
  * mapper. At most `limit` posts, deleted ones left out; visibility is the caller's (the public
  * rule). Throws when both sources fail.
  */
-export async function scopeChainPage(scope: ChainListScope, after: ChainAfter, limit: number): Promise<ChainListPage> {
+export async function scopeChainPage(scope: ChainListScope, after: ChainAfter, limit: number): Promise<ChainListPage | null> {
+  return nullWhenRefused(`content.${scope.kind}Page`, () => readScopeChainPage(scope, after, limit));
+}
+
+async function readScopeChainPage(scope: ChainListScope, after: ChainAfter, limit: number): Promise<ChainListPage> {
   const name = scope.kind === "community" ? scope.name : scope.tag;
   const { value } = await readWithFallback<{ keys: HafsqlScopeKeyRow[] } | { posts: BridgePost[] }>({
     name: `content.${scope.kind}Page`,

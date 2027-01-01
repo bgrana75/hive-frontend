@@ -8,7 +8,7 @@ import { chainContentByKeys, type ChainContent } from "@/domain/content/content.
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { chainPostSummaries, mirroredPostSummaries } from "@/domain/post/post.data";
 import { chainSnapSummaries, mirroredSnapSummaries } from "@/domain/snap/snap.data";
-import { shortenOnFallback } from "@/domain/source/source.data";
+import { REFUSED, refusable, shortenOnFallback } from "@/domain/source/source.data";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 
@@ -66,7 +66,8 @@ async function cachedLikedContent(account: string, cursor: LikedCursor | null, o
     return !posts.has(key) && !snaps.has(key);
   });
   // Not in the mirror: older than its 30 days (or hidden from this reader, then hidden again here).
-  const chain = missing.length === 0 ? new Map<string, ChainContent>() : await chainContentByKeys(missing);
+  const read = missing.length === 0 ? new Map<string, ChainContent>() : await refusable("like.older", () => chainContentByKeys(missing), REFUSED);
+  const chain = read === REFUSED ? new Map<string, ChainContent>() : read;
   shortenOnFallback(...[...chain.values()].map((content) => content.source));
   const [chainPosts, chainSnaps] = await Promise.all([
     chainPostSummaries([...chain.values()], asOf, viewer),
@@ -88,5 +89,6 @@ async function cachedLikedContent(account: string, cursor: LikedCursor | null, o
         ? encodeLikedCursor({ likedAt: last.liked_at.toISOString(), author: last.author, permlink: last.permlink })
         : null,
     asOf: asOf.toISOString(),
+    ...(read === REFUSED ? { degraded: "refused" as const } : {}),
   };
 }

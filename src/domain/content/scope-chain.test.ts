@@ -67,7 +67,7 @@ describe("scopeChainPage from HafSQL", () => {
         { id: 10, author: "aafeng", permlink: "c" },
       ])
       .mockResolvedValueOnce([lookupRow("a", "2026-12-20T09:00:00Z"), lookupRow("b", "2026-12-19T09:00:00Z")]);
-    const page = await scopeChainPage(community, fromTop, 2);
+    const page = (await scopeChainPage(community, fromTop, 2))!;
     expect(page.items.map(({ permlink }) => permlink)).toEqual(["a", "b"]);
     expect(page.next).toEqual({ beforeId: 20, createdBefore: null, last: { author: "aafeng", permlink: "b" } });
     const [sql, params] = m.query.mock.calls[0];
@@ -77,7 +77,7 @@ describe("scopeChainPage from HafSQL", () => {
 
   it("ends when there is no key beyond the page", async () => {
     m.query.mockResolvedValueOnce([{ id: 30, author: "aafeng", permlink: "a" }]).mockResolvedValueOnce([lookupRow("a", "2026-12-20T09:00:00Z")]);
-    expect((await scopeChainPage(community, fromTop, 2)).next).toBeNull();
+    expect((await scopeChainPage(community, fromTop, 2))!.next).toBeNull();
   });
 
   it("at the mirror's end: below the oldest post shown, found by its key (HafSQL resolves its id)", async () => {
@@ -102,7 +102,7 @@ describe("scopeChainPage when HafSQL is down: bridge.get_ranked_posts", () => {
         rawBridgePost({ permlink: "p3", created: "2026-12-08T10:00:00" }),
       ]);
     });
-    const page = await scopeChainPage(community, { beforeId: 99, createdBefore: null, last: { author: "aafeng", permlink: "start" } }, 2);
+    const page = (await scopeChainPage(community, { beforeId: 99, createdBefore: null, last: { author: "aafeng", permlink: "start" } }, 2))!;
     expect(m.call).toHaveBeenCalledWith(
       "bridge.get_ranked_posts",
       { sort: "created", tag: "hive-105017", limit: 20, start_author: "aafeng", start_permlink: "start" },

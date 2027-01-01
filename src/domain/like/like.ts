@@ -1,3 +1,4 @@
+import type { Degradable } from "@/domain/source/source";
 import { z } from "zod";
 
 import { contentKey, contentTargetSchema } from "@/domain/content/content";
@@ -262,7 +263,8 @@ export type LikedItem = { key: string; likedAt: string } & (
 );
 
 /** One page of an account's likes, newest like first. */
-export interface LikedPage {
+/** `degraded: "refused"`: the liked items older than the mirror could not be read now and are left out. */
+export interface LikedPage extends Degradable {
   items: LikedItem[];
   /** Opaque; pass back for the next page. Null at the end. */
   nextCursor: string | null;

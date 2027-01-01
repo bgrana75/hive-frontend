@@ -20,6 +20,7 @@ import { seoAlternates } from "@/components/seo/seo-metadata";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { NavSection } from "@/components/shell/nav-location";
 import { PageLayout } from "@/components/shell/page-layout";
+import { UnavailableState } from "@/components/shell/unavailable-state";
 import { SnapDetail } from "@/components/snap/snap-detail";
 import { SnapPageHeader } from "@/components/snap/snap-page-header";
 import { SnapsAbout } from "@/components/snap/snaps-about";
@@ -38,6 +39,7 @@ import { getPostPage } from "@/domain/post/post.data";
 import { postJsonLd } from "@/domain/seo/json-ld";
 import type { SnapPage } from "@/domain/snap/snap";
 import { getSnapPage } from "@/domain/snap/snap.data";
+import { isExpectedRefusal } from "@/domain/source/source.data";
 
 type Props = PageProps<"/[locale]/post/[author]/[permlink]">;
 
@@ -69,14 +71,20 @@ type Permalink = { kind: "post"; page: PostPageDto } | { kind: "snap"; page: Sna
  * snap's thread), else null. The post DAL hands snap threads over (it returns null for them), so a
  * post costs one lookup and only a URL that is not a post tries the snap DAL.
  */
-async function permalinkOf(author: string, permlink: string): Promise<Permalink | null> {
-  const post = await getPostPage(author, permlink);
-  if (post) return { kind: "post", page: post };
-  const snap = await getSnapPage(author, permlink);
-  return snap ? { kind: "snap", page: snap } : null;
+async function permalinkOf(author: string, permlink: string): Promise<Permalink | null | "unavailable"> {
+  try {
+    const post = await getPostPage(author, permlink);
+    if (post) return { kind: "post", page: post };
+    const snap = await getSnapPage(author, permlink);
+    return snap ? { kind: "snap", page: snap } : null;
+  } catch (error) {
+    // The chain reads were refused now (an expected refusal): the page's error state, not thrown.
+    if (isExpectedRefusal(error)) return "unavailable";
+    throw error;
+  }
 }
 
-async function loadPermalink(params: Props["params"]): Promise<Permalink> {
+async function loadPermalink(params: Props["params"]): Promise<Permalink | "unavailable"> {
   const { author, permlink } = await params;
   const found = await permalinkOf(author, permlink);
   if (!found) notFound();
@@ -91,6 +99,7 @@ async function PostView({ params, searchParams }: Props) {
   const { author, permlink } = await params;
   void getComments(author, permlink, parseCommentSort((await searchParams).sort)).catch(() => null);
   const found = await loadPermalink(params);
+  if (found === "unavailable") return <UnavailableState messages="Post" />;
   if (found.kind === "snap") {
     const { snap, focus } = found.page;
     const root = { author: snap.author.name, permlink: snap.permlink };
@@ -231,7 +240,7 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   const { author, permlink } = await params;
   // When the post itself fails, the main column says so; the sidebar just stays empty.
   const found = await permalinkOf(author, permlink).catch(() => null);
-  if (!found) return null;
+  if (!found || found === "unavailable") return null;
   if (found.kind === "snap") {
     return (
       <>
@@ -260,10 +269,14 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { author, permlink } = await params;
-  let found: Permalink | null;
+  let found: Permalink | null | "unavailable";
   try {
     found = await permalinkOf(author, permlink);
   } catch {
+    const t = await getTranslations("Post");
+    return { title: t("error.title") };
+  }
+  if (found === "unavailable") {
     const t = await getTranslations("Post");
     return { title: t("error.title") };
   }

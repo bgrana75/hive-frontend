@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { LikedFeed } from "@/components/like/liked-feed";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
+import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
 import { getLikedContent } from "@/domain/like/liked.data";
 
@@ -21,5 +22,11 @@ export default async function ProfileLikesPage({ params }: Props) {
 
 async function Likes({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "likes");
-  return <LikedFeed account={account} initialPage={await getLikedContent(account, null, await viewerIs(account))} />;
+  const page = await getLikedContent(account, null, await viewerIs(account));
+  return (
+    <>
+      {page.degraded ? <DegradedNotice area="archive" degraded={page.degraded} /> : null}
+      <LikedFeed account={account} initialPage={page} />
+    </>
+  );
 }

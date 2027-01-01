@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { RetryErrorState } from "@/components/ui/error-state";
 
 /** Message namespaces that carry a data view's failure texts as `error.title` and `error.description`. */
-export type UnavailableMessages = "Profile" | "WalletPage" | "Governance.witnesses" | "Governance.proposals";
+export type UnavailableMessages = "Post" | "Profile" | "WalletPage" | "Governance.witnesses" | "Governance.proposals";
 
 /**
  * The failure state for a data view whose read was refused now (an expected refusal, `refusable` in

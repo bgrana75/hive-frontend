@@ -42,6 +42,25 @@ export async function refusable<T, R>(name: string, read: () => Promise<T>, when
   }
 }
 
+/**
+ * For a helper whose contract already has a "cannot read now" null (the chain part of a list,
+ * `archivePage`): runs `read`, and on an expected refusal counts it and returns null. No cache life
+ * of its own: the caller shortens its cache for that null, as it does for an outage.
+ */
+export async function nullWhenRefused<T>(name: string, read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    const reason = expectedRefusal(error);
+    if (reason === null) throw error;
+    refusalLog.record(name, reason);
+    return null;
+  }
+}
+
+/** Whether `error` is an expected refusal (`expectedRefusal`), for a page that catches one to show its error state. */
+export const isExpectedRefusal = (error: unknown): boolean => expectedRefusal(error) !== null;
+
 /** The refusal value of a cached read that has no other "not available now" value (`refusable`). */
 export const REFUSED = "refused" as const;
 export type Refused = typeof REFUSED;
