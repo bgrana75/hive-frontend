@@ -52,8 +52,12 @@ export interface AdmissionStats {
 }
 
 export interface Admission {
-  /** Resolves true when the request may start (then call `done` once it has ended), false when refused. */
-  admit(kind: AdmissionClass): Promise<boolean>;
+  /**
+   * Resolves true when the request may start (then call `done` once it has ended), false when refused
+   * or when `gone` aborts while it waits (then it is out of the queue, holds no slot and is not counted
+   * as shed).
+   */
+  admit(kind: AdmissionClass, gone?: AbortSignal): Promise<boolean>;
   done(): void;
   stats(): AdmissionStats;
 }
@@ -74,29 +78,40 @@ export function createAdmission(limits: AdmissionLimits = ADMISSION): Admission 
   };
 
   return {
-    admit(kind) {
+    admit(kind, gone) {
+      if (gone?.aborted) return Promise.resolve(false);
       if (kind === "exempt") return Promise.resolve(start());
       if (kind === "prefetch") return Promise.resolve(inFlight < limits.maxInFlight / 2 ? start() : refuse("prefetch"));
       if (inFlight < limits.maxInFlight && queue.length === 0) return Promise.resolve(start());
       if (queue.length >= limits.maxQueued) return Promise.resolve(refuse("page"));
       return new Promise<boolean>((resolve) => {
+        const leave = () => {
+          clearTimeout(timer);
+          gone?.removeEventListener("abort", onGone);
+          const at = queue.indexOf(entry);
+          if (at >= 0) queue.splice(at, 1);
+        };
+        const onGone = () => {
+          leave();
+          resolve(false);
+        };
         const entry = {
           start: () => {
-            clearTimeout(timer);
+            leave();
             resolve(start());
           },
         };
         const timer = setTimeout(() => {
-          const at = queue.indexOf(entry);
-          if (at >= 0) queue.splice(at, 1);
+          leave();
           resolve(refuse("page"));
         }, limits.maxWaitMs);
+        gone?.addEventListener("abort", onGone, { once: true });
         queue.push(entry);
       });
     },
     done() {
       inFlight = Math.max(0, inFlight - 1);
-      while (inFlight < limits.maxInFlight && queue.length > 0) queue.shift()?.start();
+      while (inFlight < limits.maxInFlight && queue.length > 0) queue[0].start();
     },
     stats: () => ({ inFlight, queued: queue.length, shed: { ...shed }, maxInFlight: limits.maxInFlight, maxQueued: limits.maxQueued }),
   };
@@ -126,6 +141,8 @@ export function admissionClassOf(url: string, headers: Readonly<Record<string, s
 
 const processAdmission = () => singleton("admission", () => createAdmission());
 const store = globalThis as typeof globalThis & { __admissionInstalled?: boolean };
+/** Server prototypes already patched (Server itself once per process; tests patch subclasses). */
+const patched = new WeakSet<Server>();
 
 /** The process's admission counts (for /api/health); null where it is not installed (tests, jobs). */
 export function admissionStats(): AdmissionStats | null {
@@ -137,8 +154,9 @@ export function admissionStats(): AdmissionStats | null {
  * `request` event reaches its listeners only once admitted. Called once, from src/instrumentation.ts.
  */
 export function installAdmission(server: { prototype: Server } = Server, admission: Admission = processAdmission()): void {
-  if (store.__admissionInstalled) return;
-  store.__admissionInstalled = true;
+  if (patched.has(server.prototype)) return;
+  patched.add(server.prototype);
+  if (server === Server) store.__admissionInstalled = true;
   const original = server.prototype.emit as (this: Server, event: string | symbol, ...args: unknown[]) => boolean;
   const emit = (target: Server, event: string | symbol, args: unknown[]) => original.apply(target, [event, ...args]);
   server.prototype.emit = function (this: Server, event: string | symbol, ...args: unknown[]): boolean {
@@ -146,15 +164,43 @@ export function installAdmission(server: { prototype: Server } = Server, admissi
     const [request, response] = args as [IncomingMessage, ServerResponse];
     const kind = admissionClassOf(request.url ?? "", request.headers);
     if (kind === null) return emit(this, event, args);
-    void admission.admit(kind).then((admitted) => {
-      if (!admitted) {
-        response.writeHead(503, { "Retry-After": String(ADMISSION.retryAfterSeconds), "Cache-Control": "no-store", "Content-Type": "text/plain" });
-        response.end("Busy, please retry later.\n");
+    // Watch the connection from the start: a client that leaves while queued gives up its place, and
+    // one that leaves at any later point frees its slot, exactly once.
+    const gone = new AbortController();
+    let holding = false;
+    const release = () => {
+      if (!holding) return;
+      holding = false;
+      admission.done();
+    };
+    // The response's "close" covers its end and a lost connection; the socket's also covers a
+    // pipelined request whose response is not yet the socket's current one.
+    const socket = request.socket;
+    const onClose = () => {
+      response.off("close", onClose);
+      socket.off("close", onClose);
+      gone.abort();
+      release();
+    };
+    response.once("close", onClose);
+    socket.once("close", onClose);
+    void admission.admit(kind, gone.signal).then((admitted) => {
+      if (admitted) holding = true;
+      if (gone.signal.aborted || isClosed(request, response)) {
+        onClose();
         return;
       }
-      response.once("close", () => admission.done());
+      if (!admitted) {
+        response.writeHead(503, { "Retry-After": String(ADMISSION.retryAfterSeconds), "Cache-Control": "no-store", "Content-Type": "text/plain" });
+        response.end(request.method === "HEAD" ? undefined : "Busy, please retry later.\n");
+        return;
+      }
       emit(this, event, args);
     });
     return true;
   } as Server["emit"];
 }
+
+/** Whether the client has gone: nothing more can be written to it. */
+const isClosed = (request: IncomingMessage, response: ServerResponse): boolean =>
+  response.destroyed || response.writableEnded || request.socket.destroyed;
