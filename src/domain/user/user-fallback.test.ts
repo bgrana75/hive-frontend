@@ -125,17 +125,11 @@ describe("getUserProfile with the Hive API fallback", () => {
     expect(await getUserProfile("nobody")).toBeNull();
   });
 
-  it("both down, for an account never read before: HafSQL's error (the header shows its error state)", async () => {
+  it("both down: HafSQL's error (the header shows its error state)", async () => {
     const outage = new HafsqlUnavailableError();
     m.query.mockRejectedValue(outage);
     m.call.mockRejectedValue(new HiveRpcError("unavailable", "bridge.get_profile", "no node answered"));
-    await expect(getUserProfile("neverread")).rejects.toBe(outage);
-  });
-
-  it("both down, for an account read before: the last good row", async () => {
-    m.query.mockRejectedValue(new HafsqlUnavailableError());
-    m.call.mockRejectedValue(new HiveRpcError("unavailable", "bridge.get_profile", "no node answered"));
-    await expect(getUserProfile("aafeng")).resolves.toMatchObject({ name: "aafeng" });
+    await expect(getUserProfile("aafeng")).rejects.toBe(outage);
   });
 });
 

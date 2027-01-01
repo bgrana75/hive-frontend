@@ -54,7 +54,7 @@ import { shortenOnFallback } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
-import { hafsql, hafsqlOutageOf, readWithFallback, type Sourced } from "@/server/hafsql";
+import { hafsql, readWithFallback } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import { canDeleteComment, type CommentSource } from "./comment-operation";
@@ -541,7 +541,7 @@ interface CommentTree {
   loaded: number;
   parentUrl: string | null;
   asOf: string;
-  /** Not every reply could be read: the thread is larger than the Hive API fallback reads, or neither source answered. */
+  /** The Hive API fallback could not read the replies (the thread is larger than we read). */
   degraded?: true;
 }
 
@@ -549,8 +549,8 @@ interface CommentTree {
  * One page of the thread under a post or a comment (its own page: the comment and its replies), in
  * `sort` order from top-level comment `offset`. Null when the post or comment does not exist.
  * Read live from HafSQL, else from the Hive API (`bridgeThread`), the tree cached across requests
- * (COMMENTS_CACHE_LIFE, shorter for a fallback read). When neither may or can answer it is an empty
- * thread marked degraded (the shared notice), cached briefly; other errors reach the page's error boundary.
+ * (COMMENTS_CACHE_LIFE, shorter for a fallback read). Throws when both fail: the page's error
+ * boundary shows the shared error state with a retry, and the post above it still renders.
  */
 export async function getComments(
   author: string,
@@ -639,9 +639,15 @@ export async function bridgeThread(author: string, permlink: string): Promise<Th
   return { rows: rows.slice(0, COMMENT_FETCH_LIMIT + 1), degraded: false };
 }
 
-/** The thread's rows from HafSQL, else from the Hive API (`bridgeThread`). */
-function readThread(author: string, permlink: string): Promise<Sourced<ThreadRead>> {
-  return readWithFallback<ThreadRead>({
+async function cachedCommentTree(author: string, permlink: string): Promise<CommentTree | null> {
+  "use cache";
+  cacheLife(COMMENTS_CACHE_LIFE);
+  cacheTag("comments", commentsCacheTag(author, permlink));
+  const asOf = new Date();
+  const {
+    value: { rows, degraded },
+    source,
+  } = await readWithFallback<ThreadRead>({
     name: "comment.thread",
     budget: "thread",
     primary: async () => ({
@@ -656,28 +662,6 @@ function readThread(author: string, permlink: string): Promise<Sourced<ThreadRea
     // A comment published a moment ago: its own page asks for its thread before HafSQL has it.
     isMiss: (read) => read.rows.length === 0,
   });
-}
-
-async function cachedCommentTree(author: string, permlink: string): Promise<CommentTree | null> {
-  "use cache";
-  cacheLife(COMMENTS_CACHE_LIFE);
-  cacheTag("comments", commentsCacheTag(author, permlink));
-  const asOf = new Date();
-  let read: Sourced<ThreadRead>;
-  try {
-    read = await readThread(author, permlink);
-  } catch (error) {
-    if (hafsqlOutageOf(error) === null) throw error;
-    // HafSQL could not or may not answer (an anonymous request) and the Hive API failed too: an
-    // empty thread marked degraded (the shared notice), cached briefly, instead of an error in the
-    // page. The fallback reader has logged it, one line a minute.
-    shortenOnFallback("fallback");
-    return { comments: [], rootKey: contentKey(author, permlink), total: 0, loaded: 0, parentUrl: null, asOf: asOf.toISOString(), degraded: true };
-  }
-  const {
-    value: { rows, degraded },
-    source,
-  } = read;
   shortenOnFallback(source);
   const anchor = rows.find(({ level }) => level === 0);
   if (!anchor) return null;

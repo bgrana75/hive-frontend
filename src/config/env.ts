@@ -2,21 +2,13 @@ import "server-only";
 
 import { z } from "zod";
 
-/**
- * Public Hive API nodes. Each call starts at the next one in turn and fails over to the others
- * (src/server/hive-rpc/client.ts). Only full nodes: each answered every API we call (condenser_api,
- * database_api, rc_api, bridge, account_history_api, block_api.get_block_range) when checked on
- * 2027-01-01 (docs/HAFSQL_NOTES.md §16 "Hive API nodes"). Override with HIVE_RPC_NODES.
- */
+/** Public Hive API nodes, tried in this order. Override with HIVE_RPC_NODES. */
 export const DEFAULT_HIVE_RPC_NODES = [
   "https://api.hive.blog",
   "https://api.deathwing.me",
-  "https://api.syncad.com",
-  "https://techcoderx.com",
-  "https://rpc.mahdiyari.info",
-  "https://api.c0ff33a.uk",
-  "https://hiveapi.actifit.io",
   "https://api.openhive.network",
+  "https://techcoderx.com",
+  "https://hive-api.arcange.eu",
 ];
 
 /** Comma-separated list of http(s) URLs, at least one. */
@@ -53,19 +45,6 @@ const serverEnvSchema = z.object({
    * (src/server/hafsql/fallback.ts). For trying the fallback in local development; never on in production.
    */
   HAFSQL_FORCE_FALLBACK: z.stringbool().default(false),
-
-  /**
-   * Request-time HafSQL only for signed-in readers (a session cookie): anonymous visitors and crawlers
-   * are served from our mirror and the Hive API, never from the shared HafSQL node (owner,
-   * 2027-01-01: "a free service, we need to respect it"). Off only to compare (docs/HAFSQL_NOTES.md §16 "Sharing HafSQL").
-   */
-  HAFSQL_SIGNED_IN_ONLY: z.stringbool().default(true),
-  /** Request-time HafSQL queries per second the web process starts at most; beyond, refused as busy (the Hive API answers). */
-  HAFSQL_MAX_QUERIES_PER_SECOND: z.coerce.number().positive().default(4),
-  /** Hive API calls per second across all nodes, and per node; calls running at once per node. Beyond: refused at once. */
-  HIVE_RPC_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(12),
-  HIVE_RPC_NODE_MAX_CALLS_PER_SECOND: z.coerce.number().positive().default(4),
-  HIVE_RPC_NODE_MAX_CONCURRENT: z.coerce.number().int().positive().default(4),
 
   /**
    * Admission control (src/server/admission.ts): page renders the web process runs at once, and

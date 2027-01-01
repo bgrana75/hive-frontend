@@ -157,7 +157,7 @@ Gateway entry points (each module starts with `import "server-only"`; only `*.da
 |---|---|---|
 | HafSQL | `hafsql.query<Row>(sql, params?, { timeoutMs?, maxAttempts? })` from `@/server/hafsql` | Pool of 5 (3 kept open while idle: a new connection costs ~0.7 s), retry, circuit breaker, per-query timeout; rows return before the COMMIT's round trip. Zone-less timestamps come back as UTC `Date`s; `bigint`, `numeric` and `date` as strings. Details in `src/server/hafsql/type-parsers.ts`. |
 | HafSQL → Hive API fallback | `readWithFallback({ name, budget, primary, fallback, isMiss? })` from `@/server/hafsql` (`fallback.ts`) | The ONE way a request-time read falls back to Hive API nodes when HafSQL is unavailable (breaker open, timeout, connection) or slower than its budget (`FALLBACK_BUDGET_MS`); any other error is rethrown. Both readers map to the same row and DTO. Returns `{ value, source, reason? }`; cached callers then call `shortenOnFallback(source)` (`src/domain/source/source.data.ts`), and partial answers set `degraded` (shown by the one `DegradedNotice`). Bridge reads shared by entities live in `src/domain/content/bridge.data.ts`. `HAFSQL_FORCE_FALLBACK` forces it; counts in `/api/health`. Rules and the per-path table: `docs/HAFSQL_NOTES.md` §16. |
-| Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Each call starts at the next node in turn and fails over; a node that rate-limits us cools down; per-node and global call budgets, over them `HiveRpcError` kind `busy` at once. The result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
+| Hive RPC | `hiveRpc.call(method, params, zodSchema, { timeoutMs?, signal? })` from `@/server/hive-rpc` | Node failover; the result is validated with the schema. Params are an array or a plain object (`rc_api`, `bridge`, `database_api`). Nodes from `HIVE_RPC_NODES`. |
 | Our DB | `getDb()` from `@/server/db` | The Prisma client. Throws without `DATABASE_URL`; `isDbConfigured()` checks first. |
 | Hive crypto | `recoverSigningKey(message, signature)`, `loadSigningKey(wif)`, `transactionSigners(tx)` from `@/server/hive-crypto` | The only user of `hive-tx` (lint boundary). Signature recovery for login proofs, transaction signing for the signer; `testing.ts` makes throwaway keys for tests. |
 | Signer | `signer.status()`, `signer.signAndBroadcast(operations, account)` (refuses operations for any other account), `signer.signImageUpload(bytes)` (only the image hoster's challenge for exactly those bytes, under the app account's name) from `@/server/signer` | Only `src/domain/signing` may import it (`boundaries/signer`); only it reads the app account's key (`src/config/signer-key.ts`, `boundaries/signer-key`). Kill switch `SERVER_SIGNING_ENABLED` (default off), its own allow-list, never logs the key or a signature. Callers go through `signForUser(session, action, input)` in `signing.data.ts` (checks, rate limits, audit); image uploads through `signImageForUpload` (`image-signing.data.ts`), which also needs `IMAGE_UPLOAD_ENABLED`. |
@@ -578,13 +578,6 @@ Rules:
   (`getCommunityExtras`, one indexed query per community, cached 15 minutes). Lists that continue past the
   mirror's window (an author's posts and snaps, a community's and a topic's New) read one keyed page from HafSQL
   per Load more, cached per scope and cursor, never a backfill (`docs/HAFSQL_NOTES.md` §13, §18).
-- **HafSQL is a free public service: use it sparingly** (`docs/HAFSQL_NOTES.md` §16 "Sharing HafSQL").
-  Request-time HafSQL is for signed-in readers only (a session cookie; `src/server/request-access.ts`, switch
-  `HAFSQL_SIGNED_IN_ONLY`). Anonymous and crawler traffic is served from the mirror and the public Hive API,
-  within per-node and global call budgets (`src/server/hive-rpc`). Request-time HafSQL has a global
-  queries-per-second budget (`HAFSQL_MAX_QUERIES_PER_SECOND`) on top of the pool. Every new request-time HafSQL
-  read goes through the gateway (`hafsql.query`, or `readWithFallback` when the Hive API has an equivalent),
-  never its own connection.
 - **Nothing the mirror can answer waits on HafSQL.** A page renders what our database has first and streams
   HafSQL extras in behind their own Suspense boundaries (community rules and team, the snap composer's target,
   comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).

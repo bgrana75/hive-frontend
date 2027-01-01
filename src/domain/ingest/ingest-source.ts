@@ -64,7 +64,7 @@ export const CHAIN_ACTIVE_WINDOW_MS = 10 * 60_000;
 export type IngestSource = "hafsql" | "chain";
 
 /** Why HafSQL could not answer: the request-time fallback's classification (src/server/hafsql/errors.ts). */
-export type HafsqlOutageReason = "breaker-open" | "not-configured" | "unavailable" | "timeout" | "busy" | "reserved";
+export type HafsqlOutageReason = "breaker-open" | "not-configured" | "unavailable" | "timeout" | "busy";
 
 export type SourceReason =
   | HafsqlOutageReason

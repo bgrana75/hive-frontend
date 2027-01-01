@@ -15,7 +15,7 @@ vi.mock("@/server/db", () => ({ getDb: () => ({ automatedAccount: { findMany: as
 vi.mock("@/domain/like/like.data", () => ({ likeCounts: async () => new Map() }));
 vi.mock("@/domain/content/content-render", () => ({ getContentRenderer: async () => (body: string) => `<p>${body}</p>` }));
 
-const { HafsqlReservedError, HafsqlUnavailableError } = await import("@/server/hafsql/errors");
+const { HafsqlUnavailableError } = await import("@/server/hafsql/errors");
 const { HiveRpcError } = await import("@/server/hive-rpc/client");
 const { COMMENT_FETCH_LIMIT } = await import("./comment");
 const { bridgeThread, getComments } = await import("./comment.data");
@@ -116,19 +116,10 @@ describe("getComments with the Hive API fallback", () => {
     expect(fallback?.degraded).toBeUndefined();
   });
 
-  it("both down, or HafSQL reserved (anonymous) and the Hive API failing: an empty thread marked degraded, not an error", async () => {
-    for (const error of [new HafsqlUnavailableError(), new HafsqlReservedError()]) {
-      m.query.mockRejectedValue(error);
-      m.call.mockRejectedValue(new HiveRpcError("busy", "bridge.get_post", "no node has room"));
-      const page = await getComments("aafeng", "macbook", "new");
-      expect(page).toMatchObject({ degraded: true });
-      expect(page?.threads).toEqual([]);
-    }
-  });
-
-  it("any other error still reaches the page's error boundary", async () => {
-    m.query.mockRejectedValue(new Error("syntax error at or near"));
-    await expect(getComments("aafeng", "macbook", "new")).rejects.toThrow("syntax error");
+  it("both down: throws (the comment section shows its error state)", async () => {
+    m.query.mockRejectedValue(new HafsqlUnavailableError());
+    m.call.mockRejectedValue(new HiveRpcError("unavailable", "bridge.get_post", "no node answered"));
+    await expect(getComments("aafeng", "macbook", "new")).rejects.toBeInstanceOf(HafsqlUnavailableError);
   });
 
   it("a comment published a moment ago: its own page reads its thread from the Hive API", async () => {

@@ -38,7 +38,7 @@ describe("hafsql client outage bounds", () => {
     waiting.forEach((query) => query.catch(() => {}));
     await expect(client.query("SELECT 4")).rejects.toBeInstanceOf(HafsqlBusyError);
     expect(hafsqlOutageOf(new HafsqlBusyError())).toBe("busy");
-    expect(client.stats()).toMatchObject({ inFlight: 3, refused: 1, refusedBy: { busy: 1, rate: 0, reserved: 0 }, abandoned: 0 });
+    expect(client.stats()).toEqual({ inFlight: 3, refused: 1, abandoned: 0 });
     expect(breaker.state()).toBe("closed");
     expect(fake.pool.connect).toHaveBeenCalledTimes(3);
   });

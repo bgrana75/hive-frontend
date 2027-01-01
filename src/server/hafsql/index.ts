@@ -4,7 +4,6 @@ import { Pool } from "pg";
 
 import { env } from "@/config/env";
 import { perfTraceEnabled, sqlLabel, tracePerf, traced } from "@/server/perf-trace";
-import { currentRequestAccess, hafsqlAllowed } from "@/server/request-access";
 import { singleton } from "@/server/singleton";
 
 import { createHafsqlClient, HAFSQL_POOL_SIZE, type HafsqlClient } from "./client";
@@ -12,7 +11,7 @@ import { HafsqlConfigError } from "./errors";
 import { hafsqlTypes } from "./type-parsers";
 
 export type { HafsqlClient, HafsqlClientStats, QueryOptions } from "./client";
-export { HafsqlBusyError, HafsqlConfigError, HafsqlReservedError, HafsqlUnavailableError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
+export { HafsqlBusyError, HafsqlConfigError, HafsqlUnavailableError, hafsqlOutageOf, type HafsqlOutage } from "./errors";
 
 const REQUIRED = ["HAFSQL_HOST", "HAFSQL_DB", "HAFSQL_USER", "HAFSQL_PASSWORD"] as const;
 
@@ -80,12 +79,7 @@ function withTracedConnect(pool: Pool): Pool {
  * No caching here: cache in the data access layer.
  */
 export const hafsql: HafsqlClient = singleton("hafsql", () => {
-  const client = createHafsqlClient({
-    createPool,
-    access: currentRequestAccess,
-    allowed: (access) => hafsqlAllowed(access),
-    maxQueriesPerSecond: env.HAFSQL_MAX_QUERIES_PER_SECOND,
-  });
+  const client = createHafsqlClient({ createPool });
   if (!perfTraceEnabled()) return client;
   return { ...client, query: (sql, params, options) => traced("hafsql", sqlLabel(sql), () => client.query(sql, params, options)) };
 });

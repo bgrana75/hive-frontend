@@ -61,7 +61,6 @@ describe("createFallbackReader", () => {
       total: 1,
       lastAt: "2026-12-23T12:00:00.000Z",
       reads: { "test.read": { count: 1, lastAt: "2026-12-23T12:00:00.000Z", lastReason: reason } },
-      byReason: { [reason]: 1 },
     });
     expect(log.info).toHaveBeenCalledWith(expect.stringContaining(`test.read: HafSQL ${reason}`));
   });

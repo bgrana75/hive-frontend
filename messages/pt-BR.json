@@ -2370,12 +2370,12 @@
     "keLoading": "Lendo KE…"
   },
   "Degraded": {
-    "comments": "Não foi possível ler os comentários deste post na Hive agora, então eles não aparecem. Tente de novo daqui a alguns minutos.",
+    "comments": "O banco de dados da Hive não está respondendo e esta conversa é grande demais para ler de um nó da Hive, então os comentários não aparecem. Tente de novo daqui a alguns minutos.",
     "following": "O banco de dados da Hive não está respondendo, então este feed usa as primeiras milhares de contas que você segue. Tente de novo daqui a alguns minutos para ter a lista completa.",
     "userList": "O banco de dados da Hive não está respondendo: esta lista é lida de um nó da Hive, em ordem alfabética em vez de por data, e pode estar incompleta.",
     "subscriptions": "O banco de dados da Hive não está respondendo: estas comunidades são lidas de um nó da Hive, fora da ordem em que você entrou nelas.",
     "shorts": "O 3Speak não está respondendo: estes são os shorts que ele listou há alguns minutos.",
-    "archive": "Não foi possível ler os itens mais antigos na Hive agora, então eles ainda não aparecem. Tente de novo em alguns minutos."
+    "archive": "O banco de dados do Hive não está respondendo, então os itens mais antigos que só ele guarda ainda não aparecem. Tente de novo em alguns minutos."
   },
   "ProfileEdit": {
     "title": "Editar perfil",
