@@ -640,6 +640,30 @@ before the render and never sees it end, so it cannot count renders in progress)
 Same 70 requests/s overload with it: heap 220–330 MB throughout (RSS plateau ~780 MB), 2,785 page loads shed,
 retained after the load and a forced GC the same as a normal load (heap 201 MB, array buffers 88 MB).
 
+**Finished renders kept in memory: AsyncLocalStorage without AsyncContextFrame (2027-01-01).** With admission
+on, production still grew to the limit while at most 16 requests were in flight. A heap snapshot of the live
+process showed ~1,700 Next.js work stores alive (resume data caches, cache controllers, tee'd cache-entry
+streams), each reached through `<symbol kResourceStore>` on a promise, timer or socket. On Node 22, whose
+AsyncLocalStorage runs on async_hooks, every promise and async resource made during a request carries that
+request's stores, so anything longer-lived that still holds one (Next.js's cache entries and dedupe maps, a
+keep-alive socket, an 8 s timeout) keeps the whole render, and through its stores the renders it shares
+entries with. With AsyncContextFrame (the default from Node 24; `--experimental-async-context-frame` on
+Node 22 and 23) a settled promise holds no stores.
+
+Measured locally on Node 22.24.0 (production build, HafSQL fake at ~580 ms per query with the pool of 5, Hive
+API fake at 300–800 ms with 7 % 503/429 and realistic bodies, 10 distinct post and profile loads a second for
+180 s, then 40 s idle, forced GC, `Runtime.queryObjects`):
+
+| Run | AbortController | ReadableStream | Promise | ServerResponse | Heap after GC | Peak heap under load |
+|---|---|---|---|---|---|---|
+| Node 22 as started in production | 1,385 | 2,461 | 17,886 | 218 | 195 MB | ~260 MB |
+| `--experimental-async-context-frame` | 18 | 70 | 1,191 | 8 | 98 MB | 141 MB |
+| the flag + gateway I/O detached (`src/server/detached.ts`) | 4 | 28 | 968 | 2 | 97 MB | 138 MB |
+
+`src/instrumentation.ts` logs an error at startup when the flag is missing (`src/server/async-context.ts`).
+The gateways also open connections, start timers and release pooled connections outside the request's
+context (`detached`), and Hive API timeouts are cleared when the call ends; an unread error body is cancelled.
+
 **Ingest fallback (built 2026-12-23, `docs/INGEST.md` §9):** the ingest job decides its source once per
 pass with the same `hafsqlOutageOf`, plus a staleness trigger (HafSQL more than 100 blocks behind the
 chain's last irreversible block; back below 20). On the chain, new, edited and deleted posts and snaps and

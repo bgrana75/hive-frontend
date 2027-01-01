@@ -3,6 +3,7 @@ import "server-only";
 import type { QueryResultRow } from "pg";
 
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
+import { detached } from "@/server/detached";
 import { currentReadSignal } from "@/server/read-signal";
 
 import { HafsqlAbandonedError, HafsqlBusyError, HafsqlUnavailableError, isAtCapacity, isRetryable, isStatementTimeout } from "./errors";
@@ -148,7 +149,9 @@ export function createHafsqlClient({
       if (counted) counts.inFlight -= 1;
       counted = false;
     };
-    const connecting = getPool().connect();
+    // Outside the request's context: a new connection's socket and the pool's timers would keep
+    // this request in memory for as long as the connection lives (src/server/detached.ts).
+    const connecting = detached(() => getPool().connect());
     if (!signal) {
       try {
         return { connection: await connecting, done };
@@ -172,7 +175,7 @@ export function createHafsqlClient({
         // connect still counts for the breaker, so a node that is down opens it.
         connecting.then(
           (connection) => {
-            connection.release();
+            detached(() => connection.release());
             done();
           },
           (error: unknown) => {
@@ -192,10 +195,12 @@ export function createHafsqlClient({
   /** `missed`: set when the caller stopped waiting while the node ran the query (already counted as a failure). */
   async function runOnce(sql: string, params: readonly unknown[], timeoutMs: number, signal: AbortSignal | undefined, attempt: { missed: boolean }) {
     const { connection: pooled, done } = await acquire(signal);
+    // Statements and the release run outside the request's context too: the query's timer and the
+    // pool's idle timer for this connection would otherwise hold the request (src/server/detached.ts).
     const connection: HafsqlConnection = {
-      query: (config) => pooled.query(config),
+      query: (config) => detached(() => pooled.query(config)),
       release: (error) => {
-        pooled.release(error);
+        detached(() => pooled.release(error));
         done();
       },
     };

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { brandErrorClass } from "@/lib/branded-error";
 import { createCircuitBreaker, type CircuitBreaker } from "@/server/circuit-breaker";
+import { detached } from "@/server/detached";
 import { currentReadSignal } from "@/server/read-signal";
 
 /**
@@ -124,23 +125,48 @@ export function createHiveRpcClient({
     timeoutMs: number,
     signal: AbortSignal | undefined,
   ): Promise<unknown> {
-    const timeout = AbortSignal.timeout(timeoutMs);
+    // The timer is cleared when the call ends, and it and the connection are made outside the
+    // request's context (src/server/detached.ts): neither keeps a finished request in memory.
+    const timeout = new AbortController();
+    const timer = detached(() => setTimeout(() => timeout.abort(), timeoutMs));
+    try {
+      return await readNode(node, method, params, timeoutMs, signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal, signal, timeout.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function readNode(
+    node: string,
+    method: string,
+    params: RpcParams,
+    timeoutMs: number,
+    combined: AbortSignal,
+    signal: AbortSignal | undefined,
+    timeout: AbortSignal,
+  ): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetchFn(node, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", method, params, id: ++requestId }),
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        cache: "no-store",
-      });
+      response = await detached(() =>
+        fetchFn(node, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", method, params, id: ++requestId }),
+          signal: combined,
+          cache: "no-store",
+        }),
+      );
     } catch (error) {
       if (signal?.aborted) throw error;
       const reason = timeout.aborted ? `timed out after ${timeoutMs} ms` : "network error";
       throw new NodeFailure(`${node}: ${reason}`, { cause: error });
     }
 
-    if (!response.ok) throw new NodeFailure(`${node}: HTTP ${response.status}`);
+    if (!response.ok) {
+      // Release the connection now: an unread body holds it (and its buffers) until collected.
+      await response.body?.cancel().catch(() => {});
+      throw new NodeFailure(`${node}: HTTP ${response.status}`);
+    }
 
     let body: unknown;
     try {
