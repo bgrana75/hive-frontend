@@ -40,7 +40,7 @@ export const hiveRpc: HiveRpcClient = singleton("hive-rpc", () => {
   const counted: HiveRpcClient = {
     ...client,
     call: (method, params, schema, options) => {
-      if (hiveRpcShareOf() !== "browser") countChainRead("hiveApi");
+      if (hiveRpcShareOf() !== "browser") countChainRead("hiveApi", undefined, method);
       return client.call(method, params, schema, options);
     },
   };

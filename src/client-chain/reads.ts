@@ -6,11 +6,20 @@ import { SNAP_CONTAINERS } from "@/domain/content/content";
 import { bridgeLookupRow, toChainContent, type ChainContent } from "@/domain/content/content-record";
 import type { BodyRender, RenderVariant } from "@/domain/content/content-renderer";
 import type { Permalink } from "@/domain/post/permalink";
-import type { PostPage } from "@/domain/post/post";
-import { crossPostRowOf, toChainPostRow, toCrossPostHeader, toPostDetail, type PostDetailRow } from "@/domain/post/post-map";
+import type { PostFeedPage, PostPage } from "@/domain/post/post";
+import {
+  crossPostRowOf,
+  isHiddenPost,
+  toChainPostRow,
+  toCrossPostHeader,
+  toPostDetail,
+  toPostSummary,
+  type PostDetailRow,
+} from "@/domain/post/post-map";
 import { isSnapContainer } from "@/domain/snap/snap";
 import { toChainSnapRow, toSnapDetail } from "@/domain/snap/snap-map";
-import { rawReputationOf } from "@/domain/user/user";
+import { rawReputationOf, type UserProfile } from "@/domain/user/user";
+import { bridgeProfileRow, bridgeProfileSchema, toUserProfile } from "@/domain/user/user-map";
 
 import { HiveApiError, hiveApi, type HiveApi } from "./hive-api";
 
@@ -115,4 +124,39 @@ export async function readCommentTree(author: string, permlink: string, api: Hiv
   if (!anchor) return null;
   const posts = bridgeThreadNeedsDiscussion(anchor) ? await api.call("bridge.get_discussion", { author, permlink }, discussionSchema) : {};
   return commentTreeOf(bridgeThreadRead(anchor, posts), { asOf: new Date(), render: await renderer("comment"), automated: NO_NAMES, likes: NO_COUNTS });
+}
+
+/** A profile header read in the browser (`bridge.get_profile`), or null for an unknown account. Its own Hive Power is not read. */
+export async function readProfile(account: string, api: HiveApi = hiveApi()): Promise<UserProfile | null> {
+  try {
+    return toUserProfile(bridgeProfileRow(await api.call("bridge.get_profile", { account }, bridgeProfileSchema)));
+  } catch (error) {
+    if (error instanceof HiveApiError && error.kind === "unknown") return null;
+    throw error;
+  }
+}
+
+/** Posts per page of an account's list read in the browser (the bridge's own cap). */
+export const ACCOUNT_POSTS_PAGE = 20;
+
+/** A page cursor of an account's list read in the browser: the last post read, `author/permlink`. */
+const cursorOf = (post: { author: string; permlink: string }) => `${post.author}/${post.permlink}`;
+
+/**
+ * An account's root posts, newest first (`bridge.get_account_posts`, sort `posts`), after `cursor`
+ * (the last one read), as the feed's page (`PostFeed` shows it). Reblogs, cross-posts and hidden posts
+ * are left out, as the server's author feed does.
+ */
+export async function readAccountPosts(account: string, cursor: string | null, api: HiveApi = hiveApi()): Promise<PostFeedPage> {
+  const [startAuthor, startPermlink] = cursor?.split("/") ?? [];
+  const start = startAuthor && startPermlink ? { start_author: startAuthor, start_permlink: startPermlink } : {};
+  const posts = await api.call("bridge.get_account_posts", { account, sort: "posts", limit: ACCOUNT_POSTS_PAGE, ...start }, z.array(bridgePostSchema));
+  const asOf = new Date();
+  const fresh = cursor ? posts.filter((post) => cursorOf(post) !== cursor) : posts;
+  const items = fresh.flatMap((post) => {
+    const row = postRowOf(post, chainOf(post));
+    return row && row.author === account && !row.cross_post_author && !isHiddenPost(row) ? [toPostSummary(row, asOf)] : [];
+  });
+  const last = posts.at(-1);
+  return { posts: items, nextCursor: posts.length < ACCOUNT_POSTS_PAGE || !last ? null : cursorOf(last), asOf: asOf.toISOString() };
 }

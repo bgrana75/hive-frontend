@@ -5,10 +5,10 @@ import { createExistenceMemo, formVerdict, isDocumentRequest, routeTargetOf, rew
 describe("routeTargetOf: the entity a public URL names (as the browser sent it)", () => {
   it("reads Hive-style and folder URLs like HIVE_PATH_REWRITES and the route folders", () => {
     expect(routeTargetOf("/@alice")).toEqual({ kind: "account", name: "alice" });
-    expect(routeTargetOf("/@alice/snaps")).toEqual({ kind: "account", name: "alice" });
-    expect(routeTargetOf("/@alice/followers")).toEqual({ kind: "account", name: "alice" });
+    expect(routeTargetOf("/@alice/snaps")).toEqual({ kind: "account", name: "alice", section: "snaps" });
+    expect(routeTargetOf("/@alice/followers")).toEqual({ kind: "account", name: "alice", section: "followers" });
     expect(routeTargetOf("/@alice/my-post")).toEqual({ kind: "post", author: "alice", permlink: "my-post" });
-    expect(routeTargetOf("/user/alice/wallet")).toEqual({ kind: "account", name: "alice" });
+    expect(routeTargetOf("/user/alice/wallet")).toEqual({ kind: "account", name: "alice", section: "wallet" });
     expect(routeTargetOf("/post/alice/my-post")).toEqual({ kind: "post", author: "alice", permlink: "my-post" });
     expect(routeTargetOf("/c/hive-163521")).toEqual({ kind: "community", name: "hive-163521" });
     expect(routeTargetOf("/t/caf%C3%A9")).toEqual({ kind: "topic", tag: "café" });

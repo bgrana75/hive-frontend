@@ -3,15 +3,21 @@ import type { IngestSourceHealth } from "@/domain/ingest/ingest-source";
 /** Who a request is for, as /api/health counts the server's chain reads: `job` outside a request. */
 export type ReaderClass = "signed-in" | "crawler" | "anonymous" | "job";
 
-/** The server's chain reads since the process started (a HafSQL query, a Hive API call it tries), by reader class. */
-export type ChainReadStats = Record<ReaderClass, { hafsql: number; hiveApi: number }>;
+/**
+ * The server's chain reads since the process started (a HafSQL query, a Hive API call it tries), by
+ * reader class; Hive API calls also by read (`existence <method>` in the proxy's existence check, else `page <method>`).
+ */
+export type ChainReadStats = Record<ReaderClass, { hafsql: number; hiveApi: number; hiveApiByRead: Record<string, number> }>;
 
-/** Post and snap page loads since the process started: shells, and server pages by reader class. */
-export interface PageServeStats {
-  shells: number;
-  browserReads: number;
+/** GETs of one kind of page since the process started: shells, pages rendered with the browser view, server pages by reader class. */
+export interface PageServeCounts {
+  shell: number;
+  browserView: number;
   server: Record<Exclude<ReaderClass, "job">, number>;
 }
+
+/** Post and snap (`post`) and profile (`account`) URLs served, every GET counted once by the proxy. */
+export type PageServeStats = Record<"post" | "account", PageServeCounts>;
 
 /** Health of one outside dependency. No hostnames, errors or settings: status and timing only. */
 export type GatewayStatus = "ok" | "not-configured" | "failing";

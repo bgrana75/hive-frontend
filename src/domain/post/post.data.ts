@@ -13,6 +13,7 @@ import {
   PUBLIC_FEED_MODERATION_MASK,
   SNAP_CONTAINERS,
   type ArchiveCursor,
+  type ArchivePageOptions,
 } from "@/domain/content/content";
 import {
   authorChainPage,
@@ -481,13 +482,13 @@ const CHAIN_PAGE_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as c
  * session) every post that is not deleted. When a page needs HafSQL and it cannot answer, the page
  * has what the mirror gave and `degraded`, and its cursor tries the chain again.
  */
-export async function getAuthorPosts(account: string, cursor: string | null, own = false): Promise<PostFeedPage> {
+export async function getAuthorPosts(account: string, cursor: string | null, own = false, { fillFirstPage = true }: ArchivePageOptions = {}): Promise<PostFeedPage> {
   await connection();
   if (!isAccountName(account)) return { posts: [], nextCursor: null, asOf: new Date().toISOString() };
-  return cachedAuthorPosts(account, decodeArchiveCursor(cursor), own);
+  return cachedAuthorPosts(account, decodeArchiveCursor(cursor), own, fillFirstPage);
 }
 
-async function cachedAuthorPosts(account: string, cursor: ArchiveCursor | null, own: boolean): Promise<PostFeedPage> {
+async function cachedAuthorPosts(account: string, cursor: ArchiveCursor | null, own: boolean, fillFirstPage: boolean): Promise<PostFeedPage> {
   "use cache";
   cacheLife(cursor?.phase === "chain" ? CHAIN_PAGE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
   cacheTag(POSTS_CACHE_TAG);
@@ -509,7 +510,7 @@ async function cachedAuthorPosts(account: string, cursor: ArchiveCursor | null, 
       const rows = await chainPostRows(items.flatMap(({ content }) => (content.record ? [{ chain: content, record: content.record }] : [])));
       return { items: own ? rows : rows.filter((row) => !isHiddenPost(row)), next: afterId(nextBeforeId) };
     },
-  });
+  }, { fillFirstPage });
   // A page whose chain part could not be read is kept only briefly, then read again.
   if (page.chainUnavailable) shortenOnFallback("fallback");
   return {

@@ -9,6 +9,7 @@ import { ProfileBlogPosts, ProfilePostViewTabs, ProfileTabControls } from "@/com
 import { getAuthorBlog, getAuthorPosts } from "@/domain/post/post.data";
 import type { PostFeedPage } from "@/domain/post/post";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 import { parseProfilePostView } from "@/domain/user/profile-tabs";
 
 type Props = PageProps<"/[locale]/user/[account]">;
@@ -54,7 +55,7 @@ async function PostList({ account, searchParams }: { account: string; searchPara
   return view === "blog" ? (
     <ProfileBlogPosts account={account} initialPage={await getAuthorBlog(account, null)} />
   ) : (
-    <AuthorPosts account={account} page={await getAuthorPosts(account, null, await viewerIs(account))} />
+    <AuthorPosts account={account} page={await getAuthorPosts(account, null, await viewerIs(account), { fillFirstPage: !(await readsChainInBrowser()) })} />
   );
 }
 

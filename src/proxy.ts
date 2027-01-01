@@ -14,7 +14,7 @@ import {
   type MissingKind,
 } from "@/domain/existence/existence";
 import { mirrorHolds, targetExists } from "@/domain/existence/existence.data";
-import { mayReadInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
+import { mayReadInBrowser, readsInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
 import { NOINDEX, ROBOTS_HEADER, robotsHeaderOf } from "@/domain/seo/indexing";
 import { SESSION_COOKIE } from "@/domain/session/session";
 import { crawlerVerifier } from "@/server/crawler-dns";
@@ -115,13 +115,14 @@ async function existenceVerdict(request: NextRequest, pathname: string): Promise
 
 /**
  * The reader's browser reads the chain (src/domain/existence/render-mode.ts, docs/HAFSQL_NOTES.md
- * §20). For an anonymous reader of a post or snap our mirror does not hold: the request is marked
- * so the server makes no chain read for it, and a page load is the shell (`shell`); a client
- * navigation or prefetch renders the page, which shows the same browser view (`server`). One the
- * mirror knows was deleted is its 404 (`missing`); one it holds is its server page (`server`, no
- * further lookup). No chain lookup either way. Null: anything else (signed in, a verified search
- * engine, another page, the switch off),
- * which goes on as before. A verified search engine is marked for its own Hive API share.
+ * §20). For an anonymous reader of a post or snap our mirror does not hold, or of a profile (its
+ * main page or snaps): the request is marked so the server makes no chain read for it, and a page
+ * load of a page the mirror does not hold is the shell (`shell`); anything else renders the page,
+ * which shows the browser views (`server`). A post the mirror knows was deleted is its 404
+ * (`missing`); one it holds is its server page (`server`). No chain lookup in any of these. Null:
+ * anything else (signed in, a verified search engine, another page, the switch off), which goes on
+ * to the usual checks. A verified search engine is marked for its own Hive API share. Every GET of
+ * a post or profile URL is counted once (/api/health `browserReads.pages`).
  */
 async function browserRead(request: NextRequest, pathname: string): Promise<"server" | "shell" | "missing" | null> {
   const target = routeTargetOf(pathname);
@@ -129,21 +130,29 @@ async function browserRead(request: NextRequest, pathname: string): Promise<"ser
   const document = isDocumentRequest(request.method, request.headers);
   const requester = await requesterOf(request, document && target !== null && target.kind !== "topic");
   if (requester === "crawler") markRequestAccess({ crawler: true });
+  const kind = target?.kind === "post" || target?.kind === "account" ? target.kind : null;
+  const count = (how: Parameters<typeof countPageServed>[1]) => {
+    if (kind && read) countPageServed(kind, how);
+  };
   const facts = { enabled: env.BROWSER_CHAIN_READS, requester, target, read };
-  // A URL whose form names no post, or one its page redirects (upper case), is left to the usual checks.
-  if (!mayReadInBrowser(facts) || target?.kind !== "post" || formVerdict(target) !== "lookup") {
-    if (document && target?.kind === "post") countPageServed(requester);
+  // A URL whose form names no page, or one its page redirects (upper case), is left to the usual checks.
+  if (!mayReadInBrowser(facts) || (target?.kind !== "post" && target?.kind !== "account") || formVerdict(target) !== "lookup") {
+    count(requester);
     return null;
   }
   const held = await mirrorHolds(target);
-  if (held === "deleted") return document ? "missing" : null;
-  if (held === "live") {
-    if (document) countPageServed(requester);
+  if (held === "deleted") {
+    count(requester);
+    return document ? "missing" : null;
+  }
+  const mirrored = held === "live";
+  if (!readsInBrowser({ ...facts, mirrored })) {
+    count(requester);
     return "server";
   }
   markRequestAccess({ browserReads: true });
-  const mode = renderModeOf({ ...facts, document, mirrored: false });
-  if (document) countPageServed(mode === "shell" ? "shell" : "browser-reads");
+  const mode = renderModeOf({ ...facts, document, mirrored });
+  count(mode === "shell" ? "shell" : "browser-view");
   return mode;
 }
 
@@ -156,7 +165,7 @@ async function requesterOf(request: NextRequest, verify: boolean): Promise<Reque
 }
 
 /**
- * The light shell for a post or snap the reader's browser reads (status 200): a rewrite to the static
+ * The light shell for a post, snap or profile the reader's browser reads (status 200): a rewrite to the static
  * shell route, not indexed (its content is not in the HTML), with the page's canonical URL in a Link
  * header. Not stored by shared caches: the same URL is a server page for a signed-in reader or a
  * search engine. It reads no database row and makes no chain read.
@@ -165,12 +174,12 @@ function shellResponse(request: NextRequest, pathname: string, locale: Locale) {
   const target = routeTargetOf(pathname);
   const headers = withLocale(request, locale);
   const rewrite = request.nextUrl.clone();
-  rewrite.pathname = `/${locale}${SHELL_PATHS.post}`;
+  rewrite.pathname = `/${locale}${target?.kind === "account" ? SHELL_PATHS.account : SHELL_PATHS.post}`;
   rewrite.search = "";
   const response = rewritesStayInternal(nextServerOrigin()) ? NextResponse.rewrite(rewrite, { request: { headers } }) : NextResponse.next({ request: { headers } });
   response.headers.set("Cache-Control", "private, no-cache");
   response.headers.set(ROBOTS_HEADER, NOINDEX);
-  const canonical = target?.kind === "post" ? routes.post(target.author, target.permlink) : pathname;
+  const canonical = target?.kind === "account" ? routes.user(target.name) : target?.kind === "post" ? routes.post(target.author, target.permlink) : pathname;
   response.headers.set("Link", `<${absoluteUrl(canonical)}>; rel="canonical"`);
   return response;
 }

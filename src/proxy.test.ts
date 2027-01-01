@@ -284,7 +284,7 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     expect(response.headers.get("cache-control")).toBe("private, no-cache");
     expect(m.targetExists).not.toHaveBeenCalled();
     expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
-    expect(m.served).toHaveBeenCalledWith("shell");
+    expect(m.served).toHaveBeenCalledWith("post", "shell");
   });
 
   it("renders a post the mirror holds as before, unmarked; one the mirror knows deleted is its 404", async () => {
@@ -292,7 +292,7 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     const live = await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: PAGE_LOAD }));
     expect(rewriteOf(live)).toBe("http://localhost:3400/en/post/alice/a-post");
     expect(m.mark).not.toHaveBeenCalled();
-    expect(m.served).toHaveBeenCalledWith("anonymous");
+    expect(m.served).toHaveBeenCalledWith("post", "anonymous");
     m.mirrorHolds.mockResolvedValue("deleted");
     expect(missingHeaderOf(await proxy(new NextRequest("http://localhost:3400/@alice/gone", { headers: PAGE_LOAD })))).toBe("post");
     expect(m.targetExists).not.toHaveBeenCalled();
@@ -307,9 +307,28 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     expect(m.mark).not.toHaveBeenCalled();
   });
 
-  it("leaves profiles, communities and topics to the usual checks", async () => {
-    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice", { headers: PAGE_LOAD })))).toBe("http://localhost:3400/en/user/alice");
-    expect(m.targetExists).toHaveBeenCalledTimes(1);
+  it("serves a profile the mirror does not know the account shell, one it knows its page marked (header read in the browser)", async () => {
+    const shell = await proxy(new NextRequest("http://localhost:3400/@alice", { headers: PAGE_LOAD }));
+    expect(rewriteOf(shell)).toBe("http://localhost:3400/en/chain-view/account");
+    expect(shell.headers.get("link")).toBe('<https://hivebr.app/@alice>; rel="canonical"');
+    expect(m.served).toHaveBeenCalledWith("account", "shell");
+    m.mirrorHolds.mockResolvedValue("live");
+    const known = await proxy(new NextRequest("http://localhost:3400/@bob/snaps", { headers: PAGE_LOAD }));
+    expect(rewriteOf(known)).toBe("http://localhost:3400/en/user/bob/snaps");
+    expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
+    expect(m.served).toHaveBeenCalledWith("account", "browser-view");
+    expect(m.targetExists).not.toHaveBeenCalled();
+  });
+
+  it("counts client navigations too, and leaves other profile sections, communities and topics to the usual checks", async () => {
+    await proxy(new NextRequest("http://localhost:3400/@alice/x", { headers: { accept: "*/*" } }));
+    expect(m.served).toHaveBeenCalledWith("post", "browser-view");
+    m.mark.mockClear();
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/comments", { headers: PAGE_LOAD })))).toBe(
+      "http://localhost:3400/en/user/alice/comments",
+    );
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/c/hive-12345", { headers: PAGE_LOAD })))).toBe("http://localhost:3400/en/c/hive-12345");
+    expect(m.targetExists).toHaveBeenCalledTimes(2);
     expect(m.mark).not.toHaveBeenCalled();
   });
 
@@ -317,7 +336,7 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     const signedIn = await proxy(new NextRequest("http://localhost:3400/@alice/old-post", { headers: { ...PAGE_LOAD, cookie: "session=abc" } }));
     expect(rewriteOf(signedIn)).toBe("http://localhost:3400/en/post/alice/old-post");
     expect(m.verify).not.toHaveBeenCalled();
-    expect(m.served).toHaveBeenCalledWith("signed-in");
+    expect(m.served).toHaveBeenCalledWith("post", "signed-in");
 
     m.verify.mockResolvedValue(true);
     const crawler = await proxy(

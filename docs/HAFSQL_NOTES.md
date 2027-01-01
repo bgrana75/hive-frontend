@@ -958,12 +958,17 @@ happen in the reader's browser, against public Hive API nodes; the server makes 
 **Who gets what** (one pure function, `renderModeOf` in `src/domain/existence/render-mode.ts`; applied by
 `browserRead` in `src/proxy.ts`):
 
-| Requester | Post or snap in the mirror | Not in the mirror |
-|---|---|---|
-| Signed in (session cookie) | server page | server page (HafSQL, then the Hive API) |
-| Verified search engine | server page | server page, Hive API only, its own share (`HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND`, default 4/s) |
-| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` |
-| Anyone else, client navigation or prefetch | server page | the page route, marked: it renders the browser view, no read |
+| Requester | Post or snap in the mirror | Post or snap not in the mirror | Profile (main page, Snaps tab) |
+|---|---|---|---|
+| Signed in (session cookie) | server page | server page (HafSQL, then the Hive API) | server page |
+| Verified search engine | server page | server page, Hive API only, its own share (`HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND`, default 4/s) | server page, same share |
+| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` | author with content in the mirror: server page, lists from the mirror, header read by the browser; else (main page) **the account shell** |
+| Anyone else, client navigation or prefetch | server page | the page route, marked: it renders the browser view, no read | the page route, marked |
+
+The other profile sections (comments, likes, communities, wallet, follower lists) keep the server's path and
+its anonymous Hive API share. A marked profile's posts and snaps lists are the mirror's first page alone
+(`fillFirstPage: false`: no chain read to fill a short page); their Load more past the mirror is a Server
+Action, never marked, so it still uses the server's anonymous share (rate-limited per requester).
 
 - **No lookup for the shell.** The proxy asks the mirror only (`mirrorHolds`, our DB, remembered like the
   existence answers); a post the mirror knows was deleted is its 404. Nothing asks the chain, so "not found"
@@ -990,9 +995,14 @@ happen in the reader's browser, against public Hive API nodes; the server makes 
   in Node and in jsdom (`content-renderer.parity.test.ts`, `content-renderer.browser.test.tsx`), and
   `src/client-chain/parity.test.ts` checks the browser reads build the same DTOs as the server's fallback path.
 - **Switch:** `BROWSER_CHAIN_READS` (default on). Off: every page as before.
-- **Counted in `/api/health`** under `browserReads`: `pages` (shells, marked page renders, server pages by
-  requester) and `serverChainReads` (HafSQL queries and Hive API calls by reader class: signed-in, crawler,
-  anonymous, job).
+- **Counted in `/api/health`** under `browserReads`:
+  - `pages.post` / `pages.account`: every GET of a post, snap or profile URL, counted once by the proxy
+    (page loads, client navigations, prefetches and bots that send no page-load headers alike): `shell`,
+    `browserView` (marked, rendered with the browser view, no server chain read) and `server` by requester;
+  - `serverChainReads`: HafSQL queries and Hive API calls by reader class (signed-in, crawler, anonymous,
+    job), Hive API calls also by read in `hiveApiByRead` (`existence <method>` for the proxy's existence
+    check, `page <method>` for everything else; at most 64 names per class, the rest `other`). A lookup
+    still running after the proxy's 1.5 s wait counts as `existence` too (it runs in the check's context).
 
 Measured (local production build, fake Hive node, 2027-01-01; see the branch report): a shell costs about
 8–9 ms of server CPU, less than the static `/privacy` page (10 ms) and a mirrored post (11.6 ms). Under an

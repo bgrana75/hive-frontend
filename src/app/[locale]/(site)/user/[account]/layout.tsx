@@ -7,9 +7,11 @@ import { PageLayout } from "@/components/shell/page-layout";
 import { UnavailableState } from "@/components/shell/unavailable-state";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { ProfileCard, ProfileHeaderContent, ProfileHeaderContentSkeleton } from "@/components/user/profile-header";
+import { BrowserProfileHeader } from "@/components/user/browser-profile-header";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { profileJsonLd } from "@/domain/seo/json-ld";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 import { getUserProfile, isProfileUnavailable } from "@/domain/user/user.data";
 
 type Props = LayoutProps<"/[locale]/user/[account]">;
@@ -55,6 +57,8 @@ async function Header({ params }: Pick<Props, "params">) {
   const account = await accountOf(params);
   if (account === null) return null;
   if (!isAccountName(account)) notFound();
+  // An anonymous reader's browser reads the header (docs/HAFSQL_NOTES.md §20): never "could not load" here.
+  if (await readsChainInBrowser()) return <BrowserProfileHeader account={account} />;
   const profile = await getUserProfile(account).catch((error: unknown) => {
     // No source can read it now (HafSQL kept for signed-in readers or down, the Hive API refusing):
     // the header's error state, without a render error for an expected failure.

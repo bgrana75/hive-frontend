@@ -9,6 +9,7 @@ import { routes } from "@/config/routes";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { isIndexedProfileSection } from "@/domain/seo/indexing";
 import { getSession } from "@/domain/session/session.data";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 import type { ProfileList, ProfileTab } from "@/domain/user/profile-tabs";
 import { getUserProfile } from "@/domain/user/user.data";
 
@@ -52,7 +53,9 @@ export async function profileMetadata(params: AccountParams, section: ProfileSec
   const { account } = await params;
   const name = decodeURIComponent(account).toLowerCase();
   const t = await getTranslations("Profile");
-  const profile = isAccountName(name) ? await getUserProfile(name).catch(() => undefined) : null;
+  // An anonymous reader's browser reads the profile (docs/HAFSQL_NOTES.md §20): the name alone here.
+  const browser = isAccountName(name) && (await readsChainInBrowser());
+  const profile = !isAccountName(name) ? null : browser ? { name, displayName: name, about: null, avatarUrl: null } : await getUserProfile(name).catch(() => undefined);
   if (profile === undefined) return { title: t("error.title") };
   if (!profile) {
     const n = await getTranslations("NotBuilt");
@@ -62,12 +65,13 @@ export async function profileMetadata(params: AccountParams, section: ProfileSec
   const title = section === "posts" ? who : t("metaSection", { who, section: t(`sections.${section}`) });
   const description = profile.about ?? t("metaDescription", { name: profile.name });
   const url = sectionUrl(profile.name, section);
+  const images = profile.avatarUrl ? [profile.avatarUrl] : undefined;
   return {
     title,
     description,
     alternates: await seoAlternates(url, "content"),
     robots: isIndexedProfileSection(section) ? undefined : { index: false },
-    openGraph: { type: "profile", url, title, description, username: profile.name, images: [profile.avatarUrl] },
+    openGraph: { type: "profile", url, title, description, username: profile.name, images },
     twitter: { card: "summary", title, description },
   };
 }

@@ -14,6 +14,7 @@ import {
   SNAP_CONTAINERS,
   visibilityOf,
   type ArchiveCursor,
+  type ArchivePageOptions,
 } from "@/domain/content/content";
 import { readBridgeAccountPosts, readBridgePost } from "@/domain/content/bridge.data";
 import { authorChainPage, chainContentByKey, type ChainContent } from "@/domain/content/content.data";
@@ -265,13 +266,13 @@ const isHiddenSnap = (row: SnapDetailRow) => row.deleted || visibilityOf(row.mod
  * every snap that is not deleted. When a page needs HafSQL and it cannot answer, the page has what
  * the mirror gave and `degraded`, and its cursor tries the chain again.
  */
-export async function getAuthorSnaps(account: string, cursor: string | null, own = false): Promise<SnapTimelinePage> {
+export async function getAuthorSnaps(account: string, cursor: string | null, own = false, { fillFirstPage = true }: ArchivePageOptions = {}): Promise<SnapTimelinePage> {
   await connection();
   if (!isAccountName(account)) return { snaps: [], nextCursor: null, asOf: new Date().toISOString() };
-  return cachedAuthorSnaps(account, decodeArchiveCursor(cursor), own);
+  return cachedAuthorSnaps(account, decodeArchiveCursor(cursor), own, fillFirstPage);
 }
 
-async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, own: boolean): Promise<SnapTimelinePage> {
+async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, own: boolean, fillFirstPage: boolean): Promise<SnapTimelinePage> {
   "use cache";
   cacheLife(cursor?.phase === "chain" ? AUTHOR_ARCHIVE_CACHE_LIFE : AUTHOR_RECENT_CACHE_LIFE);
   cacheTag(SNAPS_CACHE_TAG);
@@ -295,7 +296,7 @@ async function cachedAuthorSnaps(account: string, cursor: ArchiveCursor | null, 
         const rows = await chainSnapRows(items.map(({ content }) => content));
         return { items: own ? rows : rows.filter((row) => !isHiddenSnap(row)), next: afterId(nextBeforeId) };
       },
-    }),
+    }, { fillFirstPage }),
   ]);
   // A page whose chain part could not be read is kept only briefly, then read again.
   if (page.chainUnavailable) shortenOnFallback("fallback");

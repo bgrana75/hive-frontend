@@ -16,7 +16,8 @@ import { PROFILE_SEGMENTS } from "@/domain/user/profile-tabs";
 /** The entity a public URL is the page of. */
 export type RouteTarget =
   | { kind: "post"; author: string; permlink: string }
-  | { kind: "account"; name: string }
+  /** `section`: a profile tab or list (`/@alice/snaps`); absent for the profile itself (its Posts tab). */
+  | { kind: "account"; name: string; section?: string }
   | { kind: "community"; name: string }
   | { kind: "topic"; tag: string };
 
@@ -66,11 +67,12 @@ export function routeTargetOf(pathname: string): RouteTarget | null {
   if (first === undefined) return null;
   if (first.startsWith("@") && segments.length <= 2) {
     const name = first.slice(1);
-    if (second === undefined || PROFILE_SEGMENTS.includes(second)) return { kind: "account", name };
+    if (second === undefined) return { kind: "account", name };
+    if (PROFILE_SEGMENTS.includes(second)) return { kind: "account", name, section: second };
     return { kind: "post", author: name, permlink: second };
   }
   if (first === "user" && second !== undefined && (segments.length === 2 || (segments.length === 3 && PROFILE_SEGMENTS.includes(third)))) {
-    return { kind: "account", name: second };
+    return third === undefined ? { kind: "account", name: second } : { kind: "account", name: second, section: third };
   }
   if (first === "post" && segments.length === 3) return { kind: "post", author: second, permlink: third };
   if (first === "c" && segments.length === 2) return { kind: "community", name: second };

@@ -98,7 +98,7 @@ src/
 ├── proxy.ts        The Next.js request proxy: the reader's language (rewrite to /<locale>/…), optimistic auth
 │                   redirects, the 404 status for unknown posts, accounts, communities and topics (src/domain/existence),
 │                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md). For an anonymous
-│                   reader's post or snap outside the mirror it serves the light shell instead (`renderModeOf`,
+│                   reader's post, snap or profile the mirror does not hold it serves the light shell instead (`renderModeOf`,
 │                   docs/HAFSQL_NOTES.md §20).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 │                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
@@ -292,7 +292,7 @@ Rules:
   row reuses that answer for 10 s (`shareRecentRead`, `src/domain/source/source.data.ts`). Answers are remembered in the
   process (`EXISTENCE`: exists 10–60 min, missing 30 s), a lookup waits at most 1.5 s, and anything uncertain
   is let through to the page's in-stream not-found (200 + noindex). While `BROWSER_CHAIN_READS` is on, an
-  anonymous reader's post or snap outside the mirror is not looked up at all: it gets the light shell and the
+  anonymous reader's post or snap outside the mirror, or profile (main page, Snaps), is not looked up at all: it gets the light shell and the
   reader's browser reads it and decides "not found" (docs/HAFSQL_NOTES.md §20). An anonymous page load whose target no source
   can read now (not mirrored, HafSQL reserved, the Hive API refusing or failing) gets 503 + Retry-After for that URL
   alone (`EXISTENCE.unavailableRetryAfterSeconds`). A missing target is rewritten to
@@ -591,8 +591,8 @@ Rules:
   per Load more, cached per scope and cursor, never a backfill (`docs/HAFSQL_NOTES.md` §13, §18).
 - **HafSQL is a free public service: use it sparingly** (`docs/HAFSQL_NOTES.md` §16 "Sharing HafSQL").
   Request-time HafSQL is for signed-in readers only (a session cookie; `src/server/request-access.ts`, switch
-  `HAFSQL_SIGNED_IN_ONLY`). An anonymous reader's post or snap outside the mirror makes no server chain read at
-  all: their browser reads it from public Hive API nodes (`src/client-chain`, `BROWSER_CHAIN_READS`,
+  `HAFSQL_SIGNED_IN_ONLY`). An anonymous reader's post or snap outside the mirror, and their profile header and
+  posts and snaps tabs, make no server chain read at all: their browser reads it from public Hive API nodes (`src/client-chain`, `BROWSER_CHAIN_READS`,
   docs/HAFSQL_NOTES.md §20); verified search engines get the server page with their own small Hive API share. Anonymous and crawler traffic is served from the mirror and the public Hive API,
   within per-node and global call budgets, anonymous traffic capped to a share of them (`src/server/hive-rpc`);
   over budget a read degrades, a page is never shed for it. Request-time HafSQL has a global

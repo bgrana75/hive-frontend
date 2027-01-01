@@ -5,6 +5,7 @@ import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { FeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { profileAccount, profileMetadata, ProfileTabFrame, viewerIs } from "@/components/user/profile-page";
 import { getAuthorSnaps } from "@/domain/snap/snap.data";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 
 type Props = PageProps<"/[locale]/user/[account]/snaps">;
 
@@ -22,7 +23,8 @@ export default async function ProfileSnapsPage({ params }: Props) {
 
 async function Snaps({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "snaps");
-  const page = await getAuthorSnaps(account, null, await viewerIs(account));
+  // An anonymous reader's page makes no chain read: the mirror's snaps, and Load more goes on past them.
+  const page = await getAuthorSnaps(account, null, await viewerIs(account), { fillFirstPage: !(await readsChainInBrowser()) });
   return (
     <>
       {page.degraded ? <DegradedNotice area="archive" /> : null}

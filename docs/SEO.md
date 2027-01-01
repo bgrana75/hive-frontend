@@ -123,13 +123,15 @@ composer, `/wallet`, `/dev/*`, not-found pages, posts and snaps the public rules
 NSFW: `visibility.hidden`), and profile sections other than Posts and Snaps (Comments, Likes,
 Communities, Followers, Following, Wallet: `isIndexedProfileSection`).
 
-### Who gets what (posts and snaps outside the mirror)
+### Who gets what (posts, snaps and profiles the server does not read for anonymous readers)
 
 While `BROWSER_CHAIN_READS` is on (docs/HAFSQL_NOTES.md §20): a verified search engine (reverse and forward
 DNS, `src/domain/seo/crawlers.ts`) and a signed-in reader get the server page as before; an anonymous page
 load of a post or snap the mirror does not hold gets a light shell (200, `X-Robots-Tag: noindex`, the post's
 canonical URL in a `Link: <…>; rel="canonical"` header, not shared-cached) that the reader's browser fills.
-So what a search engine indexes is always the server page; a crawler that fails the DNS check (or claims a
+A profile whose author has nothing in the mirror gets the account shell the same way (`/@name` canonical);
+a profile the mirror knows is its server page with the header filled by the browser (the page's title is the
+account name alone for anonymous readers). So what a search engine indexes is always the server page; a crawler that fails the DNS check (or claims a
 user agent it is not) sees only the shell and indexes nothing. Posts in the mirror are server pages for everyone.
 
 ## 6. Structured data

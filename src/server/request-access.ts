@@ -3,7 +3,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { env } from "@/config/env";
-import type { ChainReadStats, PageServeStats, ReaderClass } from "@/domain/system/system";
+import type { ChainReadStats, PageServeCounts, PageServeStats, ReaderClass } from "@/domain/system/system";
 import type { HiveRpcShare } from "@/server/hive-rpc/client";
 import { singleton } from "@/server/singleton";
 
@@ -85,29 +85,47 @@ export function readerClassOf(access: RequestAccess | undefined = currentRequest
   return access.crawler === true ? "crawler" : "anonymous";
 }
 
-const chainReads = singleton<ChainReadStats>("chain-reads", () => ({
-  "signed-in": { hafsql: 0, hiveApi: 0 },
-  crawler: { hafsql: 0, hiveApi: 0 },
-  anonymous: { hafsql: 0, hiveApi: 0 },
-  job: { hafsql: 0, hiveApi: 0 },
-}));
+const emptyReads = () => ({ hafsql: 0, hiveApi: 0, hiveApiByRead: {} as Record<string, number> });
+const chainReads = singleton<ChainReadStats>("chain-reads", () => ({ "signed-in": emptyReads(), crawler: emptyReads(), anonymous: emptyReads(), job: emptyReads() }));
 
-/** Counts one chain read the server makes (a HafSQL query or a Hive API call it tries), by reader class. */
-export function countChainRead(gateway: "hafsql" | "hiveApi", access: RequestAccess | undefined = currentRequestAccess()): void {
-  chainReads[readerClassOf(access)][gateway] += 1;
+/** At most this many distinct Hive API reads are named per reader class; the rest count as `other`. */
+const MAX_NAMED_READS = 64;
+
+/**
+ * Counts one chain read the server makes (a HafSQL query, or a Hive API call it tries, named by its
+ * method and where it was made: `existence` for the proxy's existence check, else `page`), by reader class.
+ */
+export function countChainRead(gateway: "hafsql" | "hiveApi", access: RequestAccess | undefined = currentRequestAccess(), method?: string): void {
+  const counts = chainReads[readerClassOf(access)];
+  counts[gateway] += 1;
+  if (gateway !== "hiveApi" || method === undefined) return;
+  const named = `${access?.existenceCheck === true ? "existence" : "page"} ${method}`;
+  const key = named in counts.hiveApiByRead || Object.keys(counts.hiveApiByRead).length < MAX_NAMED_READS ? named : "other";
+  counts.hiveApiByRead[key] = (counts.hiveApiByRead[key] ?? 0) + 1;
 }
 
 /** The server's chain reads since the process started, by reader class (/api/health). */
 export const chainReadStats = (): ChainReadStats =>
-  Object.fromEntries(Object.entries(chainReads).map(([reader, counts]) => [reader, { ...counts }])) as ChainReadStats;
+  Object.fromEntries(
+    Object.entries(chainReads).map(([reader, counts]) => [reader, { ...counts, hiveApiByRead: { ...counts.hiveApiByRead } }]),
+  ) as ChainReadStats;
 
-const pagesServed = singleton<PageServeStats>("pages-served", () => ({ shells: 0, browserReads: 0, server: { "signed-in": 0, crawler: 0, anonymous: 0 } }));
+const emptyServed = (): PageServeCounts => ({ shell: 0, browserView: 0, server: { "signed-in": 0, crawler: 0, anonymous: 0 } });
+const pagesServed = singleton<PageServeStats>("pages-served-by-kind", () => ({ post: emptyServed(), account: emptyServed() }));
 
-/** Counts one page load of a post, snap or profile (the proxy, once per document request). */
-export function countPageServed(how: "shell" | "browser-reads" | Exclude<ReaderClass, "job">): void {
-  if (how === "shell") pagesServed.shells += 1;
-  else if (how === "browser-reads") pagesServed.browserReads += 1;
-  else pagesServed.server[how] += 1;
+/**
+ * Counts one GET of a post, snap or profile URL (the proxy, once per request: page loads, client
+ * navigations, prefetches and bots alike): the shell, a page rendered with the browser view (marked,
+ * no server chain read), or a server page by requester.
+ */
+export function countPageServed(kind: keyof PageServeStats, how: "shell" | "browser-view" | Exclude<ReaderClass, "job">): void {
+  const counts = pagesServed[kind];
+  if (how === "shell") counts.shell += 1;
+  else if (how === "browser-view") counts.browserView += 1;
+  else counts.server[how] += 1;
 }
 
-export const pageServeStats = (): PageServeStats => ({ ...pagesServed, server: { ...pagesServed.server } });
+export const pageServeStats = (): PageServeStats => ({
+  post: { ...pagesServed.post, server: { ...pagesServed.post.server } },
+  account: { ...pagesServed.account, server: { ...pagesServed.account.server } },
+});
