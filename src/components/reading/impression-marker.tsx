@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { historyEntryKey, listMemory } from "@/components/list/history-entry";
 import { IMPRESSION } from "@/domain/reading/reading";
 
+import { useFeedSource } from "./feed-source";
 import { noteJustShown, readingQueue, useReadingAccount } from "./reading-client";
 
 /**
@@ -14,11 +15,13 @@ import { noteJustShown, readingQueue, useReadingAccount } from "./reading-client
  * memory after a reload) does not count its cards a second time; a new visit counts them anew.
  * Only for a logged-in reader; logged out it observes nothing. It renders an empty `display: contents`
  * element, so it has no box and no layout cost. `id`: the post's mirror id, when it has one, added
- * to the browser's just-shown note (`noteJustShown`) so a quick reload of For you leaves it out.
+ * to the browser's just-shown note (`noteJustShown`) so a quick reload of For you leaves it out. The
+ * impression names the list the card is in (`useFeedSource`, the nearest FeedSourceProvider).
  */
 export function ImpressionMarker({ author, permlink, id }: { author: string; permlink: string; id?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const account = useReadingAccount();
+  const source = useFeedSource();
 
   useEffect(() => {
     const card = ref.current?.parentElement;
@@ -32,7 +35,7 @@ export function ImpressionMarker({ author, permlink, id }: { author: string; per
           timer = setTimeout(() => {
             observer.disconnect();
             if (page !== null && !listMemory().firstSighting(page, account, `${author}/${permlink}`)) return;
-            readingQueue().push({ kind: "impression", author, permlink });
+            readingQueue().push({ kind: "impression", author, permlink, source });
             if (id !== undefined) noteJustShown(id);
           }, IMPRESSION.minVisibleMs);
         } else if (!visible && timer !== null) {
@@ -47,7 +50,7 @@ export function ImpressionMarker({ author, permlink, id }: { author: string; per
       observer.disconnect();
       if (timer !== null) clearTimeout(timer);
     };
-  }, [account, author, permlink, id]);
+  }, [account, author, permlink, id, source]);
 
   return <span ref={ref} className="contents" aria-hidden data-slot="impression-marker" />;
 }

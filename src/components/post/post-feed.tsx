@@ -13,13 +13,15 @@ import { usePagedList, type PageResult } from "@/components/list/use-paged-list"
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
+import { FeedSourceProvider } from "@/components/reading/feed-source";
 import { routes } from "@/config/routes";
 import { contentKey } from "@/domain/content/content";
 import { loadMoreForYouPosts } from "@/domain/feed/for-you.actions";
 import { freshListOf, type FreshList } from "@/domain/feed/fresh";
 import { loadMoreFollowingPosts } from "@/domain/feed/following.actions";
 import { VideoCard, VideoGrid } from "@/components/video/video-card";
-import { ALL_POSTS, continuesOnChain, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
+import type { FeedSource } from "@/domain/reading/reading";
+import { ALL_POSTS, continuesOnChain, feedLayoutOf, feedSourceOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
 import { HiddenWhenNotInterested } from "./not-interested";
@@ -57,9 +59,9 @@ export type PostFeedProps = {
   /**
    * A list that is not a feed tab (the Saved page, New users, a profile's Blog view): its own
    * Load-more Server Action, used instead of the tab's, and its key in the list memory (`personal`:
-   * per user).
+   * per user). `feed`: which list its impressions name (FEED_SOURCES), when not the tab's and scope's own (`feedSourceOf`).
    */
-  source?: { key: string; load: (cursor: string) => Promise<PageResult<PostFeedPage>>; personal?: boolean };
+  source?: { key: string; load: (cursor: string) => Promise<PageResult<PostFeedPage>>; personal?: boolean; feed?: FeedSource };
   /** What an empty list says, when not the feed's default. */
   empty?: { title: string; description: string };
   /**
@@ -99,6 +101,8 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
     errorMessage: t("loadMoreError"),
     personal: source ? source.personal : sort === "following" || sort === "for-you",
   });
+  // The list its cards' impressions name (measurement only).
+  const shownIn = source?.feed ?? feedSourceOf(sort, scope);
   const hideCommunity = scope.kind === "community";
   const hideAuthor = scope.kind === "author";
   // The streamed second page is awaited only on the first page the server gave, and only once.
@@ -156,71 +160,75 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
   if (feedLayoutOf(scope) === "grid") {
     // The Videos view has no "New posts" check (`freshListOf`).
     return (
-      <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
-        <VideoGrid>
-          {items.map(({ post, reference }, index) => (
-            <HiddenWhenNotInterested key={post.id} target={targetOf(post)} keep={showNotInterested}>
-              <div data-arrival={post.id} className="min-w-0">
-                <VideoCard post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
-              </div>
-            </HiddenWhenNotInterested>
-          ))}
-        </VideoGrid>
-        <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
-      </div>
+      <FeedSourceProvider source={shownIn}>
+        <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
+          <VideoGrid>
+            {items.map(({ post, reference }, index) => (
+              <HiddenWhenNotInterested key={post.id} target={targetOf(post)} keep={showNotInterested}>
+                <div data-arrival={post.id} className="min-w-0">
+                  <VideoCard post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
+                </div>
+              </HiddenWhenNotInterested>
+            ))}
+          </VideoGrid>
+          <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+        </div>
+      </FeedSourceProvider>
     );
   }
 
   return (
-    <div ref={listRef}>
-      {/* Outside the column, so the pill takes no gap and nothing moves when it appears. */}
-      <FreshPill fresh={fresh} kind="posts" loading={freshLoading} onPress={() => void showFresh()} />
-      <div className="flex flex-col gap-2 sm:gap-3.5">
-        {pinned.map((post, index) => (
-          <PostCard
-            key={`pinned:${post.url}`}
-            post={post}
-            reference={initialPage.asOf}
-            eagerImage={index < EAGER_IMAGES}
-            hideCommunity={hideCommunity}
-            pinned
-          />
-        ))}
-        {items.map(({ post, reference }, index) => (
-          <Fragment key={post.id}>
-            {caughtUpAt.has(post.id) ? <CaughtUpDivider /> : null}
-            <HiddenWhenNotInterested target={targetOf(post)} keep={showNotInterested}>
-              <div data-arrival={post.id}>
-                <PostCard
-                  post={post}
-                  reference={reference}
-                  eagerImage={pinned.length + index < EAGER_IMAGES}
-                  hideCommunity={hideCommunity}
-                  hideAuthor={hideAuthor}
-                />
-              </div>
-            </HiddenWhenNotInterested>
-          </Fragment>
-        ))}
-        {awaiting ? (
-          <StreamedPage promise={continuation} onPage={(page) => appendAfter(after, page)} onFail={() => setContinuationFailed(true)} />
-        ) : (
-          <LoadMore
-            onLoadMore={loadMore}
-            loading={loading}
-            done={done}
-            doneNote={
-              olderInNew ? (
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <p className="text-sm text-muted-foreground">{t("hotEnd.note")}</p>
-                  <OlderPostsLink scope={scope} />
+    <FeedSourceProvider source={shownIn}>
+      <div ref={listRef}>
+        {/* Outside the column, so the pill takes no gap and nothing moves when it appears. */}
+        <FreshPill fresh={fresh} kind="posts" loading={freshLoading} onPress={() => void showFresh()} />
+        <div className="flex flex-col gap-2 sm:gap-3.5">
+          {pinned.map((post, index) => (
+            <PostCard
+              key={`pinned:${post.url}`}
+              post={post}
+              reference={initialPage.asOf}
+              eagerImage={index < EAGER_IMAGES}
+              hideCommunity={hideCommunity}
+              pinned
+            />
+          ))}
+          {items.map(({ post, reference }, index) => (
+            <Fragment key={post.id}>
+              {caughtUpAt.has(post.id) ? <CaughtUpDivider /> : null}
+              <HiddenWhenNotInterested target={targetOf(post)} keep={showNotInterested}>
+                <div data-arrival={post.id}>
+                  <PostCard
+                    post={post}
+                    reference={reference}
+                    eagerImage={pinned.length + index < EAGER_IMAGES}
+                    hideCommunity={hideCommunity}
+                    hideAuthor={hideAuthor}
+                  />
                 </div>
-              ) : undefined
-            }
-          />
-        )}
+              </HiddenWhenNotInterested>
+            </Fragment>
+          ))}
+          {awaiting ? (
+            <StreamedPage promise={continuation} onPage={(page) => appendAfter(after, page)} onFail={() => setContinuationFailed(true)} />
+          ) : (
+            <LoadMore
+              onLoadMore={loadMore}
+              loading={loading}
+              done={done}
+              doneNote={
+                olderInNew ? (
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <p className="text-sm text-muted-foreground">{t("hotEnd.note")}</p>
+                    <OlderPostsLink scope={scope} />
+                  </div>
+                ) : undefined
+              }
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </FeedSourceProvider>
   );
 }
 

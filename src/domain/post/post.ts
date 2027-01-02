@@ -8,6 +8,7 @@ import type { EmbedProvider } from "@/domain/content/embed";
 // config loader does not resolve the alias.
 import { CAPS } from "../feed/feed";
 import type { CrossPostHeader } from "@/domain/cross-post/cross-post";
+import type { FeedSource } from "@/domain/reading/reading";
 import type { RebloggedBy } from "@/domain/reblog/reblog";
 import type { UserRef } from "@/domain/user/user";
 // Relative for the same reason as CAPS above.
@@ -124,6 +125,25 @@ export const isFeedTab = (scope: PostScope, value: unknown): value is FeedTab =>
 
 /** A scope's tab from an untrusted value (a search param); anything unknown is the default sort. */
 export const parseFeedTab = (scope: PostScope, value: unknown): FeedTab => (isFeedTab(scope, value) ? value : POST_SORTS[0]);
+
+/**
+ * Which list a posts feed is, for its impressions (FEED_SOURCES, reading.ts; the measurement report
+ * only): home's tab, or the place (community, topic, an author's profile, the Videos view).
+ */
+export function feedSourceOf(sort: FeedTab, scope: PostScope): FeedSource {
+  switch (scope.kind) {
+    case "all":
+      return sort;
+    case "community":
+      return "community";
+    case "topic":
+      return "topic";
+    case "author":
+      return "profile";
+    case "videos":
+      return "videos";
+  }
+}
 
 /** Posts per feed page. */
 export const POST_PAGE_SIZE = 20;

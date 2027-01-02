@@ -24,7 +24,7 @@
  * with its score parts, and the time each read took.
  *
  * `pnpm feed:report --measure [days]`: the measurement report (src/domain/feed/feed-measurement.ts):
- * per UTC day and surface (post, snap), impressions, open rate, completion of opened posts, likes,
+ * per UTC day and source (the list that first showed the post that day; "unknown" before sources were recorded), impressions, open rate, completion of opened posts, likes,
  * comments and follows per 100 impressions, and the share of impressions of authors the reader had
  * never responded to. Aggregates only, rows under MEASUREMENT.minReaders readers without numbers.
  *
@@ -224,10 +224,10 @@ async function forYouReport(args: string[]) {
 const percent = (value: number) => `${(value * 100).toFixed(1)} %`;
 
 function describeMeasurementDay(row: MeasurementDay) {
-  if (row.suppressed) return `${row.day} ${row.surface}: fewer than ${MEASUREMENT.minReaders} readers, not shown`;
+  if (row.suppressed) return `${row.day} ${row.source}: fewer than ${MEASUREMENT.minReaders} readers, not shown`;
   const per = `per ${MEASUREMENT.perImpressions} impressions`;
   return (
-    `${row.day} ${row.surface}: ${row.readers} readers, ${row.impressions} impressions, opened ${percent(row.openRate)}, ` +
+    `${row.day} ${row.source}: ${row.readers} readers, ${row.impressions} impressions, opened ${percent(row.openRate)}, ` +
     `completion of opened ${row.averageCompletion === null ? "-" : percent(row.averageCompletion)}, ` +
     `${per}: likes ${row.likesPer100.toFixed(1)}, comments ${row.commentsPer100 === null ? "-" : row.commentsPer100.toFixed(1)}, follows ${row.followsPer100.toFixed(1)}; ` +
     `new authors ${percent(row.newAuthorShare)}`
@@ -237,7 +237,7 @@ function describeMeasurementDay(row: MeasurementDay) {
 async function measurementReport(args: string[]) {
   const asked = Number.parseInt(args[0] ?? "", 10);
   const rows = await readFeedMeasurement(Number.isNaN(asked) ? null : asked);
-  log.info(`Feed measurement: ${rows.length} day and surface rows (UTC days; aggregates only; feeds and tabs are not recorded)`);
+  log.info(`Feed measurement: ${rows.length} day and source rows (UTC days; aggregates only; a post counts for the list that first showed it that day)`);
   for (const row of rows) process.stdout.write(`${describeMeasurementDay(row)}\n`);
 }
 

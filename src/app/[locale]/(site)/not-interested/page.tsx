@@ -30,6 +30,7 @@ async function NotInterestedList() {
   return (
     <PersonalPostList
       listKey="not-interested"
+      feed="other"
       initialPage={result.page}
       load={loadMoreNotInterested}
       empty={{ title: t("empty.title"), description: t("empty.description") }}

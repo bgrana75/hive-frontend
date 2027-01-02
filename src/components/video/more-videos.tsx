@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
+import { FeedSourceProvider } from "@/components/reading/feed-source";
 import { getMoreVideos } from "@/domain/post/more-videos.data";
 import type { PostSummary } from "@/domain/post/post";
 
@@ -24,11 +25,13 @@ export async function MoreVideosList({ videos, reference }: { videos: readonly P
   return (
     <section aria-label={t("more")} data-slot="more-videos" className="flex flex-col gap-3 px-3 sm:px-0">
       <h2 className="font-display text-base font-semibold">{t("more")}</h2>
-      <div className="flex flex-col gap-3">
-        {videos.map((video) => (
-          <VideoCard key={video.id} post={video} reference={reference} layout="row" />
-        ))}
-      </div>
+      <FeedSourceProvider source="more-videos">
+        <div className="flex flex-col gap-3">
+          {videos.map((video) => (
+            <VideoCard key={video.id} post={video} reference={reference} layout="row" />
+          ))}
+        </div>
+      </FeedSourceProvider>
     </section>
   );
 }

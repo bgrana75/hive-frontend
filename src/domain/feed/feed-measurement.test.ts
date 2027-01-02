@@ -4,7 +4,7 @@ import { MEASUREMENT, measurementDays, toMeasurementDay, type MeasurementCounts 
 
 const counts = (overrides: Partial<MeasurementCounts> = {}): MeasurementCounts => ({
   day: new Date("2027-01-02T00:00:00Z"),
-  surface: "post",
+  source: "hot",
   readers: 10,
   impressions: 200,
   opens: 50,
@@ -21,7 +21,7 @@ describe("toMeasurementDay", () => {
   it("gives rates per impression, completion over opened posts with a length, and counts per 100 impressions", () => {
     expect(toMeasurementDay(counts())).toEqual({
       day: "2027-01-02",
-      surface: "post",
+      source: "hot",
       suppressed: false,
       readers: 10,
       impressions: 200,
@@ -35,7 +35,7 @@ describe("toMeasurementDay", () => {
   });
 
   it("shows no numbers for a day with fewer than MEASUREMENT.minReaders readers (not an aggregate)", () => {
-    expect(toMeasurementDay(counts({ readers: MEASUREMENT.minReaders - 1 }))).toEqual({ day: "2027-01-02", surface: "post", suppressed: true });
+    expect(toMeasurementDay(counts({ readers: MEASUREMENT.minReaders - 1 }))).toEqual({ day: "2027-01-02", source: "hot", suppressed: true });
   });
 
   it("leaves comments and completion unknown when they cannot be derived", () => {

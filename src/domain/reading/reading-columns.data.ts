@@ -17,6 +17,12 @@ export const READING_COLUMNS = {
   dwellMs: Prisma.sql`COALESCE(sum(e.dwell_ms) FILTER (WHERE e.kind = 'dwell'), 0)`,
   /** The furthest picture reached in the card's gallery, 0 when not browsed. */
   galleryPicture: Prisma.sql`COALESCE(max(e.dwell_ms) FILTER (WHERE e.kind = 'gallery'), 0)`,
+  /**
+   * The list that first showed the post in the group (the earliest impression's `source`, FEED_SOURCES;
+   * 'unknown' for impressions stored before the column). The measurement report only: no ranking,
+   * profile or seen rule reads it.
+   */
+  firstSource: Prisma.sql`(array_agg(COALESCE(e.source, 'unknown') ORDER BY e.created_at, e.id) FILTER (WHERE e.kind = 'impression'))[1]`,
 } as const;
 
 /**

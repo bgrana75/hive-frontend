@@ -22,12 +22,47 @@ import { READING } from "@/domain/interest-profile/interest-profile";
  *   furthest one reached (1-based, so at least 2), sent once when that card's browsing ends (it
  *   leaves the screen, the page is hidden or left), not once per arrow.
  *
+ * An impression also says which list showed the card (`source`, FEED_SOURCES): for the measurement
+ * report only, never read by ranking, the profile or the seen rules.
+ *
  * The table's one number column (`reading_event.dwell_ms`, Prisma `value`) holds dwell's `ms` and
  * gallery's `picture` (`storedValueOf`); every query reads it by kind.
  */
 
 export const READING_EVENT_KINDS = ["impression", "open", "dwell", "gallery"] as const;
 export type ReadingEventKind = (typeof READING_EVENT_KINDS)[number];
+
+/**
+ * Which list showed a card (the `source` of an impression, `reading_event.source`): the ONE list of
+ * surfaces that render feed cards. Set once where the list is rendered (`FeedSourceProvider`,
+ * src/components/reading/feed-source.tsx; `feedSourceOf` for the posts feeds) and read only by the
+ * measurement report (src/domain/feed/feed-measurement.ts). `other` is the fallback.
+ */
+export const FEED_SOURCES = [
+  "hot",
+  "new",
+  "following",
+  "for-you",
+  "new-users",
+  "community",
+  "topic",
+  "profile",
+  "search",
+  "videos",
+  "shorts",
+  "more-videos",
+  "saved",
+  "recently-seen",
+  "other",
+] as const;
+export type FeedSource = (typeof FEED_SOURCES)[number];
+export const feedSourceSchema = z.enum(FEED_SOURCES);
+
+/** A source from an untrusted value (a browser's report): anything not in FEED_SOURCES is `other`. */
+export const toFeedSource = (value: unknown): FeedSource => {
+  const parsed = feedSourceSchema.safeParse(value);
+  return parsed.success ? parsed.data : "other";
+};
 
 /** When a card counts as seen. */
 export const IMPRESSION = { minVisibleShare: 0.5, minVisibleMs: 1_000 } as const;
@@ -44,7 +79,8 @@ export const MAX_READING_BODY_BYTES = 16_384;
 export const READING_BATCH = { delayMs: 10_000, maxEvents: 20 } as const;
 
 export const readingEventSchema = z.discriminatedUnion("kind", [
-  contentTargetSchema.extend({ kind: z.literal("impression") }),
+  // `source`: which list showed it; any value is accepted and an unknown one stored as `other` (storedSourceOf).
+  contentTargetSchema.extend({ kind: z.literal("impression"), source: z.unknown().transform(toFeedSource).optional() }),
   contentTargetSchema.extend({ kind: z.literal("open") }),
   contentTargetSchema.extend({ kind: z.literal("dwell"), ms: z.number().int().positive().max(READING.maxDwellMs) }),
   contentTargetSchema.extend({ kind: z.literal("gallery"), picture: z.number().int().min(2).max(MAX_IMAGES) }),
@@ -67,8 +103,13 @@ export function storedValueOf(event: ReadingEvent): number | null {
   return null;
 }
 
+/** The list an event stores (`reading_event.source`): an impression's source (`other` when it sent none); null for other kinds. */
+export function storedSourceOf(event: ReadingEvent): FeedSource | null {
+  return event.kind === "impression" ? (event.source ?? "other") : null;
+}
+
 /**
- * The events worth storing from one report: impressions and opens once per post, dwell summed per
+ * The events worth storing from one report: impressions (the first one's source kept) and opens once per post, dwell summed per
  * post and capped at READING.maxDwellMs, a gallery once per post at its furthest picture. Order
  * kept by first appearance.
  */

@@ -15,7 +15,7 @@ describe("LegalDocument", () => {
     const text = messages.Legal[document];
     const { container } = renderWithIntl(<LegalDocument document={document} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(text.title);
-    expect(screen.getByText("Effective December 29, 2026")).toBeTruthy();
+    expect(screen.getByText("Effective January 2, 2027")).toBeTruthy();
     expect(container.querySelector(".hive-content > p")?.textContent).toContain("HiveBR is an independent, experimental app");
     const headings = screen.getAllByRole("heading", { level: 2 });
     expect(headings.map((heading) => heading.id)).toEqual(Object.keys(text.sections));

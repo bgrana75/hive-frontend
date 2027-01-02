@@ -561,6 +561,9 @@ model ReadingEvent {
   /// report in milliseconds (capped per report); gallery, the furthest picture reached (1-based).
   /// Null for the others. The column keeps its first name, `dwell_ms`: no migration.
   value     Int?     @map("dwell_ms")
+  /// Impressions: which list showed the card (FEED_SOURCES in src/domain/reading/reading.ts), for the
+  /// measurement report only. Null for other kinds and for impressions stored before 2027-01-02.
+  source    String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([account, createdAt(sort: Desc)])

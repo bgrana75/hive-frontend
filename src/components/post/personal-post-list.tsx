@@ -3,6 +3,7 @@
 import { PostFeed } from "@/components/post/post-feed";
 import type { PageResult } from "@/components/list/use-paged-list";
 import type { PostFeedPage } from "@/domain/post/post";
+import type { FeedSource } from "@/domain/reading/reading";
 
 /**
  * A private list of posts on its own page (Saved, Recently seen): the normal cards, newest first,
@@ -14,6 +15,7 @@ export function PersonalPostList({
   initialPage,
   load,
   empty,
+  feed,
   showNotInterested = false,
 }: {
   /** The list's key in the list memory ("saved", "recently-seen"). */
@@ -21,6 +23,8 @@ export function PersonalPostList({
   initialPage: PostFeedPage;
   load: (cursor: string) => Promise<PageResult<PostFeedPage>>;
   empty: { title: string; description: string };
+  /** Which list its impressions name (FEED_SOURCES): "saved", "recently-seen", or "other". */
+  feed: FeedSource;
   /** Keep cards marked "Not interested" (the Not interested page, where they are undone). */
   showNotInterested?: boolean;
 }) {
@@ -29,7 +33,7 @@ export function PersonalPostList({
       // A list newest first; the tab only names the order, Load more is the page's action.
       sort="new"
       initialPage={initialPage}
-      source={{ key: listKey, load, personal: true }}
+      source={{ key: listKey, load, personal: true, feed }}
       empty={empty}
       showNotInterested={showNotInterested}
     />

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { uniqueItems } from "@/components/list/unique-items";
+import { FeedSourceProvider } from "@/components/reading/feed-source";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { EmptyState } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
@@ -131,26 +132,28 @@ export function ShortsFeed({ initialPage, personal }: ShortsFeedProps) {
   }, [active, count, goTo]);
 
   return (
-    <div ref={list} role="feed" aria-label={t("label")} aria-busy={loading} data-slot="shorts-feed" className="flex flex-col">
-      <p className="sr-only">{t("keys")}</p>
-      {items.map(({ short, reference }, index) => (
-        <div key={short.id} data-index={index} className="hc-short-snap">
-          <ShortSlide
-            short={short}
-            reference={reference}
-            active={index === active}
-            mounted={hydrated && index >= active && index <= active + MOUNTED_AHEAD}
-            muted={muted}
-            onToggleSound={() => setMuted((value) => !value)}
-            onPrevious={index > 0 ? () => goTo(index - 1) : null}
-            onNext={index < count - 1 ? () => goTo(index + 1) : null}
-            eager={index < EAGER_STILLS}
-          />
+    <FeedSourceProvider source="shorts">
+      <div ref={list} role="feed" aria-label={t("label")} aria-busy={loading} data-slot="shorts-feed" className="flex flex-col">
+        <p className="sr-only">{t("keys")}</p>
+        {items.map(({ short, reference }, index) => (
+          <div key={short.id} data-index={index} className="hc-short-snap">
+            <ShortSlide
+              short={short}
+              reference={reference}
+              active={index === active}
+              mounted={hydrated && index >= active && index <= active + MOUNTED_AHEAD}
+              muted={muted}
+              onToggleSound={() => setMuted((value) => !value)}
+              onPrevious={index > 0 ? () => goTo(index - 1) : null}
+              onNext={index < count - 1 ? () => goTo(index + 1) : null}
+              eager={index < EAGER_STILLS}
+            />
+          </div>
+        ))}
+        <div className="hc-short-snap flex min-h-40 items-center justify-center px-3 py-8">
+          {loading ? <Spinner /> : done ? <EmptyState icon={VideosIcon} title={t("end")} /> : null}
         </div>
-      ))}
-      <div className="hc-short-snap flex min-h-40 items-center justify-center px-3 py-8">
-        {loading ? <Spinner /> : done ? <EmptyState icon={VideosIcon} title={t("end")} /> : null}
       </div>
-    </div>
+    </FeedSourceProvider>
   );
 }

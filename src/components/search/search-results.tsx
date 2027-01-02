@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { CommunityRows } from "@/components/community/community-row";
 import { PostCard } from "@/components/post/post-card";
+import { FeedSourceProvider } from "@/components/reading/feed-source";
 import { SnapCard } from "@/components/snap/snap-card";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { SnapList } from "@/components/snap/snap-list";
@@ -67,11 +68,13 @@ export function PostResults({ page, query, sort }: { page: PostSearchPage; query
   if (page.items.length === 0) return <NoSearchResults type="posts" query={query} />;
   return (
     <>
-      <div className="flex flex-col gap-2 sm:gap-3.5">
-        {page.items.map((post, index) => (
-          <PostCard key={post.id} post={post} reference={page.asOf} eagerImage={page.page === 1 && index < 2} />
-        ))}
-      </div>
+      <FeedSourceProvider source="search">
+        <div className="flex flex-col gap-2 sm:gap-3.5">
+          {page.items.map((post, index) => (
+            <PostCard key={post.id} post={post} reference={page.asOf} eagerImage={page.page === 1 && index < 2} />
+          ))}
+        </div>
+      </FeedSourceProvider>
       <SearchPagination query={query} type="posts" sort={sort} page={page.page} hasNext={page.hasNext} />
     </>
   );
@@ -177,11 +180,13 @@ export function SearchAllSection({ type, query, empty, children }: { type: Exclu
 export function PostsSection({ page, query }: { page: PostSearchPage; query: string }) {
   return (
     <SearchAllSection type="posts" query={query} empty={page.items.length === 0}>
-      <div className="flex flex-col gap-2 sm:gap-3.5">
-        {page.items.map((post) => (
-          <PostCard key={post.id} post={post} reference={page.asOf} />
-        ))}
-      </div>
+      <FeedSourceProvider source="search">
+        <div className="flex flex-col gap-2 sm:gap-3.5">
+          {page.items.map((post) => (
+            <PostCard key={post.id} post={post} reference={page.asOf} />
+          ))}
+        </div>
+      </FeedSourceProvider>
     </SearchAllSection>
   );
 }

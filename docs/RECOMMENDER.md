@@ -144,7 +144,7 @@ Still open:
 
 Tracked from day one, per feed: open rate (opened ÷ shown), average completion, likes per session, and return
 rate. A change to weights or rules is kept only if these improve against the previous version. (Built 2027-01-02 as
-`pnpm feed:report --measure`, per day and surface rather than per feed: §12 "Measurement report".)
+`pnpm feed:report --measure`, per day and per feed since impressions carry their list: §12 "Measurement report".)
 
 ## 12. Implemented so far (2026-12-20): the public Hot and New feeds
 
@@ -409,9 +409,8 @@ database.
   (§12 "Seeded from your own history").
 - An unlike is reflected at the next rebuild (at most a day; the like index marks dirty only on new likes).
 - Profiles are rebuilt whole (they are small), not updated incrementally.
-- §11's per-feed metrics are not recorded: events do not say which feed they came from. The measurement report
-  (2027-01-02) gives them per day and surface (posts, snaps) instead; adding a `source` field to impressions is the
-  next step if the owner wants open rate per tab.
+- §11's per-feed metrics: since 2027-01-02 impressions carry the list that showed them (`reading_event.source`,
+  `FEED_SOURCES`), and the measurement report splits by it; impressions stored before are "unknown".
 
 **What is stored, in plain words (shown to the user in Settings → Privacy):** which posts were shown to you in a
 feed, which you opened, and how long you read them while the page was in front of you (at most 10 minutes per
@@ -567,21 +566,30 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
 
 `pnpm feed:report --measure [days]` (default 14, at most 90, the reading retention; `MEASUREMENT` in
 src/domain/feed/feed-measurement.ts, the query `readFeedMeasurement` in feed-measurement.data.ts): one line per UTC day
-and surface, from data we already record, aggregated inside the database.
+and source (the list that showed the post), aggregated inside the database.
 
-- **Unit:** one reader shown one post on one day (an impression event; the author's own left out).
+- **Unit:** one reader shown one post on one day (an impression event; the author's own left out), attributed to
+  the list of its **first impression that day** (`READING_COLUMNS.firstSource`). Its open, reading, like, comment and
+  follow that day go with it: an open is credited to the list that first showed the post. A post shown in two lists
+  the same day counts once, for the first (no double counting; the second list's share is understated).
 - **Per line:** distinct readers, impressions, open rate (units opened the same day), average completion of opened
   units (the one SQL rule, `READING_SQL.completion`, so it matches the profile and the read counts), likes, comments
   and follows of the post's author per 100 impressions (the same day: `like`, the reply mirror `reply`, follows made
   here in `interest_signal`), and **new-author exposure**: the share of units whose author the reader had never
   responded to before that day (no like, open, picture browse, save, comment or follow of that author, as far back
   as our data goes: reading events 90 days; likes, saves, comments and follows made here).
-- **Surfaces, not feeds:** events do not record the feed or tab, so lines are split by what the post is (post, snap,
-  or not in the mirror). Per-tab numbers need a `source` on impressions (a migration, a browser change and a privacy
-  notice line): the owner's call.
+- **Sources** (`FEED_SOURCES` in src/domain/reading/reading.ts, one closed list; migration
+  `20270107090000_reading_event_source`, a nullable `reading_event.source`): `hot`, `new`, `following`, `for-you`,
+  `new-users` (home's tabs) and `community`, `topic`, `profile`, `videos` (a scoped feed), from `feedSourceOf(sort,
+  scope)` in `PostFeed`; `profile` also for the Blog view and the Likes tab, `saved` and `recently-seen` for those
+  pages, `search` (search results), `shorts` (the Shorts feed), `more-videos` (the watch page's list), `other` for
+  anything else (the Not interested page, a card outside every list). Set once per list with `FeedSourceProvider`
+  (src/components/reading/feed-source.tsx), read by `ImpressionMarker`; the server accepts any value and stores an
+  unknown one as `other` (`toFeedSource`, `storedSourceOf`). Opens and reading need none. **Measurement only:** no
+  ranking, profile, read-count or seen rule reads it. Rows from before the column print as `unknown`.
 - **Comments** only for days the reply mirror still holds whole (`REPLY_RETENTION_DAYS`, 8); older days show "-".
   Likes per session and return rate (§11) are not derived: there are no sessions in events.
-- **Aggregates only:** the query groups by day and surface, no account leaves it; a line with fewer than
+- **Aggregates only:** the query groups by day and source, no account leaves it; a line with fewer than
   `MEASUREMENT.minReaders` = 5 readers is printed without numbers (one or two readers' day would be their history).
   Nothing is logged but the number of lines. Every account counts here, counted reader or not.
 - Also in the report since 2027-01-02: the For you report's "left out" line prints the not-interested count.

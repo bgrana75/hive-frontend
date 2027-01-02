@@ -30,6 +30,7 @@ async function SavedList() {
   return (
     <PersonalPostList
       listKey="saved"
+      feed="saved"
       initialPage={result.page}
       load={loadMoreSavedPosts}
       empty={{ title: t("empty.title"), description: t("empty.description") }}

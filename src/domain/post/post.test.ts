@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ALL_POSTS,
+  feedSourceOf,
   capsCommunities,
   decodeCursor,
   encodeCursor,
@@ -99,5 +100,16 @@ describe("layouts", () => {
     expect(postLayoutOf({ video, visibility: shown })).toBe("watch");
     expect(postLayoutOf({ video: null, visibility: shown })).toBe("article");
     expect(postLayoutOf({ video, visibility: { hidden: true, reasons: ["nsfw"] } })).toBe("article");
+  });
+});
+
+describe("feedSourceOf", () => {
+  it("names home's tab, or the place a feed is scoped to", () => {
+    expect(feedSourceOf("hot", ALL_POSTS)).toBe("hot");
+    expect(feedSourceOf("for-you", ALL_POSTS)).toBe("for-you");
+    expect(feedSourceOf("new", { kind: "community", name: "hive-1" })).toBe("community");
+    expect(feedSourceOf("hot", { kind: "topic", tag: "photo" })).toBe("topic");
+    expect(feedSourceOf("new", { kind: "author", name: "alice" })).toBe("profile");
+    expect(feedSourceOf("hot", VIDEO_POSTS)).toBe("videos");
   });
 });

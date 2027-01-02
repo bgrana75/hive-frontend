@@ -56,7 +56,7 @@ export function ProfileBlogPosts({ account, initialPage }: { account: string; in
     <PostFeed
       sort="new"
       initialPage={initialPage}
-      source={{ key: `blog:${account}`, load: (cursor) => loadMoreBlogPosts(account, cursor) }}
+      source={{ key: `blog:${account}`, load: (cursor) => loadMoreBlogPosts(account, cursor), feed: "profile" }}
       empty={{ title: t("empty.title"), description: t("empty.description", { name: account }) }}
     />
   );

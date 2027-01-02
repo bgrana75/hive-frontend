@@ -53,6 +53,7 @@ async function RecentlySeenList() {
   return (
     <PersonalPostList
       listKey="recently-seen"
+      feed="recently-seen"
       initialPage={result.page}
       load={loadMoreRecentlySeen}
       empty={{ title: t("empty.title"), description: t("empty.description", { days: RECENTLY_SEEN.days }) }}

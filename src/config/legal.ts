@@ -8,7 +8,7 @@ import { SITE } from "./site";
  */
 export const LEGAL = {
   /** The day the current version of both documents applies, ISO `YYYY-MM-DD` (shown in the reader's language). */
-  effectiveDate: "2026-12-29",
+  effectiveDate: "2027-01-02",
   /** Where readers write about their data or these terms: a Hive account, never an email address or a person. */
   contactAccount: SITE.appAccount,
 } as const;

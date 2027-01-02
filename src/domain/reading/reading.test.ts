@@ -7,12 +7,16 @@ import { MAX_IMAGES } from "@/domain/content/content";
 import {
   changesProfile,
   compactReport,
+  FEED_SOURCES,
   JUST_SHOWN,
   justShownValue,
   MAX_READING_EVENTS,
   parseJustShown,
+  readingEventSchema,
   readingReportSchema,
+  storedSourceOf,
   storedValueOf,
+  toFeedSource,
   withJustShown,
 } from "./reading";
 
@@ -101,5 +105,26 @@ describe("the just-shown note", () => {
     expect(parseJustShown("")).toEqual([]);
     expect(parseJustShown(undefined)).toEqual([]);
     expect(parseJustShown(Array.from({ length: 50 }, (_, index) => index + 1).join("."))).toHaveLength(JUST_SHOWN.maxIds);
+  });
+});
+
+describe("impression sources (FEED_SOURCES)", () => {
+  it("keeps a known list, stores an unknown or missing one as other, and none for other kinds", () => {
+    const parse = (source: unknown) => readingEventSchema.parse({ kind: "impression", author: "alice", permlink: "a-post", source });
+    expect(storedSourceOf(parse("for-you"))).toBe("for-you");
+    expect(storedSourceOf(parse("<script>"))).toBe("other");
+    expect(storedSourceOf(parse(42))).toBe("other");
+    expect(storedSourceOf(readingEventSchema.parse({ kind: "impression", author: "alice", permlink: "a-post" }))).toBe("other");
+    expect(storedSourceOf({ kind: "open", author: "alice", permlink: "a-post" })).toBeNull();
+    expect(toFeedSource("shorts")).toBe("shorts");
+    expect(FEED_SOURCES).toContain("other");
+  });
+
+  it("keeps the first impression's source when a report repeats the post", () => {
+    const events = compactReport([
+      { kind: "impression", author: "alice", permlink: "a-post", source: "hot" },
+      { kind: "impression", author: "alice", permlink: "a-post", source: "search" },
+    ]);
+    expect(events).toEqual([{ kind: "impression", author: "alice", permlink: "a-post", source: "hot" }]);
   });
 });

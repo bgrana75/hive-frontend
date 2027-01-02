@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { uniqueItems } from "@/components/list/unique-items";
 import { usePagedList } from "@/components/list/use-paged-list";
 import { PostCard } from "@/components/post/post-card";
+import { FeedSourceProvider } from "@/components/reading/feed-source";
 import { SnapCard } from "@/components/snap/snap-card";
 import { SnapList } from "@/components/snap/snap-list";
 import { EmptyState } from "@/components/ui/empty";
@@ -34,23 +35,25 @@ export function LikedFeed({ account, initialPage }: { account: string; initialPa
   }
 
   return (
-    <div className="flex flex-col gap-2 sm:gap-3.5">
-      {items.map(({ item, reference }) => (
-        <div key={item.key} className="flex flex-col gap-1.5 max-sm:gap-0">
-          <p className="flex items-center gap-1.5 px-3 text-xs text-muted-foreground max-sm:pt-2 sm:px-1 [&_svg]:size-3.5 [&_svg]:text-like">
-            <LikeIcon aria-hidden fill="currentColor" />
-            {t.rich("likes.likedAt", { time: () => <RelativeTime date={item.likedAt} reference={reference} /> })}
-          </p>
-          {item.kind === "post" ? (
-            <PostCard post={item.post} reference={reference} />
-          ) : (
-            <SnapList>
-              <SnapCard snap={item.snap} reference={reference} />
-            </SnapList>
-          )}
-        </div>
-      ))}
-      <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
-    </div>
+    <FeedSourceProvider source="profile">
+      <div className="flex flex-col gap-2 sm:gap-3.5">
+        {items.map(({ item, reference }) => (
+          <div key={item.key} className="flex flex-col gap-1.5 max-sm:gap-0">
+            <p className="flex items-center gap-1.5 px-3 text-xs text-muted-foreground max-sm:pt-2 sm:px-1 [&_svg]:size-3.5 [&_svg]:text-like">
+              <LikeIcon aria-hidden fill="currentColor" />
+              {t.rich("likes.likedAt", { time: () => <RelativeTime date={item.likedAt} reference={reference} /> })}
+            </p>
+            {item.kind === "post" ? (
+              <PostCard post={item.post} reference={reference} />
+            ) : (
+              <SnapList>
+                <SnapCard snap={item.snap} reference={reference} />
+              </SnapList>
+            )}
+          </div>
+        ))}
+        <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
+      </div>
+    </FeedSourceProvider>
   );
 }

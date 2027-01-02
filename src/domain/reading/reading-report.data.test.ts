@@ -96,8 +96,8 @@ describe("recordReadingReport", () => {
     });
     expect(result).toEqual({ status: "stored", count: 2 });
     expect(m.created).toEqual([
-      { account: "me", kind: "impression", ...target, value: null },
-      { account: "me", kind: "dwell", ...target, value: 2_000 },
+      { account: "me", kind: "impression", ...target, value: null, source: "other" },
+      { account: "me", kind: "dwell", ...target, value: 2_000, source: null },
     ]);
     expect(m.dirty).toHaveBeenCalledWith("me");
   });
