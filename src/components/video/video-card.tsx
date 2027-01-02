@@ -55,7 +55,7 @@ export function VideoCard({ post, reference, layout = "grid", eager = false }: V
 
   return (
     <article aria-labelledby={titleId} data-slot="video-card" data-layout={layout} className={grid ? "flex min-w-0 flex-col gap-3" : "flex min-w-0 gap-2.5"}>
-      <ImpressionMarker author={post.author.name} permlink={post.permlink} />
+      <ImpressionMarker author={post.author.name} permlink={post.permlink} id={post.id} />
       <VideoThumb post={post} sizes={THUMB_SIZES[layout]} eager={eager} className={grid ? "w-full max-sm:rounded-none" : "w-42 shrink-0"} />
       <div className={grid ? "flex min-w-0 gap-3 px-3 sm:px-0" : "flex min-w-0 flex-col gap-0.5"}>
         {grid ? (

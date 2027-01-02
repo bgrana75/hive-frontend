@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AllDevicesIcon, EditIcon, LogOutIcon, ProfileIcon, SaveIcon, SettingsIcon, WalletPageIcon } from "@/components/ui/icons";
+import { AllDevicesIcon, EditIcon, LogOutIcon, ProfileIcon, RecentlySeenIcon, SaveIcon, SettingsIcon, WalletPageIcon } from "@/components/ui/icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserAvatar } from "@/components/user/user-avatar";
@@ -31,7 +31,7 @@ import { useViewer } from "./session-provider";
 /**
  * The account corner of the top bar: "Log in" (opens the login dialog) when logged out, "Finish
  * signing in" (the Google steps) after a Google sign-in without a linked Hive account, the user's
- * avatar with a menu (profile, wallet, saved posts, drafts, settings, theme, log out, log out everywhere) when logged in, and a
+ * avatar with a menu (profile, wallet, saved posts, recently seen posts, drafts, settings, theme, log out, log out everywhere) when logged in, and a
  * neutral placeholder while the session is still on its way (so neither flashes).
  *
  * Logged in, two hairline bars hang under the avatar (voting power, Resource Credits; `ManaBars`,
@@ -96,6 +96,10 @@ export function AccountMenu() {
           <DropdownMenuItem render={<Link href={routes.saved()} />}>
             <SaveIcon aria-hidden />
             {t("saved")}
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link href={routes.recentlySeen()} />}>
+            <RecentlySeenIcon aria-hidden />
+            {t("recentlySeen")}
           </DropdownMenuItem>
           <DropdownMenuItem render={<Link href={routes.drafts()} />}>
             <EditIcon aria-hidden />

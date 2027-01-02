@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { authorFade, type InterestProfile } from "@/domain/interest-profile/interest-profile";
-import { FEED_CURSOR_MAX_LENGTH, type PostFeedPage } from "@/domain/post/post";
+import type { PostFeedPage } from "@/domain/post/post";
 import { fromBase64Url, toBase64Url } from "@/lib/base64url";
 
 import {
@@ -44,9 +44,15 @@ import { readPriors, readQuality, type ReadPriors } from "./read-quality";
  * natural next post when that already is one): every 4th slot from position 2 a followed author's
  * post (1 in 4); every 8th from position 4 a discovery post (on-profile, undiscovered); every 8th an
  * exploration post (well received, matching nothing). The public caps apply after (`capPage`).
- * Left out: the viewer's own posts, muted authors, posts they opened, posts shown
+ * Left out: the viewer's own posts, muted authors, posts they opened or liked, posts shown
  * FOR_YOU.seen.dropAfter times without being opened, and authors under the reputation floor
  * (CONTENT_FLOOR.minReputation: a spam exclusion, never a ranking term) unless followed.
+ *
+ * Fresh on reload (`splitFresh`, `forYouFeedPage`): a post shown and not opened within
+ * FOR_YOU.seen.holdBackHours before the list's clock is held back; the list is the fresh posts
+ * first, then, under "You're caught up", the held-back ones in their score order, so it never ends
+ * empty. Every page of one list uses the first page's clock and what the browser said it had just
+ * shown (both in the cursor), so what is shown while scrolling never reshuffles the list.
  *
  * EVERY weight and threshold of the feed is a named constant here or in feed.ts / interest-profile.ts.
  */
@@ -123,10 +129,30 @@ export const FOR_YOU = {
   /** Posts picked into slots that the cursor remembers until the main order passes them. */
   maxPulled: 40,
   seen: {
-    /** Each time a post was shown and not opened, its score is multiplied by this. */
+    /**
+     * Each time a post was shown and not opened, its score is multiplied by this. It is also the
+     * "returns with a reduced score" of a post coming back after its hold (`holdBackHours`): once
+     * shown ×0.7, twice ×0.49.
+     */
     demotion: 0.7,
     /** Shown this many times without being opened: dropped (RECOMMENDER §7). */
     dropAfter: 3,
+    /**
+     * Fresh on reload (owner, 2027-01-01: "when I reload, bring a new set of posts"): a post shown
+     * and not opened less than this many hours before the list's clock is held back from the fresh
+     * part of the list; it waits under "You're caught up" (`splitFresh`). About a day: a reload,
+     * the next visit in the evening and the next morning's first look each start with posts not
+     * shown yet, and a post the reader scrolled past yesterday can come back today (demoted) rather
+     * than be lost. Shorter (a few hours) would bring back this morning's posts at lunch; longer
+     * would hold most of a 7-day window's quiet posts back for a reader who scrolls a lot.
+     */
+    holdBackHours: 24,
+    /**
+     * Posts the browser showed just before this list was asked for, which may not be stored yet (the
+     * last impressions are sent in a batch, a reload can arrive first): at most this many are read
+     * from the browser's note (`JUST_SHOWN`, reading.ts) and carried in the cursor.
+     */
+    maxJustShown: 30,
   },
 } as const;
 
@@ -155,10 +181,15 @@ export interface DiscoveryFacts {
 /** A candidate: Hot's ranking inputs, what the caps count it against, its tags and (when read) its discovery facts. */
 export type ForYouCandidate = HotInputs & CapKey & { id: number; tags: readonly string[] } & Partial<DiscoveryFacts>;
 
-/** What the viewer's reading events say about one candidate, before the feed's `asOf`. */
+/** What the viewer's reading events (and likes) say about one candidate, before the feed's `asOf`. */
 export interface SeenStats {
   impressions: number;
+  /** Opened, read, or its pictures browsed: engaged with (never shown again in For you). */
   opened: boolean;
+  /** The last impression, when known (For you's hold: `isHeldBack`). */
+  lastShownAt?: Date | null;
+  /** Liked by the viewer (our like index): dealt with, never shown again in For you. */
+  liked?: boolean;
 }
 
 /** Who is asking: their account, the authors they mute and the authors they follow. */
@@ -199,7 +230,7 @@ export function affinityOf(profile: InterestProfile): Affinity {
 
 const ratio = (value: number | undefined, max: number) => (max > 0 && value !== undefined ? Math.min(1, Math.max(0, value / max)) : 0);
 
-export type ForYouExclusion = "own" | "muted" | "opened" | "shown-too-often" | "below-reputation-floor";
+export type ForYouExclusion = "own" | "muted" | "opened" | "liked" | "shown-too-often" | "below-reputation-floor";
 
 /** Why a post is in the feed, for the report: the strongest reason it ranks where it does. */
 export type ForYouSource = "followed" | "discovery" | "network" | "term" | "topic" | "hot";
@@ -330,11 +361,13 @@ export function explainForYou(
         ? "muted"
         : seen?.opened
           ? "opened"
-          : impressions >= FOR_YOU.seen.dropAfter
-            ? "shown-too-often"
-            : belowFloor
-              ? "below-reputation-floor"
-              : null;
+          : seen?.liked
+            ? "liked"
+            : impressions >= FOR_YOU.seen.dropAfter
+              ? "shown-too-often"
+              : belowFloor
+                ? "below-reputation-floor"
+                : null;
   const source: ForYouSource = followed ? "followed" : discoverable ? "discovery" : matchSourceOf(topicMatch, term.match, authorMatch, networkMatch);
   return {
     hot,
@@ -576,6 +609,122 @@ export function forYouPage(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Fresh on reload: posts shown lately wait under "You're caught up".
+
+/**
+ * What the list knows at its clock beyond the stored reading events: the viewer's likes (our
+ * index) and the posts the browser showed just before the list was asked for (`JUST_SHOWN`, the
+ * impressions of its last batch that may not be stored yet). A just-shown post counts as shown at
+ * `asOf` (at least once; never counted twice if its impression did arrive).
+ */
+export function withListFacts(
+  seen: ReadonlyMap<number, SeenStats>,
+  { liked = [], justShown = [] }: { liked?: Iterable<number>; justShown?: Iterable<number> },
+  asOf: Date,
+): Map<number, SeenStats> {
+  const out = new Map(seen);
+  for (const id of liked) out.set(id, { ...(out.get(id) ?? { impressions: 0, opened: false }), liked: true });
+  for (const id of justShown) {
+    const known = out.get(id) ?? { impressions: 0, opened: false };
+    out.set(id, { ...known, impressions: Math.max(1, known.impressions), lastShownAt: asOf });
+  }
+  return out;
+}
+
+/** Whether a post waits under "You're caught up": shown, not opened or liked, less than FOR_YOU.seen.holdBackHours before `asOf`. */
+export function isHeldBack(seen: SeenStats | undefined, asOf: Date): boolean {
+  if (!seen || seen.opened || seen.liked || !seen.lastShownAt) return false;
+  const age = asOf.getTime() - seen.lastShownAt.getTime();
+  return age >= 0 && age < FOR_YOU.seen.holdBackHours * 3_600_000;
+}
+
+/** The ranking split in two: the fresh posts, and those held back (shown lately), each with its own pick pools. */
+export interface FreshSplit {
+  fresh: ForYouRanking;
+  caughtUp: ForYouRanking;
+}
+
+const poolOf = (pool: ReadonlySet<number> | undefined, keep: (id: number) => boolean) => new Set([...(pool ?? [])].filter(keep));
+
+function rankingWhere(ranking: ForYouRanking, keep: (id: number) => boolean): ForYouRanking {
+  return {
+    ranked: ranking.ranked.filter(({ id }) => keep(id)),
+    explorable: poolOf(ranking.explorable, keep),
+    discoverable: poolOf(ranking.discoverable, keep),
+    followed: poolOf(ranking.followed, keep),
+  };
+}
+
+/**
+ * Splits a ranking (exclusions already removed) into the fresh part and the held-back part
+ * (`isHeldBack`). Nothing is held back without reading history (logged out, personalisation off,
+ * no impressions yet): the fresh part is then the whole ranking, as before.
+ */
+export function splitFresh(ranking: ForYouRanking, seen: ReadonlyMap<number, SeenStats>, asOf: Date): FreshSplit {
+  const held = new Set(ranking.ranked.filter(({ id }) => isHeldBack(seen.get(id), asOf)).map(({ id }) => id));
+  return { fresh: rankingWhere(ranking, (id) => !held.has(id)), caughtUp: rankingWhere(ranking, (id) => held.has(id)) };
+}
+
+/** Which part of the list a page continues: the fresh posts, or those under "You're caught up". */
+export type ForYouPhase = "fresh" | "caught-up";
+
+/** Where a For-you list stands: its part, whether the divider was placed, and the pager's place in that part. */
+export interface ForYouPlace {
+  phase: ForYouPhase;
+  /** The "You're caught up" divider has been placed (above the first held-back post shown). */
+  divided: boolean;
+  state: ForYouCursorState;
+}
+
+export const START_PLACE: ForYouPlace = { phase: "fresh", divided: false, state: START_FOR_YOU };
+
+export interface ForYouFeedPageItem extends ForYouPageItem {
+  /** Shown under "You're caught up" (held back: shown lately). */
+  caughtUp: boolean;
+}
+
+export interface ForYouFeedPage {
+  items: ForYouFeedPageItem[];
+  place: ForYouPlace;
+  hasMore: boolean;
+  /** The first held-back post of this page when the divider goes above it, else null. */
+  dividerBefore: number | null;
+}
+
+/**
+ * The next `count` posts of the list: the fresh part through `forYouPage` (slots and caps as
+ * always), and once it is exhausted the held-back part in the same page, continuing the slot
+ * positions and the caps' window. Pages of any size give one sequence: no duplicates, no gaps, the
+ * divider exactly once, above the first held-back post.
+ */
+export function forYouFeedPage(split: FreshSplit, keys: ReadonlyMap<number, CapKey>, place: ForYouPlace, count: number): ForYouFeedPage {
+  const items: ForYouFeedPageItem[] = [];
+  let current = place;
+  if (current.phase === "fresh") {
+    const page = forYouPage(split.fresh, keys, current.state, count);
+    items.push(...page.items.map((item) => ({ ...item, caughtUp: false })));
+    if (page.hasMore) return { items, place: { ...current, state: page.cursor }, hasMore: true, dividerBefore: null };
+    current = {
+      phase: "caught-up",
+      divided: false,
+      state: { ...START_FOR_YOU, position: page.cursor.position, recent: page.cursor.recent },
+    };
+    if (split.caughtUp.ranked.length === 0) return { items, place: current, hasMore: false, dividerBefore: null };
+    if (items.length >= count) return { items, place: current, hasMore: true, dividerBefore: null };
+  }
+  const page = forYouPage(split.caughtUp, keys, current.state, count - items.length);
+  const held = page.items.map((item) => ({ ...item, caughtUp: true }));
+  const dividerBefore = !current.divided && held.length > 0 ? held[0].id : null;
+  items.push(...held);
+  return {
+    items,
+    place: { phase: "caught-up", divided: current.divided || held.length > 0, state: page.cursor },
+    hasMore: page.hasMore,
+    dividerBefore,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // The feed's result and cursor
 
 /**
@@ -598,25 +747,51 @@ const idList = (max: number) => z.array(z.number().int()).max(max).default([]);
 
 export const forYouCursorSchema = z.object({
   sort: z.literal("for-you"),
-  /** Every page of one scroll ranks with the first page's clock and reading history. */
+  /**
+   * Every page of one scroll ranks with the first page's clock and reading history: events before
+   * it count, later ones (the cards shown while scrolling this list) do not.
+   */
   asOf: z.iso.datetime(),
   after: rankedSchema.nullable(),
   pulled: idList(FOR_YOU.maxPulled),
   position: z.number().int().nonnegative(),
   deferred: idList(CAPS.maxDeferred),
   recent: idList(CAPS.window - 1),
+  /** The list's part (`ForYouPhase`; a cursor from before the split continues the fresh part). */
+  phase: z.enum(["fresh", "caught-up"]).default("fresh"),
+  divided: z.boolean().default(false),
+  /** What the browser said it had just shown when the first page was asked for: part of the list's snapshot. */
+  justShown: idList(FOR_YOU.seen.maxJustShown),
 });
 
 export type ForYouCursor = z.infer<typeof forYouCursorSchema>;
 
-export function encodeForYouCursor(asOf: Date, state: ForYouCursorState): string {
-  const cursor: ForYouCursor = { sort: "for-you", asOf: asOf.toISOString(), ...state };
+/**
+ * Longest For-you cursor accepted: every id list at its maximum with 10-digit ids (pulled 40,
+ * deferred 60, recent 19, just shown 30) is about 2,500 characters, over the other feeds'
+ * FEED_CURSOR_MAX_LENGTH (post.ts).
+ */
+export const FOR_YOU_CURSOR_MAX_LENGTH = 4_096;
+
+export function encodeForYouCursor(
+  asOf: Date,
+  state: ForYouCursorState,
+  { phase = "fresh", divided = false, justShown = [] }: { phase?: ForYouPhase; divided?: boolean; justShown?: readonly number[] } = {},
+): string {
+  const cursor: ForYouCursor = {
+    sort: "for-you",
+    asOf: asOf.toISOString(),
+    ...state,
+    phase,
+    divided,
+    justShown: justShown.slice(0, FOR_YOU.seen.maxJustShown),
+  };
   return toBase64Url(JSON.stringify(cursor));
 }
 
 /** The cursor, or null for anything malformed (= the first page). */
 export function decodeForYouCursor(value: string | null | undefined): ForYouCursor | null {
-  if (!value || value.length > FEED_CURSOR_MAX_LENGTH) return null;
+  if (!value || value.length > FOR_YOU_CURSOR_MAX_LENGTH) return null;
   try {
     const parsed = forYouCursorSchema.safeParse(JSON.parse(fromBase64Url(value)));
     return parsed.success ? parsed.data : null;
@@ -632,3 +807,5 @@ export const cursorState = ({ after, pulled, position, deferred, recent }: ForYo
   deferred,
   recent,
 });
+
+export const placeOf = (cursor: ForYouCursor): ForYouPlace => ({ phase: cursor.phase, divided: cursor.divided, state: cursorState(cursor) });

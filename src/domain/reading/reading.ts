@@ -89,3 +89,41 @@ export function compactReport(events: readonly ReadingEvent[]): ReadingEvent[] {
 
 /** Whether a report says anything the profile is built from beyond impressions (opens, reading, pictures browsed). */
 export const changesProfile = (events: readonly ReadingEvent[]) => events.some((event) => event.kind !== "impression");
+
+/**
+ * The browser's note of the posts it showed last (For you's fresh-on-reload, docs/RECOMMENDER.md
+ * "Fresh on reload"): impressions are sent in batches every READING_BATCH.delayMs and on page hide,
+ * so a quick reload can reach the server before the last ones are stored. The queue therefore also
+ * keeps the mirror ids of the last cards it reported in a short-lived first-party cookie, which the
+ * reload request carries; the For-you DAL counts them as shown at the list's clock. Only while
+ * events are collected (logged in, personalisation on); cleared on logout. Ids only, no account.
+ */
+export const JUST_SHOWN = {
+  /** The cookie's name (not HttpOnly: the browser writes it). */
+  cookie: "just-shown",
+  /** Kept this long after the last card was shown: longer than one batch plus its delivery. */
+  maxAgeSeconds: 120,
+  /** At most this many ids, the newest (FOR_YOU.seen.maxJustShown reads as many). */
+  maxIds: 30,
+} as const;
+
+/** The cookie value for these ids (newest last), keeping the newest JUST_SHOWN.maxIds. */
+export function justShownValue(ids: readonly number[]): string {
+  return ids.slice(-JUST_SHOWN.maxIds).join(".");
+}
+
+/** The ids in a cookie value: positive integers only, at most JUST_SHOWN.maxIds, no repeats; anything else is dropped. */
+export function parseJustShown(value: string | null | undefined): number[] {
+  if (!value) return [];
+  const ids = value
+    .split(".")
+    .slice(-JUST_SHOWN.maxIds)
+    .map((part) => (/^\d{1,12}$/.test(part) ? Number(part) : 0))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  return [...new Set(ids)];
+}
+
+/** The ids with `id` added as the newest (moved to the end when already there), bounded. */
+export function withJustShown(ids: readonly number[], id: number): number[] {
+  return [...ids.filter((known) => known !== id), id].slice(-JUST_SHOWN.maxIds);
+}

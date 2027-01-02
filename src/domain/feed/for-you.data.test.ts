@@ -24,6 +24,19 @@ const m = vi.hoisted(() => ({
   joined: [] as string[],
   candidates: [] as unknown[],
   summaries: vi.fn(),
+  liked: [] as number[],
+  likedArgs: [] as unknown[][],
+  cookie: undefined as string | undefined,
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "just-shown" && m.cookie !== undefined ? { name, value: m.cookie } : undefined) }),
+}));
+vi.mock("@/domain/like/liked.data", () => ({
+  likedContentIds: async (...args: unknown[]) => {
+    m.likedArgs.push(args);
+    return m.liked;
+  },
 }));
 
 vi.mock("next/server", () => ({ connection: async () => undefined }));
@@ -93,6 +106,9 @@ beforeEach(() => {
   m.graph = { following: [], muted: [] };
   m.joined = [];
   m.candidates = [candidate(1, "bob"), candidate(2, "me"), candidate(3, "carol"), candidate(4, "dave")];
+  m.liked = [];
+  m.likedArgs = [];
+  m.cookie = undefined;
 });
 
 describe("getForYouFeed", () => {
@@ -170,5 +186,46 @@ describe("getForYouFeed", () => {
     const result = await getForYouFeed(null);
     expect(result.status === "ok" && result.mode).toBe("cold");
     expect(m.summaries).toHaveBeenCalledWith([1, 3, 4]);
+  });
+
+  it("leaves out posts the viewer liked, read by the list's clock", async () => {
+    m.liked = [3];
+    const first = await getForYouFeed(null);
+    expect(m.summaries).toHaveBeenCalledWith([1, 4]);
+    if (first.status !== "ok") throw new Error("expected a page");
+    expect((m.likedArgs[0][2] as Date).toISOString()).toBe(first.page.asOf);
+  });
+
+  it("fresh on reload: a post shown in the last day waits under the caught-up divider, after the fresh ones", async () => {
+    m.seen = new Map([[3, { impressions: 1, opened: false, lastShownAt: new Date(Date.now() - 3_600_000) }]]);
+    const result = await getForYouFeed(null);
+    expect(m.summaries).toHaveBeenCalledWith([1, 4, 3]);
+    expect(result.status === "ok" && result.page.caughtUpAt).toBe(3);
+  });
+
+  it("a post the browser just showed (its note on the request) is held back even before its impression is stored, and the cursor carries the note", async () => {
+    m.candidates = Array.from({ length: 30 }, (_, index) => candidate(index + 1, `a${index}`));
+    m.cookie = "2.5";
+    const first = await getForYouFeed(null);
+    if (first.status !== "ok") throw new Error("expected a page");
+    expect(m.summaries.mock.calls[0][0].slice(0, 3)).toEqual([1, 3, 4]);
+    expect(decodeForYouCursor(first.page.nextCursor)?.justShown).toEqual([2, 5]);
+    // A later page of the same list ignores the (newer) note on its own request.
+    m.cookie = "6.7.8";
+    const second = await getForYouFeed(first.page.nextCursor);
+    if (second.status !== "ok") throw new Error("expected a page");
+    const shown = [...m.summaries.mock.calls[0][0], ...m.summaries.mock.calls[1][0]];
+    expect(shown.slice(-2)).toEqual([2, 5]);
+    expect(second.page.caughtUpAt).toBe(2);
+    expect(new Set(shown).size).toBe(30);
+  });
+
+  it("personalisation off: nothing held back or left out for history, the note and likes are not read", async () => {
+    m.personalise = false;
+    m.cookie = "3";
+    m.liked = [1];
+    await getForYouFeed(null);
+    expect(m.summaries).toHaveBeenCalledWith([1, 3, 4]);
+    expect(m.likedArgs).toHaveLength(0);
   });
 });

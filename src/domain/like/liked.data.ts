@@ -94,3 +94,17 @@ async function cachedLikedContent(account: string, cursor: LikedCursor | null, o
     ...(read === REFUSED ? { degraded: "refused" as const } : {}),
   };
 }
+
+/**
+ * The mirror ids of the posts `account` liked between `from` and `before` (For you leaves them
+ * out: dealt with). By `like (account, liked_at DESC)`, then the mirror's (author, permlink) key.
+ * A like can only come after its post, so the candidate window's start bounds it.
+ */
+export async function likedContentIds(account: string, from: Date, before: Date): Promise<number[]> {
+  const rows = await getDb().$queryRaw<{ id: number }[]>`
+    SELECT c.id
+    FROM "like" l
+    JOIN content c ON c.author = l.author AND c.permlink = l.permlink
+    WHERE l.account = ${account} AND l.liked_at > ${from} AND l.liked_at < ${before}`;
+  return rows.map(({ id }) => id);
+}

@@ -11,7 +11,9 @@ import { renderWithApp } from "@/test/app-providers";
 import { PostFeed } from "./post-feed";
 
 const loadMorePosts = vi.hoisted(() => vi.fn());
+const loadMoreForYouPosts = vi.hoisted(() => vi.fn());
 vi.mock("@/domain/post/post.actions", () => ({ loadMorePosts }));
+vi.mock("@/domain/feed/for-you.actions", () => ({ loadMoreForYouPosts }));
 vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/domain/session/session.actions", () => ({}));
@@ -41,6 +43,19 @@ const page = (posts: PostSummary[], nextCursor: string | null = null): PostFeedP
 const community = { kind: "community", name: "hive-194913" } as const;
 
 describe("PostFeed", () => {
+  it("For you: puts the one \"You're caught up\" line above the first post shown lately, also on a later page", async () => {
+    const user = userEvent.setup();
+    loadMoreForYouPosts.mockResolvedValue({ success: true, data: { ...page([post(3, "Seen yesterday"), post(4, "Seen too")]), caughtUpAt: 3 } });
+    await renderWithApp(<PostFeed sort="for-you" initialPage={page([post(1, "New one"), post(2, "New two")], "c1")} />);
+    expect(screen.queryByRole("separator", { name: "You're caught up" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /load more/i }));
+    await screen.findByRole("link", { name: "Seen yesterday" });
+    const line = screen.getAllByRole("separator", { name: "You're caught up" });
+    expect(line).toHaveLength(1);
+    const order = [...document.querySelectorAll("[data-slot=caught-up-divider], article")].map((node) => node.getAttribute("data-slot") ?? node.querySelector("h2, h3")?.textContent);
+    expect(order.indexOf("caught-up-divider")).toBe(2);
+  });
+
   it("puts pinned posts first with a badge, and does not repeat them below", async () => {
     // A pinned post read from HafSQL carries another id space: it is matched by URL.
     const pinned = { ...post(9_000_001, "House rules"), url: "/@erikah/p-2", permlink: "p-2" };

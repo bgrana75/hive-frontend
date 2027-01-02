@@ -66,7 +66,7 @@ export function PostCard({ post, reference, eagerImage = false, hideCommunity = 
 
   return (
     <Card as="article" flushOnPhone compactable aria-labelledby={titleId} data-slot="post-card" pressable>
-      <ImpressionMarker author={post.author.name} permlink={post.permlink} />
+      <ImpressionMarker author={post.author.name} permlink={post.permlink} id={post.id} />
       <div className="flex flex-col gap-2.5 compact:gap-1.5">
         <div className="flex gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 compact:gap-1.5">

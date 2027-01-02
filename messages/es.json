@@ -368,6 +368,10 @@
     "clamped": {
       "more": "Mostrar más",
       "less": "Mostrar menos"
+    },
+    "caughtUp": {
+      "title": "Estás al día",
+      "description": "Abajo: publicaciones que te mostramos en el último día"
     }
   },
   "Theme": {
@@ -729,8 +733,11 @@
       "forYouOff": "Para ti, personalización desactivada",
       "forYouLoggedOut": "Para ti, sin sesión",
       "forYouNoPosts": "Para ti, no queda nada",
+      "forYouCaughtUp": "Para ti, la línea “Estás al día” sobre las publicaciones mostradas hace poco",
       "savedPage": "Página Guardados",
       "savedEmpty": "Página Guardados, nada guardado",
+      "recentlySeenEmpty": "Vistos recientemente, nada aún",
+      "recentlySeenOff": "Vistos recientemente, personalización desactivada",
       "contentSettings": "Configuración → Contenido, automáticos ocultos (por defecto)",
       "contentSettingsOff": "Configuración → Contenido, automáticos visibles",
       "languageSettings": "Configuración → Idioma (real: el título de la tarjeta nombra la selección; Automático primero, con el idioma que da)",
@@ -1226,6 +1233,7 @@
     "settings": "Configuración",
     "finishSignIn": "Termina de entrar",
     "saved": "Guardados",
+    "recentlySeen": "Vistos recientemente",
     "drafts": "Borradores"
   },
   "Wallet": {
@@ -2127,6 +2135,23 @@
       "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
     }
   },
+  "RecentlySeen": {
+    "title": "Vistos recientemente",
+    "description": "Publicaciones que pasaron por tu pantalla en los últimos {days} días, de la más reciente a la más antigua. Solo tú ves esta lista.",
+    "empty": {
+      "title": "Nada visto últimamente",
+      "description": "Las publicaciones que pasan por tus feeds aparecen aquí durante {days} días, para que puedas encontrarlas de nuevo."
+    },
+    "off": {
+      "title": "Tu historial de lectura está desactivado",
+      "description": "Con la personalización desactivada no registramos qué publicaciones ves, así que no hay nada que mostrar aquí. Puedes volver a activarla en Ajustes → Privacidad.",
+      "action": "Abrir ajustes de privacidad"
+    },
+    "error": {
+      "title": "No se pudieron cargar tus publicaciones vistas recientemente",
+      "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
+    }
+  },
   "Drafts": {
     "title": "Borradores",
     "description": "Posts que empezaste. Se guardan mientras escribes y solo tú puedes verlos.",
@@ -2676,7 +2701,8 @@
             "list": {
               "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed. También guarda temas aprendidos de las palabras de las publicaciones con las que interactuaste, y anota qué autores y temas sueles pasar de largo, para que aparezcan menos. Y lista autores seguidos por varias de las personas que sigues, calculados una vez al día a partir de los datos públicos de quién sigue a quién.",
               "counts": "Guardamos recuentos anónimos de cada publicación reciente: cuántos lectores conectados la vieron, la abrieron y la leyeron. Ayudan a ordenar las publicaciones para todos y nunca dicen quién. Se recalculan a partir de los registros cada pocos minutos, así que, después de borrar tu historial o desactivar esto, tu lectura deja de contar.",
-              "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen, con sus temas y los autores que pasas de largo; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios)."
+              "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen, con sus temas y los autores que pasas de largo; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios).",
+              "recent": "Puedes ver las publicaciones que te mostramos en los últimos {recentlySeenDays} días en tu página <recent>Vistos recientemente</recent>; solo tú puedes. Para ti también usa estos registros para mostrarte un conjunto nuevo de publicaciones cuando lo recargas: las que te mostramos en el último día esperan hasta que veas las nuevas, y las que abriste o te gustaron no vuelven a aparecer allí."
             }
           }
         },
@@ -2742,7 +2768,8 @@
               "login": "Cookies de corta duración (5 a 10 minutos) mientras entras con una billetera o con Google.",
               "language": "Una cookie de idioma, solo si eliges un idioma (se guarda un año).",
               "local": "En el almacenamiento de tu navegador: tu tema, borradores de lo que estás escribiendo (una copia de cada borrador de post queda aquí hasta 30 días, por si no llegó a tu cuenta), el último nombre de cuenta con el que entraste, la conexión de tu billetera, tu lugar en una lista (para el botón Atrás) y si cerraste un consejo o el aviso para instalar la app.",
-              "app": "La caché de la app instalada: los archivos propios del sitio, iconos y la página sin conexión; nunca tus páginas ni tus datos."
+              "app": "La caché de la app instalada: los archivos propios del sitio, iconos y la página sin conexión; nunca tus páginas ni tus datos.",
+              "justShown": "Mientras tienes la sesión iniciada con la personalización activada, una cookie de corta duración con los números de las últimas publicaciones que te mostramos (sin nombre de cuenta), para que recargar Para ti enseguida no te las muestre de nuevo. Caduca sola a los {justShownMinutes} minutos y se borra al cerrar la sesión."
             }
           }
         },

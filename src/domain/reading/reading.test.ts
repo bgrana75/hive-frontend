@@ -4,7 +4,17 @@ import { READING } from "@/domain/interest-profile/interest-profile";
 
 import { MAX_IMAGES } from "@/domain/content/content";
 
-import { changesProfile, compactReport, MAX_READING_EVENTS, readingReportSchema, storedValueOf } from "./reading";
+import {
+  changesProfile,
+  compactReport,
+  JUST_SHOWN,
+  justShownValue,
+  MAX_READING_EVENTS,
+  parseJustShown,
+  readingReportSchema,
+  storedValueOf,
+  withJustShown,
+} from "./reading";
 
 const target = { author: "alice", permlink: "a-post" };
 
@@ -73,5 +83,23 @@ describe("compactReport", () => {
   it("says a report changes the profile only when it has more than impressions", () => {
     expect(changesProfile([{ kind: "impression", ...target }])).toBe(false);
     expect(changesProfile([{ kind: "impression", ...target }, { kind: "open", ...target }])).toBe(true);
+  });
+});
+
+describe("the just-shown note", () => {
+  it("keeps the newest JUST_SHOWN.maxIds ids, a repeated card moving to the end", () => {
+    let ids: number[] = [];
+    for (let id = 1; id <= JUST_SHOWN.maxIds + 5; id++) ids = withJustShown(ids, id);
+    expect(ids).toHaveLength(JUST_SHOWN.maxIds);
+    expect(ids[0]).toBe(6);
+    expect(withJustShown([1, 2, 3], 2)).toEqual([1, 3, 2]);
+  });
+
+  it("round-trips through the cookie value, and anything foreign is dropped", () => {
+    expect(parseJustShown(justShownValue([5, 7, 11]))).toEqual([5, 7, 11]);
+    expect(parseJustShown("5.x.-3.0.7.7.1e3")).toEqual([5, 7]);
+    expect(parseJustShown("")).toEqual([]);
+    expect(parseJustShown(undefined)).toEqual([]);
+    expect(parseJustShown(Array.from({ length: 50 }, (_, index) => index + 1).join("."))).toHaveLength(JUST_SHOWN.maxIds);
   });
 });

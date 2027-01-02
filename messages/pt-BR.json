@@ -368,6 +368,10 @@
     "clamped": {
       "more": "Mostrar mais",
       "less": "Mostrar menos"
+    },
+    "caughtUp": {
+      "title": "Você está em dia",
+      "description": "Abaixo: posts mostrados a você no último dia"
     }
   },
   "Theme": {
@@ -729,8 +733,11 @@
       "forYouOff": "Para você, personalização desligada",
       "forYouLoggedOut": "Para você, deslogado",
       "forYouNoPosts": "Para você, nada restante",
+      "forYouCaughtUp": "Para você, a linha “Você está em dia” acima dos posts mostrados há pouco",
       "savedPage": "Página Salvos",
       "savedEmpty": "Página Salvos, nada salvo",
+      "recentlySeenEmpty": "Vistos recentemente, nada ainda",
+      "recentlySeenOff": "Vistos recentemente, personalização desligada",
       "contentSettings": "Configurações → Conteúdo, automáticos ocultos (padrão)",
       "contentSettingsOff": "Configurações → Conteúdo, automáticos visíveis",
       "languageSettings": "Configurações → Idioma (real: o título do card nomeia a seleção; Automático primeiro, com o idioma que ele dá)",
@@ -1226,6 +1233,7 @@
     "settings": "Configurações",
     "finishSignIn": "Termine de entrar",
     "saved": "Salvos",
+    "recentlySeen": "Vistos recentemente",
     "drafts": "Rascunhos"
   },
   "Wallet": {
@@ -2127,6 +2135,23 @@
       "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
     }
   },
+  "RecentlySeen": {
+    "title": "Vistos recentemente",
+    "description": "Posts que passaram pela sua tela nos últimos {days} dias, dos mais recentes aos mais antigos. Só você vê esta lista.",
+    "empty": {
+      "title": "Nada visto ultimamente",
+      "description": "Os posts que passam pelos seus feeds aparecem aqui por {days} dias, para você encontrá-los de novo."
+    },
+    "off": {
+      "title": "Seu histórico de leitura está desligado",
+      "description": "Com a personalização desligada, não registramos quais posts você vê, então não há nada para listar aqui. Você pode ligá-la de novo em Configurações → Privacidade.",
+      "action": "Abrir configurações de privacidade"
+    },
+    "error": {
+      "title": "Não foi possível carregar seus posts vistos recentemente",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    }
+  },
   "Drafts": {
     "title": "Rascunhos",
     "description": "Posts que você começou. Eles são salvos enquanto você escreve, e só você pode vê-los.",
@@ -2676,7 +2701,8 @@
             "list": {
               "retention": "Os registros brutos são apagados depois de 90 dias. Um resumo dos seus interesses, feito a partir das suas leituras, curtidas, posts salvos, de quem você segue, das suas comunidades e dos seus comentários, é mantido para ordenar o seu feed. Ele também guarda assuntos aprendidos com as palavras dos posts com que você interagiu, e anota quais autores e assuntos você costuma passar direto, para que apareçam menos. E lista autores seguidos por várias das pessoas que você segue, calculados uma vez por dia a partir dos dados públicos de quem segue quem.",
               "counts": "Guardamos contagens anônimas de cada post recente: quantos leitores conectados o viram, abriram e leram. Elas ajudam a ordenar os posts para todos e nunca dizem quem. São recontadas a partir dos registros a cada poucos minutos, então, depois que você limpa o histórico ou desliga isso, a sua leitura deixa de contar.",
-              "control": "Em <settings>Configurações → Privacidade</settings> você pode desligar isso (nada mais é registrado) e limpar o seu histórico (os registros e o resumo, com os assuntos e os autores que você passa direto, são apagados; o resumo é refeito depois só a partir das suas curtidas, posts salvos, quem você segue, comunidades e comentários)."
+              "control": "Em <settings>Configurações → Privacidade</settings> você pode desligar isso (nada mais é registrado) e limpar o seu histórico (os registros e o resumo, com os assuntos e os autores que você passa direto, são apagados; o resumo é refeito depois só a partir das suas curtidas, posts salvos, quem você segue, comunidades e comentários).",
+              "recent": "Você pode ver os posts mostrados a você nos últimos {recentlySeenDays} dias na sua página <recent>Vistos recentemente</recent>; só você pode. O Para você também usa esses registros para mostrar um novo conjunto de posts quando você o recarrega: posts mostrados a você no último dia esperam até você ver os novos, e posts que você abriu ou curtiu não aparecem mais lá."
             }
           }
         },
@@ -2742,7 +2768,8 @@
               "login": "Cookies de curta duração (5 a 10 minutos) enquanto você entra com uma carteira ou com o Google.",
               "language": "Um cookie de idioma, só se você escolher um idioma (guardado por um ano).",
               "local": "No armazenamento do seu navegador: seu tema, rascunhos do que você está escrevendo (uma cópia de cada rascunho de post fica aqui por até 30 dias, caso não tenha chegado à sua conta), o último nome de conta com que você entrou, a conexão da sua carteira, o seu lugar numa lista (para o botão Voltar) e se você dispensou uma dica ou o aviso de instalar o app.",
-              "app": "O cache do app instalado: os arquivos do próprio site, ícones e a página offline; nunca as suas páginas nem os seus dados."
+              "app": "O cache do app instalado: os arquivos do próprio site, ícones e a página offline; nunca as suas páginas nem os seus dados.",
+              "justShown": "Enquanto você está logado com a personalização ligada, um cookie de curta duração com os números dos últimos posts mostrados a você (sem o nome da conta), para que recarregar o Para você logo em seguida não os mostre de novo. Ele expira sozinho depois de {justShownMinutes} minutos e é apagado quando você sai."
             }
           }
         },

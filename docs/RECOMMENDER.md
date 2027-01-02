@@ -340,8 +340,8 @@ With an empty profile (cold, off) confidence is 0: α = 1 and every new factor i
 weight was 0.6 (§6); it is 1.0 since 2026-12-25 so an author the reader keeps responding to reaches the first screen
 with a quiet post (at 0.6 such a post lost to an unrelated post with two likes and two replies).
 
-Left out: the viewer's own posts, authors they mute on Hive, posts they opened, posts shown 3 times without being
-opened, authors under the reputation floor (below, unless followed), and everything `IS_PUBLIC_POST` already
+Left out: the viewer's own posts, authors they mute on Hive, posts they opened or liked (since 2027-01-01, "Fresh on
+reload" below), posts shown 3 times without being opened, authors under the reputation floor (below, unless followed), and everything `IS_PUBLIC_POST` already
 removes. Candidates are Hot's snapshot, which is already EVERY public post of the last 7 days (about 7,100), with
 the discovery facts joined (length, author reputation and account age, stored words, reading counts).
 
@@ -351,7 +351,9 @@ position 4, 12, 20 … (1 in 8) a **discovery** post; position 8, 16, 24 … (1 
 best waiting post that matches nothing (no topic, term, author, follow) and is well received (Hot quality ≥ 1 + ln 7).
 None of them with an empty profile but exploration. **Caps:** the same `capPage` as Hot (2 per author, 3 per
 community in any 20) runs over that interleaved order. The cursor carries the first page's clock, the keyset
-position, the cap state and up to 40 picked ids (`pulled`; a cursor of the old shape decodes as a first page).
+position, the cap state and up to 40 picked ids (`pulled`; a cursor of the old shape decodes as a first page), and
+since 2027-01-01 the list's part (fresh or caught up), whether the divider was placed and the browser's just-shown
+note (below); its own length limit `FOR_YOU_CURSOR_MAX_LENGTH` (4,096: every list at its maximum is about 2,500).
 
 **Profile:** one row per account in `interest_profile` (authors, communities, tags, terms as JSON maps; the
 faded authors; signal count), built by `buildInterestProfile` from:
@@ -498,6 +500,67 @@ fixture's top 40: 27 discovery, 6 topic, 2 followed, 5 exploration; 30 "hidden b
 likes plus repliers, or under 1 HBD); 19 not in the previous formula's top 40. The owner's own profile (`mengao`,
 consented, read-only): 25 discovery, 10 followed, 5 exploration; 32 hidden before; 22 new to the top 40. Dials if
 that is too much discovery: `FOR_YOU.popularity.minExponent` (0.5) and `FOR_YOU.discovery.boost` (0.25).
+
+### Fresh on reload (built 2027-01-01 on `feature/for-you-fresh`, not yet approved)
+
+The owner: "when I reload, bring a new set of posts? … it's like instagram, if I reload a feed, I might never find
+again a post I saw there." So a reload or a new visit of For you (a new history entry) starts with posts the reader
+has not been shown yet; back / forward still restores the exact list (the list memory, unchanged). Only for signed-in
+readers with personalisation on: with it off, or with no reading history, nothing is held back and For you is as
+before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `withListFacts`, `isHeldBack`,
+`splitFresh`, `forYouFeedPage`); the DAL is `for-you.data.ts`.
+
+- **Held back about a day** (`FOR_YOU.seen.holdBackHours` = 24): a post shown (an impression) and not opened less
+  than 24 h before the list's clock is held back from the fresh part. So a reload, the evening's visit and the next
+  morning's first look each start with posts not shown yet, and a post scrolled past yesterday can come back today
+  instead of being lost. After the hold it returns to the fresh part with the existing seen factor
+  (0.7 per time shown, dropped after 3): "returns with a reduced score". Shorter (a few hours) would bring this
+  morning's posts back at lunch; longer would hold back most of the window's quiet posts for a reader who scrolls a lot.
+- **Never again once dealt with:** a post the reader opened, read or whose pictures they browsed (reading events,
+  as before) or **liked** (our like index, `likedContentIds` in `src/domain/like/liked.data.ts`, by
+  `like (account, liked_at)`) is left out of For you (exclusions `opened`, `liked`). **Votes are not used:** the
+  viewer's votes exist only on the chain (HafSQL / the Hive API, read per page for the vote buttons); leaving voted
+  posts out would need a request-time chain read per candidate window, which For you never makes. A reader who only
+  votes sees a voted post again at most as the held-back / demoted rules allow.
+- **"You're caught up":** the list is the fresh posts first, in their usual order with every slot (followed,
+  discovery, exploration) and the caps, then, under one divider (`CaughtUpDivider`), the held-back posts in their score
+  order, so it never ends empty. The held-back part continues the slot positions and the caps' window (the last 19
+  shown), so a favourite author's held-back post does not land next to their fresh ones. Load more works across the
+  divider; the page DTO names the first post under it (`PostFeedPage.caughtUpAt`) and the divider is placed once.
+- **One list, one snapshot:** every page of a list reads the reading history, likes and clock of its first page
+  (`asOf` in the cursor: events and likes before it count, later ones do not) and the first page's just-shown note
+  (in the cursor). The impressions recorded while scrolling that list therefore neither reshuffle nor drop anything
+  on its later pages; tests: `for-you-fresh.test.ts` (pages of any size give one sequence across the divider),
+  `for-you.data.test.ts` (later pages ignore a newer note; history read before the first page's clock).
+- **A quick reload:** impressions go in batches (every 10 s or 20 events, and on page hide by `sendBeacon`, as
+  before), and on a reload the old page's beacon is sent as the new request starts, so the last cards may not be
+  stored when the reload is ranked. The browser therefore also keeps the mirror ids of the last 30 cards it reported
+  in a first-party cookie, `just-shown` (`JUST_SHOWN` in src/domain/reading/reading.ts: ids only, no account, 2 minutes,
+  only while events are collected, deleted on logout), written the moment each impression is queued, so it rides on
+  the reload request itself. The first page counts those posts as shown at its clock (at least once, never twice).
+  The reload request carrying list-memory keys was the alternative; a document reload can carry nothing but cookies.
+- **Guards kept:** the split happens after ranking and exclusions, so discovery, exploration and followed slots, the
+  discovery boost's one-post-per-author-per-day and reader budgets, the reputation floor and both caps apply to the
+  fresh part exactly as before; the held-back part is ranked the same way. Ranking is by interest, never payout.
+- **Report:** `pnpm feed:report --for-you` flags rows under the divider `caught-up` and prints a "seen rules" line:
+  candidates held back, how many of them the top would have shown without the hold, how many came back demoted, where
+  the divider falls, and what opened, liked and shown-too-often removed. `--reload` simulates a reload after the
+  first page was seen.
+- **Measured (2027-01-01, local PGlite with synthetic data, not the live database):** 627,000 events (a heavy
+  reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
+  `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
+  (`like (account, liked_at)`). No new index or migration.
+
+### Recently seen (built 2027-01-01 on `feature/for-you-fresh`, not yet approved)
+
+`/recently-seen` (account menu): the posts that were on the reader's screen in the last 7 days
+(`RECENTLY_SEEN.days`), newest sighting first, each post once, paged 20 at a time with the shared list
+(`PersonalPostList`, the same frame as Saved, `PersonalPostsPage`). From the reader's own impressions only
+(`src/domain/reading/recently-seen(.data|.actions).ts`): grouped per post by `reading_event (account, created_at)`,
+keyset on (last sighting, author, permlink) bounded by the list's clock, only the page's rows matched to the mirror
+(1.7 ms on the synthetic data above, against 5 ms when every sighting was joined first), cards by id with the feeds'
+public rule (a post no longer public is left out). Private, per user, uncached, noindex and not crawled; with
+personalisation off it lists nothing and links to Settings → Privacy; "Clear my reading history" empties it.
 
 ### Network (built 2026-12-25 on `feature/for-you-network`, not yet approved)
 

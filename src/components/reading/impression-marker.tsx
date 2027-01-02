@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { historyEntryKey, listMemory } from "@/components/list/history-entry";
 import { IMPRESSION } from "@/domain/reading/reading";
 
-import { readingQueue, useReadingAccount } from "./reading-client";
+import { noteJustShown, readingQueue, useReadingAccount } from "./reading-client";
 
 /**
  * Put inside a post card: reports one impression when the card (its parent element) has been at
@@ -13,9 +13,10 @@ import { readingQueue, useReadingAccount } from "./reading-client";
  * a list shown again (back to the page, kept alive by the router or brought back from the list
  * memory after a reload) does not count its cards a second time; a new visit counts them anew.
  * Only for a logged-in reader; logged out it observes nothing. It renders an empty `display: contents`
- * element, so it has no box and no layout cost.
+ * element, so it has no box and no layout cost. `id`: the post's mirror id, when it has one, added
+ * to the browser's just-shown note (`noteJustShown`) so a quick reload of For you leaves it out.
  */
-export function ImpressionMarker({ author, permlink }: { author: string; permlink: string }) {
+export function ImpressionMarker({ author, permlink, id }: { author: string; permlink: string; id?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const account = useReadingAccount();
 
@@ -32,6 +33,7 @@ export function ImpressionMarker({ author, permlink }: { author: string; permlin
             observer.disconnect();
             if (page !== null && !listMemory().firstSighting(page, account, `${author}/${permlink}`)) return;
             readingQueue().push({ kind: "impression", author, permlink });
+            if (id !== undefined) noteJustShown(id);
           }, IMPRESSION.minVisibleMs);
         } else if (!visible && timer !== null) {
           clearTimeout(timer);
@@ -45,7 +47,7 @@ export function ImpressionMarker({ author, permlink }: { author: string; permlin
       observer.disconnect();
       if (timer !== null) clearTimeout(timer);
     };
-  }, [account, author, permlink]);
+  }, [account, author, permlink, id]);
 
   return <span ref={ref} className="contents" aria-hidden data-slot="impression-marker" />;
 }

@@ -11,8 +11,13 @@
  * then the share by source and slot, how many rows are new to the top, the hidden summary (payout is
  * a diagnostic there only), what each guard removed, the reader's most lifted and most faded authors
  * and top terms, and the time the ranking took. `--for-you --account <name>` reads
- * that account's stored profile and reading history instead: personal data, only with the
- * account owner's consent.
+ * that account's stored profile, reading history and likes instead: personal data, only with the
+ * account owner's consent. The seen rules (fresh on reload) are reported too: rows under "You're
+ * caught up" are flagged `caught-up`, and a summary line says how many candidates were held back,
+ * how many of them the top would have shown without the hold, how many came back demoted after it,
+ * where the divider falls, and what opened, liked and shown-too-often removed (with the exclusions).
+ * `--reload` simulates a reload: the list's first page (POST_PAGE_SIZE posts) counts as shown just
+ * now, and the report shows the list the reload would get.
  *
  * `pnpm feed:report --shorts [limit]`: the logged-out Shorts feed (src/domain/feed/shorts.ts): the
  * shorts 3Speak lists for the window (2–3 GETs of its public read API) joined to our mirror, each
@@ -33,9 +38,11 @@ import {
   type ForYouReportItem,
   type ForYouReportSummary,
 } from "@/domain/feed/for-you-report.data";
+import { FOR_YOU } from "@/domain/feed/for-you";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
 import { parseStoredNetwork } from "@/domain/interest-profile/network";
+import { POST_PAGE_SIZE } from "@/domain/post/post";
 import { explainHotFeed, type HotReportItem } from "@/domain/post/post.data";
 import { explainShortsFeed, type ShortsReportItem } from "@/domain/video/short.data";
 import { createLogger } from "@/server/logger";
@@ -72,12 +79,18 @@ function describeItem({ rank, title, author, community, replyCount, inputs, brea
 }
 
 function describeForYouItem(
-  { rank, candidate, title, breakdown, slot, capDeferred, capForced, hotRank, oldRank, payoutMilliHbd, hidden }: ForYouReportItem,
+  { rank, candidate, title, breakdown, slot, capDeferred, capForced, caughtUp, hotRank, oldRank, payoutMilliHbd, hidden }: ForYouReportItem,
   asOf: Date,
   networkOverlap: Record<string, number> | undefined,
 ) {
   const overlap = networkOverlap?.[candidate.author];
-  const flags = [...(slot ? [slot] : []), ...(hidden ? ["hidden"] : []), ...(capDeferred ? ["cap-deferred"] : []), ...(capForced ? ["cap-forced"] : [])];
+  const flags = [
+    ...(caughtUp ? ["caught-up"] : []),
+    ...(slot ? [slot] : []),
+    ...(hidden ? ["hidden"] : []),
+    ...(capDeferred ? ["cap-deferred"] : []),
+    ...(capForced ? ["cap-forced"] : []),
+  ];
   const ageDays = candidate.authorCreatedAt ? Math.floor((asOf.getTime() - candidate.authorCreatedAt.getTime()) / 86_400_000) : null;
   return [
     String(rank).padStart(3),
@@ -107,6 +120,10 @@ function describeSummary(summary: ForYouReportSummary, shown: number) {
     `new to the top ${shown} (not in the previous formula's top ${shown}): ${summary.newToTop}`,
     `hidden before: ${summary.hidden} (below Hot's quality bar ${summary.belowHotQuality}, ≤${HIDDEN.maxReactions} likes+repliers ${summary.fewReactions}, payout < ${HIDDEN.maxPayoutMilliHbd / 1000} HBD ${summary.lowPayout}; payout is a diagnostic only)`,
     `excluded candidates: ${counts(summary.excluded)}`,
+    `seen rules: ${summary.seenRules.heldBack} held back (shown in the last ${FOR_YOU.seen.holdBackHours} h), ${summary.seenRules.heldFromTop} of them in the top ${shown} without the hold; ` +
+      `${summary.seenRules.returningDemoted} back after their hold, demoted; divider ${summary.seenRules.dividerAt === null ? "not in the top" : `above #${summary.seenRules.dividerAt}`}; ` +
+      `left out: opened ${summary.excluded.opened ?? 0}, liked ${summary.excluded.liked ?? 0}, shown too often ${summary.excluded["shown-too-often"] ?? 0}` +
+      (summary.seenRules.reloadAfter === null ? "" : `; simulated reload after ${summary.seenRules.reloadAfter} shown`),
     `discoverable: ${summary.discoverable}; on-profile quiet posts not discoverable: ${counts(summary.discoveryBlocked)}`,
     `most lifted authors: ${summary.liftedAuthors.map(({ author, affinity }) => `${author} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
     `most faded authors: ${summary.fadedAuthors.map(({ author, excess, factor }) => `${author} ${excess.toFixed(1)} → ×${factor.toFixed(2)}`).join(", ") || "-"}`,
@@ -184,9 +201,10 @@ async function forYouReport(args: string[]) {
   const accountAt = args.indexOf("--account");
   const fixture = args.find((arg, index) => !arg.startsWith("--") && args[index - 1] !== "--account" && Number.isNaN(Number(arg)));
   const limit = Number.parseInt(args.find((arg) => /^\d+$/.test(arg)) ?? "", 10) || DEFAULT_LIMIT;
-  const input =
+  const base =
     accountAt >= 0 ? await storedReportInput(args[accountAt + 1] ?? "", { live: args.includes("--live-network") }) : fixture ? fixtureInput(fixture) : null;
-  if (!input) throw new Error("usage: feed:report --for-you <fixture.json> [limit] | --for-you --account <name> [--live-network] [limit]");
+  if (!base) throw new Error("usage: feed:report --for-you <fixture.json> [limit] | --for-you --account <name> [--live-network] [limit] [--reload]");
+  const input = args.includes("--reload") ? { ...base, reloadAfter: POST_PAGE_SIZE } : base;
   const { asOf, candidates, loadMs, rankMs, items, summary } = await explainForYouFeed(input, limit);
   log.info(
     `For you (${input.account}, ${input.profile.signals} signals) as of ${asOf.toISOString()}: ${candidates} candidates, ` +

@@ -334,7 +334,10 @@ Rules:
 - **For you** (`docs/RECOMMENDER.md` §12, "Discovery"): the rules and every weight in `src/domain/feed/for-you.ts`
   (`FOR_YOU`, pure: interest (topic, term, author, network, follow) × damped popularity × Hot's penalty and freshness × read
   quality × discovery × author fade × seen; the pick slots (followed, discovery, exploration) and the pager over
-  `capPage`, the cursor); read quality in `read-quality.ts` (anonymous counts, `post_read_stats`, the `read-stats`
+  `capPage`, the cursor; fresh on reload: posts shown in the last `FOR_YOU.seen.holdBackHours` wait under "You're
+  caught up" after the fresh ones, opened and liked posts are left out, one list is one snapshot (`withListFacts`,
+  `splitFresh`, `forYouFeedPage`; the browser's `just-shown` cookie, `JUST_SHOWN` in reading.ts, covers a reload that
+  beats the last batch of impressions; `CaughtUpDivider` via `PostFeedPage.caughtUpAt`); read quality in `read-quality.ts` (anonymous counts, `post_read_stats`, the `read-stats`
   stream); the shared floors (`CONTENT_FLOOR`, `isEmptyShell`, the reputation floor: a spam exclusion only) in feed.ts;
   terms in `src/domain/interest-profile/terms.ts` / `terms.data.ts` (`term_frequency`, `content_term`, the `terms`
   stream); the reader's network (authors their follows follow, public follow data, `interest_profile.network`) in
@@ -350,7 +353,9 @@ Rules:
   rate limit, preference), `reading.actions.ts` (Settings → Privacy). The browser side is `src/components/reading`
   (one batching queue; `ImpressionMarker` in PostCard, `useGalleryReport` for a card's pictures browsed (the `gallery` event, `READING.gallery`), `ReadingTracker` on the post page). Bookmarks are
   `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
-  batch; the Saved page `getSavedPage`). Drafts and templates of posts are `src/domain/draft/`: `draft.ts` (pure: content schema with the post's caps,
+  batch; the Saved page `getSavedPage`). "Recently seen" (`/recently-seen`, account menu) is the reader's own
+  impressions of the last 7 days: `src/domain/reading/recently-seen(.data|.actions).ts`, nothing while personalisation
+  is off. Both private pages are `PersonalPostsPage` + `PersonalPostList` (`src/components/post`). Drafts and templates of posts are `src/domain/draft/`: `draft.ts` (pure: content schema with the post's caps,
   `DRAFT_LIMITS` 50 drafts / 20 templates per account, the list row `draftSummaryOf`, the reconcile rule
   `reconcileDrafts`: the last edited copy wins, a different losing text is kept as its own draft), `draft.data.ts`
   (table `post_draft`, keyed (account, id), the id made by the browser), `draft.actions.ts`; the browser side is

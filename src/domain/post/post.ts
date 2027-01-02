@@ -228,6 +228,11 @@ export interface PostFeedPage extends Degradable {
   nextCursor: string | null;
   /** ISO time the page was computed at: the reference for payout state and time labels. */
   asOf: string;
+  /**
+   * For you only: the id of the first post shown under "You're caught up" (posts shown lately, after
+   * the fresh ones), where the list puts the divider. Absent on every other page.
+   */
+  caughtUpAt?: number;
 }
 
 /**

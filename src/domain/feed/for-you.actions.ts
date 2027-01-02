@@ -2,15 +2,16 @@
 
 import { z } from "zod";
 
-import { FEED_CURSOR_MAX_LENGTH, type PostFeedPage } from "@/domain/post/post";
+import type { PostFeedPage } from "@/domain/post/post";
 import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 
+import { FOR_YOU_CURSOR_MAX_LENGTH } from "./for-you";
 import { getForYouFeed } from "./for-you.data";
 
 const log = createLogger("for-you.actions");
 
-const cursorSchema = z.string().min(1).max(FEED_CURSOR_MAX_LENGTH);
+const cursorSchema = z.string().min(1).max(FOR_YOU_CURSOR_MAX_LENGTH);
 
 /**
  * The next page of the logged-in user's For-you feed, for "Load more". Per user: the origin and

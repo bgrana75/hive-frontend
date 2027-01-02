@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Suspense, use, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, use, useEffect, useRef, useState } from "react";
 
+import { CaughtUpDivider } from "@/components/list/caught-up-divider";
 import { FreshPill } from "@/components/list/fresh-pill";
 import { uniqueItems } from "@/components/list/unique-items";
 import { useArrivals } from "@/components/list/use-arrivals";
@@ -110,6 +111,9 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
     reference: page.asOf,
   }));
 
+  // For you: the "You're caught up" line above the first post shown lately (`PostFeedPage.caughtUpAt`).
+  const caughtUpAt = new Set(pages.flatMap((page) => (page.caughtUpAt === undefined ? [] : [page.caughtUpAt])));
+
   // New cards arrive softly (a new tab's first page, Load more); a list shown from memory does not.
   const listRef = useRef<HTMLDivElement>(null);
   useArrivals(
@@ -177,15 +181,18 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
           />
         ))}
         {items.map(({ post, reference }, index) => (
-          <div key={post.id} data-arrival={post.id}>
-            <PostCard
-              post={post}
-              reference={reference}
-              eagerImage={pinned.length + index < EAGER_IMAGES}
-              hideCommunity={hideCommunity}
-              hideAuthor={hideAuthor}
-            />
-          </div>
+          <Fragment key={post.id}>
+            {caughtUpAt.has(post.id) ? <CaughtUpDivider /> : null}
+            <div data-arrival={post.id}>
+              <PostCard
+                post={post}
+                reference={reference}
+                eagerImage={pinned.length + index < EAGER_IMAGES}
+                hideCommunity={hideCommunity}
+                hideAuthor={hideAuthor}
+              />
+            </div>
+          </Fragment>
         ))}
         {awaiting ? (
           <StreamedPage promise={continuation} onPage={(page) => appendAfter(after, page)} onFail={() => setContinuationFailed(true)} />

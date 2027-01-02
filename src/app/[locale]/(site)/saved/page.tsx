@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 
-import { SavedPosts } from "@/components/bookmark/saved-posts";
-import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
-import { PageLayout, PageTitle } from "@/components/shell/page-layout";
-import { ErrorBoundary } from "@/components/ui/error-state";
+import { PersonalPostList } from "@/components/post/personal-post-list";
+import { PersonalPostsPage } from "@/components/post/personal-posts-page";
 import { routes } from "@/config/routes";
+import { loadMoreSavedPosts } from "@/domain/bookmark/bookmark.actions";
 import { getSavedPage } from "@/domain/bookmark/bookmark.data";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,22 +17,22 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SavedPage() {
   const t = await getTranslations("Saved");
   return (
-    <PageLayout>
-      <div className="flex flex-col gap-1 px-3 pt-3 sm:px-0 sm:pt-0">
-        <PageTitle>{t("title")}</PageTitle>
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
-      </div>
-      <ErrorBoundary title={t("error.title")} description={t("error.description")}>
-        <Suspense fallback={<PostFeedSkeleton />}>
-          <SavedList />
-        </Suspense>
-      </ErrorBoundary>
-    </PageLayout>
+    <PersonalPostsPage title={t("title")} description={t("description")} error={{ title: t("error.title"), description: t("error.description") }}>
+      <SavedList />
+    </PersonalPostsPage>
   );
 }
 
 async function SavedList() {
+  const t = await getTranslations("Saved");
   const result = await getSavedPage(null);
   if (result.status !== "ok") redirect(routes.login(routes.saved()));
-  return <SavedPosts initialPage={result.page} />;
+  return (
+    <PersonalPostList
+      listKey="saved"
+      initialPage={result.page}
+      load={loadMoreSavedPosts}
+      empty={{ title: t("empty.title"), description: t("empty.description") }}
+    />
+  );
 }

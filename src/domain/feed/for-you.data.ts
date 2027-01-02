@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 
 import {
@@ -10,6 +11,8 @@ import {
 import { ensureInterestProfile, readInterestProfile } from "@/domain/interest-profile/interest-profile.data";
 import { ALL_POSTS, HOT_WINDOW_DAYS, POST_PAGE_SIZE } from "@/domain/post/post";
 import { getHotCandidates, getPostSummariesByIds } from "@/domain/post/post.data";
+import { likedContentIds } from "@/domain/like/liked.data";
+import { JUST_SHOWN, parseJustShown } from "@/domain/reading/reading";
 import { getPersonalise, seenStats } from "@/domain/reading/reading.data";
 import { getSession } from "@/domain/session/session.data";
 import { joinedWithPending } from "@/domain/viewer/viewer";
@@ -20,13 +23,16 @@ import { followedAuthors, mutedAccounts, type FollowGraph } from "./following";
 import { readFollowGraph } from "./following.data";
 import {
   affinityOf,
-  cursorState,
   decodeForYouCursor,
   encodeForYouCursor,
+  FOR_YOU,
+  forYouFeedPage,
   forYouMode,
-  forYouPage,
+  placeOf,
   rankForYou,
-  START_FOR_YOU,
+  splitFresh,
+  START_PLACE,
+  withListFacts,
   type ForYouFeedResult,
   type ForYouViewer,
   type SeenStats,
@@ -47,7 +53,10 @@ import {
  *   (account, created_at) index), in parallel; then the page's cards by id;
  * - the follow graph and joined communities (HafSQL, already cached per account for the Following
  *   feed and the navigation), and the viewer's pending actions. A HafSQL failure leaves follows,
- *   joins and mutes out; the feed still works.
+ *   joins and mutes out; the feed still works;
+ * - with personalisation on, for fresh-on-reload: the viewer's likes of the window (our like index,
+ *   `like (account, liked_at)`), and on the first page the browser's just-shown note (`JUST_SHOWN`
+ *   cookie), carried in the cursor for the pages after.
  * The first visit builds the profile in the request (a few indexed queries); afterwards the ingest's
  * `profiles` stream keeps it current.
  */
@@ -107,10 +116,17 @@ async function personalFacts(account: string, asOf: Date): Promise<{ personalise
   }
 }
 
+/** The browser's just-shown note on the request (ids), or none. Only the first page reads it; the cursor carries it on. */
+async function justShownOnRequest(): Promise<number[]> {
+  return parseJustShown((await cookies()).get(JUST_SHOWN.cookie)?.value).slice(-FOR_YOU.seen.maxJustShown);
+}
+
 /**
  * One page of the logged-in user's For-you feed after `cursor` (null for the first page), or
  * `not-logged-in`. Every page of one scroll uses the first page's clock (`asOf`) for freshness and
- * for the reading history it reads, so posts shown while scrolling do not reshuffle later pages.
+ * for the reading history and likes it reads, and the first page's just-shown note, so posts shown
+ * while scrolling do not reshuffle later pages. A first page (reload, new visit) holds back what
+ * was shown lately: fresh posts first, then "You're caught up" (`splitFresh`, `forYouFeedPage`).
  */
 export async function getForYouFeed(cursor: string | null): Promise<ForYouFeedResult> {
   await connection();
@@ -118,18 +134,39 @@ export async function getForYouFeed(cursor: string | null): Promise<ForYouFeedRe
   if (!session) return { status: "not-logged-in" };
   const after = decodeForYouCursor(cursor);
   const asOf = after ? new Date(after.asOf) : new Date();
+  const windowStart = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const [snapshot, facts] = await Promise.all([getHotCandidates(ALL_POSTS), viewerFacts(session.account, asOf)]);
+  // Personalisation off: no history is kept, so nothing is held back or left out for it.
+  const [liked, justShown] = facts.personalise
+    ? await Promise.all([
+        likedContentIds(session.account, windowStart, asOf).catch(() => []),
+        after ? after.justShown : justShownOnRequest(),
+      ])
+    : [[], []];
+  const seen = withListFacts(facts.seen, { liked, justShown }, asOf);
   const affinity = affinityOf(facts.profile);
-  const ranking = rankForYou(snapshot.candidates, affinity, facts.seen, facts.viewer, asOf);
+  const ranking = rankForYou(snapshot.candidates, affinity, seen, facts.viewer, asOf);
   const keys = new Map(snapshot.candidates.map(({ id, author, community }) => [id, { author, community }]));
-  const page = forYouPage(ranking, keys, after ? cursorState(after) : START_FOR_YOU, POST_PAGE_SIZE);
+  const page = forYouFeedPage(splitFresh(ranking, seen, asOf), keys, after ? placeOf(after) : START_PLACE, POST_PAGE_SIZE);
+  const posts = await getPostSummariesByIds(page.items.map(({ id }) => id), asOf);
+  // The divider goes above the first held-back post that is still shown (one deleted since is skipped).
+  const heldIds = new Set(page.items.filter(({ caughtUp }) => caughtUp).map(({ id }) => id));
+  const caughtUpAt = page.dividerBefore === null ? undefined : posts.find(({ id }) => heldIds.has(id))?.id;
   return {
     status: "ok",
     mode: forYouMode(facts.personalise, facts.profile),
     page: {
-      posts: await getPostSummariesByIds(page.items.map(({ id }) => id), asOf),
-      nextCursor: page.hasMore ? encodeForYouCursor(asOf, page.cursor) : null,
+      posts,
+      nextCursor: page.hasMore
+        ? encodeForYouCursor(asOf, page.place.state, {
+            phase: page.place.phase,
+            // A divider that found no card to sit above is placed on the next page instead.
+            divided: page.place.divided && !(page.dividerBefore !== null && caughtUpAt === undefined),
+            justShown,
+          })
+        : null,
       asOf: asOf.toISOString(),
+      ...(caughtUpAt === undefined ? {} : { caughtUpAt }),
     },
   };
 }

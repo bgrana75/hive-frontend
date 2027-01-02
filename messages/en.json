@@ -368,6 +368,10 @@
     "clamped": {
       "more": "Show more",
       "less": "Show less"
+    },
+    "caughtUp": {
+      "title": "You're caught up",
+      "description": "Below: posts shown to you in the last day"
     }
   },
   "Theme": {
@@ -729,8 +733,11 @@
       "forYouOff": "For you, personalisation off",
       "forYouLoggedOut": "For you, logged out",
       "forYouNoPosts": "For you, nothing left",
+      "forYouCaughtUp": "For you, the “You're caught up” line above posts shown lately",
       "savedPage": "Saved page",
       "savedEmpty": "Saved page, nothing saved",
+      "recentlySeenEmpty": "Recently seen, nothing yet",
+      "recentlySeenOff": "Recently seen, personalisation off",
       "contentSettings": "Settings → Content, automated hidden (default)",
       "contentSettingsOff": "Settings → Content, automated shown",
       "languageSettings": "Settings → Language (live: the card title names the select; Automatic first, naming the language it gives)",
@@ -1226,6 +1233,7 @@
     "settings": "Settings",
     "finishSignIn": "Finish signing in",
     "saved": "Saved",
+    "recentlySeen": "Recently seen",
     "drafts": "Drafts"
   },
   "Wallet": {
@@ -2127,6 +2135,23 @@
       "description": "Something went wrong on our side. Try again in a moment."
     }
   },
+  "RecentlySeen": {
+    "title": "Recently seen",
+    "description": "Posts that were on your screen in the last {days} days, newest first. Only you can see this list.",
+    "empty": {
+      "title": "Nothing seen lately",
+      "description": "Posts you scroll past in your feeds appear here for {days} days, so you can find them again."
+    },
+    "off": {
+      "title": "Your reading history is off",
+      "description": "With personalisation off we do not record which posts you see, so there is nothing to list here. You can switch it back on in Settings → Privacy.",
+      "action": "Open privacy settings"
+    },
+    "error": {
+      "title": "Your recently seen posts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    }
+  },
   "Drafts": {
     "title": "Drafts",
     "description": "Posts you started. They save as you write, and only you can see them.",
@@ -2676,7 +2701,8 @@
             "list": {
               "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed. It also holds topics learned from the words of posts you engaged with, and notes which authors and topics you keep passing over, so they show less. And it lists authors followed by several of the people you follow, worked out once a day from public follow data.",
               "counts": "We keep anonymous counts for each recent post: how many logged-in readers were shown it, opened it and read it. They help rank posts for everyone and never say who. They are recounted from the records every few minutes, so after you clear your history or switch this off, your reading no longer counts.",
-              "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary, with its topics and passed-over authors, are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments)."
+              "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary, with its topics and passed-over authors, are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments).",
+              "recent": "You can see the posts shown to you in the last {recentlySeenDays} days on your <recent>Recently seen</recent> page; only you can. For you also uses these records to show you a new set of posts when you reload it: posts shown to you in the last day wait until you have seen the new ones, and posts you opened or liked are not shown there again."
             }
           }
         },
@@ -2742,7 +2768,8 @@
               "login": "Short-lived cookies (5 to 10 minutes) while you log in with a wallet or with Google.",
               "language": "A language cookie, only if you pick a language (kept a year).",
               "local": "In your browser's storage: your theme, drafts of what you are writing (a copy of each post draft stays here up to 30 days, in case it could not reach your account), the last account name you logged in with, your wallet connection, your place in a list (for the Back button), and whether you dismissed a tip or the install banner.",
-              "app": "The installed app's cache: the site's own files, icons and the offline page; never your pages or your data."
+              "app": "The installed app's cache: the site's own files, icons and the offline page; never your pages or your data.",
+              "justShown": "While you are logged in with personalisation on, a short-lived cookie with the numbers of the last posts shown to you (no account name), so a quick reload of For you does not show them again. It expires by itself after {justShownMinutes} minutes and is deleted when you log out."
             }
           }
         },

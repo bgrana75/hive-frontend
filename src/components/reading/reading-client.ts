@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 import { useSession } from "@/components/auth/session-provider";
-import type { ReadingEvent } from "@/domain/reading/reading";
+import { JUST_SHOWN, justShownValue, parseJustShown, withJustShown, type ReadingEvent } from "@/domain/reading/reading";
 
 import { createReadingQueue, type ReadingQueue, type ReadingSendOutcome } from "./reading-queue";
 
@@ -11,6 +11,9 @@ import { createReadingQueue, type ReadingQueue, type ReadingSendOutcome } from "
  * The tab's one reading queue, wired to the real endpoint and to the page lifecycle: what is
  * waiting is sent with `sendBeacon` when the tab is hidden or closed. Created on first use in the
  * browser, never on the server, so public pages stay static: nothing here runs during rendering.
+ * It also keeps the browser's just-shown note (`JUST_SHOWN`): a beacon sent as the page unloads
+ * can still be on its way when a reload asks For you for its first page, so the ids of the last
+ * cards shown ride on the reload itself, in a cookie that expires by itself within minutes.
  */
 
 const ENDPOINT = "/api/reading/events";
@@ -33,6 +36,28 @@ async function sendReadingEvents(events: ReadingEvent[], beacon: boolean): Promi
   return typeof answer === "object" && answer !== null && "status" in answer && answer.status === "off" ? "off" : "stored";
 }
 
+/** Writes (or, with no ids, deletes) the just-shown cookie. */
+function writeJustShown(ids: readonly number[]) {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  const maxAge = ids.length > 0 ? JUST_SHOWN.maxAgeSeconds : 0;
+  document.cookie = `${JUST_SHOWN.cookie}=${justShownValue(ids)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
+
+function readJustShown(): number[] {
+  const prefix = `${JUST_SHOWN.cookie}=`;
+  const found = document.cookie.split("; ").find((part) => part.startsWith(prefix));
+  return parseJustShown(found?.slice(prefix.length));
+}
+
+/**
+ * Notes that the card of mirror post `id` was just reported as shown (only while events are
+ * collected: logged in, personalisation on). Browser only.
+ */
+export function noteJustShown(id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0 || !readingQueue().active()) return;
+  writeJustShown(withJustShown(readJustShown(), id));
+}
+
 let queue: ReadingQueue | null = null;
 
 /** The tab's queue (browser only). */
@@ -53,7 +78,10 @@ export function useReadingAccount(): string | null | undefined {
   const session = useSession();
   const account = session === undefined ? undefined : (session?.account ?? null);
   useEffect(() => {
-    if (account !== undefined) readingQueue().setAccount(account);
+    if (account === undefined) return;
+    readingQueue().setAccount(account);
+    // Logged out: the note of what this browser showed goes too.
+    if (account === null && readJustShown().length > 0) writeJustShown([]);
   }, [account]);
   return account;
 }

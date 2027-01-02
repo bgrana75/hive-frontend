@@ -4,6 +4,7 @@ import { authorFade, EMPTY_PROFILE, withRelations, type InterestProfile } from "
 import { readInterestProfile } from "@/domain/interest-profile/interest-profile.data";
 import { liveNetwork, readStoredNetwork } from "@/domain/interest-profile/network.data";
 import { ALL_POSTS, HOT_WINDOW_DAYS } from "@/domain/post/post";
+import { likedContentIds } from "@/domain/like/liked.data";
 import { loadHotCandidates } from "@/domain/post/post.data";
 import { seenStats } from "@/domain/reading/reading.data";
 import { getDb } from "@/server/db";
@@ -13,11 +14,16 @@ import {
   affinityOf,
   explainAll,
   FOR_YOU,
+  forYouFeedPage,
   forYouPage,
+  isHeldBack,
   isSubstantive,
   rankForYou,
   readerBudget,
+  splitFresh,
   START_FOR_YOU,
+  START_PLACE,
+  withListFacts,
   type Affinity,
   type ForYouBreakdown,
   type ForYouCandidate,
@@ -50,6 +56,8 @@ export interface ForYouReportItem {
   slot: ForYouSlot | null;
   capDeferred: boolean;
   capForced: boolean;
+  /** Under "You're caught up": shown lately, held back after the fresh posts. */
+  caughtUp: boolean;
   /** Rank in Hot over the same candidates (1-based). */
   hotRank: number;
   /** Rank under the previous For-you formula (interest without terms × Hot × seen). */
@@ -62,8 +70,13 @@ export interface ForYouReportItem {
 export interface ForYouReportInput {
   account: string;
   profile: InterestProfile;
-  /** Reading history by mirror id; empty for a fixture without it. */
+  /** Reading history (and likes) by mirror id; empty for a fixture without it. */
   seen?: Map<number, SeenStats>;
+  /**
+   * Simulate a reload: the first `n` posts of the list as it stands count as shown just now (as the
+   * browser's just-shown note would say), and the report shows the list the reload would get.
+   */
+  reloadAfter?: number;
   muted?: readonly string[];
   following?: readonly string[];
   /** Follows in common per network author (the stored network's `overlap`), for the report only. */
@@ -94,6 +107,19 @@ export interface ForYouReportSummary {
   networkDiscoverable: number;
   /** Rows of the top N by network authors (whatever their source tag). */
   networkInTop: number;
+  /** What the seen rules did (fresh on reload, docs/RECOMMENDER.md "Fresh on reload"). */
+  seenRules: {
+    /** Candidates held back under "You're caught up" (shown in the last FOR_YOU.seen.holdBackHours). */
+    heldBack: number;
+    /** Of those, how many the top N would have shown without the hold. */
+    heldFromTop: number;
+    /** Back after their hold, in the fresh part with the seen factor (shown before, not opened). */
+    returningDemoted: number;
+    /** The rank the divider sits above in the top N, or null when it is not in it. */
+    dividerAt: number | null;
+    /** The simulated reload's size (`reloadAfter`), or null. */
+    reloadAfter: number | null;
+  };
 }
 
 /** The previous formula, for the "new to the top" comparison: 1 + confidence × (topic + 0.6 author), × Hot × seen. */
@@ -118,8 +144,9 @@ const count = (map: Record<string, number>, key: string) => {
 };
 
 /**
- * The first `limit` posts of For you for `input`, as the feed would order them now, with each
- * post's breakdown and the summaries, for `pnpm feed:report`, not the UI. Reads the public mirror
+ * The first `limit` posts of For you for `input`, as the feed would order them now (fresh posts,
+ * then those held back under "You're caught up"), with each post's breakdown and the summaries,
+ * for `pnpm feed:report`, not the UI. Reads the public mirror
  * directly; the profile comes from the caller. Also returns how long the ranking took in memory.
  */
 export async function explainForYouFeed(input: ForYouReportInput, limit: number) {
@@ -130,13 +157,20 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
   const following = input.following ?? [];
   const profile = following.length > 0 ? withRelations(input.profile, { following, joined: [] }) : input.profile;
   const viewer = { account: input.account, muted: new Set(input.muted ?? []), followed: new Set(following) };
-  const seen = input.seen ?? new Map<number, SeenStats>();
+  const keys = new Map(candidates.map(({ id, author, community }) => [id, { author, community }]));
   const affinity: Affinity = affinityOf(profile);
+  let seen = input.seen ?? new Map<number, SeenStats>();
+  if (input.reloadAfter) {
+    // The list as it stands now, its first `reloadAfter` posts then shown: what a reload gets.
+    const before = forYouFeedPage(splitFresh(rankForYou(candidates, affinity, seen, viewer, asOf), seen, asOf), keys, START_PLACE, input.reloadAfter);
+    seen = withListFacts(seen, { justShown: before.items.map(({ id }) => id) }, asOf);
+  }
   const rankStarted = performance.now();
   const ranking = rankForYou(candidates, affinity, seen, viewer, asOf);
-  const keys = new Map(candidates.map(({ id, author, community }) => [id, { author, community }]));
-  const page = forYouPage(ranking, keys, START_FOR_YOU, limit);
+  const split = splitFresh(ranking, seen, asOf);
+  const page = forYouFeedPage(split, keys, START_PLACE, limit);
   const rankMs = performance.now() - rankStarted;
+  const withoutHold = new Set(forYouPage(ranking, keys, START_FOR_YOU, limit).items.map(({ id }) => id));
 
   const breakdowns = explainAll(candidates, affinity, seen, viewer, asOf);
   const hotRanks = new Map(rankHot(candidates, asOf).map(({ id }, index) => [id, index + 1]));
@@ -168,6 +202,7 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
         slot: item.slot,
         capDeferred: item.capDeferred,
         capForced: item.capForced,
+        caughtUp: item.caughtUp,
         hotRank,
         oldRank: oldRanks.get(item.id) ?? oldOrder.length,
         payoutMilliHbd,
@@ -206,6 +241,16 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
     networkCandidates: 0,
     networkDiscoverable: 0,
     networkInTop: items.filter(({ breakdown }) => breakdown.networkMatch > 0).length,
+    seenRules: {
+      heldBack: split.caughtUp.ranked.length,
+      heldFromTop: split.caughtUp.ranked.filter(({ id }) => withoutHold.has(id)).length,
+      returningDemoted: split.fresh.ranked.filter(({ id }) => {
+        const stats = seen.get(id);
+        return stats !== undefined && stats.impressions > 0 && !isHeldBack(stats, asOf);
+      }).length,
+      dividerAt: page.dividerBefore === null ? null : items.find(({ candidate }) => candidate.id === page.dividerBefore)?.rank ?? null,
+      reloadAfter: input.reloadAfter ?? null,
+    },
   };
   for (const { breakdown, slot } of items) {
     count(summary.bySource, slot === "exploration" ? "exploration" : breakdown.source);
@@ -233,10 +278,17 @@ export async function explainForYouFeed(input: ForYouReportInput, limit: number)
  */
 export async function storedReportInput(account: string, { live = false }: { live?: boolean } = {}): Promise<ForYouReportInput> {
   const asOf = new Date();
-  const [profile, seen, network] = await Promise.all([
+  const windowStart = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
+  const [profile, seen, liked, network] = await Promise.all([
     readInterestProfile(account),
-    seenStats(account, new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000), asOf),
+    seenStats(account, windowStart, asOf),
+    likedContentIds(account, windowStart, asOf),
     live ? liveNetwork(account, asOf) : readStoredNetwork(account),
   ]);
-  return { account, profile: { ...(profile ?? EMPTY_PROFILE), network: network.authors }, seen, networkOverlap: network.overlap };
+  return {
+    account,
+    profile: { ...(profile ?? EMPTY_PROFILE), network: network.authors },
+    seen: withListFacts(seen, { liked }, asOf),
+    networkOverlap: network.overlap,
+  };
 }

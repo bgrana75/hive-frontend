@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { LEGAL, LEGAL_DOCUMENTS, legalPath } from "@/config/legal";
 import { routes } from "@/config/routes";
 import { SITE } from "@/config/site";
+import { JUST_SHOWN } from "@/domain/reading/reading";
+import { RECENTLY_SEEN } from "@/domain/reading/recently-seen";
 
 /**
  * Links to the privacy notice and the terms of use, and the rich-text tags every `Legal.*` message
@@ -15,7 +17,13 @@ import { SITE } from "@/config/site";
 const INLINE_LINK = "focus-ring rounded-sm font-semibold text-foreground underline decoration-muted-foreground underline-offset-2 hover:decoration-foreground";
 
 /** The placeholders `Legal.*` messages use. */
-export const LEGAL_VALUES = { siteName: SITE.name, appAccount: SITE.appAccount, contactAccount: LEGAL.contactAccount } as const;
+export const LEGAL_VALUES = {
+  siteName: SITE.name,
+  appAccount: SITE.appAccount,
+  contactAccount: LEGAL.contactAccount,
+  recentlySeenDays: RECENTLY_SEEN.days,
+  justShownMinutes: JUST_SHOWN.maxAgeSeconds / 60,
+} as const;
 
 /**
  * The tags `Legal.*` messages use: `<b>`, and links to the two documents, Settings and the contact
@@ -36,6 +44,7 @@ export function legalTags(linkClass?: string) {
     terms: link(routes.terms()),
     settings: link(routes.settings()),
     drafts: link(routes.drafts()),
+    recent: link(routes.recentlySeen()),
     contact: link(routes.user(LEGAL.contactAccount)),
   };
 }

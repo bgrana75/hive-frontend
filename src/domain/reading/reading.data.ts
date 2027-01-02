@@ -34,19 +34,21 @@ export async function clearReadingHistory(account: string): Promise<number> {
 
 /**
  * What the account's reading events between `from` and `before` say about mirrored posts, by
- * mirror id: times shown, and whether it was opened. By the (account, created_at) index. Bounded
- * by `before` (the feed's first-page clock), so every page of one scroll sees the same history.
+ * mirror id: times shown, when last shown, and whether it was engaged with (opened, read, pictures
+ * browsed). By the (account, created_at) index. Bounded by `before` (the feed's first-page clock),
+ * so every page of one scroll sees the same history.
  */
 export async function seenStats(account: string, from: Date, before: Date): Promise<Map<number, SeenStats>> {
-  const rows = await getDb().$queryRaw<{ id: number; impressions: number; opened: boolean }[]>`
+  const rows = await getDb().$queryRaw<{ id: number; impressions: number; opened: boolean; last_shown: Date | null }[]>`
     SELECT c.id,
       (count(*) FILTER (WHERE e.kind = 'impression'))::int AS impressions,
-      bool_or(e.kind <> 'impression') AS opened
+      bool_or(e.kind <> 'impression') AS opened,
+      max(e.created_at) FILTER (WHERE e.kind = 'impression') AS last_shown
     FROM reading_event e
     JOIN content c ON c.author = e.author AND c.permlink = e.permlink
     WHERE e.account = ${account} AND e.created_at > ${from} AND e.created_at < ${before}
     GROUP BY c.id`;
-  return new Map(rows.map((row) => [row.id, { impressions: row.impressions, opened: row.opened }]));
+  return new Map(rows.map((row) => [row.id, { impressions: row.impressions, opened: row.opened, lastShownAt: row.last_shown }]));
 }
 
 /** Deletes raw reading events older than READING_EVENT_RETENTION_DAYS (the retention stream). */

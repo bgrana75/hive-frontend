@@ -28,6 +28,8 @@ import { TextareaField } from "@/components/form/textarea-field";
 import { LegalLinks, LegalNote } from "@/components/legal/legal-links";
 import { LanguageSettings } from "@/components/locale/language-settings";
 import { FollowingFeedEmpty } from "@/components/post/following-feed-empty";
+import { CaughtUpDivider } from "@/components/list/caught-up-divider";
+import { RECENTLY_SEEN } from "@/domain/reading/recently-seen";
 import { ForYouFeedEmpty } from "@/components/post/for-you-feed-empty";
 import { ForYouNotice } from "@/components/post/for-you-notice";
 import { PostCard } from "@/components/post/post-card";
@@ -242,6 +244,7 @@ export default function DevUiPage() {
   const g = useTranslations("Governance");
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
+  const recentlySeen = useTranslations("RecentlySeen");
   const feed = useTranslations("Feed");
   const videos = useTranslations("Videos");
   const samplePost: PostSummary = {
@@ -562,6 +565,13 @@ export default function DevUiPage() {
         <Stack label={t("labels.forYouNoPosts")}>
           <ForYouFeedEmpty reason="no-posts" />
         </Stack>
+        <Stack label={t("labels.forYouCaughtUp")}>
+          <div className="flex flex-col gap-2 sm:gap-3.5">
+            <PostCard post={{ ...samplePost, id: 11 }} reference={SAMPLE_NOW} />
+            <CaughtUpDivider />
+            <PostCard post={{ ...samplePost, id: 12 }} reference={SAMPLE_NOW} />
+          </div>
+        </Stack>
         <Stack label={t("labels.savedPage")}>
           <div className="flex flex-col gap-1">
             <p className="text-[22px] leading-tight font-bold sm:text-[26px]">{saved("title")}</p>
@@ -571,6 +581,12 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.savedEmpty")}>
           <EmptyState title={saved("empty.title")} description={saved("empty.description")} />
+        </Stack>
+        <Stack label={t("labels.recentlySeenEmpty")}>
+          <EmptyState title={recentlySeen("empty.title")} description={recentlySeen("empty.description", { days: RECENTLY_SEEN.days })} />
+        </Stack>
+        <Stack label={t("labels.recentlySeenOff")}>
+          <EmptyState icon={Icons.RecentlySeenIcon} title={recentlySeen("off.title")} description={recentlySeen("off.description")} />
         </Stack>
         <Stack label={t("labels.contentSettings")}>
           <div className="max-w-md">
