@@ -426,7 +426,7 @@ Rules:
   from the exact operation), `governance.data.ts` (witnesses and proposals from Hive RPC, cached 3 min and tagged;
   the viewer's witness votes and proxy from RPC, proposal votes from HafSQL `proposal_approvals` with the RPC
   fallback, cached 30 s per account; `invalidateGovernance`) and `governance.actions.ts` (Load more, lookup,
-  `refreshGovernance`). The viewer's state is its own per-user read, `/api/viewer/governance`, used only by these
+  the viewer's witnesses beyond the loaded pages `loadVotedWitnesses` over `getVotedWitnesses`, `refreshGovernance`). The viewer's state is its own per-user read, `/api/viewer/governance`, used only by these
   pages. These votes need the ACTIVE key: they go only through the one wallet dialog (`WalletActionsProvider`,
   `needsBalances: false`), never the signer (`docs/AUTH.md` §9 "Governance votes"). The UI is
   `src/components/governance`.

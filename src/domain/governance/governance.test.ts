@@ -7,12 +7,15 @@ import {
   GOVERNANCE,
   lastBlockAge,
   lastBlockAt,
+  missingVotedWitnesses,
   parseProposalCursor,
   parseProposalTab,
   parseWitnessCursor,
   proposalCursor,
   totalPayOf,
+  votedWitnessRows,
   witnessCursor,
+  witnessRowsOf,
   witnessStatus,
   witnessVoteBlock,
   witnessVotesLeft,
@@ -20,6 +23,7 @@ import {
   withProxy,
   withWitnessVote,
   type ViewerGovernance,
+  type Witness,
 } from "./governance";
 
 const viewer = (overrides: Partial<ViewerGovernance> = {}): ViewerGovernance => ({ account: "alice", witnessVotes: [], proxy: null, proposalVotes: [], ...overrides });
@@ -130,5 +134,40 @@ describe("lastBlockAt", () => {
   it("is the read time minus the age, null without a block", () => {
     expect(lastBlockAt("2026-12-28T16:06:12.000Z", 54)).toBe("2026-12-28T16:05:18.000Z");
     expect(lastBlockAt("2026-12-28T16:06:12.000Z", null)).toBeNull();
+  });
+});
+
+describe("Your votes (the witness list's filter)", () => {
+  const witness = (name: string, rank: number | null) => ({ rank, account: { name } }) as Witness;
+  const page = (asOf: string, ...witnesses: Witness[]) => ({ witnesses, cursor: null, asOf });
+  const loaded = witnessRowsOf([page("t1", witness("a", 1), witness("b", 2)), page("t2", witness("c", 101))]);
+
+  it("keeps each row's page time", () => {
+    expect(loaded.map(({ witness: w, asOf }) => `${w.account.name}@${asOf}`)).toEqual(["a@t1", "b@t1", "c@t2"]);
+  });
+
+  it("lists the voted witnesses the loaded rows lack, in the votes' order", () => {
+    expect(missingVotedWitnesses(loaded, ["zed", "b", "old"])).toEqual(["zed", "old"]);
+    expect(missingVotedWitnesses(loaded, ["a", "c"])).toEqual([]);
+  });
+
+  it("shows only voted witnesses, each once, by their real rank, the unranked last by name", () => {
+    const extra = witnessRowsOf([page("t3", witness("deep", 412), witness("off", null), witness("b", 2)), page("t4", witness("alpha", null))]);
+    const rows = votedWitnessRows([...loaded, ...extra], ["off", "deep", "c", "alpha", "b", "missing"]);
+    expect(rows.map(({ witness: w }) => [w.account.name, w.rank])).toEqual([
+      ["b", 2],
+      ["c", 101],
+      ["deep", 412],
+      ["alpha", null],
+      ["off", null],
+    ]);
+    // The list's own row wins over a later copy.
+    expect(rows[0].asOf).toBe("t1");
+  });
+
+  it("a removed vote leaves the rows at once; no votes, no rows", () => {
+    expect(votedWitnessRows(loaded, ["a", "b"]).map(({ witness: w }) => w.account.name)).toEqual(["a", "b"]);
+    expect(votedWitnessRows(loaded, withWitnessVote(viewer({ witnessVotes: ["a", "b"] }), "a", false).witnessVotes).map(({ witness: w }) => w.account.name)).toEqual(["b"]);
+    expect(votedWitnessRows(loaded, [])).toEqual([]);
   });
 });

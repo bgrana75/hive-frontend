@@ -222,6 +222,56 @@ async function readWitness(name: string): Promise<{ witness: Witness | null; asO
   return { witness: row ? toWitness(row, null, head.head_block_number, ratio) : null, asOf: fromChainTime(head.time).toISOString() };
 }
 
+/**
+ * The witnesses named (the viewer's votes, at most 30) with their rank, for "Your votes": the pages
+ * by votes are walked from the top, through the same cached pages the list and Load more read
+ * (usually already cached), up to `GOVERNANCE.votedWitnessPages`; any name still missing is read by
+ * name in one call and has no rank. Each page returned holds only the named witnesses it had. A name
+ * that is not a witness is left out. Null when the Hive API refused a read now.
+ */
+export async function getVotedWitnesses(names: readonly string[]): Promise<WitnessPage[] | null> {
+  await connection();
+  const wanted = new Set(names.filter(isAccountName));
+  const found: WitnessPage[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < GOVERNANCE.votedWitnessPages && wanted.size > 0; page++) {
+    const read: WitnessPage | null = await cachedWitnessPage(cursor);
+    if (!read) return null;
+    const witnesses = read.witnesses.filter((witness) => wanted.delete(witness.account.name));
+    if (witnesses.length > 0) found.push({ witnesses, cursor: null, asOf: read.asOf });
+    if (!read.cursor) break;
+    cursor = read.cursor;
+  }
+  if (wanted.size > 0) {
+    const rest = await cachedWitnessesByName([...wanted].sort().join(","));
+    if (!rest) return null;
+    if (rest.witnesses.length > 0) found.push(rest);
+  }
+  return found;
+}
+
+/** Witnesses by name (comma-joined, sorted: the cache key), without a rank. */
+async function cachedWitnessesByName(names: string): Promise<WitnessPage | null> {
+  "use cache";
+  cacheLife(LIST_CACHE_LIFE);
+  cacheTag(GOVERNANCE_TAGS.witnesses);
+  return refusable("governance.witnessesByName", () => readWitnessesByName(names.split(",")), null);
+}
+
+async function readWitnessesByName(names: string[]): Promise<WitnessPage> {
+  const [{ witnesses }, head, ratio] = await Promise.all([
+    // database_api's rows carry the same fields (assets as NAI objects, which assetSchema reads).
+    hiveRpc.call("database_api.find_witnesses", { owners: names }, z.object({ witnesses: z.array(witnessRowSchema) }), RPC_OPTIONS),
+    hiveRpc.call("condenser_api.get_dynamic_global_properties", [], headSchema, RPC_OPTIONS),
+    getVestingRatio(),
+  ]);
+  return {
+    witnesses: witnesses.map((row) => toWitness(row, null, head.head_block_number, ratio)),
+    cursor: null,
+    asOf: fromChainTime(head.time).toISOString(),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Proposals
 

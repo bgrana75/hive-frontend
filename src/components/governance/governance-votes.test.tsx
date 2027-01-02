@@ -23,6 +23,7 @@ import { WitnessViewerCard } from "./witness-viewer-card";
 
 const m = vi.hoisted(() => ({
   refreshGovernance: vi.fn(),
+  loadVotedWitnesses: vi.fn(),
   loadMyWallet: vi.fn(),
   checkAccountExists: vi.fn(),
   router: { refresh: vi.fn(), replace: vi.fn(), push: vi.fn() },
@@ -35,6 +36,7 @@ vi.mock("@/domain/governance/governance.actions", () => ({
   loadMoreWitnesses: vi.fn(),
   loadMoreProposals: vi.fn(),
   lookupWitness: vi.fn(),
+  loadVotedWitnesses: m.loadVotedWitnesses,
 }));
 vi.mock("@/domain/wallet/wallet.actions", () => ({
   refreshWallet: vi.fn(),
@@ -161,6 +163,67 @@ describe("witness votes", () => {
   });
 });
 
+describe("Your votes filter", () => {
+  const list = () => screen.getByRole("list", { name: "Witnesses by votes" });
+  const names = () => within(list()).getAllByRole("link").map((link) => link.textContent).filter((text) => text?.startsWith("@"));
+
+  it("shows only the viewer's witnesses, reads the ones beyond the loaded list once, with their rank", async () => {
+    const deep = { ...witnesses.witnesses[1], rank: 412, account: { ...witnesses.witnesses[1].account, name: "deepwitness" } };
+    m.loadVotedWitnesses.mockResolvedValue({ success: true, data: [{ witnesses: [deep], cursor: null, asOf: witnesses.asOf }] });
+    const user = await renderGovernance(viewer({ witnessVotes: ["deepwitness", "gtg"] }));
+    await user.click(await screen.findByRole("tab", { name: "Your votes" }));
+
+    expect(m.loadVotedWitnesses).toHaveBeenCalledWith(["deepwitness"]);
+    await screen.findByRole("button", { name: "Remove your vote for @deepwitness" });
+    expect(screen.queryByRole("button", { name: "Vote for @ocd-witness" })).toBeNull();
+    const rows = within(list()).getAllByRole("listitem");
+    expect(rows.map((row) => Number(/#(\d+)/.exec(row.textContent ?? "")?.[1]))).toEqual([3, 412]);
+
+    // Back to All and again: nothing read twice.
+    await user.click(screen.getByRole("tab", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Vote for @ocd-witness" })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Your votes" }));
+    expect(m.loadVotedWitnesses).toHaveBeenCalledTimes(1);
+  });
+
+  it("needs no read when every voted witness is loaded; a removed vote leaves the list at once", async () => {
+    const user = await renderGovernance(viewer({ witnessVotes: ["gtg", "ocd-witness"] }));
+    await user.click(await screen.findByRole("tab", { name: "Your votes" }));
+    expect(m.loadVotedWitnesses).not.toHaveBeenCalled();
+    expect(names()).toEqual(["@ocd-witness", "@gtg"]);
+
+    await user.click(screen.getByRole("button", { name: "Remove your vote for @gtg" }));
+    await approve(user);
+    await close(user);
+    expect(names()).toEqual(["@ocd-witness"]);
+  });
+
+  it("says so when the viewer votes for nobody, with nothing to read", async () => {
+    const user = await renderGovernance(viewer());
+    await user.click(await screen.findByRole("tab", { name: "Your votes" }));
+    expect(screen.getByText("You vote for no witnesses")).toBeTruthy();
+    expect(m.loadVotedWitnesses).not.toHaveBeenCalled();
+  });
+
+  it("under a proxy, the empty list names the proxy", async () => {
+    const user = await renderGovernance(viewer({ proxy: "blocktrades" }));
+    await user.click(await screen.findByRole("tab", { name: "Your votes" }));
+    expect(screen.getByText("Your proxy votes for you")).toBeTruthy();
+    expect(screen.getByText("While @blocktrades is your proxy, you have no witness votes of your own.")).toBeTruthy();
+  });
+
+  it("a failed read says so and can be tried again", async () => {
+    m.loadVotedWitnesses.mockResolvedValueOnce({ success: false, error: "unavailable" });
+    const user = await renderGovernance(viewer({ witnessVotes: ["gtg", "faraway"] }));
+    await user.click(await screen.findByRole("tab", { name: "Your votes" }));
+    expect(await screen.findByText("Some of your witnesses could not be read just now.")).toBeTruthy();
+    m.loadVotedWitnesses.mockResolvedValueOnce({ success: true, data: [] });
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("Some of your witnesses could not be read just now.")).toBeNull());
+    expect(m.loadVotedWitnesses).toHaveBeenLastCalledWith(["faraway"]);
+  });
+});
+
 describe("proposal votes", () => {
   it("supports and removes support with update_proposal_votes, showing the title in the review", async () => {
     const user = await renderGovernance(viewer({ proposalVotes: [379] }));
@@ -209,6 +272,7 @@ describe("who may vote", () => {
       { session: null },
     );
     expect(await screen.findByText("Log in to vote for the witnesses who run Hive.")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Your votes" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Vote for @gtg" }));
     expect(await screen.findByText(/Log in to vote on governance/i)).toBeTruthy();
     expect(chainMock.broadcastWithActiveKey).not.toHaveBeenCalled();

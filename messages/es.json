@@ -2965,7 +2965,21 @@
         "description": "La API de Hive no respondió. Inténtalo de nuevo en un momento."
       },
       "loadError": "No se pudieron cargar más testigos. Inténtalo de nuevo.",
-      "loading": "Cargando testigos"
+      "loading": "Cargando testigos",
+      "filter": {
+        "label": "Mostrar testigos",
+        "all": "Todos",
+        "voted": "Tus votos"
+      },
+      "votedEmpty": {
+        "title": "No votas por ningún testigo",
+        "description": "Vota por hasta 30 testigos de la lista completa. Tus votos aparecerán aquí.",
+        "proxyTitle": "Tu proxy vota por ti",
+        "proxyDescription": "Mientras @{proxy} sea tu proxy, no tienes votos de testigos propios."
+      },
+      "votedLoading": "Leyendo el resto de tus testigos…",
+      "votedError": "No se pudieron leer algunos de tus testigos ahora.",
+      "retry": "Intentar de nuevo"
     },
     "viewer": {
       "title": "Tus votos de testigos",

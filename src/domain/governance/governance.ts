@@ -15,6 +15,11 @@ export const GOVERNANCE = {
   maxWitnessVotes: 30,
   /** Witnesses per page (the first page is the top 100, as Hive front-ends show them). */
   witnessPageSize: 100,
+  /**
+   * "Your votes": how many pages by votes (the shared cached ones) are walked to find the viewer's
+   * witnesses with their rank; any still missing (ranked lower) is read by name, without a rank.
+   */
+  votedWitnessPages: 5,
   /** Proposals per page of the Expired and All tabs (Active and Upcoming fit on one). */
   proposalPageSize: 50,
   /** The "return proposal": it pays the fund back to itself, so proposals with fewer votes get nothing. */
@@ -118,6 +123,47 @@ export function parseWitnessCursor(cursor: string): { rank: number; account: str
   const match = /^(\d{1,5})~([a-z0-9.-]{3,16})$/.exec(cursor);
   if (!match || !isAccountName(match[2])) return null;
   return { rank: Number(match[1]), account: match[2] };
+}
+
+/** The witness list's filter: every witness, or only those the viewer votes for ("Your votes"). */
+export const WITNESS_FILTERS = ["all", "voted"] as const;
+export type WitnessFilter = (typeof WITNESS_FILTERS)[number];
+
+/** A witness as the list shows it: with the read time of the page it came from (for relative times). */
+export interface WitnessListRow {
+  witness: Witness;
+  asOf: string;
+}
+
+/** The rows of some pages, in order. */
+export const witnessRowsOf = (pages: readonly WitnessPage[]): WitnessListRow[] => pages.flatMap((page) => page.witnesses.map((witness) => ({ witness, asOf: page.asOf })));
+
+/** The voted witnesses not among `rows` (to be read): in the votes' own order. */
+export function missingVotedWitnesses(rows: readonly WitnessListRow[], votes: readonly string[]): string[] {
+  const shown = new Set(rows.map(({ witness }) => witness.account.name));
+  return votes.filter((name) => !shown.has(name));
+}
+
+/**
+ * "Your votes": the rows of the witnesses in `votes`, each once (the first row found wins, so the
+ * list's own rows come before the extra ones), by rank, the unranked last by name. A witness voted
+ * for but not found in any row is left out (it is being read, or could not be).
+ */
+export function votedWitnessRows(rows: readonly WitnessListRow[], votes: readonly string[]): WitnessListRow[] {
+  const wanted = new Set(votes);
+  const byName = new Map<string, WitnessListRow>();
+  for (const row of rows) {
+    const name = row.witness.account.name;
+    if (wanted.has(name) && !byName.has(name)) byName.set(name, row);
+  }
+  return [...byName.values()].sort((a, b) => {
+    const ra = a.witness.rank;
+    const rb = b.witness.rank;
+    if (ra !== null && rb !== null) return ra - rb;
+    if (ra !== null) return -1;
+    if (rb !== null) return 1;
+    return a.witness.account.name.localeCompare(b.witness.account.name);
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

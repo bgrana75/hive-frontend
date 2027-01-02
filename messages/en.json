@@ -2965,7 +2965,21 @@
         "description": "The Hive API did not answer. Try again in a moment."
       },
       "loadError": "More witnesses could not load. Try again.",
-      "loading": "Loading witnesses"
+      "loading": "Loading witnesses",
+      "filter": {
+        "label": "Show witnesses",
+        "all": "All",
+        "voted": "Your votes"
+      },
+      "votedEmpty": {
+        "title": "You vote for no witnesses",
+        "description": "Vote for up to 30 witnesses from the full list. Your votes will show here.",
+        "proxyTitle": "Your proxy votes for you",
+        "proxyDescription": "While @{proxy} is your proxy, you have no witness votes of your own."
+      },
+      "votedLoading": "Reading the rest of your witnesses…",
+      "votedError": "Some of your witnesses could not be read just now.",
+      "retry": "Try again"
     },
     "viewer": {
       "title": "Your witness votes",

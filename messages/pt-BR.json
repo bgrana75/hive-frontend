@@ -2965,7 +2965,21 @@
         "description": "A API da Hive não respondeu. Tente de novo em instantes."
       },
       "loadError": "Não foi possível carregar mais testemunhas. Tente de novo.",
-      "loading": "Carregando testemunhas"
+      "loading": "Carregando testemunhas",
+      "filter": {
+        "label": "Mostrar testemunhas",
+        "all": "Todas",
+        "voted": "Seus votos"
+      },
+      "votedEmpty": {
+        "title": "Você não vota em nenhuma testemunha",
+        "description": "Vote em até 30 testemunhas da lista completa. Seus votos aparecem aqui.",
+        "proxyTitle": "Seu proxy vota por você",
+        "proxyDescription": "Enquanto @{proxy} for seu proxy, você não tem votos próprios em testemunhas."
+      },
+      "votedLoading": "Lendo o restante das suas testemunhas…",
+      "votedError": "Não foi possível ler algumas das suas testemunhas agora.",
+      "retry": "Tentar de novo"
     },
     "viewer": {
       "title": "Seus votos em testemunhas",

@@ -10,8 +10,8 @@ import { authorizeAction } from "@/domain/session/session.data";
 import { createLogger } from "@/server/logger";
 import { logUnlessRefused } from "@/server/refusal";
 
-import { GOVERNANCE_TAGS, parseProposalCursor, parseWitnessCursor, PROPOSAL_TABS, type ProposalPage, type Witness, type WitnessPage } from "./governance";
-import { findWitness, getProposalPage, getWitnessPage, invalidateGovernance } from "./governance.data";
+import { GOVERNANCE, GOVERNANCE_TAGS, parseProposalCursor, parseWitnessCursor, PROPOSAL_TABS, type ProposalPage, type Witness, type WitnessPage } from "./governance";
+import { findWitness, getProposalPage, getVotedWitnesses, getWitnessPage, invalidateGovernance } from "./governance.data";
 
 const log = createLogger("governance.actions");
 
@@ -42,6 +42,23 @@ export async function lookupWitness(name: string): Promise<ActionResult<{ witnes
     return orUnavailable(await findWitness(name));
   } catch (error) {
     return failure("lookupWitness", error);
+  }
+}
+
+const votedInput = z.array(z.string().refine(isAccountName)).min(1).max(GOVERNANCE.maxWitnessVotes);
+
+/**
+ * The witnesses the viewer votes for that the list has not loaded ("Your votes"), with their rank
+ * where they are within the pages walked. Public data: the names come from the viewer's own state.
+ */
+export async function loadVotedWitnesses(names: string[]): Promise<ActionResult<WitnessPage[]>> {
+  const input = votedInput.safeParse(names);
+  if (!input.success) return { success: false, error: "invalid-input" };
+  try {
+    if (!(await hitRequesterRateLimit("governanceRead")).allowed) return { success: false, error: "rate-limited" };
+    return orUnavailable(await getVotedWitnesses(input.data));
+  } catch (error) {
+    return failure("loadVotedWitnesses", error);
   }
 }
 
