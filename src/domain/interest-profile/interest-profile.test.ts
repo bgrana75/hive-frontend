@@ -229,3 +229,48 @@ describe("the response measure (shown versus responded)", () => {
     expect(Object.keys(two.terms)).toEqual(["japan"]);
   });
 });
+
+describe("Not interested (the negative signal)", () => {
+  const notInterested = (overrides: Partial<ProfileEvidence> = {}): ProfileEvidence =>
+    ({ kind: "notInterested", author: "alice", community: "hive-1", tags: ["photo", "travel"], at: now, ...overrides }) as ProfileEvidence;
+
+  it("is worth PROFILE.weights.notInterested (−5) and is neither a response nor ignored impressions", () => {
+    expect(PROFILE.weights.notInterested).toBe(-5);
+    expect(evidencePoints(notInterested())).toBe(-5);
+    expect(responseOf(notInterested())).toEqual({ responded: false, ignored: 0 });
+  });
+
+  it("takes −5 off the post's author, community and tags, and never changes the signal count", () => {
+    const liked = [like(), like({ at: daysAgo(1) }), like({ author: "carol", tags: ["photo"] })];
+    const before = buildInterestProfile("me", liked, now);
+    const after = buildInterestProfile("me", [...liked, notInterested({ author: "carol", tags: ["photo"] })], now);
+    expect(after.signals).toBe(before.signals);
+    expect(after.authors.carol).toBeUndefined();
+    expect(after.authors.alice).toBe(before.authors.alice);
+    expect(after.communities["hive-1"]).toBeCloseTo(before.communities["hive-1"] - 5, 3);
+    expect(after.tags.photo).toBeCloseTo(before.tags.photo - 5, 3);
+  });
+
+  it("alone leaves nothing stored (only positive affinities are kept)", () => {
+    const profile = buildInterestProfile("me", [notInterested()], now);
+    expect(profile).toEqual({ ...EMPTY_PROFILE, fatigue: {} });
+  });
+
+  it("decays like every signal: a month-old mark takes half as much", () => {
+    const liked = [like(), like(), like(), like()];
+    const fresh = buildInterestProfile("me", [...liked, notInterested()], now);
+    const old = buildInterestProfile("me", [...liked, notInterested({ at: daysAgo(PROFILE.halfLifeDays) })], now);
+    expect(fresh.authors.alice).toBeCloseTo(12 - 5, 3);
+    expect(old.authors.alice).toBeCloseTo(12 - 2.5, 3);
+  });
+
+  it("takes its share off the words the profile knows, without adding any", () => {
+    const terms = ["kayak", "river"];
+    const liked = [like({ terms }), like({ author: "bob", terms })];
+    const before = buildInterestProfile("me", liked, now);
+    const after = buildInterestProfile("me", [...liked, notInterested({ author: "dave", terms: ["kayak", "sunset"] })], now);
+    expect(after.terms.kayak).toBeLessThan(before.terms.kayak);
+    expect(after.terms.river).toBe(before.terms.river);
+    expect(after.terms.sunset).toBeUndefined();
+  });
+});

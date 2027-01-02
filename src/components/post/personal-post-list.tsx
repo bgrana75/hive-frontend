@@ -14,12 +14,15 @@ export function PersonalPostList({
   initialPage,
   load,
   empty,
+  showNotInterested = false,
 }: {
   /** The list's key in the list memory ("saved", "recently-seen"). */
   listKey: string;
   initialPage: PostFeedPage;
   load: (cursor: string) => Promise<PageResult<PostFeedPage>>;
   empty: { title: string; description: string };
+  /** Keep cards marked "Not interested" (the Not interested page, where they are undone). */
+  showNotInterested?: boolean;
 }) {
   return (
     <PostFeed
@@ -28,6 +31,7 @@ export function PersonalPostList({
       initialPage={initialPage}
       source={{ key: listKey, load, personal: true }}
       empty={empty}
+      showNotInterested={showNotInterested}
     />
   );
 }

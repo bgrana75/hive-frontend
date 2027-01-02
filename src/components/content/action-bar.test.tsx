@@ -11,7 +11,11 @@ function handlers() {
   return { tip: vi.fn(), share: vi.fn(), save: vi.fn(), reblog: vi.fn(), crossPost: vi.fn(), downvote: vi.fn(), upvote: vi.fn() };
 }
 
-function renderBar(variant: "card" | "snap" | "comment", on = handlers(), extra: { paidOut?: boolean; saved?: boolean; reblogged?: boolean } = {}) {
+function renderBar(
+  variant: "card" | "snap" | "comment",
+  on = handlers(),
+  extra: { paidOut?: boolean; saved?: boolean; reblogged?: boolean; notInterested?: { on: boolean; onToggle: () => void } } = {},
+) {
   renderWithIntl(
     <ActionBar
       variant={variant}
@@ -23,6 +27,7 @@ function renderBar(variant: "card" | "snap" | "comment", on = handlers(), extra:
       save={variant === "card" ? { saved: extra.saved ?? false, onToggle: on.save } : undefined}
       onTip={on.tip}
       onShare={on.share}
+      notInterested={extra.notInterested}
     />,
   );
   return on;
@@ -84,5 +89,23 @@ describe("ActionBar: the More menu", () => {
     renderBar("comment", handlers(), { paidOut: true });
     const { menu } = await openMore();
     expect(itemNames(menu)).toEqual(["Tip"]);
+  });
+
+  it("offers Not interested in More only, with its state, and keeps More in the row at every width", async () => {
+    const onToggle = vi.fn();
+    renderBar("card", handlers(), { notInterested: { on: false, onToggle } });
+    const more = screen.getByRole("button", { name: "More actions" });
+    expect(more.parentElement?.className).not.toContain("hidden");
+    const { user, menu } = await openMore();
+    expect(itemNames(menu).at(-1)).toBe("Not interested");
+    const item = within(menu).getByRole("menuitemcheckbox", { name: "Not interested" });
+    expect(item.getAttribute("aria-checked")).toBe("false");
+    await user.click(item);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides More from the widest rows when nothing lives only in it", () => {
+    renderBar("card");
+    expect(screen.getByRole("button", { name: "More actions" }).parentElement?.className).toContain("@min-[44rem]:hidden");
   });
 });

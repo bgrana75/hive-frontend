@@ -4,16 +4,17 @@ import { applyKnownToggle, confirmToggle, newToggle, rollBackToggle, startToggle
 
 /**
  * The viewer's on/off relations shown on a page, in one store: following an account (`follow`),
- * membership of a community (`community`), a saved post (`save`, target `author/permlink`) and a
- * reblogged post (`reblog`, target `author/permlink`).
+ * membership of a community (`community`), a saved post (`save`, target `author/permlink`), a
+ * reblogged post (`reblog`, target `author/permlink`) and a post marked "Not interested"
+ * (`notInterested`, target `author/permlink`).
  * Buttons register what they show; the viewer's state for all of them is read in one batched
  * viewer-state request; a press changes the button at once (src/lib/optimistic-toggle.ts) and is
  * sent (follow and join through the one posting switch, save through its Server Action); a failure
  * rolls back. Unknown state (not answered) shows "off", and pressing it then turns it on, which is
- * harmless: following, joining, saving and reblogging are idempotent.
+ * harmless: following, joining, saving, reblogging and marking are idempotent.
  */
 
-export type FlagKind = "follow" | "community" | "save" | "reblog";
+export type FlagKind = "follow" | "community" | "save" | "reblog" | "notInterested";
 
 /** What sending a change answered: the posting switch's result, or a Server Action's in the same shape. */
 export type FlagSendResult = { ok: true } | { ok: false; error: ChainErrorCode };
@@ -22,11 +23,12 @@ export type FlagSender = Pick<Session, "account" | "signing">;
 export const flagKey = (kind: FlagKind, target: string) => `${kind}:${target}`;
 
 export interface FlagStoreDeps {
-  fetchFlags: (query: { follows: string[]; communities: string[]; saves: string[]; reblogs: string[] }) => Promise<{
+  fetchFlags: (query: { follows: string[]; communities: string[]; saves: string[]; reblogs: string[]; notInterested?: string[] }) => Promise<{
     follows: Record<string, boolean> | null;
     communities: Record<string, boolean> | null;
     saves?: Record<string, boolean> | null;
     reblogs?: Record<string, boolean> | null;
+    notInterested?: Record<string, boolean> | null;
   }>;
   send: (sender: FlagSender, kind: FlagKind, target: string, on: boolean) => Promise<FlagSendResult>;
   onError: (error: ChainErrorCode, kind: FlagKind) => void;
@@ -71,9 +73,22 @@ export function createFlagStore({ fetchFlags, send, onError, schedule = setTimeo
     wanted.clear();
     if (!forAccount || batch.length === 0) return;
     const pick = (kind: FlagKind) => batch.filter(([, entry]) => entry.kind === kind).map(([, entry]) => entry.target);
-    const answer = await fetchFlags({ follows: pick("follow"), communities: pick("community"), saves: pick("save"), reblogs: pick("reblog") }).catch(() => null);
+    const notInterested = pick("notInterested");
+    const answer = await fetchFlags({
+      follows: pick("follow"),
+      communities: pick("community"),
+      saves: pick("save"),
+      reblogs: pick("reblog"),
+      ...(notInterested.length > 0 ? { notInterested } : {}),
+    }).catch(() => null);
     if (!answer || sender?.account !== forAccount) return;
-    const parts = { follow: answer.follows, community: answer.communities, save: answer.saves ?? null, reblog: answer.reblogs ?? null };
+    const parts = {
+      follow: answer.follows,
+      community: answer.communities,
+      save: answer.saves ?? null,
+      reblog: answer.reblogs ?? null,
+      notInterested: answer.notInterested ?? null,
+    };
     for (const [key, { kind, target }] of batch) {
       const part = parts[kind];
       const item = items.get(key);

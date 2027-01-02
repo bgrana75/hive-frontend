@@ -125,6 +125,8 @@ export const routes = {
   saved: () => "/saved",
   /** The posts that were on the logged-in user's screen lately (their own impressions). Private: only their own. */
   recentlySeen: () => "/recently-seen",
+  /** The posts the logged-in user marked "Not interested" (to undo one). Private: only their own. */
+  notInterested: () => "/not-interested",
   /** The logged-in user's drafts and templates of posts. Private: only their own. */
   drafts: () => "/drafts",
   /** Account settings: the Google link, the app account's authority, how actions are signed. */
@@ -188,7 +190,7 @@ const splitQuery = (path: string): [string, string] => {
 export const absoluteUrl = (path: string): string => new URL(path, SITE.url).href;
 
 /** Pages that need login. proxy.ts redirects to the login page optimistically; each page checks again. */
-export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.newAccount(), routes.saved(), routes.recentlySeen(), routes.drafts(), routes.wallet()];
+export const LOGIN_REQUIRED_PATHS: readonly string[] = [routes.createPost(), routes.alerts(), routes.settings(), routes.editProfile(), routes.newAccount(), routes.saved(), routes.recentlySeen(), routes.notInterested(), routes.drafts(), routes.wallet()];
 
 /**
  * Where to send the user after login: `next` when it is a path on this site, else the home page.

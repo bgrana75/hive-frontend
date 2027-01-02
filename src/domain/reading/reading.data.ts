@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SeenStats } from "@/domain/feed/for-you";
 import { deleteInterestProfile, markProfileDirty } from "@/domain/interest-profile/interest-profile.data";
+import { deleteNotInterested } from "@/domain/not-interested/not-interested.data";
 import { getDb } from "@/server/db";
 
 import { READING_EVENT_RETENTION_DAYS } from "./reading";
@@ -25,9 +26,13 @@ export async function setPersonalise(account: string, personalise: boolean): Pro
   if (personalise) await markProfileDirty(account);
 }
 
-/** Deletes the account's reading history (every raw event) and its interest profile, which is rebuilt from likes and saves on next use. */
+/**
+ * Deletes the account's reading history (every raw event), its "Not interested" marks and its
+ * interest profile, which is rebuilt from likes and saves on next use.
+ */
 export async function clearReadingHistory(account: string): Promise<number> {
   const { count } = await getDb().readingEvent.deleteMany({ where: { account } });
+  await deleteNotInterested(account);
   await deleteInterestProfile(account);
   return count;
 }

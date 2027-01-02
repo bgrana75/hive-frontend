@@ -538,7 +538,8 @@
     "save": "Salvar",
     "share": "Compartilhar",
     "crossPost": "Cross-post em comunidade",
-    "more": "Mais ações"
+    "more": "Mais ações",
+    "notInterested": "Não tenho interesse"
   },
   "DevUi": {
     "searchDemo": {
@@ -826,7 +827,8 @@
       "templateListEmpty": "Página de rascunhos: nenhum modelo",
       "reputationDetails": "Painel do selo de reputação: lendo, com o índice KE, após uma leitura que falhou (só a reputação)",
       "snapEdit": "Seu próprio snap na página dele: Editar (primeiro) e Excluir no menu; Editar abre o editor no lugar, Salvar mostra o novo texto e “editado” (nada é enviado)",
-      "ownContentHeader": "O topo da página do post como o autor o vê: a linha de dados, Editar e \"mais\" numa só linha central; no celular, Editar é o primeiro item de \"mais\" (abaixo, um nome de comunidade longo)"
+      "ownContentHeader": "O topo da página do post como o autor o vê: a linha de dados, Editar e \"mais\" numa só linha central; no celular, Editar é o primeiro item de \"mais\" (abaixo, um nome de comunidade longo)",
+      "notInterestedEmpty": "Página Sem interesse, nada marcado"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1374,7 +1376,9 @@
       "hideAutomatedHint": "Contas automáticas são bots que publicam o mesmo tipo de resposta em muitos posts (como recompensas de jogos ou avisos automáticos). Nós as identificamos pelas respostas repetidas. Ligado: os comentários delas ficam recolhidos atrás de uma linha \"Mostrar\" e os snaps delas ficam fora da linha do tempo. Desligado: você as vê como todo o resto. Os rankings as ignoram de qualquer forma.",
       "hidden": "Comentários e snaps automáticos estão ocultos.",
       "shown": "Comentários e snaps automáticos estão visíveis.",
-      "saveFailed": "Não foi possível salvar sua escolha. Tente de novo."
+      "saveFailed": "Não foi possível salvar sua escolha. Tente de novo.",
+      "notInterested": "Posts marcados como Não tenho interesse",
+      "notInterestedHint": "Eles ficam ocultos nos seus feeds. Abra a lista para desfazer."
     },
     "privacy": {
       "title": "Privacidade",
@@ -1435,7 +1439,8 @@
       "save": "o salvamento",
       "profile": "a atualização do seu perfil",
       "reblog": "o reblog",
-      "crossPost": "o cross-post"
+      "crossPost": "o cross-post",
+      "notInterested": "a marcação de não interessado"
     },
     "errors": {
       "cancelled": "Cancelado na sua carteira: {what} não foi enviado.",
@@ -2152,6 +2157,20 @@
       "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
     }
   },
+  "NotInterested": {
+    "title": "Sem interesse",
+    "description": "Posts que você marcou como Não tenho interesse. Eles ficam fora dos seus feeds, e o Para você mostra menos posts parecidos. Só você vê esta lista. Para desfazer, abra o menu Mais ações do post e desmarque Não tenho interesse.",
+    "marked": "Ocultado. Você verá menos posts como este.",
+    "undo": "Desfazer",
+    "empty": {
+      "title": "Nada marcado",
+      "description": "Quando você marca um post como Não tenho interesse no menu Mais ações, ele aparece aqui para você poder desfazer."
+    },
+    "error": {
+      "title": "Não foi possível carregar seus posts sem interesse",
+      "description": "Algo deu errado do nosso lado. Tente de novo daqui a pouco."
+    }
+  },
   "Drafts": {
     "title": "Rascunhos",
     "description": "Posts que você começou. Eles são salvos enquanto você escreve, e só você pode vê-los.",
@@ -2702,7 +2721,8 @@
               "retention": "Os registros brutos são apagados depois de 90 dias. Um resumo dos seus interesses, feito a partir das suas leituras, curtidas, posts salvos, de quem você segue, das suas comunidades e dos seus comentários, é mantido para ordenar o seu feed. Ele também guarda assuntos aprendidos com as palavras dos posts com que você interagiu, e anota quais autores e assuntos você costuma passar direto, para que apareçam menos. E lista autores seguidos por várias das pessoas que você segue, calculados uma vez por dia a partir dos dados públicos de quem segue quem.",
               "counts": "Guardamos contagens anônimas de cada post recente: quantos leitores conectados o viram, abriram e leram. Elas ajudam a ordenar os posts para todos e nunca dizem quem. São recontadas a partir dos registros a cada poucos minutos, então, depois que você limpa o histórico ou desliga isso, a sua leitura deixa de contar.",
               "control": "Em <settings>Configurações → Privacidade</settings> você pode desligar isso (nada mais é registrado) e limpar o seu histórico (os registros e o resumo, com os assuntos e os autores que você passa direto, são apagados; o resumo é refeito depois só a partir das suas curtidas, posts salvos, quem você segue, comunidades e comentários).",
-              "recent": "Você pode ver os posts mostrados a você nos últimos {recentlySeenDays} dias na sua página <recent>Vistos recentemente</recent>; só você pode. O Para você também usa esses registros para mostrar um novo conjunto de posts quando você o recarrega: posts mostrados a você no último dia esperam até você ver os novos, e posts que você abriu ou curtiu não aparecem mais lá."
+              "recent": "Você pode ver os posts mostrados a você nos últimos {recentlySeenDays} dias na sua página <recent>Vistos recentemente</recent>; só você pode. O Para você também usa esses registros para mostrar um novo conjunto de posts quando você o recarrega: posts mostrados a você no último dia esperam até você ver os novos, e posts que você abriu ou curtiu não aparecem mais lá.",
+              "notInterested": "Quando você marca um post como Não tenho interesse, guardamos essa escolha no nosso servidor (não na blockchain), ligada à sua conta e nunca mostrada a ninguém. O post fica fora dos seus feeds e o seu Para você mostra menos posts parecidos. Você pode desfazer na sua página <notInterested>Sem interesse</notInterested>; limpar o seu histórico também apaga essas escolhas."
             }
           }
         },

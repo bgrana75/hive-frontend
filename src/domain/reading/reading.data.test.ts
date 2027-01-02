@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Settings → Privacy: "Clear my reading history" deletes the events and the whole profile row (its
+ * Settings → Privacy: "Clear my reading history" deletes the events, the "Not interested" marks and the whole profile row (its
  * terms and faded authors with it); turning personalisation off deletes nothing but stops use.
  */
 
@@ -13,6 +13,12 @@ vi.mock("@/server/db", () => ({
       deleteMany: async (args: unknown) => {
         m.calls.push(["readingEvent.deleteMany", args]);
         return { count: 7 };
+      },
+    },
+    notInterested: {
+      deleteMany: async (args: unknown) => {
+        m.calls.push(["notInterested.deleteMany", args]);
+        return { count: 2 };
       },
     },
     interestProfile: {
@@ -41,10 +47,11 @@ beforeEach(() => {
 });
 
 describe("clearing and switching off", () => {
-  it("clear deletes the account's events and its whole profile row: terms and faded authors included", async () => {
+  it("clear deletes the account's events, its Not interested marks and its whole profile row: terms and faded authors included", async () => {
     await clearReadingHistory("alice");
     expect(m.calls).toEqual([
       ["readingEvent.deleteMany", { where: { account: "alice" } }],
+      ["notInterested.deleteMany", { where: { account: "alice" } }],
       ["interestProfile.deleteMany", { where: { account: "alice" } }],
     ]);
   });

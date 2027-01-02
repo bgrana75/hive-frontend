@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { toCommunityRef } from "@/domain/community/community";
 import type { PostFeedPage, PostSummary } from "@/domain/post/post";
 import { toUserRef } from "@/domain/user/user";
-import { renderWithApp } from "@/test/app-providers";
+import { renderWithApp, testSession } from "@/test/app-providers";
 
 import { PostFeed } from "./post-feed";
 
@@ -14,7 +14,9 @@ const loadMorePosts = vi.hoisted(() => vi.fn());
 const loadMoreForYouPosts = vi.hoisted(() => vi.fn());
 vi.mock("@/domain/post/post.actions", () => ({ loadMorePosts }));
 vi.mock("@/domain/feed/for-you.actions", () => ({ loadMoreForYouPosts }));
-vi.mock("@/components/ui/toast", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }));
+vi.mock("@/components/ui/toast", () => ({ toast }));
+vi.mock("@/domain/not-interested/not-interested.actions", () => ({ markNotInterested: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/domain/session/session.actions", () => ({}));
 vi.mock("@/domain/signing/posting.actions", () => ({ signPosting: vi.fn(), recordPosting: vi.fn() }));
@@ -43,6 +45,49 @@ const page = (posts: PostSummary[], nextCursor: string | null = null): PostFeedP
 const community = { kind: "community", name: "hive-194913" } as const;
 
 describe("PostFeed", () => {
+  /** Posting deps whose viewer state says the viewer marked `marked` Not interested, and whose sends succeed. */
+  const markedDeps = (marked: string[], send = vi.fn(async () => ({ ok: true as const }))) => ({
+    flag: {
+      fetchFlags: async ({ notInterested = [] }: { notInterested?: string[] }) => ({
+        follows: {},
+        communities: {},
+        saves: {},
+        reblogs: {},
+        notInterested: Object.fromEntries(notInterested.map((key) => [key, marked.includes(key)])),
+      }),
+      send,
+    },
+  });
+
+  it("hides the cards the viewer marked Not interested, except on the Not interested page", async () => {
+    const initial = page([post(1, "Keep"), post(2, "Not for me")]);
+    const { unmount } = await renderWithApp(<PostFeed sort="hot" initialPage={initial} />, { session: testSession("me"), postingDeps: markedDeps(["erikah/p-2"]) });
+    await vi.waitFor(() => expect(screen.queryByRole("link", { name: "Not for me" })).toBeNull());
+    expect(screen.getByRole("link", { name: "Keep" })).toBeTruthy();
+    unmount();
+    await renderWithApp(<PostFeed sort="new" initialPage={initial} showNotInterested />, { session: testSession("me"), postingDeps: markedDeps(["erikah/p-2"]) });
+    expect(screen.getByRole("link", { name: "Not for me" })).toBeTruthy();
+  });
+
+  it("marking from the menu hides the card at once and offers Undo", async () => {
+    const user = userEvent.setup();
+    const send = vi.fn(async () => ({ ok: true as const }));
+    await renderWithApp(<PostFeed sort="hot" initialPage={page([post(1, "Keep"), post(2, "Not for me")])} />, {
+      session: testSession("me"),
+      postingDeps: markedDeps([], send),
+    });
+    const card = screen.getByRole("link", { name: "Not for me" }).closest("article") as HTMLElement;
+    await user.click(within(card).getByRole("button", { name: "More actions" }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitemcheckbox", { name: "Not interested" }));
+    await vi.waitFor(() => expect(screen.queryByRole("link", { name: "Not for me" })).toBeNull());
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ account: "me" }), "notInterested", "erikah/p-2", true);
+    expect(toast).toHaveBeenCalledWith("Hidden. You will see fewer posts like this.", expect.objectContaining({ action: expect.objectContaining({ label: "Undo" }) }));
+    const undo = (toast.mock.calls.at(-1)?.[1] as { action: { onClick: () => void } }).action;
+    await act(async () => undo.onClick());
+    await screen.findByRole("link", { name: "Not for me" });
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ account: "me" }), "notInterested", "erikah/p-2", false);
+  });
+
   it("For you: puts the one \"You're caught up\" line above the first post shown lately, also on a later page", async () => {
     const user = userEvent.setup();
     loadMoreForYouPosts.mockResolvedValue({ success: true, data: { ...page([post(3, "Seen yesterday"), post(4, "Seen too")]), caughtUpAt: 3 } });

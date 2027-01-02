@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   deleted: [] as unknown[],
   dirty: vi.fn(),
   profileDeleted: vi.fn(),
+  notInterestedDeleted: vi.fn(),
   limited: [] as string[],
 }));
 
@@ -29,6 +30,7 @@ vi.mock("@/domain/rate-limit/rate-limit.data", () => ({
   },
 }));
 vi.mock("@/domain/interest-profile/interest-profile.data", () => ({ markProfileDirty: m.dirty, deleteInterestProfile: m.profileDeleted }));
+vi.mock("@/domain/not-interested/not-interested.data", () => ({ deleteNotInterested: m.notInterestedDeleted }));
 vi.mock("@/server/db", () => ({
   getDb: () => ({
     readingPreference: { findUnique: async () => m.preference, upsert: vi.fn() },
@@ -107,9 +109,10 @@ describe("recordReadingReport", () => {
 });
 
 describe("clearing and pruning", () => {
-  it("clears every event of the account and its profile", async () => {
+  it("clears every event of the account, its Not interested marks and its profile", async () => {
     expect(await clearReadingHistory("me")).toBe(7);
     expect(m.deleted).toEqual([{ account: "me" }]);
+    expect(m.notInterestedDeleted).toHaveBeenCalledWith("me");
     expect(m.profileDeleted).toHaveBeenCalledWith("me");
   });
 

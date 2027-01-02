@@ -2,7 +2,7 @@ import { MAX_VIEWER_ACCOUNTS, MAX_VIEWER_MUTE_AUTHORS, MAX_VIEWER_VOTE_TARGETS, 
 
 /**
  * The browser side of `/api/viewer/state`: everything the page's vote badges, Follow, Join, Save
- * and Reblog buttons ask for within a short window goes into one request (never one per card). A failed
+ * and Reblog buttons and "Not interested" items ask for within a short window goes into one request (never one per card). A failed
  * request, or a part the server could not read, answers null: the caller shows "unknown".
  */
 
@@ -13,6 +13,8 @@ export interface ViewerStateQuery {
   saves?: { author: string; permlink: string }[];
   /** Posts whose Reblog control is shown. */
   reblogs?: { author: string; permlink: string }[];
+  /** Posts whose menu offers "Not interested". */
+  notInterested?: { author: string; permlink: string }[];
   /** The unread notification count (the Alerts badge). */
   notifications?: boolean;
   /** The viewer's content choices (Settings → Content). */
@@ -21,9 +23,10 @@ export interface ViewerStateQuery {
   muted?: string[];
 }
 
-/** What one request asks the server: every list (maybe empty; reblogs only when there are some), and the unread count and content choices only when wanted. */
-export type ViewerStateRequestBody = Required<Omit<ViewerStateQuery, "notifications" | "preferences" | "reblogs" | "muted">> & {
+/** What one request asks the server: every list (maybe empty; reblogs, "Not interested" and mutes only when there are some), and the unread count and content choices only when wanted. */
+export type ViewerStateRequestBody = Required<Omit<ViewerStateQuery, "notifications" | "preferences" | "reblogs" | "notInterested" | "muted">> & {
   reblogs?: { author: string; permlink: string }[];
+  notInterested?: { author: string; permlink: string }[];
   muted?: string[];
   notifications?: true;
   preferences?: true;
@@ -52,6 +55,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     const communities = new Set<string>();
     const saves = new Map<string, { author: string; permlink: string }>();
     const reblogs = new Map<string, { author: string; permlink: string }>();
+    const notInterested = new Map<string, { author: string; permlink: string }>();
     const muted = new Set<string>();
     const notifications = batch.some(({ query }) => query.notifications);
     const preferences = batch.some(({ query }) => query.preferences);
@@ -59,6 +63,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
       for (const target of query.votes ?? []) votes.set(`${target.author}/${target.permlink}`, target);
       for (const target of query.saves ?? []) saves.set(`${target.author}/${target.permlink}`, target);
       for (const target of query.reblogs ?? []) reblogs.set(`${target.author}/${target.permlink}`, target);
+      for (const target of query.notInterested ?? []) notInterested.set(`${target.author}/${target.permlink}`, target);
       query.follows?.forEach((name) => follows.add(name));
       query.communities?.forEach((name) => communities.add(name));
       query.muted?.forEach((name) => muted.add(name));
@@ -67,6 +72,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     const allVotes = [...votes.values()];
     const allSaves = [...saves.values()];
     const allReblogs = [...reblogs.values()];
+    const allNotInterested = [...notInterested.values()];
     const allFollows = [...follows];
     const allCommunities = [...communities];
     const allMuted = [...muted];
@@ -75,6 +81,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
       Math.ceil(allVotes.length / MAX_VIEWER_VOTE_TARGETS),
       Math.ceil(allSaves.length / MAX_VIEWER_VOTE_TARGETS),
       Math.ceil(allReblogs.length / MAX_VIEWER_VOTE_TARGETS),
+      Math.ceil(allNotInterested.length / MAX_VIEWER_VOTE_TARGETS),
       Math.ceil(allFollows.length / MAX_VIEWER_ACCOUNTS),
       Math.ceil(allCommunities.length / MAX_VIEWER_ACCOUNTS),
       Math.ceil(allMuted.length / MAX_VIEWER_MUTE_AUTHORS),
@@ -82,6 +89,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
     // The unread count and the content choices are single values: they ride the first request only, never every chunk.
     const requests: ViewerStateRequestBody[] = Array.from({ length: count }, (_, index) => {
       const reblogChunk = allReblogs.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS);
+      const notInterestedChunk = allNotInterested.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS);
       const mutedChunk = allMuted.slice(index * MAX_VIEWER_MUTE_AUTHORS, (index + 1) * MAX_VIEWER_MUTE_AUTHORS);
       return {
         votes: allVotes.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
@@ -89,6 +97,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
         communities: allCommunities.slice(index * MAX_VIEWER_ACCOUNTS, (index + 1) * MAX_VIEWER_ACCOUNTS),
         saves: allSaves.slice(index * MAX_VIEWER_VOTE_TARGETS, (index + 1) * MAX_VIEWER_VOTE_TARGETS),
         ...(reblogChunk.length > 0 ? { reblogs: reblogChunk } : {}),
+        ...(notInterestedChunk.length > 0 ? { notInterested: notInterestedChunk } : {}),
         ...(mutedChunk.length > 0 ? { muted: mutedChunk } : {}),
         ...(index === 0 && notifications ? { notifications: true as const } : {}),
         ...(index === 0 && preferences ? { preferences: true as const } : {}),
@@ -105,6 +114,7 @@ export function createViewerStateClient({ fetchState, schedule = setTimeout }: V
       merged.communities = merge(merged.communities, answer.communities);
       merged.saves = merge(merged.saves ?? null, answer.saves ?? null);
       merged.reblogs = merge(merged.reblogs ?? null, answer.reblogs ?? null);
+      merged.notInterested = merge(merged.notInterested ?? null, answer.notInterested ?? null);
       merged.muted = merge(merged.muted ?? null, answer.muted ?? null);
     }
     // Asked only in the first request: its answer, or null (unknown) when that request failed.

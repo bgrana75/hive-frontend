@@ -39,6 +39,8 @@ export const viewerStateRequestSchema = z.object({
   communities: z.array(z.string().refine((name) => communityOf(name) !== null)).max(MAX_VIEWER_ACCOUNTS).default([]),
   /** Posts whose Save button is shown: whether the viewer saved them (our database, src/domain/bookmark). */
   saves: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
+  /** Posts whose menu offers "Not interested": whether the viewer marked them (our database, src/domain/not-interested). */
+  notInterested: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
   /** Posts whose Reblog control is shown: whether the viewer reblogged them (hivemind, src/domain/reblog). */
   reblogs: z.array(contentTargetSchema).max(MAX_VIEWER_VOTE_TARGETS).optional(),
   /** The unread notification count for the Alerts badge (src/domain/notification). */
@@ -67,6 +69,8 @@ export interface ViewerState {
   communities: Record<string, boolean> | null;
   /** Keyed `contentKey(author, permlink)`; absent when not asked for. */
   saves?: Record<string, boolean> | null;
+  /** Keyed `contentKey(author, permlink)`; absent when not asked for. */
+  notInterested?: Record<string, boolean> | null;
   /**
    * Keyed `contentKey(author, permlink)`; absent when not asked for; null when unknown (HafSQL could
    * not answer: there is no bounded Hive API read of "did this account reblog these posts").

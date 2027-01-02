@@ -538,7 +538,8 @@
     "save": "Save",
     "share": "Share",
     "crossPost": "Cross-post to community",
-    "more": "More actions"
+    "more": "More actions",
+    "notInterested": "Not interested"
   },
   "DevUi": {
     "searchDemo": {
@@ -826,7 +827,8 @@
       "templateListEmpty": "Drafts page: no templates",
       "reputationDetails": "Reputation badge's panel: reading, with the KE ratio, after a failed read (reputation only)",
       "snapEdit": "Your own snap on its page: Edit (first) and Delete in its menu; Edit opens the editor in place, Save shows the new text and “edited” (nothing is sent)",
-      "ownContentHeader": "The top of the post page as its author sees it: the meta line, Edit and \"more\" on one centre line; on phones Edit is the first item in \"more\" (a long community name below)"
+      "ownContentHeader": "The top of the post page as its author sees it: the meta line, Edit and \"more\" on one centre line; on phones Edit is the first item in \"more\" (a long community name below)",
+      "notInterestedEmpty": "Not interested page, nothing marked"
     },
     "fields": {
       "searchLabel": "Search",
@@ -1374,7 +1376,9 @@
       "hideAutomatedHint": "Automated accounts are bots that post the same kind of reply under many posts (such as game rewards or automatic notices). We spot them by their repeated replies. On: their comments fold behind a \"Show\" line and their snaps stay out of the timeline. Off: you see them like everything else. Rankings ignore them either way.",
       "hidden": "Automated comments and snaps are hidden.",
       "shown": "Automated comments and snaps are shown.",
-      "saveFailed": "Your choice could not be saved. Try again."
+      "saveFailed": "Your choice could not be saved. Try again.",
+      "notInterested": "Posts you marked Not interested",
+      "notInterestedHint": "They are hidden from your feeds. Open the list to undo one."
     },
     "privacy": {
       "title": "Privacy",
@@ -1435,7 +1439,8 @@
       "save": "the save",
       "profile": "your profile update",
       "reblog": "the reblog",
-      "crossPost": "the cross-post"
+      "crossPost": "the cross-post",
+      "notInterested": "marking the post not interested"
     },
     "errors": {
       "cancelled": "Cancelled in your wallet: {what} was not sent.",
@@ -2152,6 +2157,20 @@
       "description": "Something went wrong on our side. Try again in a moment."
     }
   },
+  "NotInterested": {
+    "title": "Not interested",
+    "description": "Posts you marked Not interested. They stay out of your feeds, and For you shows you less like them. Only you can see this list. To undo one, open its More menu and untick Not interested.",
+    "marked": "Hidden. You will see fewer posts like this.",
+    "undo": "Undo",
+    "empty": {
+      "title": "Nothing marked",
+      "description": "When you mark a post Not interested from its More menu, it appears here so you can undo it."
+    },
+    "error": {
+      "title": "Your Not interested posts could not load",
+      "description": "Something went wrong on our side. Try again in a moment."
+    }
+  },
   "Drafts": {
     "title": "Drafts",
     "description": "Posts you started. They save as you write, and only you can see them.",
@@ -2702,7 +2721,8 @@
               "retention": "Raw records are deleted after 90 days. A summary of your interests, built from your reading, likes, saves, follows, communities and comments, is kept to rank your feed. It also holds topics learned from the words of posts you engaged with, and notes which authors and topics you keep passing over, so they show less. And it lists authors followed by several of the people you follow, worked out once a day from public follow data.",
               "counts": "We keep anonymous counts for each recent post: how many logged-in readers were shown it, opened it and read it. They help rank posts for everyone and never say who. They are recounted from the records every few minutes, so after you clear your history or switch this off, your reading no longer counts.",
               "control": "In <settings>Settings → Privacy</settings> you can switch this off (nothing more is recorded) and clear your history (the records and the summary, with its topics and passed-over authors, are deleted; the summary is then rebuilt only from your likes, saves, follows, communities and comments).",
-              "recent": "You can see the posts shown to you in the last {recentlySeenDays} days on your <recent>Recently seen</recent> page; only you can. For you also uses these records to show you a new set of posts when you reload it: posts shown to you in the last day wait until you have seen the new ones, and posts you opened or liked are not shown there again."
+              "recent": "You can see the posts shown to you in the last {recentlySeenDays} days on your <recent>Recently seen</recent> page; only you can. For you also uses these records to show you a new set of posts when you reload it: posts shown to you in the last day wait until you have seen the new ones, and posts you opened or liked are not shown there again.",
+              "notInterested": "When you mark a post Not interested, we keep that choice on our server (not on the blockchain), tied to your account and never shown to anyone. The post stays out of your feeds and your For you feed shows fewer posts like it. You can undo it on your <notInterested>Not interested</notInterested> page; clearing your history deletes these choices too."
             }
           }
         },

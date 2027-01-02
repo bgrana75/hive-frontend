@@ -603,6 +603,21 @@ model Bookmark {
   @@map("bookmark")
 }
 
+/// Posts a user marked "Not interested" (the post's menu). Private and off-chain: shown only to that
+/// user (the Not interested page), hides the post from their feeds and is a negative interest signal
+/// (−5 on its author, community, tags and words, docs/RECOMMENDER.md §2). Undo deletes the row; so does
+/// clearing the reading history.
+model NotInterested {
+  account   String
+  author    String
+  permlink  String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([account, author, permlink])
+  @@index([account, createdAt(sort: Desc)])
+  @@map("not_interested")
+}
+
 /// The precomputed interest profile of an account (docs/RECOMMENDER.md §4, §12): affinities per
 /// author, community and tag from likes, saves, comments and reading, decayed, positive values only,
 /// at most PROFILE.maxEntries each. Rebuilt by the ingest's `profiles` stream when `dirty_at` is newer

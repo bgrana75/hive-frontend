@@ -2,14 +2,13 @@ import "server-only";
 
 import { connection } from "next/server";
 
-import { contentKey, type ContentTarget } from "@/domain/content/content";
+import type { ContentTarget } from "@/domain/content/content";
 import { markProfileDirty } from "@/domain/interest-profile/interest-profile.data";
+import { markedStatesOf } from "@/domain/post/marked-posts";
+import { markedPage, markedQuery } from "@/domain/post/marked-posts.data";
 import type { PostFeedPage } from "@/domain/post/post";
-import { getPostSummariesByKeys } from "@/domain/post/post.data";
 import { getSession } from "@/domain/session/session.data";
 import { getDb } from "@/server/db";
-
-import { decodeSavedCursor, encodeSavedCursor, SAVED_PAGE_SIZE } from "./bookmark";
 
 /**
  * The bookmarks DAL. Every function acts for an account the caller took from the session; a
@@ -38,53 +37,19 @@ export async function savedStates(account: string, targets: readonly ContentTarg
     JOIN unnest(${targets.map(({ author }) => author)}::text[], ${targets.map(({ permlink }) => permlink)}::text[]) AS k(author, permlink)
       ON b.author = k.author AND b.permlink = k.permlink
     WHERE b.account = ${account}`;
-  const saved = new Set(rows.map((row) => contentKey(row.author, row.permlink)));
-  return Object.fromEntries(targets.map(({ author, permlink }) => [contentKey(author, permlink), saved.has(contentKey(author, permlink))]));
+  return markedStatesOf(targets, rows);
 }
 
 export type SavedPageResult = { status: "not-logged-in" } | { status: "ok"; page: PostFeedPage };
 
 /**
- * One page of the logged-in user's saved posts, newest save first, after `cursor`: keyset on
- * (created_at, author, permlink) by the (account, created_at) index, then the cards by key
- * (`getPostSummariesByKeys`: the mirror, else the post's cached page). A saved post that was
- * deleted since is left out.
+ * One page of the logged-in user's saved posts, newest save first, after `cursor` (the shared
+ * marked-list keyset, src/domain/post/marked-posts.data.ts, by the (account, created_at) index).
  */
 export async function getSavedPage(cursor: string | null): Promise<SavedPageResult> {
   await connection();
   const session = await getSession();
   if (!session) return { status: "not-logged-in" };
-  const after = decodeSavedCursor(cursor);
-  const rows = await getDb().bookmark.findMany({
-    where: {
-      account: session.account,
-      ...(after
-        ? {
-            OR: [
-              { createdAt: { lt: new Date(after.savedAt) } },
-              { createdAt: new Date(after.savedAt), author: { gt: after.author } },
-              { createdAt: new Date(after.savedAt), author: after.author, permlink: { gt: after.permlink } },
-            ],
-          }
-        : {}),
-    },
-    orderBy: [{ createdAt: "desc" }, { author: "asc" }, { permlink: "asc" }],
-    take: SAVED_PAGE_SIZE + 1,
-    select: { author: true, permlink: true, createdAt: true },
-  });
-  const page = rows.slice(0, SAVED_PAGE_SIZE);
-  const asOf = new Date();
-  const posts = await getPostSummariesByKeys(page, asOf);
-  const last = page.at(-1);
-  return {
-    status: "ok",
-    page: {
-      posts,
-      nextCursor:
-        rows.length > SAVED_PAGE_SIZE && last
-          ? encodeSavedCursor({ savedAt: last.createdAt.toISOString(), author: last.author, permlink: last.permlink })
-          : null,
-      asOf: asOf.toISOString(),
-    },
-  };
+  const rows = await getDb().bookmark.findMany(markedQuery(session.account, cursor));
+  return { status: "ok", page: await markedPage(rows) };
 }

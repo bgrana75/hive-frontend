@@ -139,6 +139,8 @@ export const RATE_LIMITS = {
   readingReport: { limit: 60, windowMs: 60_000 },
   /** Saves and unsaves per account. */
   bookmark: { limit: 60, windowMs: 60_000 },
+  /** "Not interested" marks and undos per account (as saves: one press each). */
+  notInterested: { limit: 60, windowMs: 60_000 },
   /**
    * Draft and template writes per account (auto-save, delete, rename). The composer saves at most
    * once every 2 s while the author types, plus on leaving the page: about 30 a minute at most.

@@ -12,6 +12,7 @@ import { ensureInterestProfile, readInterestProfile } from "@/domain/interest-pr
 import { ALL_POSTS, HOT_WINDOW_DAYS, POST_PAGE_SIZE } from "@/domain/post/post";
 import { getHotCandidates, getPostSummariesByIds } from "@/domain/post/post.data";
 import { likedContentIds } from "@/domain/like/liked.data";
+import { notInterestedContentIds } from "@/domain/not-interested/not-interested.data";
 import { JUST_SHOWN, parseJustShown } from "@/domain/reading/reading";
 import { getPersonalise, seenStats } from "@/domain/reading/reading.data";
 import { getSession } from "@/domain/session/session.data";
@@ -56,7 +57,9 @@ import {
  *   joins and mutes out; the feed still works;
  * - with personalisation on, for fresh-on-reload: the viewer's likes of the window (our like index,
  *   `like (account, liked_at)`), and on the first page the browser's just-shown note (`JUST_SHOWN`
- *   cookie), carried in the cursor for the pages after.
+ *   cookie), carried in the cursor for the pages after;
+ * - the posts the viewer marked "Not interested" in the window (`not_interested (account,
+ *   created_at)`), left out whatever the personalisation choice.
  * The first visit builds the profile in the request (a few indexed queries); afterwards the ingest's
  * `profiles` stream keeps it current.
  */
@@ -137,13 +140,13 @@ export async function getForYouFeed(cursor: string | null): Promise<ForYouFeedRe
   const windowStart = new Date(asOf.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const [snapshot, facts] = await Promise.all([getHotCandidates(ALL_POSTS), viewerFacts(session.account, asOf)]);
   // Personalisation off: no history is kept, so nothing is held back or left out for it.
-  const [liked, justShown] = facts.personalise
-    ? await Promise.all([
-        likedContentIds(session.account, windowStart, asOf).catch(() => []),
-        after ? after.justShown : justShownOnRequest(),
-      ])
-    : [[], []];
-  const seen = withListFacts(facts.seen, { liked, justShown }, asOf);
+  // "Not interested" is a choice, not history: it leaves its posts out either way.
+  const [liked, justShown, notInterested] = await Promise.all([
+    facts.personalise ? likedContentIds(session.account, windowStart, asOf).catch(() => []) : [],
+    facts.personalise ? (after ? after.justShown : justShownOnRequest()) : [],
+    notInterestedContentIds(session.account, windowStart, asOf).catch(() => []),
+  ]);
+  const seen = withListFacts(facts.seen, { liked, justShown, notInterested }, asOf);
   const affinity = affinityOf(facts.profile);
   const ranking = rankForYou(snapshot.candidates, affinity, seen, facts.viewer, asOf);
   const keys = new Map(snapshot.candidates.map(({ id, author, community }) => [id, { author, community }]));

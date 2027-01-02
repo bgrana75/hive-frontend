@@ -355,7 +355,11 @@ Rules:
   `src/domain/bookmark/` (Save through the flag store's `save` kind and `saveBookmark`; saved state in the viewer
   batch; the Saved page `getSavedPage`). "Recently seen" (`/recently-seen`, account menu) is the reader's own
   impressions of the last 7 days: `src/domain/reading/recently-seen(.data|.actions).ts`, nothing while personalisation
-  is off. Both private pages are `PersonalPostsPage` + `PersonalPostList` (`src/components/post`). Drafts and templates of posts are `src/domain/draft/`: `draft.ts` (pure: content schema with the post's caps,
+  is off. "Not interested" (a post's More menu, `src/domain/not-interested/`, table `not_interested`; `useNotInterested` /
+  `HiddenWhenNotInterested` in `src/components/post/not-interested.tsx`) hides the post from the reader's feeds, leaves it
+  out of For you and is −5 in the profile; undone on `/not-interested` (linked from Settings → Content); deleted with the
+  reading history. The private pages are `PersonalPostsPage` + `PersonalPostList` (`src/components/post`); Saved and Not
+  interested page by the shared marked-list keyset (`src/domain/post/marked-posts(.data).ts`). Drafts and templates of posts are `src/domain/draft/`: `draft.ts` (pure: content schema with the post's caps,
   `DRAFT_LIMITS` 50 drafts / 20 templates per account, the list row `draftSummaryOf`, the reconcile rule
   `reconcileDrafts`: the last edited copy wins, a different losing text is kept as its own draft), `draft.data.ts`
   (table `post_draft`, keyed (account, id), the id made by the browser), `draft.actions.ts`; the browser side is
@@ -609,7 +613,7 @@ Rules:
   comment threads), and independent reads run in parallel (the post page reads the thread alongside the post).
   Timings and the method to measure a cold load per read: `docs/HAFSQL_NOTES.md` §17.
 - **Our PostgreSQL** holds: the post mirror, likes index, reblogs index (`reblog`, 180 days), events (impressions, views, dwell, pictures browsed: `reading_event`, 90
-  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), drafts and templates of posts (`post_draft`), the personalisation choice
+  days), interest profiles (`interest_profile`), bookmarks (`bookmark`), "Not interested" marks (`not_interested`), drafts and templates of posts (`post_draft`), the personalisation choice
   (`reading_preference`), content choices (`content_preference`), sessions, labels.
 - **Hive RPC** is for what HafSQL cannot give: broadcasting, and fresh post bodies right after an edit. It is also
   the **fallback** for request-time HafSQL reads (content, threads, follows, profiles, voters, viewer state,

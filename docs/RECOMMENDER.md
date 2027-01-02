@@ -30,7 +30,7 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 | Follow author | chain | author affinity +5 | Feeds the author term, not topics. |
 | Subscribe to community | chain | community affinity +5 | |
 | Shown but not opened | our events | (fade) | Since 2026-12-25 the response measure: ignored impressions fade an author, community, tag or word gradually; responses cancel them (§12 "Discovery"). |
-| "Not interested" | our DB | −5, and hides the post | |
+| "Not interested" | our DB (`not_interested`) | −5, and hides the post | Built 2027-01-02 (`PROFILE.weights.notInterested`): the post's More menu (cards and the post page), logged in, not on one's own post. −5 on its author, community, tags and words, decaying like every signal; never counted in the profile's `signals`. The post is hidden from the reader's feeds at once and For you leaves it out. Undo from the toast, the menu or the Not interested page ("Not interested" below). |
 | Mute author / community | chain + our DB | removed from candidates | A filter, not a score. |
 
 Not used: Hive votes, payout, reputation, stake.
@@ -340,7 +340,7 @@ With an empty profile (cold, off) confidence is 0: α = 1 and every new factor i
 weight was 0.6 (§6); it is 1.0 since 2026-12-25 so an author the reader keeps responding to reaches the first screen
 with a quiet post (at 0.6 such a post lost to an unrelated post with two likes and two replies).
 
-Left out: the viewer's own posts, authors they mute on Hive, posts they opened or liked (since 2027-01-01, "Fresh on
+Left out: the viewer's own posts, authors they mute on Hive, posts they marked "Not interested" (since 2027-01-02, with personalisation on or off), posts they opened or liked (since 2027-01-01, "Fresh on
 reload" below), posts shown 3 times without being opened, authors under the reputation floor (below, unless followed), and everything `IS_PUBLIC_POST` already
 removes. Candidates are Hot's snapshot, which is already EVERY public post of the last 7 days (about 7,100), with
 the discovery facts joined (length, author reputation and account age, stored words, reading counts).
@@ -367,6 +367,7 @@ faded authors; signal count), built by `buildInterestProfile` from:
 | Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
 | Pictures browsed on a card | 1 from the second picture on (`READING.gallery`); with reading, the better of the two | `reading_event` gallery |
 | Shown, never opened | no points: the response measure's (below) | `reading_event` impressions |
+| "Not interested" | −5 (never a signal in the count) | `not_interested` |
 | Follow an author | author +5 | HafSQL follow list + pending follows, added at request time |
 | Join a community | community +5 | HafSQL subscriptions + pending joins, added at request time |
 
@@ -375,7 +376,7 @@ stored words (`content_term`, best first, summing to one post), decays with a 30
 180 days at most. The viewer's own posts count for nothing. Only positive
 affinities are kept, at most 200 per map. Follows and joins are not stored, so an unfollow is reflected at once.
 
-**When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a comment, a report with opens, dwell or a gallery event, or
+**When the profile is rebuilt:** a like or reblog seen by the ingest, a save, a "Not interested" mark or undo, a comment, a report with opens, dwell or a gallery event, or
 turning personalisation back on marks it dirty; the ingest stream `profiles` (light pass, docs/INGEST.md) rebuilds
 up to 50 dirty or day-old profiles per pass. A user with no row yet gets one built inside their first For-you
 request. Impressions alone do not mark it (the seen factor reads them live).
@@ -393,7 +394,7 @@ database.
 
 **Deliberate deviations from §2–7 in v1:**
 
-- Reblogs, tips and "Not interested" are not signals yet (no data or UI for them); language (§4) is not used.
+- Tips are not signals yet (no data for them); reblogs (2026-12-27) and "Not interested" (2027-01-02) are; language (§4) is not used.
 - §5's browser-side profile for logged-out visitors and the seeding from posting history are not built: logged out
   the tab invites to log in; a new account starts from its follows, joins, likes and comments.
 - An unlike is reflected at the next rebuild (at most a day; the like index marks dirty only on new likes).
@@ -550,6 +551,37 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
   reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
   `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
   (`like (account, liked_at)`). No new index or migration.
+
+### Not interested (built 2027-01-02 on `feature/feed-signals`, not yet approved)
+
+An explicit "not this" (RECOMMENDER §2 planned it), worth more than anything inferred from ignored impressions.
+
+- **Where:** the last item of a post's More menu (`ActionBar` `notInterested`, wired by `PostActions`, so feed cards,
+  the post page and the watch page), a checkable item; logged in only, never on one's own post. More stays in the row
+  at every width while it is offered. Marking toasts "Hidden. You will see fewer posts like this." with **Undo**.
+- **Stored:** `not_interested` (account, author, permlink, created_at; migration `20270105090000_not_interested`,
+  additive), our database only, never on the chain, never shown to anyone else, nothing logged. Server Action
+  `markNotInterested` (origin, session, rate limit `notInterested` 60/min), state through the viewer batch
+  (`notInterested: [targets]`), the flag store's `notInterested` kind in the browser (`useNotInterested`,
+  src/components/post/not-interested.tsx). src/domain/not-interested/.
+- **Hidden at once, and stays hidden:** every feed wraps its cards in `HiddenWhenNotInterested`; the card disappears
+  on the press, and on any later page load once the viewer batch says it is marked (Hot, New, Following, For you,
+  New users, a community, a topic, Videos). For you also leaves it out on the server (`ForYouExclusion`
+  "not-interested", read by `not_interested (account, created_at)` over the candidate window up to the list's clock),
+  with personalisation on or off: it is a choice, like a save, not reading history.
+- **In the profile:** −5 (`PROFILE.weights.notInterested`) on the post's author, community, tags (split as any signal)
+  and stored words (their share subtracted from words the profile already knows; it adds none), decayed with the
+  30-day half-life, read back 180 days like every signal. It is neither a response nor an ignored impression, and it
+  never changes `signals`, so the profile's confidence does not move. A key left at zero or below is not stored (only
+  positive affinities are), so a marked author with no likes simply has no author affinity; one mark against a liked
+  author (three likes = 9) leaves them at 4.
+- **Undo:** the toast's Undo, the menu item (untick), or the **Not interested page** (`/not-interested`, linked from
+  Settings → Content; the same private-list frame as Saved, `PersonalPostsPage` + `PersonalPostList` with
+  `showNotInterested`, paged by the shared marked-list keyset `src/domain/post/marked-posts(.data).ts`). Undo deletes
+  the row and marks the profile for a rebuild (within one light pass).
+- **Deleted** with the reading history (Settings → Privacy → Clear), which is the account-data deletion path we have.
+  The privacy notice says so (three languages).
+- **Not built:** a reason ("not this author" / "not this topic"); hiding snaps or comments.
 
 ### Recently seen (built 2027-01-01 on `feature/for-you-fresh`, not yet approved)
 

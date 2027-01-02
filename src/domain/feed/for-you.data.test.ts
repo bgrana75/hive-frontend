@@ -27,6 +27,7 @@ const m = vi.hoisted(() => ({
   liked: [] as number[],
   likedArgs: [] as unknown[][],
   cookie: undefined as string | undefined,
+  notInterested: [] as number[],
 }));
 
 vi.mock("next/headers", () => ({
@@ -38,6 +39,8 @@ vi.mock("@/domain/like/liked.data", () => ({
     return m.liked;
   },
 }));
+
+vi.mock("@/domain/not-interested/not-interested.data", () => ({ notInterestedContentIds: async () => m.notInterested }));
 
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/domain/session/session.data", () => ({ getSession: async () => m.session }));
@@ -109,6 +112,7 @@ beforeEach(() => {
   m.liked = [];
   m.likedArgs = [];
   m.cookie = undefined;
+  m.notInterested = [];
 });
 
 describe("getForYouFeed", () => {
@@ -124,6 +128,15 @@ describe("getForYouFeed", () => {
     expect(m.summaries).toHaveBeenCalledWith([3, 1, 4]);
     expect(m.seenArgs[0][0]).toBe("me");
     expect(m.built).not.toHaveBeenCalled();
+  });
+
+  it("leaves out posts marked Not interested, with personalisation on or off", async () => {
+    m.notInterested = [3];
+    await getForYouFeed(null);
+    expect(m.summaries).toHaveBeenLastCalledWith([1, 4]);
+    m.personalise = false;
+    await getForYouFeed(null);
+    expect(m.summaries.mock.calls.at(-1)?.[0]).not.toContain(3);
   });
 
   it("builds the profile in the request only when none is stored; no signals = cold (Hot order)", async () => {

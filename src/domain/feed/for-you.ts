@@ -44,7 +44,7 @@ import { readPriors, readQuality, type ReadPriors } from "./read-quality";
  * natural next post when that already is one): every 4th slot from position 2 a followed author's
  * post (1 in 4); every 8th from position 4 a discovery post (on-profile, undiscovered); every 8th an
  * exploration post (well received, matching nothing). The public caps apply after (`capPage`).
- * Left out: the viewer's own posts, muted authors, posts they opened or liked, posts shown
+ * Left out: the viewer's own posts, muted authors, posts they marked "Not interested", posts they opened or liked, posts shown
  * FOR_YOU.seen.dropAfter times without being opened, and authors under the reputation floor
  * (CONTENT_FLOOR.minReputation: a spam exclusion, never a ranking term) unless followed.
  *
@@ -190,6 +190,8 @@ export interface SeenStats {
   lastShownAt?: Date | null;
   /** Liked by the viewer (our like index): dealt with, never shown again in For you. */
   liked?: boolean;
+  /** Marked "Not interested" by the viewer (src/domain/not-interested): never shown in For you. */
+  notInterested?: boolean;
 }
 
 /** Who is asking: their account, the authors they mute and the authors they follow. */
@@ -230,7 +232,7 @@ export function affinityOf(profile: InterestProfile): Affinity {
 
 const ratio = (value: number | undefined, max: number) => (max > 0 && value !== undefined ? Math.min(1, Math.max(0, value / max)) : 0);
 
-export type ForYouExclusion = "own" | "muted" | "opened" | "liked" | "shown-too-often" | "below-reputation-floor";
+export type ForYouExclusion = "own" | "muted" | "not-interested" | "opened" | "liked" | "shown-too-often" | "below-reputation-floor";
 
 /** Why a post is in the feed, for the report: the strongest reason it ranks where it does. */
 export type ForYouSource = "followed" | "discovery" | "network" | "term" | "topic" | "hot";
@@ -359,15 +361,17 @@ export function explainForYou(
       ? "own"
       : viewer.muted.has(candidate.author)
         ? "muted"
-        : seen?.opened
-          ? "opened"
-          : seen?.liked
-            ? "liked"
-            : impressions >= FOR_YOU.seen.dropAfter
-              ? "shown-too-often"
-              : belowFloor
-                ? "below-reputation-floor"
-                : null;
+        : seen?.notInterested
+          ? "not-interested"
+          : seen?.opened
+            ? "opened"
+            : seen?.liked
+              ? "liked"
+              : impressions >= FOR_YOU.seen.dropAfter
+                ? "shown-too-often"
+                : belowFloor
+                  ? "below-reputation-floor"
+                  : null;
   const source: ForYouSource = followed ? "followed" : discoverable ? "discovery" : matchSourceOf(topicMatch, term.match, authorMatch, networkMatch);
   return {
     hot,
@@ -613,17 +617,18 @@ export function forYouPage(
 
 /**
  * What the list knows at its clock beyond the stored reading events: the viewer's likes (our
- * index) and the posts the browser showed just before the list was asked for (`JUST_SHOWN`, the
+ * index), the posts they marked "Not interested" (left out), and the posts the browser showed just before the list was asked for (`JUST_SHOWN`, the
  * impressions of its last batch that may not be stored yet). A just-shown post counts as shown at
  * `asOf` (at least once; never counted twice if its impression did arrive).
  */
 export function withListFacts(
   seen: ReadonlyMap<number, SeenStats>,
-  { liked = [], justShown = [] }: { liked?: Iterable<number>; justShown?: Iterable<number> },
+  { liked = [], justShown = [], notInterested = [] }: { liked?: Iterable<number>; justShown?: Iterable<number>; notInterested?: Iterable<number> },
   asOf: Date,
 ): Map<number, SeenStats> {
   const out = new Map(seen);
   for (const id of liked) out.set(id, { ...(out.get(id) ?? { impressions: 0, opened: false }), liked: true });
+  for (const id of notInterested) out.set(id, { ...(out.get(id) ?? { impressions: 0, opened: false }), notInterested: true });
   for (const id of justShown) {
     const known = out.get(id) ?? { impressions: 0, opened: false };
     out.set(id, { ...known, impressions: Math.max(1, known.impressions), lastShownAt: asOf });

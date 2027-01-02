@@ -40,6 +40,11 @@ export type ActionBarProps = {
   /** Bookmark state; card variant only. */
   save?: { saved: boolean; onToggle?: () => void };
   onShare?: () => void;
+  /**
+   * "Not interested" (`useNotInterested`): a checkable item that lives in More only, so More is
+   * shown at every width while it is offered; card variant only.
+   */
+  notInterested?: { on: boolean; onToggle: () => void } | null;
   /** The quiet look (snap variant only): plain icons, no pills. */
   quiet?: boolean;
 };
@@ -107,8 +112,9 @@ const OVERFLOW: Record<
  * at once) and the rest are in one "More" menu, in the same order. Every action keeps its behaviour
  * wherever it is: the Reblog control stays mounted when it gives way (its explainer still opens),
  * Save and Reblog are checkable items with their state, the cross-post dialog is always mounted.
+ * "Not interested" is only ever in More (and keeps More in the row at every width).
  */
-export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, crossPost, save, onShare, quiet: wantsQuiet = false }: ActionBarProps) {
+export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog, crossPost, save, onShare, notInterested, quiet: wantsQuiet = false }: ActionBarProps) {
   const t = useTranslations("ActionBar");
   const tip = useTranslations("Tip");
   const reblogText = useTranslations("Reblog");
@@ -135,6 +141,9 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
   const { downvote } = overflow;
   // The badge has arrows until payout; below its width the down arrow is a menu item.
   const downvoteInMenu = !vote.paidOut && Boolean(vote.onDownvote) && width < downvote.px;
+  // A menu-only item keeps More at every width.
+  const menuOnly = variant === "card" && notInterested ? notInterested : null;
+  const moreClass = menuOnly ? "" : tiers.length > 0 ? overflow.moreHidden : downvote.show.replace(":contents", ":hidden");
 
   const inline: Record<SecondaryAction, () => ReactNode> = {
     reblog: () => (reblog ? <ReblogControl {...reblog} /> : null),
@@ -209,9 +218,9 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
             {inline[action]()}
           </span>
         ))}
-        {tiers.length > 0 || !vote.paidOut ? (
-          // Shown while something is in it: below the last secondary action's width, or the down arrow's.
-          <span className={`flex ${tiers.length > 0 ? overflow.moreHidden : downvote.show.replace(":contents", ":hidden")}`}>
+        {tiers.length > 0 || !vote.paidOut || menuOnly ? (
+          // Shown while something is in it: below the last secondary action's width, or the down arrow's; always with a menu-only item.
+          <span className={`flex ${moreClass}`}>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="ghost" size={iconSize} label={t("more")} data-slot="action-more" />}>
                 <MoreIcon />
@@ -222,6 +231,11 @@ export function ActionBar({ variant = "card", like, replies, vote, onTip, reblog
                   <DropdownMenuCheckboxItem key="downvote" checked={vote.vote === "down"} disabled={vote.pending} onCheckedChange={() => vote.onDownvote?.()}>
                     <DownvoteIcon aria-hidden />
                     {voteText("downvote")}
+                  </DropdownMenuCheckboxItem>
+                ) : null}
+                {menuOnly ? (
+                  <DropdownMenuCheckboxItem key="notInterested" checked={menuOnly.on} onCheckedChange={() => menuOnly.onToggle()}>
+                    {t("notInterested")}
                   </DropdownMenuCheckboxItem>
                 ) : null}
               </DropdownMenuContent>

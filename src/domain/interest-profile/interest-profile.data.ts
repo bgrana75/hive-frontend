@@ -24,8 +24,8 @@ import { markNetworkDue } from "./network.data";
  * - Interest signals from the user's posting actions (`interest_signal`): commenting on a post,
  *   following an author, joining a community, recorded after a broadcast from both signing routes.
  *   Votes are never recorded (CLAUDE.md §6).
- * - The precomputed profile (`interest_profile`): built from likes, saves, comments, reblogs and
- *   reading (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is
+ * - The precomputed profile (`interest_profile`): built from likes, saves, comments, reblogs,
+ *   "Not interested" marks and reading (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is
  *   built from marks the row dirty (`markProfileDirty`; the reblog index marks it when it indexes the
  *   account's reblog, src/domain/reblog/reblog.data.ts); the ingest's `profiles` stream rebuilds dirty
  *   rows within one light pass (30 s) and every row at least daily (decay, unlikes). The For-you
@@ -101,7 +101,7 @@ export async function ensureInterestProfile(account: string, now: Date = new Dat
 }
 
 interface SignalRow {
-  kind: "like" | "save" | "comment" | "reblog";
+  kind: "like" | "save" | "comment" | "reblog" | "notInterested";
   author: string;
   at: Date;
   community: string | null;
@@ -129,8 +129,8 @@ const TERMS_COLUMN = Prisma.sql`(SELECT t.terms FROM content_term t WHERE t.cont
 /**
  * Everything the profile is built from, for one account, newer than PROFILE.lookbackDays: likes
  * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`),
- * reblogs (our reblog index, by (account, reblogged_at): made here or on any front-end), and
- * reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
+ * reblogs (our reblog index, by (account, reblogged_at): made here or on any front-end), "Not
+ * interested" marks (`not_interested`, by (account, created_at)), and reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
  * community, tags, length and stored words (`content_term`, by primary key); a post the mirror no
  * longer holds still gives its author.
  */
@@ -154,7 +154,11 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       UNION ALL
       SELECT 'reblog', r.author, r.reblogged_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
       FROM reblog r LEFT JOIN content c ON c.author = r.author AND c.permlink = r.permlink
-      WHERE r.account = ${account} AND r.reblogged_at > ${since} AND ${SHARED_BY_OTHERS}`,
+      WHERE r.account = ${account} AND r.reblogged_at > ${since} AND ${SHARED_BY_OTHERS}
+      UNION ALL
+      SELECT 'notInterested', n.author, n.created_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
+      FROM not_interested n LEFT JOIN content c ON c.author = n.author AND c.permlink = n.permlink
+      WHERE n.account = ${account} AND n.created_at > ${since}`,
     db.$queryRaw<ReadingRow[]>`
       SELECT r.author, r.at, r.impressions, r.opened, r.dwell_ms, r.gallery_picture, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM (

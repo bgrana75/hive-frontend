@@ -10,7 +10,7 @@
  * payout, reputation or stake (CLAUDE.md §6).
  */
 
-import { termAffinities, TERMS } from "./terms";
+import { termAffinities, termShares, TERMS } from "./terms";
 
 // ---------------------------------------------------------------------------------------------
 // Tuning
@@ -27,6 +27,14 @@ export const PROFILE = {
      * one post (its author, community and tags) instead of an author for good.
      */
     reblog: 5,
+    /**
+     * "Not interested" on a post (its menu, src/domain/not-interested): the one negative signal, as
+     * RECOMMENDER §2 planned it. As strong as a reblog the other way: an explicit "not this", worth
+     * more than any inferred one (ignored impressions only fade gradually, RESPONSE). It goes to the
+     * post's author, community, tags and words like every signal and decays the same way; it never
+     * counts as a signal (the profile's confidence does not move) and never as a response.
+     */
+    notInterested: -5,
     follow: 5,
     join: 5,
   },
@@ -136,11 +144,12 @@ export interface SignalTarget {
 /**
  * One piece of evidence about the account, as the DAL reads it:
  * - `like`, `save`, `comment`, `reblog`: one each per post;
+ * - `notInterested`: the reader marked the post "Not interested" (a negative signal);
  * - `reading`: everything the account's reading events say about one post (impressions, opened,
  *   total dwell, how far its card's pictures were browsed), with the post's length when we know it.
  */
 export type ProfileEvidence =
-  | (SignalTarget & { kind: "like" | "save" | "comment" | "reblog"; at: Date })
+  | (SignalTarget & { kind: "like" | "save" | "comment" | "reblog" | "notInterested"; at: Date })
   | (SignalTarget & {
       kind: "reading";
       at: Date;
@@ -182,9 +191,9 @@ export function readingPoints(dwellMs: number, wordCount: number | null, imageCo
 export const galleryPoints = (picture: number | undefined): number => ((picture ?? 0) >= READING.gallery.minPicture ? READING.gallery.points : 0);
 
 /**
- * The points one piece of evidence is worth before decay: a signal's weight; for reading, the better
- * of the read (when opened) and the card's pictures browsed (0 for a post shown and left alone: that
- * is the response measure's).
+ * The points one piece of evidence is worth before decay: a signal's weight (negative for "Not
+ * interested"); for reading, the better of the read (when opened) and the card's pictures browsed (0
+ * for a post shown and left alone: that is the response measure's).
  */
 export function evidencePoints(evidence: ProfileEvidence): number {
   if (evidence.kind !== "reading") return PROFILE.weights[evidence.kind];
@@ -192,8 +201,12 @@ export function evidencePoints(evidence: ProfileEvidence): number {
   return Math.max(read, galleryPoints(evidence.galleryPicture));
 }
 
-/** Whether the evidence is a response (opened, pictures browsed, liked, saved, commented, reblogged), and how many impressions it ignored. */
+/**
+ * Whether the evidence is a response (opened, pictures browsed, liked, saved, commented, reblogged),
+ * and how many impressions it ignored. "Not interested" is neither: it is its own negative points.
+ */
 export function responseOf(evidence: ProfileEvidence): { responded: boolean; ignored: number } {
+  if (evidence.kind === "notInterested") return { responded: false, ignored: 0 };
   if (evidence.kind !== "reading") return { responded: true, ignored: 0 };
   if (evidence.opened || galleryPoints(evidence.galleryPicture) > 0) return { responded: true, ignored: 0 };
   return { responded: false, ignored: Math.min(Math.max(0, evidence.impressions), RESPONSE.impressionsPerPost) };
@@ -246,7 +259,9 @@ const faded = (map: Map<string, number>, tally: Tally) =>
  * its community, are split evenly across its first PROFILE.maxTagsPerPost tags, and across its
  * stored words (`termAffinities`). The response measure (RESPONSE) counts, per author, community,
  * tag and word, the impressions ignored against the responses: topics fade here, authors' excess is
- * stored for the feed (which knows who is followed). Evidence about the account's own posts is
+ * stored for the feed (which knows who is followed). Negative points ("Not interested") are
+ * subtracted from the same keys (words too, without the two-authors rule) and never counted in
+ * `signals`; a key left at zero or below is not stored. Evidence about the account's own posts is
  * ignored (liking yourself says nothing new). Deterministic.
  */
 export function buildInterestProfile(account: string, evidence: readonly ProfileEvidence[], now: Date): InterestProfile {
@@ -254,6 +269,7 @@ export function buildInterestProfile(account: string, evidence: readonly Profile
   const communities = new Map<string, number>();
   const tags = new Map<string, number>();
   const termPosts: { author: string; value: number; terms: readonly string[] }[] = [];
+  const termPenalties = new Map<string, number>();
   const tallies = { authors: new Tally(), communities: new Tally(), tags: new Tally(), terms: new Tally() };
   let signals = 0;
   for (const item of evidence) {
@@ -269,19 +285,22 @@ export function buildInterestProfile(account: string, evidence: readonly Profile
     for (const tag of postTags) tallies.tags.note(tag, shown, answered);
     for (const word of postTerms) tallies.terms.note(word, shown, answered);
     const points = evidencePoints(item);
-    if (points <= 0) continue;
-    signals += 1;
+    if (points === 0) continue;
+    if (points > 0) signals += 1;
     const value = points * weight;
     add(authors, item.author, value);
     if (item.community) add(communities, item.community, value);
     for (const tag of postTags) add(tags, tag, value / postTags.length);
-    if (postTerms.length > 0) termPosts.push({ author: item.author, value, terms: postTerms });
+    if (points > 0 && postTerms.length > 0) termPosts.push({ author: item.author, value, terms: postTerms });
+    if (points < 0) for (const [word, share] of termShares(postTerms)) add(termPenalties, word, value * share);
   }
+  const terms = termAffinities(termPosts);
+  for (const [word, penalty] of termPenalties) if (terms.has(word)) add(terms, word, penalty);
   return {
     authors: topPositive(authors),
     communities: topPositive(faded(communities, tallies.communities)),
     tags: topPositive(faded(tags, tallies.tags)),
-    terms: topPositive(faded(termAffinities(termPosts), tallies.terms), TERMS.maxTerms),
+    terms: topPositive(faded(terms, tallies.terms), TERMS.maxTerms),
     fatigue: topPositive(tallies.authors.excesses(), RESPONSE.maxFaded),
     signals,
   };

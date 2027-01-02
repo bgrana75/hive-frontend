@@ -26,8 +26,8 @@ export const LEGAL_VALUES = {
 } as const;
 
 /**
- * The tags `Legal.*` messages use: `<b>`, and links to the two documents, Settings and the contact
- * account. `linkClass` styles the links (none inside `.hive-content`, whose prose styles them).
+ * The tags `Legal.*` messages use: `<b>`, and links to the two documents, Settings, the private
+ * lists (drafts, recently seen, not interested) and the contact account. `linkClass` styles the links (none inside `.hive-content`, whose prose styles them).
  */
 export function legalTags(linkClass?: string) {
   const link = (href: string) =>
@@ -45,6 +45,7 @@ export function legalTags(linkClass?: string) {
     settings: link(routes.settings()),
     drafts: link(routes.drafts()),
     recent: link(routes.recentlySeen()),
+    notInterested: link(routes.notInterested()),
     contact: link(routes.user(LEGAL.contactAccount)),
   };
 }

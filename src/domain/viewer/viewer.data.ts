@@ -4,6 +4,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { z } from "zod";
 
 import { savedStates } from "@/domain/bookmark/bookmark.data";
+import { notInterestedStates } from "@/domain/not-interested/not-interested.data";
 import type { CommunitySummary } from "@/domain/community/community";
 import { getCommunitySummaries, readChainSubscriptions, readSubscriptions } from "@/domain/community/community.data";
 import { contentKey, PAYOUT_WINDOW_DAYS } from "@/domain/content/content";
@@ -274,11 +275,12 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
   const communities = [...new Set(request.communities)].sort();
   const reblogs = request.reblogs ? sorted(request.reblogs, ({ author, permlink }) => contentKey(author, permlink)) : [];
   const muted = request.muted ? [...new Set(request.muted)].sort() : [];
-  const [voteRead, followRead, communityRead, saveRead, reblogRead, pending, notifications, preferences, mutedRead] = await Promise.all([
+  const [voteRead, followRead, communityRead, saveRead, notInterestedRead, reblogRead, pending, notifications, preferences, mutedRead] = await Promise.all([
     votes.length > 0 ? orUnknown("votes", () => readVotes(account, votes)) : {},
     follows.length > 0 ? orUnknown("follows", () => readFollows(account, follows)) : {},
     communities.length > 0 ? orUnknown("communities", () => readCommunities(account, communities)) : {},
     request.saves?.length ? orUnknown("saves", () => savedStates(account, request.saves ?? [])) : {},
+    request.notInterested?.length ? orUnknown("notInterested", () => notInterestedStates(account, request.notInterested ?? [])) : {},
     reblogs.length > 0 ? orUnknown("reblogs", () => readReblogs(account, reblogs)) : {},
     pendingActions(account).catch(() => []),
     // Imported here: the notification DAL reads the follow graph, whose module imports this one.
@@ -295,6 +297,7 @@ export async function getViewerState(request: ViewerStateRequest): Promise<Viewe
       follows: followRead && withPendingFlags(followRead, pending, "follow"),
       communities: communityRead && withPendingFlags(communityRead, pending, "community"),
       ...(request.saves?.length ? { saves: saveRead } : {}),
+      ...(request.notInterested?.length ? { notInterested: notInterestedRead } : {}),
       ...(reblogs.length > 0 ? { reblogs: reblogRead && withPendingFlags(reblogRead, pending, "reblog") } : {}),
       ...(request.notifications ? { notifications } : {}),
       ...(request.preferences ? { preferences } : {}),

@@ -15,6 +15,7 @@ import { createUnreadStore, type UnreadStore } from "@/components/notification/u
 import { createVoteCountStore, fetchVoteCounts, type VoteCountStore, type VoteCountStoreDeps } from "@/components/vote/vote-count-store";
 import { createVoteStore, type VoteContext, type VoteSender, type VoteStore, type VoteStoreDeps } from "@/components/vote/vote-store";
 import { saveBookmark } from "@/domain/bookmark/bookmark.actions";
+import { markNotInterested } from "@/domain/not-interested/not-interested.actions";
 import { DEFAULT_CONTENT_PREFERENCES, type ContentPreferences } from "@/domain/content/content-preference";
 import { contentKey, formatPayout, parseContentKey } from "@/domain/content/content";
 import { submitPostingAction } from "@/domain/signing/posting.chain";
@@ -88,14 +89,29 @@ export function PostingProvider({ children, deps = {} }: { children: ReactNode; 
         ...deps.vote,
       }),
       flags: createFlagStore({
-        fetchFlags: async ({ follows, communities, saves, reblogs }) => {
-          const state = await viewer.request({ follows, communities, saves: saves.map(parseContentKey), reblogs: reblogs.map(parseContentKey) });
-          return { follows: state.follows, communities: state.communities, saves: state.saves ?? null, reblogs: state.reblogs ?? null };
+        fetchFlags: async ({ follows, communities, saves, reblogs, notInterested = [] }) => {
+          const state = await viewer.request({
+            follows,
+            communities,
+            saves: saves.map(parseContentKey),
+            reblogs: reblogs.map(parseContentKey),
+            notInterested: notInterested.map(parseContentKey),
+          });
+          return {
+            follows: state.follows,
+            communities: state.communities,
+            saves: state.saves ?? null,
+            reblogs: state.reblogs ?? null,
+            notInterested: state.notInterested ?? null,
+          };
         },
         send: async (sender, kind, target, on) => {
-          if (kind === "save") {
-            // Not a chain action: our database, through its own Server Action.
-            const result = await saveBookmark({ ...parseContentKey(target), saved: on });
+          if (kind === "save" || kind === "notInterested") {
+            // Not chain actions: our database, through their own Server Actions.
+            const result =
+              kind === "save"
+                ? await saveBookmark({ ...parseContentKey(target), saved: on })
+                : await markNotInterested({ ...parseContentKey(target), notInterested: on });
             return result.success ? { ok: true } : { ok: false, error: result.error === "rate-limited" ? "rate-limited" : "failed" };
           }
           if (kind === "follow") return submitPostingAction(sender, "follow", { following: target, follow: on });

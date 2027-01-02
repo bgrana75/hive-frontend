@@ -538,7 +538,8 @@
     "save": "Guardar",
     "share": "Compartir",
     "crossPost": "Cross-post en comunidad",
-    "more": "Más acciones"
+    "more": "Más acciones",
+    "notInterested": "No me interesa"
   },
   "DevUi": {
     "searchDemo": {
@@ -826,7 +827,8 @@
       "templateListEmpty": "Página de borradores: sin plantillas",
       "reputationDetails": "Panel de la insignia de reputación: leyendo, con el índice KE, tras una lectura fallida (solo la reputación)",
       "snapEdit": "Tu propio snap en su página: Editar (primero) y Eliminar en su menú; Editar abre el editor en el lugar, Guardar muestra el texto nuevo y “editado” (no se envía nada)",
-      "ownContentHeader": "La parte superior de la página del post como la ve su autor: la línea de datos, Editar y \"más\" en una sola línea central; en el móvil, Editar es el primer elemento de \"más\" (abajo, un nombre de comunidad largo)"
+      "ownContentHeader": "La parte superior de la página del post como la ve su autor: la línea de datos, Editar y \"más\" en una sola línea central; en el móvil, Editar es el primer elemento de \"más\" (abajo, un nombre de comunidad largo)",
+      "notInterestedEmpty": "Página No me interesa, nada marcado"
     },
     "fields": {
       "searchLabel": "Buscar",
@@ -1374,7 +1376,9 @@
       "hideAutomatedHint": "Las cuentas automáticas son bots que publican el mismo tipo de respuesta en muchas publicaciones (como recompensas de juegos o avisos automáticos). Las detectamos por sus respuestas repetidas. Activado: sus comentarios se pliegan detrás de una línea \"Mostrar\" y sus snaps quedan fuera de la línea de tiempo. Desactivado: los ves como todo lo demás. Los rankings los ignoran de cualquier forma.",
       "hidden": "Los comentarios y snaps automáticos están ocultos.",
       "shown": "Los comentarios y snaps automáticos están visibles.",
-      "saveFailed": "No se pudo guardar tu elección. Inténtalo de nuevo."
+      "saveFailed": "No se pudo guardar tu elección. Inténtalo de nuevo.",
+      "notInterested": "Publicaciones marcadas como No me interesa",
+      "notInterestedHint": "Están ocultas en tus feeds. Abre la lista para deshacer una."
     },
     "privacy": {
       "title": "Privacidad",
@@ -1435,7 +1439,8 @@
       "save": "el guardado",
       "profile": "la actualización de tu perfil",
       "reblog": "el reblog",
-      "crossPost": "el cross-post"
+      "crossPost": "el cross-post",
+      "notInterested": "la marca de no me interesa"
     },
     "errors": {
       "cancelled": "Cancelado en tu billetera: no se envió {what}.",
@@ -2152,6 +2157,20 @@
       "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
     }
   },
+  "NotInterested": {
+    "title": "No me interesa",
+    "description": "Publicaciones que marcaste como No me interesa. Quedan fuera de tus feeds y Para ti te muestra menos parecidas. Solo tú ves esta lista. Para deshacer una, abre su menú Más acciones y desmarca No me interesa.",
+    "marked": "Oculta. Verás menos publicaciones como esta.",
+    "undo": "Deshacer",
+    "empty": {
+      "title": "Nada marcado",
+      "description": "Cuando marcas una publicación como No me interesa desde su menú Más acciones, aparece aquí para que puedas deshacerlo."
+    },
+    "error": {
+      "title": "No se pudieron cargar tus publicaciones marcadas",
+      "description": "Algo salió mal de nuestro lado. Inténtalo de nuevo en un momento."
+    }
+  },
   "Drafts": {
     "title": "Borradores",
     "description": "Posts que empezaste. Se guardan mientras escribes y solo tú puedes verlos.",
@@ -2702,7 +2721,8 @@
               "retention": "Los registros sin procesar se borran a los 90 días. Se conserva un resumen de tus intereses, hecho con tus lecturas, me gusta, guardados, a quién sigues, tus comunidades y tus comentarios, para ordenar tu feed. También guarda temas aprendidos de las palabras de las publicaciones con las que interactuaste, y anota qué autores y temas sueles pasar de largo, para que aparezcan menos. Y lista autores seguidos por varias de las personas que sigues, calculados una vez al día a partir de los datos públicos de quién sigue a quién.",
               "counts": "Guardamos recuentos anónimos de cada publicación reciente: cuántos lectores conectados la vieron, la abrieron y la leyeron. Ayudan a ordenar las publicaciones para todos y nunca dicen quién. Se recalculan a partir de los registros cada pocos minutos, así que, después de borrar tu historial o desactivar esto, tu lectura deja de contar.",
               "control": "En <settings>Configuración → Privacidad</settings> puedes desactivarlo (no se registra nada más) y borrar tu historial (se borran los registros y el resumen, con sus temas y los autores que pasas de largo; después el resumen se rehace solo con tus me gusta, guardados, a quién sigues, comunidades y comentarios).",
-              "recent": "Puedes ver las publicaciones que te mostramos en los últimos {recentlySeenDays} días en tu página <recent>Vistos recientemente</recent>; solo tú puedes. Para ti también usa estos registros para mostrarte un conjunto nuevo de publicaciones cuando lo recargas: las que te mostramos en el último día esperan hasta que veas las nuevas, y las que abriste o te gustaron no vuelven a aparecer allí."
+              "recent": "Puedes ver las publicaciones que te mostramos en los últimos {recentlySeenDays} días en tu página <recent>Vistos recientemente</recent>; solo tú puedes. Para ti también usa estos registros para mostrarte un conjunto nuevo de publicaciones cuando lo recargas: las que te mostramos en el último día esperan hasta que veas las nuevas, y las que abriste o te gustaron no vuelven a aparecer allí.",
+              "notInterested": "Cuando marcas una publicación como No me interesa, guardamos esa elección en nuestro servidor (no en la blockchain), ligada a tu cuenta y nunca mostrada a nadie. La publicación queda fuera de tus feeds y tu feed Para ti muestra menos parecidas. Puedes deshacerlo en tu página <notInterested>No me interesa</notInterested>; borrar tu historial también elimina estas elecciones."
             }
           }
         },

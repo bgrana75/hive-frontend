@@ -2,7 +2,8 @@
 
 import { z } from "zod";
 
-import { FEED_CURSOR_MAX_LENGTH, type PostFeedPage } from "@/domain/post/post";
+import { MARKED_CURSOR_MAX_LENGTH } from "@/domain/post/marked-posts";
+import type { PostFeedPage } from "@/domain/post/post";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { authorizeAction } from "@/domain/session/session.data";
 import type { ActionResult } from "@/domain/session/session";
@@ -33,7 +34,7 @@ export async function saveBookmark(input: unknown): Promise<ActionResult> {
   }
 }
 
-const cursorSchema = z.string().min(1).max(FEED_CURSOR_MAX_LENGTH);
+const cursorSchema = z.string().min(1).max(MARKED_CURSOR_MAX_LENGTH);
 
 /** The next page of the logged-in user's saved posts, for "Load more". */
 export async function loadMoreSavedPosts(cursor: string): Promise<ActionResult<PostFeedPage>> {

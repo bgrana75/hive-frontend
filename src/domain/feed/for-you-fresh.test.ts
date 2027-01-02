@@ -103,6 +103,14 @@ describe("withListFacts and the exclusions", () => {
     expect(explainForYou(post, affinityOf(strong), { impressions: 0, opened: true }, viewer, asOf).excluded).toBe("opened");
   });
 
+  it("marks posts the viewer is not interested in, and they are left out before anything else but own and muted", () => {
+    const post = candidate();
+    const seen = withListFacts(new Map([[post.id, { impressions: 0, opened: true }]]), { notInterested: [post.id], liked: [post.id] }, asOf);
+    expect(seen.get(post.id)?.notInterested).toBe(true);
+    expect(explainForYou(post, affinityOf(strong), seen.get(post.id), viewer, asOf).excluded).toBe("not-interested");
+    expect(rankForYou([post], affinityOf(strong), seen, viewer, asOf).ranked).toEqual([]);
+  });
+
   it("counts a just-shown post as shown at the list's clock, at least once and never twice", () => {
     const seen = withListFacts(new Map([[1, shown(30, 2)]]), { justShown: [1, 2] }, asOf);
     expect(seen.get(1)).toEqual({ impressions: 2, opened: false, lastShownAt: asOf });

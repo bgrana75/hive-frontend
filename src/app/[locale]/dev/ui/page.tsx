@@ -245,6 +245,7 @@ export default function DevUiPage() {
   const sidebar = useTranslations("Sidebar");
   const saved = useTranslations("Saved");
   const recentlySeen = useTranslations("RecentlySeen");
+  const notInterested = useTranslations("NotInterested");
   const feed = useTranslations("Feed");
   const videos = useTranslations("Videos");
   const samplePost: PostSummary = {
@@ -587,6 +588,9 @@ export default function DevUiPage() {
         </Stack>
         <Stack label={t("labels.recentlySeenOff")}>
           <EmptyState icon={Icons.RecentlySeenIcon} title={recentlySeen("off.title")} description={recentlySeen("off.description")} />
+        </Stack>
+        <Stack label={t("labels.notInterestedEmpty")}>
+          <EmptyState title={notInterested("empty.title")} description={notInterested("empty.description")} />
         </Stack>
         <Stack label={t("labels.contentSettings")}>
           <div className="max-w-md">

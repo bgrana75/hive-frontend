@@ -22,6 +22,7 @@ import { VideoCard, VideoGrid } from "@/components/video/video-card";
 import { ALL_POSTS, continuesOnChain, feedLayoutOf, type FeedTab, type PostFeedPage, type PostScope, type PostSummary } from "@/domain/post/post";
 import { loadMorePosts } from "@/domain/post/post.actions";
 
+import { HiddenWhenNotInterested } from "./not-interested";
 import { PostCard } from "./post-card";
 import { PostCardSkeleton } from "./post-card-skeleton";
 
@@ -67,6 +68,8 @@ export type PostFeedProps = {
    * its window. A list with its own `source` has none unless given here.
    */
   fresh?: FreshList;
+  /** Keep cards the viewer marked "Not interested" (the Not interested page); every other list hides them. */
+  showNotInterested?: boolean;
 };
 
 /**
@@ -75,9 +78,10 @@ export type PostFeedProps = {
  * a post already shown (it moved between pages, or is pinned) is not repeated. Inside a community the cards leave the community out (the header says it), on a profile the author.
  * The Videos view (`feedLayoutOf`) shows the same list as a grid of VideoCards.
  * Remount it (`key={sort}`) to start over in another order. The loaded pages are a remembered list
- * (`usePagedList`): going back to the feed brings them back as they were.
+ * (`usePagedList`): going back to the feed brings them back as they were. A card whose post the
+ * viewer marked "Not interested" is hidden (`HiddenWhenNotInterested`), except where `showNotInterested`.
  */
-export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], continuation, source, empty, fresh: freshList }: PostFeedProps) {
+export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], continuation, source, empty, fresh: freshList, showNotInterested = false }: PostFeedProps) {
   const t = useTranslations("Feed");
   const freshText = useTranslations("Fresh");
   const { pages, loading, done, loadMore, restored, startOverWith, appendAfter } = usePagedList({
@@ -155,9 +159,11 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
       <div ref={listRef} className="flex flex-col gap-2 sm:gap-3.5">
         <VideoGrid>
           {items.map(({ post, reference }, index) => (
-            <div key={post.id} data-arrival={post.id} className="min-w-0">
-              <VideoCard post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
-            </div>
+            <HiddenWhenNotInterested key={post.id} target={targetOf(post)} keep={showNotInterested}>
+              <div data-arrival={post.id} className="min-w-0">
+                <VideoCard post={post} reference={reference} eager={index < EAGER_GRID_IMAGES} />
+              </div>
+            </HiddenWhenNotInterested>
           ))}
         </VideoGrid>
         <LoadMore onLoadMore={loadMore} loading={loading} done={done} />
@@ -183,15 +189,17 @@ export function PostFeed({ sort, scope = ALL_POSTS, initialPage, pinned = [], co
         {items.map(({ post, reference }, index) => (
           <Fragment key={post.id}>
             {caughtUpAt.has(post.id) ? <CaughtUpDivider /> : null}
-            <div data-arrival={post.id}>
-              <PostCard
-                post={post}
-                reference={reference}
-                eagerImage={pinned.length + index < EAGER_IMAGES}
-                hideCommunity={hideCommunity}
-                hideAuthor={hideAuthor}
-              />
-            </div>
+            <HiddenWhenNotInterested target={targetOf(post)} keep={showNotInterested}>
+              <div data-arrival={post.id}>
+                <PostCard
+                  post={post}
+                  reference={reference}
+                  eagerImage={pinned.length + index < EAGER_IMAGES}
+                  hideCommunity={hideCommunity}
+                  hideAuthor={hideAuthor}
+                />
+              </div>
+            </HiddenWhenNotInterested>
           </Fragment>
         ))}
         {awaiting ? (
@@ -260,3 +268,5 @@ function OlderPostsLink({ scope }: { scope: PostScope }) {
 
 /** A post's identity in a list: its content key. */
 const postKey = (post: PostSummary) => contentKey(post.author.name, post.permlink);
+
+const targetOf = (post: PostSummary) => ({ author: post.author.name, permlink: post.permlink });
