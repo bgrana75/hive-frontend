@@ -77,7 +77,9 @@ recomputed incrementally when events arrive, and fully rebuilt nightly.
 ## 5. Cold start
 
 - **Logged-out visitor:** a local profile in the browser, built from the same events. It is merged into the
-  account on first login. Until there are about five signals, the feed is the popular feed (§7).
+  account on first login. Until there are about five signals, the feed is the popular feed (§7). (Built as a
+  gradual ramp: 15 signals over at least 4 authors or joined communities for a fully personal feed, §12
+  "Slower confidence ramp".)
 - **New login with Hive history:** seed the profile from non-financial on-chain history: community
   subscriptions, follows, communities and tags the user posts and comments in, reblogs.
 - **Empty account:** an optional "pick a few topics" step, then the popular feed blended in until the profile
@@ -332,7 +334,8 @@ topic_match  = max(community affinity ÷ strongest community, best tag affinity 
 term_match   = min(1, Σ matched word affinity ÷ strongest word ÷ 1.5)                            0–1
 author_match = author affinity ÷ strongest author                                                 0–1
 network_match = the author's network strength ÷ strongest (0 for a followed author; "Network")    0–1
-confidence   = min(1, signals ÷ 5)       a thin profile bends Hot only a little (§5 "about five signals")
+confidence   = min(1, signals ÷ 15, breadth ÷ 4)   a thin or narrow profile bends Hot only a little ("Slower confidence ramp")
+breadth      = distinct authors with a positive affinity (responded to or followed) + joined communities
 seen         = 0.7 ^ (times shown and not opened)
 ```
 
@@ -551,6 +554,32 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
   reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
   `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
   (`like (account, liked_at)`). No new index or migration.
+
+### Slower confidence ramp (built 2027-01-02 on `feature/feed-signals`, not yet approved)
+
+Before, `confidence = min(1, signals ÷ 5)`: five likes on one author made For you fully personal, so that author's
+quiet posts outranked the site. Now (`confidenceOf` in for-you.ts):
+
+```
+confidence = min(1, signals ÷ FOR_YOU.fullConfidenceSignals (15), breadth ÷ FOR_YOU.fullConfidenceBreadth (4))
+breadth    = distinct authors with a positive affinity (liked, saved, read, commented, reblogged, or followed)
+             + communities joined                                    (`breadthOf`; set by `withRelations`)
+```
+
+- **Both must be met**, and below either the profile still bends Hot proportionally (every For-you factor scales by
+  confidence as before). Five likes on one author → min(0.33, 0.25) = 0.25; fifteen likes on one author → 0.25;
+  fifteen signals over four authors → 1; three joins and nothing else → min(0.2, 0.75) = 0.2 (was 0.6).
+- **Why 15:** a few sessions of likes, saves, reads and follows, instead of one afternoon. **Why 4 and authors plus
+  communities:** one author (or one author and their community) is a favourite, not a taste; a new reader who follows
+  two people and joins two communities is already broad enough. Joins count because a joined community is a topic
+  choice with no author.
+- **Signals, not weights:** `signals` is the count of positive pieces of evidence (and follows and joins); a "Not
+  interested" mark never changes it. Breadth counts positive author affinities, so a mark that takes an author to zero
+  takes them out of breadth too: the reader said they are not interested in that author.
+- A stored profile has no breadth field (no migration): the feed counts its authors map, and `withRelations` (every
+  request) sets it with follows and joins.
+- Cold and off are unchanged (confidence 0 = Hot). The fixtures of the ranking tests state a broad reader
+  (`breadth: 6`) where they mean full confidence.
 
 ### Not interested (built 2027-01-02 on `feature/feed-signals`, not yet approved)
 

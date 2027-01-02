@@ -65,6 +65,8 @@ const reader: InterestProfile = {
   tags: { travel: 10, photo: 5 },
   terms: { japan: 10, kyoto: 6, linux: 8 },
   signals: 20,
+  // A broad reader (full confidence needs breadth too, FOR_YOU.fullConfidenceBreadth); only a few keys are spelled out.
+  breadth: 6,
 };
 const viewer: ForYouViewer = { account: "me", muted: new Set(), followed: new Set(["friend"]) };
 const keysOf = (candidates: readonly ForYouCandidate[]) =>

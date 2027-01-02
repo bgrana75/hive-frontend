@@ -82,8 +82,25 @@ export const FOR_YOU = {
    * α 0.5). It also counts as a match for discovery, so such a post can take a first-chance slot.
    */
   networkWeight: 0.6,
-  /** With this many signals or more the profile counts fully; below, linearly less (RECOMMENDER §5: about five). */
-  fullConfidenceSignals: 5,
+  /**
+   * How much the profile bends Hot (`confidenceOf`): confidence = min(1, signals ÷ fullConfidenceSignals,
+   * breadth ÷ fullConfidenceBreadth). Both must be met for a fully personal feed; below either,
+   * linearly less, so a thin profile still personalises a little.
+   *
+   * Signals: about 15 (it was 5, RECOMMENDER §5's "about five"; 2027-01-02): five likes are one
+   * afternoon, too little to stop showing the reader what everyone reads. 15 is a few sessions of
+   * likes, saves, reads and follows.
+   *
+   * Breadth: the distinct authors the profile holds (responded to or followed) plus the communities
+   * the reader joined, at least 4. Without it, fifteen likes on one friend's posts would make every
+   * quiet post by that friend outrank the whole site: one author (or one author and their
+   * community) is a favourite, not a taste. Four keeps a new reader who follows a couple of people
+   * and joins a couple of communities from waiting long. Examples: 5 likes on one author →
+   * min(0.33, 0.25) = 0.25; 15 likes on one author → 0.25; 15 signals over 4 authors → 1; 3 joins
+   * and nothing else → min(0.2, 0.75) = 0.2.
+   */
+  fullConfidenceSignals: 15,
+  fullConfidenceBreadth: 4,
   terms: {
     /** The sum of a post's matched word ratios that counts as a full term match (one strong word and a weak one). */
     fullMatch: 1.5,
@@ -212,11 +229,24 @@ export interface Affinity {
   maxTag: number;
   maxTerm: number;
   maxNetwork: number;
-  /** 0–1: how much the profile bends Hot (signals ÷ FOR_YOU.fullConfidenceSignals, capped). */
+  /** 0–1: how much the profile bends Hot (`confidenceOf`). */
   confidence: number;
 }
 
 const maxOf = (map: Record<string, number>) => Math.max(0, ...Object.values(map));
+
+/**
+ * The profile's breadth: distinct authors with a positive affinity plus joined communities
+ * (`withRelations` sets it; a stored profile without relations counts its authors).
+ */
+export const breadthOf = (profile: InterestProfile): number => profile.breadth ?? Object.keys(profile.authors).length;
+
+/** 0–1: min(1, signals ÷ FOR_YOU.fullConfidenceSignals, breadth ÷ FOR_YOU.fullConfidenceBreadth). */
+export function confidenceOf(profile: InterestProfile): number {
+  const signals = Math.max(0, profile.signals) / FOR_YOU.fullConfidenceSignals;
+  const breadth = Math.max(0, breadthOf(profile)) / FOR_YOU.fullConfidenceBreadth;
+  return Math.min(1, signals, breadth);
+}
 
 export function affinityOf(profile: InterestProfile): Affinity {
   return {
@@ -226,7 +256,7 @@ export function affinityOf(profile: InterestProfile): Affinity {
     maxTag: maxOf(profile.tags),
     maxTerm: maxOf(profile.terms),
     maxNetwork: maxOf(profile.network ?? {}),
-    confidence: Math.min(1, Math.max(0, profile.signals) / FOR_YOU.fullConfidenceSignals),
+    confidence: confidenceOf(profile),
   };
 }
 

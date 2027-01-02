@@ -53,7 +53,7 @@ const candidate = (overrides: Partial<ForYouCandidate> = {}): ForYouCandidate =>
 });
 
 const profile = (overrides: Partial<InterestProfile> = {}): InterestProfile => ({ ...EMPTY_PROFILE, ...overrides });
-const strong = profile({ authors: { alice: 10 }, communities: { "hive-1": 8 }, tags: { photo: 4 }, signals: 12 });
+const strong = profile({ authors: { alice: 10 }, communities: { "hive-1": 8 }, tags: { photo: 4 }, signals: 20, breadth: 6 });
 const keysOf = (candidates: readonly ForYouCandidate[]) =>
   new Map<number, CapKey>(candidates.map(({ id, author, community }) => [id, { author, community }]));
 const shown = (hours: number, impressions = 1): SeenStats => ({ impressions, opened: false, lastShownAt: hoursAgo(hours) });

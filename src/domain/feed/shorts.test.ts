@@ -54,7 +54,7 @@ describe("the Shorts score", () => {
 
   it("lifts shorts by authors and tags the reader likes", () => {
     const viewer: ForYouViewer = { account: "me", muted: new Set() };
-    const affinity = affinityOf({ ...EMPTY_PROFILE, authors: { alice: 10 }, tags: { cooking: 5 }, signals: 20 });
+    const affinity = affinityOf({ ...EMPTY_PROFILE, authors: { alice: 10 }, tags: { cooking: 5 }, signals: 20, breadth: 6 });
     const liked = explainShort(short({ author: "alice", tags: ["cooking"] }), affinity, undefined, viewer, asOf);
     const other = explainShort(short({ author: "bob" }), affinity, undefined, viewer, asOf);
     expect(liked.interest).toBeCloseTo(1 + FOR_YOU.topicWeight + FOR_YOU.authorWeight, 10);

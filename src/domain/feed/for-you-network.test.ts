@@ -45,6 +45,8 @@ const reader: InterestProfile = {
   tags: { travel: 10 },
   network: { niche: 1, weaker: 0.5, friend: 1 },
   signals: 20,
+  // A broad reader (full confidence needs breadth too, FOR_YOU.fullConfidenceBreadth).
+  breadth: 6,
 };
 const viewer: ForYouViewer = { account: "me", muted: new Set(), followed: new Set(["friend"]) };
 const affinity = affinityOf(reader);

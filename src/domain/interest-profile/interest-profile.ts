@@ -128,6 +128,12 @@ export interface InterestProfile {
   network?: AffinityMap;
   /** Positive signals it was built from. */
   signals: number;
+  /**
+   * Distinct authors with a positive affinity plus joined communities, for the feed's confidence
+   * (FOR_YOU.fullConfidenceBreadth). Set by `withRelations`; absent on a stored row (the feed then
+   * counts its authors).
+   */
+  breadth?: number;
 }
 
 export const EMPTY_PROFILE: InterestProfile = { authors: {}, communities: {}, tags: {}, terms: {}, fatigue: {}, signals: 0 };
@@ -322,7 +328,11 @@ export interface ProfileRelations {
   joined: readonly string[];
 }
 
-/** The profile plus follows (author +5 each) and joined communities (community +5 each), each counted as a signal. */
+/**
+ * The profile plus follows (author +5 each) and joined communities (community +5 each), each counted
+ * as a signal; its breadth is then the distinct authors (liked, read … or followed) plus the joined
+ * communities.
+ */
 export function withRelations(profile: InterestProfile, relations: ProfileRelations): InterestProfile {
   const authors = { ...profile.authors };
   const communities = { ...profile.communities };
@@ -333,6 +343,7 @@ export function withRelations(profile: InterestProfile, relations: ProfileRelati
     authors,
     communities,
     signals: profile.signals + relations.following.length + relations.joined.length,
+    breadth: Object.keys(authors).length + new Set(relations.joined).size,
   };
 }
 
