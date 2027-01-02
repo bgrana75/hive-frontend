@@ -8,6 +8,7 @@ import { UnavailableState } from "@/components/shell/unavailable-state";
 import { ErrorBoundary } from "@/components/ui/error-state";
 import { ProfileCard, ProfileHeaderContent, ProfileHeaderContentSkeleton } from "@/components/user/profile-header";
 import { BrowserProfileHeader } from "@/components/user/browser-profile-header";
+import { ProfileMissingBoundary } from "@/components/user/profile-missing-boundary";
 import { ProfileTabs, ProfileTabsSkeleton } from "@/components/user/profile-tabs";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { profileJsonLd } from "@/domain/seo/json-ld";
@@ -27,6 +28,7 @@ export default async function ProfileLayout({ params, children }: Props) {
   const t = await getTranslations("Profile");
   return (
     <PageLayout>
+      <ProfileMissingBoundary>
       <ProfileCard
         tabs={
           <Suspense fallback={<ProfileTabsSkeleton />}>
@@ -44,6 +46,7 @@ export default async function ProfileLayout({ params, children }: Props) {
         </div>
       </ProfileCard>
       {children}
+      </ProfileMissingBoundary>
     </PageLayout>
   );
 }

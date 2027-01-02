@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { uniqueItems } from "@/components/list/unique-items";
-import { usePagedList } from "@/components/list/use-paged-list";
+import { usePagedList, type PageResult } from "@/components/list/use-paged-list";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { LoadMore } from "@/components/ui/load-more";
@@ -15,15 +15,26 @@ import { UserRows } from "./user-row";
 
 /**
  * A followers or following list: the first page from the server, then "Load more" through a
- * Server Action reading the same cached DAL. Someone already listed is not repeated.
+ * Server Action reading the same cached DAL. Someone already listed is not repeated. `source`: a list
+ * whose pages come from elsewhere (the reader's browser, `BrowserUserList`), with its own memory key.
  */
-export function UserList({ account, list, initialPage }: { account: string; list: ProfileList; initialPage: UserListPage }) {
+export function UserList({
+  account,
+  list,
+  initialPage,
+  source,
+}: {
+  account: string;
+  list: ProfileList;
+  initialPage: UserListPage;
+  source?: { key: string; load: (cursor: string) => Promise<PageResult<UserListPage>> };
+}) {
   const t = useTranslations("Profile");
   const { pages, loading, done, loadMore } = usePagedList({
-    listKey: `users:${account}:${list}`,
+    listKey: source?.key ?? `users:${account}:${list}`,
     initialPage,
     nextCursor: (page) => page.nextCursor,
-    load: (cursor) => loadMoreUsers(account, list, cursor),
+    load: (cursor) => (source ? source.load(cursor) : loadMoreUsers(account, list, cursor)),
     errorMessage: t("loadMoreError"),
   });
   const users = uniqueItems(pages, (page) => page.users, (user) => user.name).map(({ item }) => item);

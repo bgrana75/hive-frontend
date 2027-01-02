@@ -1,12 +1,12 @@
 import { getTranslations } from "next-intl/server";
 
-import { CommunityRows } from "@/components/community/community-row";
+import { AccountCommunities } from "@/components/community/account-communities";
+import { BrowserAccountCommunities } from "@/components/community/browser-account-communities";
 import { CommunityRowsSkeleton } from "@/components/community/community-skeletons";
-import { Card, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty";
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 import { getAccountCommunities } from "@/domain/community/community.data";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 
 type Props = PageProps<"/[locale]/user/[account]/communities">;
 
@@ -27,19 +27,9 @@ export default async function ProfileCommunitiesPage({ params }: Props) {
 
 async function Communities({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "communities");
-  const [t, communities] = await Promise.all([getTranslations("Profile"), getAccountCommunities(account)]);
+  // An anonymous reader's browser reads the subscriptions (docs/HAFSQL_NOTES.md §20).
+  if (await readsChainInBrowser()) return <BrowserAccountCommunities account={account} />;
+  const communities = await getAccountCommunities(account);
   if (communities === null) return <DegradedNotice area="subscriptions" degraded="refused" />;
-  if (communities.length === 0) {
-    return (
-      <div className="px-3 sm:px-0">
-        <EmptyState title={t("communities.empty.title")} description={t("communities.empty.description", { name: account })} />
-      </div>
-    );
-  }
-  return (
-    <Card flushOnPhone>
-      <CardTitle>{t("communities.title", { count: communities.length })}</CardTitle>
-      <CommunityRows communities={communities} label={t("communities.label", { name: account })} />
-    </Card>
-  );
+  return <AccountCommunities account={account} communities={communities} />;
 }

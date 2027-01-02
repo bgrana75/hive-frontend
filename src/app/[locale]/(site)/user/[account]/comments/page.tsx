@@ -1,8 +1,11 @@
 import { getTranslations } from "next-intl/server";
 
+import { SignInToSee } from "@/components/auth/sign-in-to-see";
+
 import { AuthorCommentFeed } from "@/components/comment/author-comment-feed";
 import { PostFeedSkeleton } from "@/components/post/post-feed-skeleton";
 import { profileAccount, profileMetadata, ProfileTabFrame } from "@/components/user/profile-page";
+import { readsChainInBrowser } from "@/domain/source/source.data";
 import { getAuthorComments } from "@/domain/comment/author-comments.data";
 import { DegradedNotice } from "@/components/shell/degraded-notice";
 
@@ -22,6 +25,8 @@ export default async function ProfileCommentsPage({ params }: Props) {
 
 async function Comments({ params }: Pick<Props, "params">) {
   const account = await profileAccount(params, "comments");
+  // Replies are read from HafSQL only; an anonymous reader's page makes no chain read (docs/HAFSQL_NOTES.md §20).
+  if (await readsChainInBrowser()) return <SignInToSee />;
   const page = await getAuthorComments(account, null);
   return (
     <>

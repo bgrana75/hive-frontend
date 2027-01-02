@@ -93,3 +93,13 @@ export function bridgeProfileRow(profile: z.infer<typeof bridgeProfileSchema>): 
     json_metadata: null,
   };
 }
+
+/** Rows of `condenser_api.get_followers` / `get_following`. */
+export const followListSchema = z.array(z.object({ follower: z.string(), following: z.string() }));
+
+/** The Hive API method of a followers or following list. */
+export const followListMethod = (list: "followers" | "following") => (list === "followers" ? "condenser_api.get_followers" : "condenser_api.get_following");
+
+/** The ONE mapping of a follow list's rows to the listed accounts' names (the server's fallback and the reader's browser). */
+export const followNamesOf = (rows: z.infer<typeof followListSchema>, list: "followers" | "following"): string[] =>
+  rows.map((row) => (list === "followers" ? row.follower : row.following));

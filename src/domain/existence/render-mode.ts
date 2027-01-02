@@ -26,17 +26,12 @@ export type RenderMode = "server" | "shell";
 export const SHELL_PATHS = { post: "/chain-view/post", account: "/chain-view/account" } as const;
 
 /**
- * Profile sections whose data the browser reads for an anonymous reader (the header; the posts and
- * snaps lists come from the mirror). The others (comments, likes, communities, wallet, follower
- * lists) keep the server's anonymous share of the Hive API.
+ * The pages whose chain data an anonymous reader's browser may read: posts and snaps, and every
+ * profile section (the header and the lists the browser reads; posts, snaps and likes from the
+ * mirror; Comments and Wallet ask the reader to log in).
  */
-const BROWSER_READ_SECTIONS: readonly (string | undefined)[] = [undefined, "snaps"];
-
-/** The pages whose chain data an anonymous reader's browser may read. */
-export function isBrowserReadTarget(target: RouteTarget | null): target is Extract<RouteTarget, { kind: "post" | "account" }> {
-  if (target?.kind === "post") return true;
-  return target?.kind === "account" && BROWSER_READ_SECTIONS.includes(target.section);
-}
+export const isBrowserReadTarget = (target: RouteTarget | null): target is Extract<RouteTarget, { kind: "post" | "account" }> =>
+  target?.kind === "post" || target?.kind === "account";
 
 export interface RenderFacts {
   /** BROWSER_CHAIN_READS. */

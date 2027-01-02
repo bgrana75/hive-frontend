@@ -28,7 +28,7 @@ import {
   type UserListPage,
   type UserProfile,
 } from "./user";
-import { bridgeProfileRow, bridgeProfileSchema, toUser, toUserProfile, type HafsqlProfileRow } from "./user-map";
+import { bridgeProfileRow, bridgeProfileSchema, followListMethod, followListSchema, followNamesOf, toUser, toUserProfile, type HafsqlProfileRow } from "./user-map";
 
 export { bridgeProfileRow, toUser, toUserProfile };
 
@@ -197,8 +197,6 @@ export async function getUserList(account: string, list: ProfileList, cursor: Us
   return cachedUserList(account, list, cursor?.blockNum ?? null, cursor?.id ?? null);
 }
 
-const followListSchema = z.array(z.object({ follower: z.string(), following: z.string() }));
-
 async function cachedUserList(account: string, list: ProfileList, blockNum: number | null, id: number | null): Promise<UserListPage> {
   "use cache";
   cacheLife(LIST_CACHE_LIFE);
@@ -234,9 +232,8 @@ async function readUserList(account: string, list: ProfileList, blockNum: number
     },
     fallback: async () => {
       if (blockNum !== null) throw new Error("user.list: later pages need HafSQL");
-      const method = list === "followers" ? "condenser_api.get_followers" : "condenser_api.get_following";
-      const follows = await hiveRpc.call(method, [account, "", "blog", USER_LIST_PAGE_SIZE], followListSchema, BRIDGE_OPTIONS);
-      const names = follows.map((row) => (list === "followers" ? row.follower : row.following));
+      const follows = await hiveRpc.call(followListMethod(list), [account, "", "blog", USER_LIST_PAGE_SIZE], followListSchema, BRIDGE_OPTIONS);
+      const names = followNamesOf(follows, list);
       if (names.length === 0) return { users: [], nextCursor: null };
       const profiles = await hiveRpc.call("bridge.get_profiles", { accounts: names }, z.array(bridgeProfileSchema), BRIDGE_OPTIONS);
       return { users: profiles.map((profile) => toUser(bridgeProfileRow(profile))), nextCursor: null, degraded: true };

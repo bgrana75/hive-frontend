@@ -958,17 +958,28 @@ happen in the reader's browser, against public Hive API nodes; the server makes 
 **Who gets what** (one pure function, `renderModeOf` in `src/domain/existence/render-mode.ts`; applied by
 `browserRead` in `src/proxy.ts`):
 
-| Requester | Post or snap in the mirror | Post or snap not in the mirror | Profile (main page, Snaps tab) |
+| Requester | Post or snap in the mirror | Post or snap not in the mirror | Profile (any section) |
 |---|---|---|---|
 | Signed in (session cookie) | server page | server page (HafSQL, then the Hive API) | server page |
 | Verified search engine | server page | server page, Hive API only, its own share (`HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND`, default 4/s) | server page, same share |
-| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` | author with content in the mirror: server page, lists from the mirror, header read by the browser; else (main page) **the account shell** |
+| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` | main page of an author with nothing in the mirror: **the account shell**; else the server page, marked |
 | Anyone else, client navigation or prefetch | server page | the page route, marked: it renders the browser view, no read | the page route, marked |
 
-The other profile sections (comments, likes, communities, wallet, follower lists) keep the server's path and
-its anonymous Hive API share. A marked profile's posts and snaps lists are the mirror's first page alone
-(`fillFirstPage: false`: no chain read to fill a short page); their Load more past the mirror is a Server
-Action, never marked, so it still uses the server's anonymous share (rate-limited per requester).
+A marked profile page makes no server chain read and no existence lookup (the mirror alone decides; an
+unknown account is found out by the browser, which shows the one `MissingNotice`). By section:
+
+| Section | Anonymous reader (marked) |
+|---|---|
+| Header | read in the browser (`bridge.get_profile`) |
+| Posts, Snaps | the mirror's first page alone (`fillFirstPage: false`); the account shell reads posts in the browser (`bridge.get_account_posts`) |
+| Likes | our `like` index with the mirror's cards; liked items outside the mirror are left out (`mirrorOnly`) |
+| Communities | subscriptions read in the browser (`bridge.list_all_subscriptions`), titles and counts from our mirror through `communityDetailsFor` (a Server Action, DB only) |
+| Followers, Following | read in the browser (`condenser_api.get_followers` / `get_following`, then `bridge.get_profiles`), in the node's order (by name), Load more from the last name |
+| Comments | **Log in** (`SignInToSee`): replies need HafSQL, and in the browser each reply's thread title would cost one more read per thread |
+| Wallet | **Log in** (`SignInToSee`): eight Hive API reads a load, and the balance mapping lives inside the wallet DAL; porting it to a pure module is its own change |
+
+Load more past the mirror (posts, snaps, likes) is a Server Action, never marked, so it still uses the server's
+anonymous share (rate-limited per requester).
 
 - **No lookup for the shell.** The proxy asks the mirror only (`mirrorHolds`, our DB, remembered like the
   existence answers); a post the mirror knows was deleted is its 404. Nothing asks the chain, so "not found"

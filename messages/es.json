@@ -329,7 +329,12 @@
       "description": "Tu navegador lee esta página desde nodos públicos de Hive, y ninguno respondió. Revisa tu conexión e inténtalo de nuevo."
     },
     "loading": "Cargando desde Hive",
-    "shellTitle": "Cargando"
+    "shellTitle": "Cargando",
+    "signInToSee": {
+      "title": "Inicia sesión para ver esta sección",
+      "description": "Sus datos se leen de la blockchain de Hive, lo que hacemos para quien ha iniciado sesión. Iniciar sesión es gratis con cualquier billetera Hive.",
+      "login": "Iniciar sesión"
+    }
   },
   "UI": {
     "loading": "Cargando",

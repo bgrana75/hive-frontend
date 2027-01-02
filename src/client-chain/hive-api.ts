@@ -73,6 +73,7 @@ export function createHiveApi({ nodes = PUBLIC_HIVE_NODES, fetch: send = (...arg
       await slot();
       try {
         let lastError = "no node answered";
+        let invalid = false;
         for (const node of order()) {
           let response: Response;
           try {
@@ -102,11 +103,17 @@ export function createHiveApi({ nodes = PUBLIC_HIVE_NODES, fetch: send = (...arg
             lastError = "rpc error";
             continue;
           }
-          const parsed = schema.safeParse(body?.result);
-          if (!parsed.success) throw new HiveApiError("invalid", `${method}: the answer did not parse`);
+          // Not JSON-RPC (a proxy's error page with status 200), or an answer this node shapes differently: the next node.
+          const parsed = body === null ? null : schema.safeParse(body.result);
+          if (!parsed?.success) {
+            restingUntil.set(node, now() + NODE_REST_MS);
+            invalid ||= parsed !== null;
+            lastError = parsed === null ? "not JSON-RPC" : "did not parse";
+            continue;
+          }
           return parsed.data;
         }
-        throw new HiveApiError("unavailable", `${method}: ${lastError}`);
+        throw new HiveApiError(invalid ? "invalid" : "unavailable", `${method}: ${lastError}`);
       } finally {
         release();
       }

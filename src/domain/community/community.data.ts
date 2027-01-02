@@ -29,6 +29,8 @@ import { hafsql, readWithFallback, type Sourced } from "@/server/hafsql";
 import { hiveRpc } from "@/server/hive-rpc";
 
 import {
+  accountCommunitiesOf,
+  bridgeSubscriptionsSchema,
   communityRules,
   DIRECTORY_PAGE_SIZE,
   isTeamRole,
@@ -43,6 +45,8 @@ import {
   type CommunityExtras,
   type CommunityProfile,
   type CommunitySummary,
+  subscriptionsOfBridge,
+  type Subscription,
 } from "./community";
 
 /**
@@ -446,13 +450,6 @@ async function cachedCommunityDirectory(query: string, page: number, pageSize: n
   };
 }
 
-/** A subscription as hivemind stores it, with the account's role in that community when it has one. */
-export interface Subscription {
-  community: string;
-  /** hivemind's role name (`owner`, `admin`, `mod`, `member`, `muted` …), or null. */
-  role: string | null;
-}
-
 /**
  * The communities `account` subscribes to, newest subscription first, at most `limit`:
  * `hafsql.community_subs` by account, the role from `hafsql.community_roles` by its unique key
@@ -488,11 +485,8 @@ export async function readSubscriptions(
  */
 export async function readChainSubscriptions(account: string, limit: number): Promise<Subscription[]> {
   const rows = await hiveRpc.call("bridge.list_all_subscriptions", { account }, bridgeSubscriptionsSchema, BRIDGE_OPTIONS);
-  return rows.slice(0, limit).map(([community, , role]) => ({ community, role: role === "guest" ? null : role }));
+  return subscriptionsOfBridge(rows, limit);
 }
-
-/** `[community, title, role, label]` rows of `bridge.list_all_subscriptions`. */
-const bridgeSubscriptionsSchema = z.array(z.tuple([z.string(), z.string(), z.string(), z.string()]).rest(z.unknown()));
 
 /** A profile's Communities tab revalidates every 10 minutes: subscriptions change rarely. */
 const ACCOUNT_COMMUNITIES_CACHE_LIFE = { stale: 60, revalidate: 600, expire: 3_600 } as const;
@@ -519,15 +513,17 @@ async function readAccountCommunities(account: string): Promise<AccountCommunity
   const { value: subscriptions, source } = await readSubscriptions(account, MAX_ACCOUNT_COMMUNITIES, { timeoutMs: 5_000, maxAttempts: 2 });
   shortenOnFallback(source);
   if (subscriptions.length === 0) return [];
-  const rows = await getDb().community.findMany({
-    where: { name: { in: subscriptions.map(({ community }) => community) } },
-    select: DETAIL_SELECT,
-  });
-  const byName = new Map(rows.map((row) => [row.name, toCommunityDetail(row)]));
-  return subscriptions.map(({ community, role }) => ({
-    ...(byName.get(community) ?? { ...toCommunityRef(community, null), subscribers: 0, about: "", activeAuthors: 0 }),
-    role: isTeamRole(role) ? role : null,
-  }));
+  return accountCommunitiesOf(subscriptions, await getCommunityDetails(subscriptions.map(({ community }) => community)));
+}
+
+/**
+ * The communities among `names` the mirror knows, as details (by primary key, uncached): for a
+ * profile's Communities tab, whose subscriptions the reader's browser read (docs/HAFSQL_NOTES.md §20).
+ */
+export async function getCommunityDetails(names: readonly string[]): Promise<CommunityDetail[]> {
+  if (names.length === 0) return [];
+  const rows = await getDb().community.findMany({ where: { name: { in: [...names] } }, select: DETAIL_SELECT });
+  return rows.map(toCommunityDetail);
 }
 
 /**

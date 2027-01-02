@@ -3,18 +3,9 @@ import type { Metadata } from "next";
 import { PendingPostSwitch } from "@/components/post/pending-post";
 import type { MissingKind } from "@/domain/existence/existence";
 
-import { NotBuiltNotice, NotBuiltPage, notBuiltMetadata, type NotBuiltFeature } from "./not-built";
+import { MissingNotice, missingFeatureOf } from "./missing-notice";
+import { notBuiltMetadata } from "./not-built";
 import { PageLayout } from "./page-layout";
-
-/** The notice of each missing kind (`null`: any other unknown URL). */
-const FEATURE: Record<MissingKind, NotBuiltFeature> = {
-  post: "postNotFound",
-  account: "userNotFound",
-  community: "communityNotFound",
-  topic: "topicNotFound",
-};
-
-const featureOf = (kind: MissingKind | null): NotBuiltFeature => (kind ? FEATURE[kind] : "notFound");
 
 /**
  * The ONE "not found" page body for an unknown post, account, community, topic or URL: the shared
@@ -24,17 +15,20 @@ const featureOf = (kind: MissingKind | null): NotBuiltFeature => (kind ? FEATURE
  * it from this tab shows as pending instead (PendingPostSwitch), until the page can show it.
  */
 export function MissingPage({ kind }: { kind: MissingKind | null }) {
-  if (kind !== "post") return <NotBuiltPage feature={featureOf(kind)} />;
   return (
     <PageLayout>
-      <PendingPostSwitch state="missing">
-        <NotBuiltNotice feature="postNotFound" />
-      </PendingPostSwitch>
+      {kind === "post" ? (
+        <PendingPostSwitch state="missing">
+          <MissingNotice kind="post" />
+        </PendingPostSwitch>
+      ) : (
+        <MissingNotice kind={kind} />
+      )}
     </PageLayout>
   );
 }
 
 /** The <title> of a not-found page. */
 export function missingMetadata(kind: MissingKind | null): Promise<Metadata> {
-  return notBuiltMetadata(featureOf(kind));
+  return notBuiltMetadata(missingFeatureOf(kind));
 }

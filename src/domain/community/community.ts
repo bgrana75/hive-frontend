@@ -114,6 +114,32 @@ export interface AccountCommunity extends CommunityDetail {
 /** Most subscriptions a profile lists (the same bound as the viewer's own "Your communities"). */
 export const MAX_ACCOUNT_COMMUNITIES = 200;
 
+/** A subscription as hivemind stores it, with the account's role in that community when it has one. */
+export interface Subscription {
+  community: string;
+  /** hivemind's role name (`owner`, `admin`, `mod`, `member`, `muted` …), or null. */
+  role: string | null;
+}
+
+/** `[community, title, role, label]` rows of `bridge.list_all_subscriptions`. */
+export const bridgeSubscriptionsSchema = z.array(z.tuple([z.string(), z.string(), z.string(), z.string()]).rest(z.unknown()));
+
+/** The ONE mapping of `bridge.list_all_subscriptions` rows (server fallback and the reader's browser): first `limit`, in the bridge's order. */
+export const subscriptionsOfBridge = (rows: z.infer<typeof bridgeSubscriptionsSchema>, limit: number): Subscription[] =>
+  rows.slice(0, limit).map(([community, , role]) => ({ community, role: role === "guest" ? null : role }));
+
+/**
+ * The ONE place subscriptions become a profile's community rows: the mirror's details where it has
+ * them (else the name alone), with the account's team role.
+ */
+export function accountCommunitiesOf(subscriptions: readonly Subscription[], details: readonly CommunityDetail[]): AccountCommunity[] {
+  const byName = new Map(details.map((detail) => [detail.name, detail]));
+  return subscriptions.map(({ community, role }) => ({
+    ...(byName.get(community) ?? { ...toCommunityRef(community, null), subscribers: 0, about: "", activeAuthors: 0 }),
+    role: isTeamRole(role) ? role : null,
+  }));
+}
+
 // ---------------------------------------------------------------------------------------------
 // The directory
 

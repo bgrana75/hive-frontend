@@ -329,7 +329,12 @@
       "description": "Your browser reads this page from public Hive nodes, and none of them answered. Check your connection and try again."
     },
     "loading": "Loading from Hive",
-    "shellTitle": "Loading"
+    "shellTitle": "Loading",
+    "signInToSee": {
+      "title": "Log in to see this section",
+      "description": "Its data is read from the Hive blockchain, which we do for signed-in readers. Logging in is free with any Hive wallet.",
+      "login": "Log in"
+    }
   },
   "UI": {
     "loading": "Loading",

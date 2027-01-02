@@ -36,15 +36,17 @@ export const likedTag = (account: string) => `liked:${account}`;
 
 /**
  * One page of the posts and snaps `account` liked, newest like first, after `cursor` (null for the
- * first page). `own`: the account itself is reading. Throws when a page needs HafSQL and it fails.
+ * first page). `own`: the account itself is reading. `mirrorOnly`: liked items outside the mirror are
+ * left out instead of read from the chain (a page whose chain reads the reader's browser makes,
+ * docs/HAFSQL_NOTES.md §20). Throws when a page needs HafSQL and it fails.
  */
-export async function getLikedContent(account: string, cursor: string | null, own = false): Promise<LikedPage> {
+export async function getLikedContent(account: string, cursor: string | null, own = false, { mirrorOnly = false } = {}): Promise<LikedPage> {
   await connection();
   if (!isAccountName(account)) return { items: [], nextCursor: null, asOf: new Date().toISOString() };
-  return cachedLikedContent(account, decodeLikedCursor(cursor), own);
+  return cachedLikedContent(account, decodeLikedCursor(cursor), own, mirrorOnly);
 }
 
-async function cachedLikedContent(account: string, cursor: LikedCursor | null, own: boolean): Promise<LikedPage> {
+async function cachedLikedContent(account: string, cursor: LikedCursor | null, own: boolean, mirrorOnly: boolean): Promise<LikedPage> {
   "use cache";
   cacheLife(LIKED_CACHE_LIFE);
   cacheTag(likedTag(account));
@@ -66,7 +68,7 @@ async function cachedLikedContent(account: string, cursor: LikedCursor | null, o
     return !posts.has(key) && !snaps.has(key);
   });
   // Not in the mirror: older than its 30 days (or hidden from this reader, then hidden again here).
-  const read = missing.length === 0 ? new Map<string, ChainContent>() : await refusable("like.older", () => chainContentByKeys(missing), REFUSED);
+  const read = missing.length === 0 || mirrorOnly ? new Map<string, ChainContent>() : await refusable("like.older", () => chainContentByKeys(missing), REFUSED);
   const chain = read === REFUSED ? new Map<string, ChainContent>() : read;
   shortenOnFallback(...[...chain.values()].map((content) => content.source));
   const [chainPosts, chainSnaps] = await Promise.all([

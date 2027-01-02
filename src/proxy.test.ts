@@ -320,15 +320,17 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     expect(m.targetExists).not.toHaveBeenCalled();
   });
 
-  it("counts client navigations too, and leaves other profile sections, communities and topics to the usual checks", async () => {
+  it("marks every profile section with no chain lookup, counts client navigations too, and leaves communities and topics to the usual checks", async () => {
     await proxy(new NextRequest("http://localhost:3400/@alice/x", { headers: { accept: "*/*" } }));
     expect(m.served).toHaveBeenCalledWith("post", "browser-view");
     m.mark.mockClear();
-    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/comments", { headers: PAGE_LOAD })))).toBe(
-      "http://localhost:3400/en/user/alice/comments",
-    );
+    expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/@alice/wallet", { headers: PAGE_LOAD })))).toBe("http://localhost:3400/en/user/alice/wallet");
+    expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
+    expect(m.served).toHaveBeenCalledWith("account", "browser-view");
+    expect(m.targetExists).not.toHaveBeenCalled();
+    m.mark.mockClear();
     expect(rewriteOf(await proxy(new NextRequest("http://localhost:3400/c/hive-12345", { headers: PAGE_LOAD })))).toBe("http://localhost:3400/en/c/hive-12345");
-    expect(m.targetExists).toHaveBeenCalledTimes(2);
+    expect(m.targetExists).toHaveBeenCalledTimes(1);
     expect(m.mark).not.toHaveBeenCalled();
   });
 

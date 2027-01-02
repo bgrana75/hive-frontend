@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ChainReadFailed } from "@/components/chain/chain-read-failed";
 import { useChainRead } from "@/components/chain/use-chain-read";
 import { BrowserCommentThread } from "@/components/comment/browser-comment-thread";
-import { NotBuiltNotice } from "@/components/shell/not-built-notice";
+import { MissingNotice } from "@/components/shell/missing-notice";
 import { useDocumentTitle } from "@/components/shell/use-document-title";
 import { parseCommentSort, type CommentSort } from "@/domain/comment/comment";
 import { routeTargetOf } from "@/domain/existence/existence";
@@ -27,7 +27,7 @@ export function BrowserPermalink({ target }: { target?: Key & { sort: CommentSor
   const fromAddress = useAddressTarget(target === undefined);
   const key = target ?? fromAddress;
   if (key === undefined) return <PostPageSkeleton />;
-  if (key === null) return <NotBuiltNotice feature="postNotFound" />;
+  if (key === null) return <MissingNotice kind="post" />;
   return <PermalinkRead author={key.author} permlink={key.permlink} sort={key.sort} />;
 }
 
@@ -41,7 +41,7 @@ function PermalinkRead({ author, permlink, sort }: Key & { sort: CommentSort }) 
   useDocumentTitle(found === null ? null : found.kind === "post" ? found.page.post.title : snaps("detail.title", { name: found.page.snap.author.name }));
   if (permalink.status === "loading") return <PostPageSkeleton />;
   if (permalink.status === "failed") return <ChainReadFailed retry={permalink.retry} />;
-  if (permalink.status === "missing") return <NotBuiltNotice feature="postNotFound" />;
+  if (permalink.status === "missing") return <MissingNotice kind="post" />;
   return (
     <PermalinkView
       permalink={permalink.value}

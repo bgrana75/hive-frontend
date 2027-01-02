@@ -329,7 +329,12 @@
       "description": "Seu navegador lê esta página em nós públicos da Hive, e nenhum deles respondeu. Verifique sua conexão e tente de novo."
     },
     "loading": "Carregando da Hive",
-    "shellTitle": "Carregando"
+    "shellTitle": "Carregando",
+    "signInToSee": {
+      "title": "Entre para ver esta seção",
+      "description": "Os dados dela são lidos da blockchain Hive, o que fazemos para quem está conectado. Entrar é grátis com qualquer carteira Hive.",
+      "login": "Entrar"
+    }
   },
   "UI": {
     "loading": "Carregando",

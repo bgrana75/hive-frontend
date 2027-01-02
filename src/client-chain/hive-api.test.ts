@@ -54,6 +54,16 @@ describe("the browser's Hive API client", () => {
     await expect(api.call("m", [], z.string())).resolves.toBe("b");
   });
 
+  it("fails over on an answer that is not JSON-RPC (an error page with status 200) or does not parse", async () => {
+    const answers: Record<string, () => Response> = {
+      "https://a.example": () => new Response("<html>busy</html>", { status: 200 }),
+      "https://b.example": () => ok("not a number"),
+      "https://c.example": () => ok(7),
+    };
+    const { api } = setup((node) => answers[node]!());
+    for (let index = 0; index < 3; index++) await expect(api.call("m", [], z.number())).resolves.toBe(7);
+  });
+
   it("says `unknown` for a key the node says does not exist, `unavailable` when no node answers, `invalid` for a bad answer", async () => {
     const unknown = setup(() => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "Post a/b does not exist" } })));
     await expect(unknown.api.call("m", [], z.string())).rejects.toMatchObject({ kind: "unknown" });

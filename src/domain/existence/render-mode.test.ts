@@ -16,7 +16,6 @@ describe("renderModeOf", () => {
       { ...anonymous, requester: "signed-in" as const },
       { ...anonymous, requester: "crawler" as const },
       { ...anonymous, enabled: false },
-      { ...anonymous, target: { kind: "account", name: "alice", section: "comments" } as const },
       { ...anonymous, target: { kind: "community", name: "hive-1" } as const },
     ]) {
       expect(renderModeOf({ ...facts, document: true, mirrored: false })).toBe("server");
@@ -33,11 +32,13 @@ describe("profiles", () => {
     expect(readsInBrowser({ ...profile, mirrored: true })).toBe(true);
   });
 
-  it("reads the snaps tab in the browser without a shell, and leaves the other sections to the server", () => {
-    const snaps = { ...anonymous, target: { kind: "account", name: "alice", section: "snaps" } as const };
-    expect(readsInBrowser({ ...snaps, mirrored: false })).toBe(true);
-    expect(renderModeOf({ ...snaps, document: true, mirrored: false })).toBe("server");
-    expect(isBrowserReadTarget({ kind: "account", name: "alice", section: "wallet" })).toBe(false);
+  it("marks every other section without a shell (its page renders the browser views)", () => {
+    for (const section of ["snaps", "comments", "likes", "communities", "wallet", "followers", "following"]) {
+      const facts = { ...anonymous, target: { kind: "account", name: "alice", section } as const };
+      expect(readsInBrowser({ ...facts, mirrored: false })).toBe(true);
+      expect(renderModeOf({ ...facts, document: true, mirrored: false })).toBe("server");
+    }
+    expect(isBrowserReadTarget({ kind: "community", name: "hive-1" })).toBe(false);
   });
 });
 
