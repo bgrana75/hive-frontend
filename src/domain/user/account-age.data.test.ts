@@ -19,8 +19,8 @@ const created = { alice: new Date("2026-12-01T08:00:00Z"), bob: new Date("2026-0
 
 vi.mock("@/server/db", () => ({
   getDb: () => ({
-    $queryRaw: async (strings: TemplateStringsArray, limit: number) => {
-      m.limits.push(limit);
+    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      m.limits.push(values.at(-1) as number);
       m.queries.push(strings.join("?"));
       return m.missing.map((author) => ({ author }));
     },
@@ -103,10 +103,11 @@ describe("the account-ages stream", () => {
 });
 
 describe("who gets an age", () => {
-  it("authors of mirrored content first, then readers here (an interest profile), for the counted-reader rule", async () => {
+  it("authors of mirrored content first, then the window's likers and readers, for the counted-reader rule", async () => {
     await ingestAccountAges();
     expect(m.queries[0]).toContain("FROM content c");
-    expect(m.queries[0]).toContain("SELECT p.account, NULL FROM interest_profile p");
+    expect(m.queries[0]).toContain("SELECT r.account, NULL FROM (");
+    expect(m.queries[0]).not.toContain("interest_profile");
     expect(m.queries[0]).toContain("ORDER BY newest DESC NULLS LAST");
   });
 });

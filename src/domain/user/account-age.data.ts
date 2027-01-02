@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { emptyQueryStats, recordCalls, type StreamResult } from "@/domain/ingest/ingest";
 import { bulkUpsert, finishRun, inTransaction, meteredHafsql, type BulkWrite } from "@/domain/ingest/ingest.data";
+import { HOT_WINDOW_DAYS } from "@/domain/post/post";
+import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/server/db";
 import { hiveRpc } from "@/server/hive-rpc";
 import { chainTimeSchema } from "@/lib/hive-time";
@@ -12,7 +14,7 @@ import { ACCOUNT_AGE_INGEST, toAccountAgeRows } from "./account-age";
 
 /**
  * The `account-ages` ingest stream (docs/INGEST.md): stores when each author of mirrored content, and
- * each reader here, created their Hive account, once (it never changes). Each pass takes the authors of mirrored
+ * each account that recently liked or read a post (the counted-reader rule), created their Hive account, once (it never changes). Each pass takes the authors of mirrored
  * posts and snaps that have no row yet, newest content first (a newcomer's first post gets its row
  * in the same light pass), at most ACCOUNT_AGE_INGEST.maxPerPass. The same query fills a fresh
  * table: no separate backfill. Two readers, one mapper (`toAccountAgeRows`) and one writer:
@@ -35,20 +37,36 @@ const ACCOUNT_AGE_WRITE: BulkWrite = {
 type Reader = (names: readonly string[]) => Promise<Map<string, Date>>;
 
 /**
- * Accounts without a stored creation time: authors of mirrored content, those with the newest content
- * first, then readers here (accounts with an interest profile: they like, save, read or comment here),
- * whose age the counted-reader rule reads (COUNTED_READER, src/domain/feed/feed.ts).
+ * The accounts the counted-reader rule judges (COUNTED_READER, src/domain/feed/feed.ts): whoever liked
+ * a post of the last HOT_WINDOW_DAYS (`like` by `(author, permlink)` from the window's `content`; likes
+ * are open custom_json, so the liker may never visit us) or left a reading event in that window
+ * (`reading_event (created_at)`), as a one-column SQL set (`account`). Bounded by the window, which is
+ * where the rule applies (Hot's candidates, the `read-stats` rebuild). Shared with the `reputations`
+ * stream (author-reputation.data.ts).
  */
-async function authorsWithoutAge(limit: number): Promise<string[]> {
+export function recentActorsSql(since: Date): Prisma.Sql {
+  return Prisma.sql`SELECT k.account FROM content c
+      JOIN "like" k ON k.author = c.author AND k.permlink = c.permlink
+      WHERE c.created_at > ${since}
+    UNION
+    SELECT e.account FROM reading_event e WHERE e.created_at > ${since}`;
+}
+
+/**
+ * Accounts without a stored creation time: authors of mirrored content, those with the newest content
+ * first, then the window's likers and readers (`recentActorsSql`), whose age the counted-reader rule reads.
+ */
+async function authorsWithoutAge(limit: number, now: Date): Promise<string[]> {
+  const since = new Date(now.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const rows = await getDb().$queryRaw<{ author: string }[]>`
     SELECT author FROM (
       SELECT c.author, max(c.created_at) AS newest FROM content c
       WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = c.author)
       GROUP BY c.author
       UNION ALL
-      SELECT p.account, NULL FROM interest_profile p
-      WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = p.account)
-        AND NOT EXISTS (SELECT 1 FROM content c WHERE c.author = p.account)
+      SELECT r.account, NULL FROM (${recentActorsSql(since)}) r
+      WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = r.account)
+        AND NOT EXISTS (SELECT 1 FROM content c WHERE c.author = r.account)
     ) due
     ORDER BY newest DESC NULLS LAST
     LIMIT ${limit}`;
@@ -57,7 +75,7 @@ async function authorsWithoutAge(limit: number): Promise<string[]> {
 
 async function storeAccountAges(stream: "account-ages", read: Reader, stats: StreamResult["hafsql"], batch: number): Promise<StreamResult> {
   const started = performance.now();
-  const names = await authorsWithoutAge(ACCOUNT_AGE_INGEST.maxPerPass);
+  const names = await authorsWithoutAge(ACCOUNT_AGE_INGEST.maxPerPass, new Date());
   let written = 0;
   let found = 0;
   for (let start = 0; start < names.length; start += batch) {

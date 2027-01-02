@@ -601,8 +601,10 @@ counts, `COUNTED_READER` / `isCountedReader` in src/domain/feed/feed.ts, with on
   (`minRawReputation`, user.ts: 25 ↔ raw ≥ −10⁹).
 - **Not automated** (`automated_account`).
 - **Missing data:** account ages and reputations are our `account_age` table, which only held authors. The
-  `account-ages` and `reputations` streams now also cover readers here (accounts with an interest profile: they
-  like, save, read or comment here), authors first, in the same batched reads (no per-request chain read, no new
+  `account-ages` and `reputations` streams now also cover whoever the rule judges: accounts that liked a post of
+  the last 7 days (likes are open custom_json, so a liker may never visit us) or left a reading event in those 7
+  days (`recentActorsSql`, account-age.data.ts; `like` by `(author, permlink)` from the window's posts and
+  `reading_event (created_at)`), authors first, in the same batched reads (no per-request chain read, no new
   query shape on HafSQL: more names in the same `= ANY` lookups, a few hundred accounts). An account with **no age
   row is not counted** (fail closed: the age is the guard; a new reader's row arrives within a pass or two). A
   **reputation not read yet passes** (hivemind gives a new account 25, at the floor).
