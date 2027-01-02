@@ -329,6 +329,25 @@ async function cachedSnapPage(author: string, permlink: string): Promise<SnapPag
   return refusable("snap.page", () => readSnapPage(author, permlink), REFUSED);
 }
 
+/**
+ * A snap's page from our mirror alone (`getMirroredPostPage`'s twin): `deleted` when the mirror knows
+ * it was deleted, null when it does not hold it (a reply in a snap's thread, an older snap). Never a chain read.
+ */
+export async function getMirroredSnapPage(author: string, permlink: string): Promise<SnapPage | "deleted" | null> {
+  await connection();
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  return cachedMirroredSnapPage(author, permlink);
+}
+
+async function cachedMirroredSnapPage(author: string, permlink: string): Promise<SnapPage | "deleted" | null> {
+  "use cache";
+  cacheLife(SNAP_PAGE_CACHE_LIFE);
+  cacheTag(SNAPS_CACHE_TAG, snapCacheTag(author, permlink));
+  const row = await mirroredSnapRow(author, permlink);
+  if (!row) return null;
+  return row.deleted ? "deleted" : { snap: toSnapDetail(row, new Date(), await getContentRenderer("snap")), focus: null };
+}
+
 async function readSnapPage(author: string, permlink: string): Promise<SnapPage | null> {
   const asOf = new Date();
   const render = await getContentRenderer("snap");

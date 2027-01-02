@@ -14,7 +14,7 @@ import {
   type MissingKind,
 } from "@/domain/existence/existence";
 import { mirrorHolds, targetExists } from "@/domain/existence/existence.data";
-import { mayReadInBrowser, readsInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
+import { readsInBrowser, renderModeOf, SHELL_PATHS, type RequesterClass } from "@/domain/existence/render-mode";
 import { NOINDEX, ROBOTS_HEADER, robotsHeaderOf } from "@/domain/seo/indexing";
 import { SESSION_COOKIE } from "@/domain/session/session";
 import { crawlerVerifier } from "@/server/crawler-dns";
@@ -136,7 +136,7 @@ async function browserRead(request: NextRequest, pathname: string): Promise<"ser
   };
   const facts = { enabled: env.BROWSER_CHAIN_READS, requester, target, read };
   // A URL whose form names no page, or one its page redirects (upper case), is left to the usual checks.
-  if (!mayReadInBrowser(facts) || (target?.kind !== "post" && target?.kind !== "account") || formVerdict(target) !== "lookup") {
+  if (!readsInBrowser(facts) || (target?.kind !== "post" && target?.kind !== "account") || formVerdict(target) !== "lookup") {
     count(requester);
     return null;
   }
@@ -145,13 +145,8 @@ async function browserRead(request: NextRequest, pathname: string): Promise<"ser
     count(requester);
     return document ? "missing" : null;
   }
-  const mirrored = held === "live";
-  if (!readsInBrowser({ ...facts, mirrored })) {
-    count(requester);
-    return "server";
-  }
   markRequestAccess({ browserReads: true });
-  const mode = renderModeOf({ ...facts, document, mirrored });
+  const mode = renderModeOf({ ...facts, document, mirrored: held === "live" });
   count(mode === "shell" ? "shell" : "browser-view");
   return mode;
 }

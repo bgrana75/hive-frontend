@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { BrowserCommentThread } from "@/components/comment/browser-comment-thread";
 import { CommentThreadView } from "@/components/comment/comment-thread-view";
 
 import { CommunityAboutCard } from "@/components/community/community-about-card";
 import { BrowserPermalink } from "@/components/post/browser-permalink";
 import { PermalinkView, type PermalinkThread } from "@/components/post/permalink-view";
+import { BrowserAuthorCard } from "@/components/user/browser-author-card";
 import { PostPageSkeleton } from "@/components/post/post-page-skeleton";
 
 import { JsonLd } from "@/components/seo/json-ld";
@@ -30,7 +32,7 @@ import { getCommunity } from "@/domain/community/community.data";
 
 import { postLayoutOf, type PostDetail as PostDetailDto } from "@/domain/post/post";
 import type { Permalink } from "@/domain/post/permalink";
-import { getPermalink } from "@/domain/post/permalink.data";
+import { getMirroredPermalink, getPermalink } from "@/domain/post/permalink.data";
 import { postJsonLd } from "@/domain/seo/json-ld";
 import type { SnapPage } from "@/domain/snap/snap";
 
@@ -44,8 +46,8 @@ type Props = PageProps<"/[locale]/post/[author]/[permlink]">;
  * in a snap's thread) shows the snap view instead: the snap and its replies (`PermalinkView`).
  * The frame paints at once; the post streams in (mirror, else HafSQL), and the comments stream
  * after it from HafSQL (read in parallel with the post), so a slow or failed thread never holds
- * back or breaks the post. An anonymous reader's post outside the mirror is read by the
- * reader's browser instead (`shownPermalink`, docs/HAFSQL_NOTES.md §20).
+ * back or breaks the post. For an anonymous reader the server reads only the mirror and the
+ * reader's browser reads the rest (`shownPermalink`, docs/HAFSQL_NOTES.md §20).
  */
 export default async function PostPage({ params, searchParams }: Props) {
   const t = await getTranslations("Post");
@@ -60,18 +62,22 @@ export default async function PostPage({ params, searchParams }: Props) {
   );
 }
 
-/** What this request shows: the server's reads, or the browser view. */
-type Shown = { source: "server"; permalink: Permalink } | { source: "browser" };
+/** What this request shows: the server's reads, or (the reader's browser reads the chain) the mirror's, else the browser view. */
+type Shown = { source: "server" | "mirror"; permalink: Permalink } | { source: "browser" };
 
 /**
- * The permalink this request shows, or null (not found). An anonymous reader's post or snap that our
- * mirror does not hold (`readsChainInBrowser`: the proxy marked it, docs/HAFSQL_NOTES.md §20) is the
- * browser view, with no read on the server, never "could not load". `unavailable`: the server's chain
- * reads were refused now.
+ * The permalink this request shows, or null (not found). A page whose chain reads the reader's
+ * browser makes (`readsChainInBrowser`, docs/HAFSQL_NOTES.md §20) reads only our mirror: what it
+ * does not hold is the browser view, never "could not load". `unavailable`: the server's chain reads
+ * were refused now (signed-in readers and search engines only).
  */
 async function shownPermalink(params: Props["params"]): Promise<Shown | "unavailable" | null> {
   const { author, permlink } = await params;
-  if (await readsChainInBrowser()) return { source: "browser" };
+  if (await readsChainInBrowser()) {
+    const found = await getMirroredPermalink(author, permlink);
+    if (found === "deleted") return null;
+    return found ? { source: "mirror", permalink: found } : { source: "browser" };
+  }
   const found = await getPermalink(author, permlink);
   return found === null || found === "unavailable" ? found : { source: "server", permalink: found };
 }
@@ -94,7 +100,7 @@ async function PostView({ params, searchParams }: Props) {
       sort={sort}
       structuredData={(post) => <JsonLd data={postJsonLd(post)} />}
       more={(post) => <MoreVideosBox post={post} />}
-      thread={(thread) => <FirstComments {...thread} />}
+      thread={(thread) => (shown.source === "mirror" ? <BrowserCommentThread {...thread} /> : <FirstComments {...thread} />)}
     />
   );
 }
@@ -144,10 +150,11 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   const shown = await shownPermalink(params).catch(() => null);
   if (!shown || shown === "unavailable" || shown.source === "browser") return null;
   const found = shown.permalink;
+  const Author = shown.source === "mirror" ? BrowserAuthorCard : AuthorCard;
   if (found.kind === "snap") {
     return (
       <>
-        <AuthorCard user={found.page.snap.author} title={t("author")} />
+        <Author user={found.page.snap.author} title={t("author")} />
         <SnapsAbout />
       </>
     );
@@ -159,7 +166,7 @@ async function SidebarBoxes({ params }: Pick<Props, "params">) {
   return (
     <>
       {community ? <CommunityAboutCard community={community} /> : null}
-      <AuthorCard user={page.post.author} title={t("author")} />
+      <Author user={page.post.author} title={t("author")} />
     </>
   );
 }

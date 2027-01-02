@@ -287,12 +287,12 @@ describe("proxy: the reader's browser reads the chain (BROWSER_CHAIN_READS, docs
     expect(m.served).toHaveBeenCalledWith("post", "shell");
   });
 
-  it("renders a post the mirror holds as before, unmarked; one the mirror knows deleted is its 404", async () => {
+  it("renders a post the mirror holds as its page, marked (comments and author card read in the browser); one the mirror knows deleted is its 404", async () => {
     m.mirrorHolds.mockResolvedValue("live");
     const live = await proxy(new NextRequest("http://localhost:3400/@alice/a-post", { headers: PAGE_LOAD }));
     expect(rewriteOf(live)).toBe("http://localhost:3400/en/post/alice/a-post");
-    expect(m.mark).not.toHaveBeenCalled();
-    expect(m.served).toHaveBeenCalledWith("post", "anonymous");
+    expect(m.mark).toHaveBeenCalledWith({ browserReads: true });
+    expect(m.served).toHaveBeenCalledWith("post", "browser-view");
     m.mirrorHolds.mockResolvedValue("deleted");
     expect(missingHeaderOf(await proxy(new NextRequest("http://localhost:3400/@alice/gone", { headers: PAGE_LOAD })))).toBe("post");
     expect(m.targetExists).not.toHaveBeenCalled();

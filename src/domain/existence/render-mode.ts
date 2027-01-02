@@ -6,13 +6,12 @@ import type { RouteTarget } from "./existence";
  *
  * - signed-in readers: the page as the server renders it (HafSQL, then the Hive API);
  * - verified search engines: the same, with their own small share of the Hive API budget;
- * - a post or snap our mirror holds: rendered from it, as before;
  * - everyone else ("anonymous"), while BROWSER_CHAIN_READS is on: the server makes no chain read.
  *   A post the mirror does not hold, or a profile whose author has nothing in the mirror, is the
  *   light shell on a page load; the browser reads it from public Hive API nodes and decides "not
- *   found" itself. A profile the mirror knows is the server page with its lists from the mirror and
- *   its header read by the browser. Client navigations and prefetches render the page, which shows
- *   the same browser views.
+ *   found" itself. A post or profile the mirror knows is the server page from the mirror, its chain
+ *   extras (comments, the author's card, the profile header) read by the browser. Client navigations
+ *   and prefetches render the page, which shows the same browser views.
  */
 
 export type RequesterClass = "signed-in" | "crawler" | "anonymous";
@@ -42,16 +41,12 @@ export interface RenderFacts {
   read: boolean;
 }
 
-/** Whether a request may be left to the reader's browser at all (before the mirror is asked). */
-export const mayReadInBrowser = ({ enabled, requester, target, read }: RenderFacts): boolean =>
-  enabled && read && requester === "anonymous" && isBrowserReadTarget(target);
-
 /**
  * Whether the server leaves this request's chain reads to the reader's browser (the gateways then
- * refuse any at once): a post or snap the mirror does not hold, any profile page of the browser's sections.
+ * refuse any at once): every anonymous read of a post, snap or profile page, held by the mirror or not.
  */
-export const readsInBrowser = (facts: RenderFacts & { mirrored: boolean }): boolean =>
-  mayReadInBrowser(facts) && (facts.target?.kind === "account" || !facts.mirrored);
+export const readsInBrowser = ({ enabled, requester, target, read }: RenderFacts): boolean =>
+  enabled && read && requester === "anonymous" && isBrowserReadTarget(target);
 
 /**
  * "shell" for a page load the browser reads whose page the mirror does not hold (a profile: its main

@@ -273,6 +273,29 @@ async function cachedPostPage(author: string, permlink: string): Promise<PostPag
   return refusable("post.page", () => readPostPage(author, permlink), REFUSED);
 }
 
+/**
+ * A post's page from our mirror alone, for a page whose chain reads the reader's browser makes
+ * (`readsChainInBrowser`, docs/HAFSQL_NOTES.md §20): `deleted` when the mirror knows it was deleted,
+ * null when the mirror does not hold it as a root post (a reply, a snap, an older post: the browser
+ * reads it). A cross-post shows its original when the mirror holds that too. Never a chain read.
+ */
+export async function getMirroredPostPage(author: string, permlink: string): Promise<PostPage | "deleted" | null> {
+  await connection();
+  if (!isAccountName(author) || !isPermlink(permlink)) return null;
+  return cachedMirroredPostPage(author, permlink);
+}
+
+async function cachedMirroredPostPage(author: string, permlink: string): Promise<PostPage | "deleted" | null> {
+  "use cache";
+  cacheLife(POST_PAGE_CACHE_LIFE);
+  cacheTag(POSTS_CACHE_TAG, postCacheTag(author, permlink));
+  const row = await mirroredPostRow(author, permlink);
+  if (!row) return null;
+  if (row.deleted) return "deleted";
+  const page = await crossPostPage(row, cachedMirroredPostPage);
+  return page ?? { post: toPostDetail(row, new Date(), await getContentRenderer("post")), focus: null };
+}
+
 async function readPostPage(author: string, permlink: string): Promise<PostPage | null> {
   const asOf = new Date();
   const render = await getContentRenderer("post");
@@ -299,11 +322,14 @@ async function readPostPage(author: string, permlink: string): Promise<PostPage 
  * with the "Cross-posted by" line. Null for an ordinary post, and when the original is gone or is
  * not a plain root post: the cross-post's own page (its lead line links to the original) is shown.
  */
-async function crossPostPage(row: PostDetailRow): Promise<PostPage | null> {
+async function crossPostPage(
+  row: PostDetailRow,
+  readOriginal: (author: string, permlink: string) => Promise<PostPage | null | Refused | "deleted"> = cachedPostPage,
+): Promise<PostPage | null> {
   if (!row.cross_post_author || !row.cross_post_permlink) return null;
   if (!isAccountName(row.cross_post_author) || !isPermlink(row.cross_post_permlink)) return null;
-  const original = await cachedPostPage(row.cross_post_author, row.cross_post_permlink);
-  if (!original || original === REFUSED || original.focus !== null || original.post.crossPost) return null;
+  const original = await readOriginal(row.cross_post_author, row.cross_post_permlink);
+  if (!original || original === REFUSED || original === "deleted" || original.focus !== null || original.post.crossPost) return null;
   return { post: { ...original.post, crossPost: toCrossPostHeader(crossPostRowOf(row)) }, focus: null };
 }
 

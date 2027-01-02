@@ -98,7 +98,7 @@ src/
 ├── proxy.ts        The Next.js request proxy: the reader's language (rewrite to /<locale>/…), optimistic auth
 │                   redirects, the 404 status for unknown posts, accounts, communities and topics (src/domain/existence),
 │                   and the not-to-index header while SEARCH_INDEXING_ENABLED is off (docs/SEO.md). For an anonymous
-│                   reader's post, snap or profile the mirror does not hold it serves the light shell instead (`renderModeOf`,
+│                   reader's post, snap or profile the mirror does not hold it serves the light shell instead, and marks the rest (`renderModeOf`,
 │                   docs/HAFSQL_NOTES.md §20).
 ├── app/            Routes. Pages COMPOSE components and call the data access layer. No logic, no queries, no raw controls.
 │                   Every page is under app/[locale]/ (root layout there); app/global-not-found.tsx is the 404 document.
@@ -591,8 +591,8 @@ Rules:
   per Load more, cached per scope and cursor, never a backfill (`docs/HAFSQL_NOTES.md` §13, §18).
 - **HafSQL is a free public service: use it sparingly** (`docs/HAFSQL_NOTES.md` §16 "Sharing HafSQL").
   Request-time HafSQL is for signed-in readers only (a session cookie; `src/server/request-access.ts`, switch
-  `HAFSQL_SIGNED_IN_ONLY`). An anonymous reader's post or snap outside the mirror, and every profile page (header and
-  sections), make no server chain read at all: their browser reads it from public Hive API nodes (`src/client-chain`, `BROWSER_CHAIN_READS`,
+  `HAFSQL_SIGNED_IN_ONLY`). An anonymous reader's post or snap page (from the mirror, or outside it) and every profile page
+  (header and sections) make no server chain read at all: their browser reads what the mirror lacks (comments, author card) from public Hive API nodes (`src/client-chain`, `BROWSER_CHAIN_READS`,
   docs/HAFSQL_NOTES.md §20); verified search engines get the server page with their own small Hive API share. Anonymous and crawler traffic is served from the mirror and the public Hive API,
   within per-node and global call budgets, anonymous traffic capped to a share of them (`src/server/hive-rpc`);
   over budget a read degrades, a page is never shed for it. Request-time HafSQL has a global

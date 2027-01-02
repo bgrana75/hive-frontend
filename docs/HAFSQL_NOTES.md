@@ -962,8 +962,14 @@ happen in the reader's browser, against public Hive API nodes; the server makes 
 |---|---|---|---|
 | Signed in (session cookie) | server page | server page (HafSQL, then the Hive API) | server page |
 | Verified search engine | server page | server page, Hive API only, its own share (`HIVE_RPC_CRAWLER_MAX_CALLS_PER_SECOND`, default 4/s) | server page, same share |
-| Anyone else, page load | server page | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` | main page of an author with nothing in the mirror: **the account shell**; else the server page, marked |
-| Anyone else, client navigation or prefetch | server page | the page route, marked: it renders the browser view, no read | the page route, marked |
+| Anyone else, page load | server page from the mirror, marked: comments and the author card read in the browser | **the shell**: 200, noindex, canonical in a `Link` header, `Cache-Control: private, no-cache` | main page of an author with nothing in the mirror: **the account shell**; else the server page, marked |
+| Anyone else, client navigation or prefetch | server page from the mirror, marked (as above) | the page route, marked: it renders the browser view, no read | the page route, marked |
+
+A marked post or snap page the mirror holds is read from the mirror alone (`getMirroredPermalink`: post,
+else snap; a cross-post shows its original only when the mirror holds that too); its thread is
+`BrowserCommentThread` (`bridge.get_discussion` in the browser) and its Author box `BrowserAuthorCard`
+(`bridge.get_profile` in the browser). A reply (a comment's permalink) is never in the mirror, so it is the
+browser view.
 
 A marked profile page makes no server chain read and no existence lookup (the mirror alone decides; an
 unknown account is found out by the browser, which shows the one `MissingNotice`). By section:
@@ -985,8 +991,8 @@ anonymous share (rate-limited per requester).
   existence answers); a post the mirror knows was deleted is its 404. Nothing asks the chain, so "not found"
   is decided by the browser (the shared not-found notice, status 200 + noindex).
 - **The mark.** A marked request (`RequestAccess.browserReads`) has the Hive API share `browser`, which is
-  refused at once without trying a node, and no HafSQL (`hafsqlAllowed`). The post page then shows the browser
-  view and calls no chain read (`shownPermalink`). Rule: a page in browser mode must never call a cached chain
+  refused at once without trying a node, and no HafSQL (`hafsqlAllowed`). The post page then reads the mirror alone
+  and shows the browser view for what it does not hold (`shownPermalink`). Rule: a page in browser mode must never call a cached chain
   read: its refusal would be cached for 5–15 s and shared with other readers.
 - **Search engines** are verified by reverse then forward DNS (`src/domain/seo/crawlers.ts`, pure, over
   `src/server/crawler-dns.ts`): Google, Bing, Apple, Yandex, Baidu by host suffix; answers remembered 24 h,

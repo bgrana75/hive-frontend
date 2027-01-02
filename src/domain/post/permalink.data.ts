@@ -1,10 +1,10 @@
 import "server-only";
 
-import { getSnapPage } from "@/domain/snap/snap.data";
+import { getMirroredSnapPage, getSnapPage } from "@/domain/snap/snap.data";
 import { isExpectedRefusal } from "@/domain/source/source.data";
 
 import type { Permalink } from "./permalink";
-import { getPostPage } from "./post.data";
+import { getMirroredPostPage, getPostPage } from "./post.data";
 
 /**
  * What a Hive permalink is: a post (or a reply in a post's thread), else a snap (or a reply in a
@@ -24,3 +24,16 @@ export async function getPermalink(author: string, permlink: string): Promise<Pe
   }
 }
 
+/**
+ * A permalink from our mirror alone, for a page whose chain reads the reader's browser makes
+ * (`readsChainInBrowser`): `deleted` when the mirror knows it was deleted, null when it does not
+ * hold it (the browser reads it: `BrowserPermalink`). Never a chain read.
+ */
+export async function getMirroredPermalink(author: string, permlink: string): Promise<Permalink | "deleted" | null> {
+  const post = await getMirroredPostPage(author, permlink);
+  if (post === "deleted") return "deleted";
+  if (post) return { kind: "post", page: post };
+  const snap = await getMirroredSnapPage(author, permlink);
+  if (snap === "deleted") return "deleted";
+  return snap ? { kind: "snap", page: snap } : null;
+}

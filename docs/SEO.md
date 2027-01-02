@@ -132,7 +132,8 @@ canonical URL in a `Link: <…>; rel="canonical"` header, not shared-cached) tha
 A profile whose author has nothing in the mirror gets the account shell the same way (`/@name` canonical);
 a profile the mirror knows is its server page with the header filled by the browser (the page's title is the
 account name alone for anonymous readers). So what a search engine indexes is always the server page; a crawler that fails the DNS check (or claims a
-user agent it is not) sees only the shell and indexes nothing. Posts in the mirror are server pages for everyone.
+user agent it is not) sees only the shell and indexes nothing. Posts in the mirror are server pages for everyone (for anonymous readers their comments and Author box are
+read by the browser; the post itself, title, description and structured data are in the HTML).
 
 ## 6. Structured data
 
