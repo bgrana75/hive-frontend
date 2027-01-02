@@ -5,7 +5,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { UserLink } from "@/components/user/user-link";
-import type { Funding, Proposal } from "@/domain/governance/governance";
+import { canVoteProposal, type Funding, type Proposal } from "@/domain/governance/governance";
 import { formatAmountCompact, formatAmountWithSymbol, type Amount } from "@/domain/wallet/wallet";
 
 import { GovernanceFacts } from "./governance-facts";
@@ -22,7 +22,8 @@ function RowAmount({ amount, message }: { amount: Amount; message: (formatted: s
 
 /**
  * A proposal in the list: id and title (its post on this site), creator and receiver, funding (active
- * ones) or when it starts or ended, the viewer's support, Support / Remove support; then daily pay,
+ * ones) or when it starts or ended, the viewer's support, Support / Remove support (not on an ended
+ * one: canVoteProposal); then daily pay,
  * period, total and votes. The return proposal is drawn as the funding line instead.
  */
 export function ProposalRow({ proposal }: { proposal: Proposal }) {
@@ -33,7 +34,8 @@ export function ProposalRow({ proposal }: { proposal: Proposal }) {
   // Logged out, the press opens the login dialog; while the votes are unknown it waits.
   const disabled = state.status === "loading" || state.status === "error";
   const date = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeZone: "UTC" });
-  const button = (
+  // An ended proposal keeps "Your support" but offers no control (canVoteProposal).
+  const button = !canVoteProposal(proposal) ? null : (
     <GovernanceVoteButton
       kind="proposals"
       voted={voted}

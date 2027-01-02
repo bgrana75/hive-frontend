@@ -278,6 +278,26 @@ export function fundingOf(active: readonly FundingInput[], returnProposalId: num
   return result;
 }
 
+/**
+ * Whether support for a proposal can still be given or removed from the UI: active and upcoming ones
+ * (the DHF can still pay them); an ended one shows the viewer's support, if any, without a control.
+ */
+export const canVoteProposal = (proposal: Pick<Proposal, "status">): boolean => proposal.status !== "expired";
+
+/** A profile's supported proposals in two groups: current (active, then upcoming) and past (ended). */
+export interface ProposalGroups {
+  /** Active first, then upcoming; newest (highest id) first within each. The return proposal stays here. */
+  current: Proposal[];
+  /** Ended, the latest end first. */
+  past: Proposal[];
+}
+
+export function groupProposals(proposals: readonly Proposal[]): ProposalGroups {
+  const current = proposals.filter(canVoteProposal).sort((a, b) => (a.status === b.status ? b.id - a.id : a.status === "active" ? -1 : 1));
+  const past = proposals.filter((proposal) => !canVoteProposal(proposal)).sort((a, b) => b.end.localeCompare(a.end) || b.id - a.id);
+  return { current, past };
+}
+
 /** "<votes>~<id>": the last proposal of a page (`list_proposals` by_total_votes starts at that key). */
 export const proposalCursor = (votes: string, id: number) => `${votes}~${id}`;
 

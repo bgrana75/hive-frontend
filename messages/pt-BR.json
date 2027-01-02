@@ -2447,13 +2447,23 @@
       },
       "proposals": {
         "title": "{count, plural, =0 {Propostas apoiadas} one {# proposta apoiada} other {# propostas apoiadas}}",
-        "label": "Propostas que @{name} apoia",
         "loading": "Carregando votos em propostas",
-        "hint": "Apoio atual, incluindo propostas encerradas. Apoios retirados antes não aparecem.",
+        "hint": "Propostas encerradas ainda apoiadas, da que terminou por último. Apoios retirados antes não aparecem.",
         "empty": {
           "title": "Nenhuma proposta apoiada",
           "description": "@{name} não apoia nenhuma proposta agora."
-        }
+        },
+        "current": {
+          "title": "{count, plural, =0 {Propostas atuais} other {Propostas atuais · #}}",
+          "label": "Propostas atuais que @{name} apoia",
+          "empty": "@{name} não apoia nenhuma proposta ativa ou futura."
+        },
+        "past": {
+          "title": "{count, plural, =0 {Propostas passadas} other {Propostas passadas · #}}",
+          "label": "Propostas encerradas que @{name} apoia",
+          "empty": "@{name} não apoia nenhuma proposta encerrada."
+        },
+        "showAll": "Mostrar todas as {count}"
       },
       "error": {
         "title": "Não foi possível carregar a governança",

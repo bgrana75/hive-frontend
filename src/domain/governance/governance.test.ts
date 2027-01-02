@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canVoteProposal,
   dailyBudgetOf,
   feedPrice,
   fundingOf,
   GOVERNANCE,
+  groupProposals,
   lastBlockAge,
   lastBlockAt,
   missingVotedWitnesses,
@@ -22,6 +24,7 @@ import {
   withProposalVote,
   withProxy,
   withWitnessVote,
+  type Proposal,
   type ViewerGovernance,
   type Witness,
 } from "./governance";
@@ -169,5 +172,34 @@ describe("Your votes (the witness list's filter)", () => {
     expect(votedWitnessRows(loaded, ["a", "b"]).map(({ witness: w }) => w.account.name)).toEqual(["a", "b"]);
     expect(votedWitnessRows(loaded, withWitnessVote(viewer({ witnessVotes: ["a", "b"] }), "a", false).witnessVotes).map(({ witness: w }) => w.account.name)).toEqual(["b"]);
     expect(votedWitnessRows(loaded, [])).toEqual([]);
+  });
+});
+
+describe("proposals that can be voted on, and a profile's groups", () => {
+  const proposal = (id: number, status: Proposal["status"], end = "2027-01-01T00:00:00.000Z") => ({ id, status, end }) as Proposal;
+
+  it("active and upcoming proposals take a vote; an ended one does not", () => {
+    expect(canVoteProposal(proposal(1, "active"))).toBe(true);
+    expect(canVoteProposal(proposal(2, "upcoming"))).toBe(true);
+    expect(canVoteProposal(proposal(3, "expired"))).toBe(false);
+  });
+
+  it("current: active then upcoming, newest first, the return proposal included; past: latest end first", () => {
+    const { current, past } = groupProposals([
+      proposal(10, "expired", "2025-03-01T00:00:00.000Z"),
+      proposal(396, "upcoming"),
+      proposal(0, "active"),
+      proposal(373, "active"),
+      proposal(12, "expired", "2026-06-01T00:00:00.000Z"),
+      proposal(395, "upcoming"),
+      proposal(11, "expired", "2026-06-01T00:00:00.000Z"),
+    ]);
+    expect(current.map((p) => p.id)).toEqual([373, 0, 396, 395]);
+    expect(past.map((p) => p.id)).toEqual([12, 11, 10]);
+  });
+
+  it("an empty group is empty", () => {
+    expect(groupProposals([proposal(1, "active")]).past).toEqual([]);
+    expect(groupProposals([proposal(2, "expired")]).current).toEqual([]);
   });
 });

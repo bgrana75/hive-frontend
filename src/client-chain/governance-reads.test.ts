@@ -168,7 +168,7 @@ describe("readAccountProposalVotes", () => {
   const rows = proposalsFixture.proposals;
   const byId = (id: number) => rows.find((row) => row.id === id)!;
 
-  it("keeps only the account's votes, ended ones included, active first with funding, then upcoming, then ended", async () => {
+  it("keeps only the account's votes, ended ones included, active ones with funding", async () => {
     const ended = { ...byId(117), id: 50, status: "expired" };
     const hive = fakeHive({
       "database_api.list_proposal_votes": () => ({
@@ -186,10 +186,10 @@ describe("readAccountProposalVotes", () => {
     });
     const proposals = await readAccountProposalVotes("alice", hive);
     expect(proposals.map((p) => [p.id, p.status, p.funding])).toEqual([
+      [50, "expired", null],
+      [396, "upcoming", null],
       [373, "active", "funded"],
       [117, "active", "unfunded"],
-      [396, "upcoming", null],
-      [50, "expired", null],
     ]);
   });
 

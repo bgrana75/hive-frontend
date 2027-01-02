@@ -262,6 +262,12 @@ describe("who votes for a witness", () => {
   });
 });
 
+async function renderGovernanceTab(state: ViewerGovernance) {
+  const user = userEvent.setup();
+  await renderWithApp(<AccountGovernance account="bob" loadViewer={async () => state} />, { session: testSession(state.account) });
+  return user;
+}
+
 describe("a profile's Governance tab", () => {
   it("opens on Witnesses with rank and count; Proposals is read only once opened, and kept when switching back", async () => {
     m.readAccountWitnessVotes.mockResolvedValue({ proxy: null, witnesses: { ...witnesses, witnesses: [witnesses.witnesses[2]] } });
@@ -277,8 +283,11 @@ describe("a profile's Governance tab", () => {
     expect(m.readAccountProposalVotes).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("tab", { name: "Proposals" }));
-    const proposalList = await screen.findByRole("list", { name: "Proposals @bob supports" });
+    const proposalList = await screen.findByRole("list", { name: "Current proposals @bob supports" });
     expect(within(proposalList).getByText("Hive Keychain Development Proposal 2026")).toBeTruthy();
+    expect(screen.getByText("Current proposals · 2")).toBeTruthy();
+    expect(screen.getByText("Past proposals")).toBeTruthy();
+    expect(screen.getByText("@bob supports no ended proposal.")).toBeTruthy();
     expect(await screen.findByRole("tab", { name: "Proposals, 2" })).toBeTruthy();
 
     await user.click(screen.getByRole("tab", { name: "Witnesses, 1" }));
@@ -299,6 +308,32 @@ describe("a profile's Governance tab", () => {
     expect(await screen.findByText("No proposals supported")).toBeTruthy();
   });
 
+  it("separates ended proposals, latest end first, without a vote control but with the viewer's support, and collapses a long list", async () => {
+    m.readAccountWitnessVotes.mockResolvedValue({ proxy: null, witnesses: { witnesses: [], cursor: null, asOf: witnesses.asOf } });
+    const active = proposals.proposals[0];
+    const ended = Array.from({ length: 12 }, (_, index) => ({
+      ...active,
+      id: 100 + index,
+      title: `Ended ${index}`,
+      status: "expired" as const,
+      funding: null,
+      end: new Date(Date.UTC(2025, index, 1)).toISOString(),
+    }));
+    m.readAccountProposalVotes.mockResolvedValue([...ended, active]);
+    const user = await renderGovernanceTab(viewer({ account: "alice", proposalVotes: [111] }));
+    await user.click(screen.getByRole("tab", { name: "Proposals" }));
+    const pastList = await screen.findByRole("list", { name: "Ended proposals @bob supports" });
+    const titles = () => within(pastList).getAllByRole("link").map((link) => link.textContent).filter((text) => text?.startsWith("Ended"));
+    expect(titles()).toEqual(["Ended 11", "Ended 10", "Ended 9", "Ended 8", "Ended 7", "Ended 6", "Ended 5", "Ended 4", "Ended 3", "Ended 2"]);
+    expect(within(pastList).queryByRole("button")).toBeNull();
+    // The viewer supports #111: the badge stays, no Remove support.
+    expect(within(within(pastList).getAllByRole("listitem")[0]).getByText("Your support")).toBeTruthy();
+    const current = screen.getByRole("list", { name: "Current proposals @bob supports" });
+    expect(within(current).getByRole("button", { name: "Support proposal #373" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Show all 12" }));
+    expect(titles()).toHaveLength(12);
+  });
+
   it("offers Try again when no node answered", async () => {
     m.readAccountWitnessVotes.mockRejectedValue(new Error("down"));
     await renderWithApp(<AccountGovernance account="bob" />, { session: null });
@@ -307,6 +342,18 @@ describe("a profile's Governance tab", () => {
 });
 
 describe("proposal votes", () => {
+  it("an ended proposal on the Proposals page shows the viewer's support without a control", async () => {
+    const ended = { ...proposals.proposals[0], id: 200, status: "expired" as const, funding: null };
+    await renderWithApp(
+      <GovernanceViewerProvider load={async () => viewer({ proposalVotes: [200] })}>
+        <ProposalList tab="expired" initialPage={{ proposals: [ended], cursor: null, asOf: proposals.asOf }} />
+      </GovernanceViewerProvider>,
+      { session: testSession("alice") },
+    );
+    expect(await screen.findByText("Your support")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /proposal #200/ })).toBeNull();
+  });
+
   it("supports and removes support with update_proposal_votes, showing the title in the review", async () => {
     const user = await renderGovernance(viewer({ proposalVotes: [379] }));
     await user.click(await screen.findByRole("button", { name: "Support proposal #373" }));

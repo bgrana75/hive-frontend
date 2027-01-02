@@ -2447,13 +2447,23 @@
       },
       "proposals": {
         "title": "{count, plural, =0 {Proposals supported} one {# proposal supported} other {# proposals supported}}",
-        "label": "Proposals @{name} supports",
         "loading": "Loading proposal votes",
-        "hint": "Current support, ended proposals included. Support removed earlier is not shown.",
+        "hint": "Ended proposals still supported, latest end first. Support removed earlier is not shown.",
         "empty": {
           "title": "No proposals supported",
           "description": "@{name} does not support any proposal now."
-        }
+        },
+        "current": {
+          "title": "{count, plural, =0 {Current proposals} other {Current proposals · #}}",
+          "label": "Current proposals @{name} supports",
+          "empty": "@{name} supports no active or upcoming proposal."
+        },
+        "past": {
+          "title": "{count, plural, =0 {Past proposals} other {Past proposals · #}}",
+          "label": "Ended proposals @{name} supports",
+          "empty": "@{name} supports no ended proposal."
+        },
+        "showAll": "Show all {count}"
       },
       "error": {
         "title": "Governance could not load",

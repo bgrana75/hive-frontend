@@ -118,12 +118,10 @@ export async function readAccountWitnessVotes(account: string, apis: { hafbe?: H
 /** Proposal votes read for one account (the chain keeps approvals of ended proposals until they are removed). */
 const PROPOSAL_VOTES_LIMIT = 250;
 
-const STATUS_ORDER: Record<Proposal["status"], number> = { active: 0, upcoming: 1, expired: 2 };
-
 /**
  * The proposals `account` supports (`database_api.list_proposal_votes` by voter, every status), each
- * mapped by the same `toProposal` as the list: active first (with funding, from the active list and
- * the treasury, read only when one is active), then upcoming, then ended, newest first within each.
+ * mapped by the same `toProposal` as the list, active ones with funding (from the active list and the
+ * treasury, read only when one is active). In the node's order: `groupProposals` orders them for display.
  */
 export async function readAccountProposalVotes(account: string, api: HiveApi = hiveApi()): Promise<Proposal[]> {
   const { proposal_votes } = await api.call(
@@ -147,7 +145,5 @@ export async function readAccountProposalVotes(account: string, api: HiveApi = h
         ]).then(([active, treasury]) => fundingOfRows(active.proposals, treasury?.[0]?.hbd_balance).byId, () => null)
       : Promise.resolve(null),
   ]);
-  return rows
-    .map((row) => toProposal(row, ratio, funding))
-    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.id - a.id);
+  return rows.map((row) => toProposal(row, ratio, funding));
 }

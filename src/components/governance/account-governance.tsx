@@ -5,15 +5,17 @@ import { useEffect, useState } from "react";
 
 import { ChainReadFailed } from "@/components/chain/chain-read-failed";
 import { useChainRead } from "@/components/chain/use-chain-read";
+import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileTabControls } from "@/components/user/profile-post-views";
 import { UserLink } from "@/components/user/user-link";
+import { groupProposals, type Proposal } from "@/domain/governance/governance";
 import { toUserRef } from "@/domain/user/user";
 
 import { GovernanceRowsSkeleton } from "./governance-skeletons";
-import { GovernanceViewerProvider } from "./governance-viewer";
+import { GovernanceViewerProvider, type ViewerGovernanceLoader } from "./governance-viewer";
 import { ProposalRow } from "./proposal-row";
 import { WitnessRow } from "./witness-row";
 
@@ -29,7 +31,7 @@ type View = (typeof VIEWS)[number];
  * the server makes no chain read for this tab. The rows are the governance pages' own, so a
  * logged-in viewer can vote from here too (their own votes come from the governance viewer state).
  */
-export function AccountGovernance({ account }: { account: string }) {
+export function AccountGovernance({ account, loadViewer }: { account: string; /** Tests: the viewer's governance state. */ loadViewer?: ViewerGovernanceLoader }) {
   const t = useTranslations("Profile.governance");
   const format = useFormatter();
   const [view, setView] = useState<View>("witnesses");
@@ -41,7 +43,7 @@ export function AccountGovernance({ account }: { account: string }) {
   };
   const counted = (key: View) => (count: number) => setCounts((current) => (current[key] === count ? current : { ...current, [key]: count }));
   return (
-    <GovernanceViewerProvider>
+    <GovernanceViewerProvider load={loadViewer}>
       <Tabs value={view} onValueChange={(value) => choose(value === "proposals" ? "proposals" : "witnesses")}>
         <div className="flex flex-col gap-3">
           <ProfileTabControls>
@@ -114,19 +116,75 @@ function AccountProposalVotesCard({ account, onCount }: { account: string; onCou
   if (read.status === "loading") return <GovernanceRowsSkeleton label={t("loading")} />;
   if (read.status === "failed" || read.status === "missing") return <ChainReadFailed retry={read.retry} />;
   const proposals = read.value;
-  return (
-    <Card as="section" flushOnPhone aria-labelledby="account-proposal-votes">
-      <CardTitle id="account-proposal-votes">{t("title", { count: proposals.length })}</CardTitle>
-      {proposals.length === 0 ? (
+  if (proposals.length === 0) {
+    return (
+      <Card as="section" flushOnPhone aria-labelledby="account-proposal-votes">
+        <CardTitle id="account-proposal-votes">{t("title", { count: 0 })}</CardTitle>
         <EmptyState title={t("empty.title")} description={t("empty.description", { name: account })} />
+      </Card>
+    );
+  }
+  const { current, past } = groupProposals(proposals);
+  return (
+    <div className="flex flex-col gap-4">
+      <ProposalGroupCard id="account-proposals-current" title={t("current.title", { count: current.length })} label={t("current.label", { name: account })} empty={t("current.empty", { name: account })} proposals={current} />
+      <ProposalGroupCard
+        id="account-proposals-past"
+        title={t("past.title", { count: past.length })}
+        label={t("past.label", { name: account })}
+        empty={t("past.empty", { name: account })}
+        proposals={past}
+        hint={t("hint")}
+        collapseAfter={PAST_SHOWN}
+      />
+    </div>
+  );
+}
+
+/** Past proposals listed before "Show all". */
+const PAST_SHOWN = 10;
+
+/** One group of a profile's supported proposals: its heading with the count, the rows (the first few, then "Show all"), or a line when empty. */
+function ProposalGroupCard({
+  id,
+  title,
+  label,
+  empty,
+  proposals,
+  hint,
+  collapseAfter,
+}: {
+  id: string;
+  title: string;
+  label: string;
+  empty: string;
+  proposals: readonly Proposal[];
+  hint?: string;
+  collapseAfter?: number;
+}) {
+  const t = useTranslations("Profile.governance.proposals");
+  const [all, setAll] = useState(false);
+  const shown = collapseAfter === undefined || all ? proposals : proposals.slice(0, collapseAfter);
+  return (
+    <Card as="section" flushOnPhone aria-labelledby={id}>
+      <CardTitle id={id}>{title}</CardTitle>
+      {proposals.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         <>
-          <CardDescription>{t("hint")}</CardDescription>
-          <ul aria-label={t("label", { name: account })} className="flex flex-col divide-y divide-border">
-            {proposals.map((proposal) => (
+          {hint ? <CardDescription>{hint}</CardDescription> : null}
+          <ul aria-label={label} className="flex flex-col divide-y divide-border">
+            {shown.map((proposal) => (
               <ProposalRow key={proposal.id} proposal={proposal} />
             ))}
           </ul>
+          {shown.length < proposals.length ? (
+            <div className="flex justify-center">
+              <Button variant="secondary" size="sm" onClick={() => setAll(true)}>
+                {t("showAll", { count: proposals.length })}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </Card>

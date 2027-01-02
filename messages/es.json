@@ -2447,13 +2447,23 @@
       },
       "proposals": {
         "title": "{count, plural, =0 {Propuestas apoyadas} one {# propuesta apoyada} other {# propuestas apoyadas}}",
-        "label": "Propuestas que apoya @{name}",
         "loading": "Cargando votos de propuestas",
-        "hint": "Apoyo actual, incluidas las propuestas terminadas. No se muestran los apoyos retirados antes.",
+        "hint": "Propuestas terminadas que aún apoya, la última en terminar primero. No se muestran los apoyos retirados antes.",
         "empty": {
           "title": "Sin propuestas apoyadas",
           "description": "@{name} no apoya ninguna propuesta ahora."
-        }
+        },
+        "current": {
+          "title": "{count, plural, =0 {Propuestas actuales} other {Propuestas actuales · #}}",
+          "label": "Propuestas actuales que apoya @{name}",
+          "empty": "@{name} no apoya ninguna propuesta activa o próxima."
+        },
+        "past": {
+          "title": "{count, plural, =0 {Propuestas pasadas} other {Propuestas pasadas · #}}",
+          "label": "Propuestas terminadas que apoya @{name}",
+          "empty": "@{name} no apoya ninguna propuesta terminada."
+        },
+        "showAll": "Mostrar las {count}"
       },
       "error": {
         "title": "No se pudo cargar la gobernanza",
