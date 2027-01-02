@@ -23,6 +23,11 @@
  * shorts 3Speak lists for the window (2–3 GETs of its public read API) joined to our mirror, each
  * with its score parts, and the time each read took.
  *
+ * `pnpm feed:report --measure [days]`: the measurement report (src/domain/feed/feed-measurement.ts):
+ * per UTC day and surface (post, snap), impressions, open rate, completion of opened posts, likes,
+ * comments and follows per 100 impressions, and the share of impressions of authors the reader had
+ * never responded to. Aggregates only, rows under MEASUREMENT.minReaders readers without numbers.
+ *
  * Reads our database only (the public mirror, plus the stored profile in `--account` mode; `--shorts`
  * also reads 3Speak's list); needs DATABASE_URL. Not part of the app.
  */
@@ -38,6 +43,8 @@ import {
   type ForYouReportItem,
   type ForYouReportSummary,
 } from "@/domain/feed/for-you-report.data";
+import { MEASUREMENT, type MeasurementDay } from "@/domain/feed/feed-measurement";
+import { readFeedMeasurement } from "@/domain/feed/feed-measurement.data";
 import { FOR_YOU } from "@/domain/feed/for-you";
 import { closeIngestConnections } from "@/domain/ingest/ingest.data";
 import { parseAffinityMap } from "@/domain/interest-profile/interest-profile";
@@ -122,7 +129,7 @@ function describeSummary(summary: ForYouReportSummary, shown: number) {
     `excluded candidates: ${counts(summary.excluded)}`,
     `seen rules: ${summary.seenRules.heldBack} held back (shown in the last ${FOR_YOU.seen.holdBackHours} h), ${summary.seenRules.heldFromTop} of them in the top ${shown} without the hold; ` +
       `${summary.seenRules.returningDemoted} back after their hold, demoted; divider ${summary.seenRules.dividerAt === null ? "not in the top" : `above #${summary.seenRules.dividerAt}`}; ` +
-      `left out: opened ${summary.excluded.opened ?? 0}, liked ${summary.excluded.liked ?? 0}, shown too often ${summary.excluded["shown-too-often"] ?? 0}` +
+      `left out: opened ${summary.excluded.opened ?? 0}, liked ${summary.excluded.liked ?? 0}, shown too often ${summary.excluded["shown-too-often"] ?? 0}, not interested ${summary.excluded["not-interested"] ?? 0}` +
       (summary.seenRules.reloadAfter === null ? "" : `; simulated reload after ${summary.seenRules.reloadAfter} shown`),
     `discoverable: ${summary.discoverable}; on-profile quiet posts not discoverable: ${counts(summary.discoveryBlocked)}`,
     `most lifted authors: ${summary.liftedAuthors.map(({ author, affinity }) => `${author} ${affinity.toFixed(1)}`).join(", ") || "-"}`,
@@ -214,6 +221,26 @@ async function forYouReport(args: string[]) {
   describeSummary(summary, items.length);
 }
 
+const percent = (value: number) => `${(value * 100).toFixed(1)} %`;
+
+function describeMeasurementDay(row: MeasurementDay) {
+  if (row.suppressed) return `${row.day} ${row.surface}: fewer than ${MEASUREMENT.minReaders} readers, not shown`;
+  const per = `per ${MEASUREMENT.perImpressions} impressions`;
+  return (
+    `${row.day} ${row.surface}: ${row.readers} readers, ${row.impressions} impressions, opened ${percent(row.openRate)}, ` +
+    `completion of opened ${row.averageCompletion === null ? "-" : percent(row.averageCompletion)}, ` +
+    `${per}: likes ${row.likesPer100.toFixed(1)}, comments ${row.commentsPer100 === null ? "-" : row.commentsPer100.toFixed(1)}, follows ${row.followsPer100.toFixed(1)}; ` +
+    `new authors ${percent(row.newAuthorShare)}`
+  );
+}
+
+async function measurementReport(args: string[]) {
+  const asked = Number.parseInt(args[0] ?? "", 10);
+  const rows = await readFeedMeasurement(Number.isNaN(asked) ? null : asked);
+  log.info(`Feed measurement: ${rows.length} day and surface rows (UTC days; aggregates only; feeds and tabs are not recorded)`);
+  for (const row of rows) process.stdout.write(`${describeMeasurementDay(row)}\n`);
+}
+
 async function hotReport(args: string[]) {
   const limit = Number.parseInt(args[0] ?? "", 10) || DEFAULT_LIMIT;
   const { asOf, candidates, items } = await explainHotFeed(limit);
@@ -226,7 +253,9 @@ const report = args.includes("--for-you")
   ? forYouReport(args.filter((arg) => arg !== "--for-you"))
   : args.includes("--shorts")
     ? shortsReport(args.filter((arg) => arg !== "--shorts"))
-    : hotReport(args);
+    : args.includes("--measure")
+      ? measurementReport(args.filter((arg) => arg !== "--measure"))
+      : hotReport(args);
 report
   .catch((error: unknown) => {
     log.error(error instanceof Error ? error.message : String(error));
