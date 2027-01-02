@@ -2334,6 +2334,7 @@
       "comments": "Comments",
       "likes": "Likes",
       "communities": "Communities",
+      "governance": "Governance",
       "wallet": "Wallet"
     },
     "sections": {
@@ -2342,6 +2343,7 @@
       "comments": "Comments",
       "likes": "Likes",
       "communities": "Communities",
+      "governance": "Governance",
       "wallet": "Wallet",
       "followers": "Followers",
       "following": "Following"
@@ -2424,7 +2426,34 @@
     },
     "keLabel": "KE {ke}",
     "keHint": "Rewards earned ÷ Hive Power",
-    "keLoading": "Reading KE…"
+    "keLoading": "Reading KE…",
+    "governance": {
+      "witnesses": {
+        "title": "{count, plural, =0 {Witness votes} one {# witness vote} other {# witness votes}}",
+        "label": "Witnesses @{name} votes for",
+        "loading": "Loading witness votes",
+        "proxy": "@{name}'s witness votes follow <link>@{proxy}</link>.",
+        "proxyExplain": "With a proxy set, the proxy's witness votes count with this account's stake; it has no witness votes of its own.",
+        "empty": {
+          "title": "No witness votes",
+          "description": "@{name} does not vote for any witness."
+        }
+      },
+      "proposals": {
+        "title": "{count, plural, =0 {Proposals supported} one {# proposal supported} other {# proposals supported}}",
+        "label": "Proposals @{name} supports",
+        "loading": "Loading proposal votes",
+        "hint": "Current support, ended proposals included. Support removed earlier is not shown.",
+        "empty": {
+          "title": "No proposals supported",
+          "description": "@{name} does not support any proposal now."
+        }
+      },
+      "error": {
+        "title": "Governance could not load",
+        "description": "The Hive API did not answer. The other tabs still work."
+      }
+    }
   },
   "Degraded": {
     "comments": "The comments of this post could not be read from Hive right now, so they are not shown. Try again in a few minutes.",

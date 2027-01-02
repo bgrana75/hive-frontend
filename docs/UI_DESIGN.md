@@ -561,7 +561,7 @@ a new account (elitecrw), the following list, likes (mengao), an unknown account
 - `/@account` and its tabs share one layout: the profile card (the header, with the tabs as its bottom row), then
   the tab. No right sidebar.
 - **Tabs and controls (revised 2026-12-25, owner: "this needs better UI"):** the tabs (Posts, Snaps, Comments,
-  Likes, Communities, Wallet; each a real URL) are the card's bottom row after a hairline, as plain labels with
+  Likes, Communities, Governance, Wallet; each a real URL) are the card's bottom row after a hairline, as plain labels with
   the current one in the text colour over a 2px rule on the card's edge (NavTabs `bar`): the page's primary
   navigation, part of the profile. On phones the row scrolls sideways and the current tab is scrolled into view.
   A tab's own choices are SMALL pills in one compact row directly above its list (`ProfileTabControls`): the

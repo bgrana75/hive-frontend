@@ -7,7 +7,7 @@ import { HiveApiError, NODE_TIMEOUT_MS } from "./hive-api";
 /**
  * The reader's browser asking the HAF block explorer's REST API (`/hafbe-api`) on public nodes:
  * a GET per page, starting at the next node in turn and failing over to the other on a network
- * error, a timeout or a bad answer; validated with the caller's zod schema. Nothing about the reader
+ * error, a timeout or a bad answer (a 404 is `unknown`, not a failure); validated with the caller's zod schema. Nothing about the reader
  * is sent: no cookies, no referrer.
  */
 
@@ -38,11 +38,14 @@ export function createHafbeApi({ nodes = HAFBE_API_NODES, fetch: send = (...args
             cache: "no-store",
             signal: AbortSignal.timeout(timeoutMs),
           });
+          // The explorer's "no such witness" (a 404 with a JSON body): an unknown key, not a failure.
+          if (response.status === 404) throw new HiveApiError("unknown", `hafbe-api ${path}: not found`);
           if (!response.ok) continue;
           const parsed = schema.safeParse(await response.json());
           if (parsed.success) return parsed.data;
           invalid = true;
-        } catch {
+        } catch (error) {
+          if (error instanceof HiveApiError) throw error;
           // The next node.
         }
       }

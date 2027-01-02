@@ -96,8 +96,8 @@ export function robotsRules(indexingEnabled: boolean): MetadataRoute.Robots {
 
 /**
  * The profile sections search engines may index: the account's own writing (Posts, Snaps). Comments
- * repeat the threads they belong to; Likes, Communities, followers and following are lists of other
- * pages; the Wallet is numbers. Those carry noindex in their metadata, switch or not.
+ * repeat the threads they belong to; Likes, Communities, Governance, followers and following are lists of
+ * other pages; the Wallet is numbers. Those carry noindex in their metadata, switch or not.
  */
 const INDEXED_PROFILE_SECTIONS: readonly (ProfileTab | ProfileList)[] = ["posts", "snaps"];
 

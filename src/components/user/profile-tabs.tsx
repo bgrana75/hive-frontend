@@ -9,7 +9,7 @@ import { PROFILE_TABS } from "@/domain/user/profile-tabs";
 
 /**
  * A profile's tabs, each its own URL (`routes.userTab`): Posts, Snaps, Comments, Likes,
- * Communities, Wallet, as the bottom row of the profile's card (`ProfileCard` `tabs`; NavTabs
+ * Communities, Governance, Wallet, as the bottom row of the profile's card (`ProfileCard` `tabs`; NavTabs
  * `bar`). The current one follows the address; on a followers / following list none is. On a
  * phone the row scrolls sideways and keeps the current tab in view.
  */

@@ -33,7 +33,7 @@ describe("profiles", () => {
   });
 
   it("marks every other section without a shell (its page renders the browser views)", () => {
-    for (const section of ["snaps", "comments", "likes", "communities", "wallet", "followers", "following"]) {
+    for (const section of ["snaps", "comments", "likes", "communities", "governance", "wallet", "followers", "following"]) {
       const facts = { ...anonymous, target: { kind: "account", name: "alice", section } as const };
       expect(readsInBrowser(facts)).toBe(true);
       expect(renderModeOf({ ...facts, document: true, mirrored: false })).toBe("server");

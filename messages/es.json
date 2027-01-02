@@ -2334,6 +2334,7 @@
       "comments": "Comentarios",
       "likes": "Me gusta",
       "communities": "Comunidades",
+      "governance": "Gobernanza",
       "wallet": "Billetera"
     },
     "sections": {
@@ -2342,6 +2343,7 @@
       "comments": "Comentarios",
       "likes": "Me gusta",
       "communities": "Comunidades",
+      "governance": "Gobernanza",
       "wallet": "Billetera",
       "followers": "Seguidores",
       "following": "Siguiendo"
@@ -2424,7 +2426,34 @@
     },
     "keLabel": "KE {ke}",
     "keHint": "Recompensas ganadas ÷ Hive Power",
-    "keLoading": "Leyendo KE…"
+    "keLoading": "Leyendo KE…",
+    "governance": {
+      "witnesses": {
+        "title": "{count, plural, =0 {Votos de testigos} one {# voto de testigo} other {# votos de testigos}}",
+        "label": "Testigos por los que vota @{name}",
+        "loading": "Cargando votos de testigos",
+        "proxy": "Los votos de testigos de @{name} siguen a <link>@{proxy}</link>.",
+        "proxyExplain": "Con un proxy definido, los votos del proxy cuentan con el stake de esta cuenta; no tiene votos de testigos propios.",
+        "empty": {
+          "title": "Sin votos de testigos",
+          "description": "@{name} no vota por ningún testigo."
+        }
+      },
+      "proposals": {
+        "title": "{count, plural, =0 {Propuestas apoyadas} one {# propuesta apoyada} other {# propuestas apoyadas}}",
+        "label": "Propuestas que apoya @{name}",
+        "loading": "Cargando votos de propuestas",
+        "hint": "Apoyo actual, incluidas las propuestas terminadas. No se muestran los apoyos retirados antes.",
+        "empty": {
+          "title": "Sin propuestas apoyadas",
+          "description": "@{name} no apoya ninguna propuesta ahora."
+        }
+      },
+      "error": {
+        "title": "No se pudo cargar la gobernanza",
+        "description": "La API de Hive no respondió. Las otras pestañas siguen funcionando."
+      }
+    }
   },
   "Degraded": {
     "comments": "Ahora mismo no se pudieron leer de Hive los comentarios de esta publicación, así que no se muestran. Inténtalo de nuevo en unos minutos.",

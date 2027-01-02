@@ -430,7 +430,8 @@ Rules:
   pages. These votes need the ACTIVE key: they go only through the one wallet dialog (`WalletActionsProvider`,
   `needsBalances: false`), never the signer (`docs/AUTH.md` §9 "Governance votes"). Who votes for a witness, with weight (`witness-voters.ts`: the
   block explorer's `/hafbe-api` voters, own + proxied stake) is read by the browser (`src/client-chain/governance-reads.ts`,
-  `HAFBE_API_NODES`). The UI is `src/components/governance`.
+  `HAFBE_API_NODES`), as is a profile's Governance tab (`/@account/governance`: witness votes or proxy, proposals supported,
+  `AccountGovernance`); the row shapes and their ONE mappers `toWitness` / `toProposal` are pure, in `governance-map.ts`. The UI is `src/components/governance`.
 - **Profiles** (`/@account`, `src/app/[locale]/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is
@@ -445,7 +446,7 @@ Rules:
   (`ScopedPostFeed` → `PostFeed` `continuation`), chain pages keep the public rule (`scopeChainRows`), and Load more
   past the mirror is rate-limited per requester (`feedArchive`); Hot stays on the mirror and ends with a link to New. Comments: `getAuthorComments`
   (`comment/author-comments.data.ts`). Likes: `getLikedContent` (`like/liked.data.ts`, our `like` table read-only,
-  mirror cards then HafSQL by key). Communities: `getAccountCommunities` over the shared `readSubscriptions`.
+  mirror cards then HafSQL by key). Communities: `getAccountCommunities` over the shared `readSubscriptions`. Governance: the browser's `readAccountWitnessVotes` / `readAccountProposalVotes`, for every reader.
   Followers / following: `getUserList`. Wallet: the wallet entity's page. Page helpers:
   `src/components/user/profile-page.tsx`. A new tab is a `PROFILE_TABS` entry plus its page under
   `user/[account]/` (it gets the header and tab bar from the layout, and its own `ProfileTabFrame`); Hive

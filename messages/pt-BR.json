@@ -2334,6 +2334,7 @@
       "comments": "Comentários",
       "likes": "Curtidas",
       "communities": "Comunidades",
+      "governance": "Governança",
       "wallet": "Carteira"
     },
     "sections": {
@@ -2342,6 +2343,7 @@
       "comments": "Comentários",
       "likes": "Curtidas",
       "communities": "Comunidades",
+      "governance": "Governança",
       "wallet": "Carteira",
       "followers": "Seguidores",
       "following": "Seguindo"
@@ -2424,7 +2426,34 @@
     },
     "keLabel": "KE {ke}",
     "keHint": "Recompensas ganhas ÷ Hive Power",
-    "keLoading": "Lendo KE…"
+    "keLoading": "Lendo KE…",
+    "governance": {
+      "witnesses": {
+        "title": "{count, plural, =0 {Votos em testemunhas} one {# voto em testemunha} other {# votos em testemunhas}}",
+        "label": "Testemunhas em que @{name} vota",
+        "loading": "Carregando votos em testemunhas",
+        "proxy": "Os votos em testemunhas de @{name} seguem <link>@{proxy}</link>.",
+        "proxyExplain": "Com um proxy definido, os votos do proxy contam com o stake desta conta; ela não tem votos próprios em testemunhas.",
+        "empty": {
+          "title": "Nenhum voto em testemunha",
+          "description": "@{name} não vota em nenhuma testemunha."
+        }
+      },
+      "proposals": {
+        "title": "{count, plural, =0 {Propostas apoiadas} one {# proposta apoiada} other {# propostas apoiadas}}",
+        "label": "Propostas que @{name} apoia",
+        "loading": "Carregando votos em propostas",
+        "hint": "Apoio atual, incluindo propostas encerradas. Apoios retirados antes não aparecem.",
+        "empty": {
+          "title": "Nenhuma proposta apoiada",
+          "description": "@{name} não apoia nenhuma proposta agora."
+        }
+      },
+      "error": {
+        "title": "Não foi possível carregar a governança",
+        "description": "A API da Hive não respondeu. As outras abas continuam funcionando."
+      }
+    }
   },
   "Degraded": {
     "comments": "Não foi possível ler os comentários deste post na Hive agora, então eles não aparecem. Tente de novo daqui a alguns minutos.",

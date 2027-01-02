@@ -2,7 +2,7 @@ import { assetSchema, unitsOf } from "@/domain/asset/asset";
 import proposalsFixture from "@/domain/governance/fixtures/proposals.json";
 import witnessesFixture from "@/domain/governance/fixtures/witnesses.json";
 import { fundingOf, GOVERNANCE, type FundingFacts, type ProposalPage, type WitnessPage } from "@/domain/governance/governance";
-import { proposalRowSchema, toProposal, toWitness, witnessRowSchema } from "@/domain/governance/governance.data";
+import { proposalRowSchema, toProposal, toWitness, witnessRowSchema } from "@/domain/governance/governance-map";
 import { amountOf } from "@/domain/wallet/wallet";
 
 /**

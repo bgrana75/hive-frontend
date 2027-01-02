@@ -3,9 +3,11 @@ import type { z } from "zod";
 
 import { HAFBE_API_NODES, PUBLIC_HIVE_NODES } from "@/config/hive-nodes";
 
+import proposalsFixture from "@/domain/governance/fixtures/proposals.json";
+
 import { createHafbeApi, type HafbeApi } from "./hafbe-api";
-import { readVestingRatio, readWitnessVoters } from "./governance-reads";
-import type { HiveApi } from "./hive-api";
+import { readAccountProposalVotes, readAccountWitnessVotes, readVestingRatio, readWitnessVoters } from "./governance-reads";
+import { HiveApiError, type HiveApi } from "./hive-api";
 
 // 1 HP = 2 VESTS: 1,000.000 HIVE in the fund against 2,000.000000 VESTS.
 const globals = { total_vesting_fund_hive: "1000.000 HIVE", total_vesting_shares: "2000.000000 VESTS" };
@@ -77,9 +79,129 @@ describe("the block explorer client", () => {
     expect(send.mock.calls[0][1]).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
   });
 
+  it("a 404 is an unknown key, not a failover", async () => {
+    const send = vi.fn(async () => Response.json({ code: 404 }, { status: 404 }));
+    const api = createHafbeApi({ nodes: ["https://a.example", "https://b.example"], fetch: send as unknown as typeof fetch });
+    const { z: zod } = await import("zod");
+    await expect(api.get("/witnesses/nobody", {}, zod.object({}))).rejects.toMatchObject({ kind: "unknown" });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("says unavailable when no node answers", async () => {
     const api = createHafbeApi({ nodes: ["https://a.example"], fetch: (async () => new Response("", { status: 500 })) as unknown as typeof fetch });
     const { z: zod } = await import("zod");
     await expect(api.get("/x", {}, zod.object({}))).rejects.toMatchObject({ kind: "unavailable" });
+  });
+});
+
+/** A node that answers from a table of methods, recording what it was asked. */
+function fakeHive(answers: Record<string, (params: unknown) => unknown>): HiveApi & { asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    call: async <T,>(method: string, params: unknown, schema: z.ZodType<T>) => {
+      asked.push(method);
+      return schema.parse(answers[method]!(params));
+    },
+  };
+}
+
+const explorerWitness = (name: string, rank: number) => ({
+  witness_name: name,
+  rank,
+  url: "https://example.org/",
+  vests: "2000000000",
+  missed_blocks: 7,
+  last_confirmed_block_num: 990,
+  signing_key: "STM5abc",
+  price_feed: 0.236,
+  feed_updated_at: "2026-12-28T15:42:03",
+  version: "1.28.10",
+  voters_num: 1000,
+});
+
+describe("readAccountWitnessVotes", () => {
+  const head = { ...globals, head_block_number: 1_000, time: "2026-12-28T16:00:00" };
+
+  it("reads the account's witnesses from the explorer, with rank and facts through toWitness, by rank; a gone witness is left out", async () => {
+    const hive = fakeHive({
+      "condenser_api.get_accounts": () => [{ name: "alice", witness_votes: ["zed", "gone", "abc"], proxy: "" }],
+      "condenser_api.get_dynamic_global_properties": () => head,
+    });
+    const paths: string[] = [];
+    const hafbe: HafbeApi = {
+      get: async <T,>(path: string, _q: unknown, schema: z.ZodType<T>) => {
+        paths.push(path);
+        if (path === "/witnesses/gone") throw new HiveApiError("unknown", "not found");
+        return schema.parse(explorerWitness(path.split("/").at(-1) as string, path.endsWith("zed") ? 3 : 41));
+      },
+    };
+    const votes = await readAccountWitnessVotes("alice", { hive, hafbe });
+    expect(paths.sort()).toEqual(["/witnesses/abc", "/witnesses/gone", "/witnesses/zed"]);
+    expect(votes?.proxy).toBeNull();
+    expect(votes?.witnesses.witnesses.map((w) => [w.account.name, w.rank])).toEqual([
+      ["zed", 3],
+      ["abc", 41],
+    ]);
+    expect(votes?.witnesses.witnesses[0]).toMatchObject({
+      votesHp: { units: "1000000", symbol: "HP" },
+      missedBlocks: 7,
+      lastBlockAgeSeconds: 30,
+      version: "1.28.10",
+      status: "active",
+      feed: { price: { units: "236", symbol: "HBD" } },
+    });
+    expect(votes?.witnesses.asOf).toBe("2026-12-28T16:00:00.000Z");
+  });
+
+  it("under a proxy, names it and reads nothing more; an unknown account is null", async () => {
+    const hive = fakeHive({ "condenser_api.get_accounts": () => [{ name: "alice", witness_votes: [], proxy: "blocktrades" }] });
+    const hafbe: HafbeApi = { get: vi.fn() };
+    expect(await readAccountWitnessVotes("alice", { hive, hafbe })).toMatchObject({ proxy: "blocktrades", witnesses: { witnesses: [] } });
+    expect(hive.asked).toEqual(["condenser_api.get_accounts"]);
+    expect(hafbe.get).not.toHaveBeenCalled();
+    expect(await readAccountWitnessVotes("nobody", { hive: fakeHive({ "condenser_api.get_accounts": () => [] }), hafbe })).toBeNull();
+  });
+});
+
+describe("readAccountProposalVotes", () => {
+  const rows = proposalsFixture.proposals;
+  const byId = (id: number) => rows.find((row) => row.id === id)!;
+
+  it("keeps only the account's votes, ended ones included, active first with funding, then upcoming, then ended", async () => {
+    const ended = { ...byId(117), id: 50, status: "expired" };
+    const hive = fakeHive({
+      "database_api.list_proposal_votes": () => ({
+        proposal_votes: [
+          { voter: "alice", proposal: ended },
+          { voter: "alice", proposal: byId(396) },
+          { voter: "alice", proposal: byId(373) },
+          { voter: "alice", proposal: byId(117) },
+          { voter: "bob", proposal: byId(379) },
+        ],
+      }),
+      "database_api.list_proposals": () => ({ proposals: rows.filter((row) => row.status === "active") }),
+      "condenser_api.get_accounts": () => [{ name: "hive.fund", hbd_balance: "23236824.483 HBD" }],
+      "condenser_api.get_dynamic_global_properties": () => globals,
+    });
+    const proposals = await readAccountProposalVotes("alice", hive);
+    expect(proposals.map((p) => [p.id, p.status, p.funding])).toEqual([
+      [373, "active", "funded"],
+      [117, "active", "unfunded"],
+      [396, "upcoming", null],
+      [50, "expired", null],
+    ]);
+  });
+
+  it("reads no funding when nothing is active, and nothing more for no votes", async () => {
+    const hive = fakeHive({
+      "database_api.list_proposal_votes": () => ({ proposal_votes: [{ voter: "alice", proposal: byId(396) }] }),
+      "condenser_api.get_dynamic_global_properties": () => globals,
+    });
+    expect((await readAccountProposalVotes("alice", hive)).map((p) => p.id)).toEqual([396]);
+    expect(hive.asked).not.toContain("database_api.list_proposals");
+    const none = fakeHive({ "database_api.list_proposal_votes": () => ({ proposal_votes: [{ voter: "bob", proposal: byId(396) }] }) });
+    expect(await readAccountProposalVotes("alice", none)).toEqual([]);
+    expect(none.asked).toEqual(["database_api.list_proposal_votes"]);
   });
 });

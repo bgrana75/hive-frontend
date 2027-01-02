@@ -9,7 +9,7 @@ import { formatAmount } from "@/domain/wallet/wallet";
 import proposalsFixture from "./fixtures/proposals.json";
 import witnessesFixture from "./fixtures/witnesses.json";
 import { fundingOf, GOVERNANCE } from "./governance";
-import { proposalRowSchema, toProposal, toWitness, witnessRowSchema } from "./governance.data";
+import { proposalRowSchema, toProposal, toWitness, witnessRowSchema } from "./governance-map";
 
 /**
  * Real responses from api.hive.blog (2026-12-28), trimmed to the fields read (fixtures/). Expected

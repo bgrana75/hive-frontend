@@ -4,12 +4,11 @@ import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { connection } from "next/server";
 import { z } from "zod";
 
-import { assetSchema, unitsOf, vestsToHp, type VestingRatio } from "@/domain/asset/asset";
+import { vestsToHp } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { hitRateLimit } from "@/domain/rate-limit/rate-limit.data";
 import { getSession } from "@/domain/session/session.data";
 import { refusable, shortenOnFallback } from "@/domain/source/source.data";
-import { toUserRef } from "@/domain/user/user";
 import { amountOf } from "@/domain/wallet/wallet";
 import { getVestingRatio } from "@/domain/wallet/wallet.data";
 import { chainTimeText, fromChainTime } from "@/lib/hive-time";
@@ -19,33 +18,23 @@ import { logUnlessRefused, ReadRefusedError } from "@/server/refusal";
 import { createLogger } from "@/server/logger";
 
 import {
-  announcementLinkOf,
   CHAIN_PROPOSAL_STATUS,
-  dailyBudgetOf,
-  feedPrice,
-  fundingOf,
   GOVERNANCE,
   GOVERNANCE_TAGS,
   governanceViewerTag,
-  lastBlockAge,
   parseProposalCursor,
   parseWitnessCursor,
   proposalCursor,
-  proposalPeople,
-  proposalPostUrl,
-  proposalStatusOf,
-  totalPayOf,
   witnessCursor,
-  witnessStatus,
   type Funding,
   type FundingFacts,
-  type Proposal,
   type ProposalPage,
   type ProposalTab,
   type ViewerGovernance,
   type Witness,
   type WitnessPage,
 } from "./governance";
+import { fundingOfRows, governanceAccountsSchema, proposalRowSchema, toProposal, toWitness, treasuryAccountsSchema, witnessRowSchema } from "./governance-map";
 
 /**
  * The governance DAL. Sources, measured 2026-12-28 from this machine against api.hive.blog and the
@@ -72,89 +61,11 @@ const VIEWER_CACHE_LIFE = { stale: 15, revalidate: 30, expire: 120 } as const;
 const RPC_OPTIONS = { timeoutMs: 6_000 } as const;
 const READ_OPTIONS = { timeoutMs: 3_000, maxAttempts: 1 } as const;
 
-const bigNumber = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)]).transform(String);
-
-/** `condenser_api.get_witnesses_by_vote` / `get_witness_by_account` rows (only what the list reads). Exported for tests. */
-export const witnessRowSchema = z.object({
-  owner: z.string(),
-  url: z.string().catch(""),
-  votes: bigNumber,
-  total_missed: z.number().int().nonnegative(),
-  last_confirmed_block_num: z.number().int().nonnegative(),
-  signing_key: z.string(),
-  hbd_exchange_rate: z.object({ base: assetSchema, quote: assetSchema }).nullable().catch(null),
-  last_hbd_exchange_update: chainTimeText.catch("1970-01-01T00:00:00"),
-  running_version: z.string().catch(""),
-});
-export type WitnessRow = z.infer<typeof witnessRowSchema>;
-
 const headSchema = z.object({ head_block_number: z.number().int().positive(), time: chainTimeText });
-
-/** `database_api.list_proposals` rows. Exported for tests. */
-export const proposalRowSchema = z.object({
-  id: z.number().int().nonnegative(),
-  creator: z.string(),
-  receiver: z.string(),
-  start_date: chainTimeText,
-  end_date: chainTimeText,
-  daily_pay: assetSchema,
-  subject: z.string(),
-  permlink: z.string(),
-  total_votes: bigNumber,
-  status: z.string(),
-});
-export type ProposalRow = z.infer<typeof proposalRowSchema>;
 const proposalListSchema = z.object({ proposals: z.array(proposalRowSchema) });
-
-const treasurySchema = z.array(z.object({ name: z.string(), hbd_balance: assetSchema }));
-const viewerAccountSchema = z.array(z.object({ name: z.string(), witness_votes: z.array(z.string()), proxy: z.string() }));
 const proposalVotesSchema = z.object({
   proposal_votes: z.array(z.object({ voter: z.string(), proposal: z.object({ id: z.number().int().nonnegative() }) })),
 });
-
-/** Never a time before 1971 as a feed date: the chain writes the epoch for "never". */
-const NEVER = Date.UTC(1971, 0, 1);
-
-/** The ONE place a witness row becomes a `Witness`. Exported for tests (fixtures are trimmed real responses). */
-export function toWitness(row: WitnessRow, rank: number | null, headBlock: number, ratio: VestingRatio): Witness {
-  const age = lastBlockAge(row.last_confirmed_block_num, headBlock);
-  const feedAt = fromChainTime(row.last_hbd_exchange_update);
-  const rate = row.hbd_exchange_rate;
-  const price = rate && rate.base.symbol === "HBD" && rate.quote.symbol === "HIVE" ? feedPrice(unitsOf(rate.base), unitsOf(rate.quote)) : null;
-  return {
-    rank,
-    account: toUserRef(row.owner),
-    votesHp: amountOf(vestsToHp(BigInt(row.votes), ratio), "HP"),
-    version: row.running_version,
-    missedBlocks: row.total_missed,
-    lastBlockAgeSeconds: age,
-    feed: price && feedAt.getTime() > NEVER ? { price, updatedAt: feedAt.toISOString() } : null,
-    status: witnessStatus(row.signing_key, age),
-    announcement: announcementLinkOf(row.url),
-  };
-}
-
-/** The ONE place a proposal row becomes a `Proposal`. Exported for tests. */
-export function toProposal(row: ProposalRow, ratio: VestingRatio, funding: ReadonlyMap<number, Funding>): Proposal {
-  const status = proposalStatusOf(row.status);
-  const start = fromChainTime(row.start_date);
-  const end = fromChainTime(row.end_date);
-  const daily = unitsOf(row.daily_pay);
-  return {
-    id: row.id,
-    title: row.subject,
-    postUrl: proposalPostUrl(row.creator, row.permlink),
-    ...proposalPeople(row.creator, row.receiver),
-    dailyPay: amountOf(daily, "HBD"),
-    totalPay: amountOf(totalPayOf(daily, start, end), "HBD"),
-    start: start.toISOString(),
-    end: end.toISOString(),
-    votesHp: amountOf(vestsToHp(BigInt(row.total_votes), ratio), "HP"),
-    status,
-    isReturn: row.id === GOVERNANCE.returnProposalId,
-    funding: status === "active" ? (funding.get(row.id) ?? "unfunded") : null,
-  };
-}
 
 // ---------------------------------------------------------------------------------------------
 // Witnesses
@@ -352,20 +263,14 @@ async function readFunding(): Promise<FundingRead> {
       proposalListSchema,
       RPC_OPTIONS,
     ),
-    hiveRpc.call("condenser_api.get_accounts", [[GOVERNANCE.treasuryAccount]], treasurySchema, RPC_OPTIONS).catch((error: unknown) => {
+    hiveRpc.call("condenser_api.get_accounts", [[GOVERNANCE.treasuryAccount]], treasuryAccountsSchema, RPC_OPTIONS).catch((error: unknown) => {
       logUnlessRefused(log, "treasury read", error);
       return null;
     }),
     getVestingRatio(),
   ]);
-  const hbd = treasury?.[0]?.hbd_balance;
-  const budget = hbd && hbd.symbol === "HBD" ? dailyBudgetOf(unitsOf(hbd)) : null;
+  const { byId, budget } = fundingOfRows(active.proposals, treasury?.[0]?.hbd_balance);
   const returnRow = active.proposals.find((row) => row.id === GOVERNANCE.returnProposalId);
-  const byId = fundingOf(
-    active.proposals.map((row) => ({ id: row.id, dailyPayUnits: unitsOf(row.daily_pay), votes: BigInt(row.total_votes) })),
-    GOVERNANCE.returnProposalId,
-    budget,
-  );
   return {
     facts: {
       thresholdHp: returnRow ? amountOf(vestsToHp(BigInt(returnRow.total_votes), ratio), "HP") : null,
@@ -404,7 +309,7 @@ async function cachedViewerGovernance(account: string): Promise<ViewerGovernance
 
 async function readViewerGovernance(account: string): Promise<ViewerGovernance> {
   const [accounts, proposals] = await Promise.all([
-    hiveRpc.call("condenser_api.get_accounts", [[account]], viewerAccountSchema, RPC_OPTIONS),
+    hiveRpc.call("condenser_api.get_accounts", [[account]], governanceAccountsSchema, RPC_OPTIONS),
     readWithFallback<number[]>({
       name: "governance.proposalVotes",
       budget: "viewer",

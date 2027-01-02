@@ -121,7 +121,7 @@ cross-posts are never in the sitemap (`NOT_CROSS_POST` in `sitemap.data.ts`).
 **Always noindex** (metadata, whatever the switch): settings, saved, notifications, search, login, the
 composer, `/wallet`, `/dev/*`, not-found pages, posts and snaps the public rules hide (muted, grey,
 NSFW: `visibility.hidden`), and profile sections other than Posts and Snaps (Comments, Likes,
-Communities, Followers, Following, Wallet: `isIndexedProfileSection`).
+Communities, Governance, Followers, Following, Wallet: `isIndexedProfileSection`).
 
 ### Who gets what (posts, snaps and profiles the server does not read for anonymous readers)
 

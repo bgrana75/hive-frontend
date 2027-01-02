@@ -5,7 +5,7 @@
  *
  * No imports: src/config/routes.ts (which next.config loads without path aliases) uses it.
  */
-export const PROFILE_TABS = ["posts", "snaps", "comments", "likes", "communities", "wallet"] as const;
+export const PROFILE_TABS = ["posts", "snaps", "comments", "likes", "communities", "governance", "wallet"] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 
 export const PROFILE_LISTS = ["followers", "following"] as const;

@@ -135,7 +135,7 @@ describe("localPathOfHiveUrl", () => {
     expect(routes.userPosts("erikah", "blog")).toBe("/@erikah?view=blog");
     expect(routes.userList("erikah", "following")).toBe("/@erikah/following");
     expect(routes.scopedFeed({ kind: "author", name: "erikah" })).toBe("/@erikah");
-    expect(HIVE_PATH_REWRITES[0].source).toBe("/@:account/:section(snaps|comments|likes|communities|wallet|followers|following)");
+    expect(HIVE_PATH_REWRITES[0].source).toBe("/@:account/:section(snaps|comments|likes|communities|governance|wallet|followers|following)");
     expect(HIVE_PATH_REWRITES[1].source).toBe("/@:author/:permlink");
   });
 
