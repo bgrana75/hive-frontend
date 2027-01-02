@@ -1,15 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { READING } from "@/domain/interest-profile/interest-profile";
+
 /** The `read-stats` stream: one rewrite of `post_read_stats` from reading events, counts only. */
+
+/** A tagged template's strings and values with nested SQL fragments (objects with `strings` and `values`) spliced in, as Prisma does. */
+function flatten(strings: readonly string[], values: readonly unknown[]): { strings: string[]; values: unknown[] } {
+  const out = { strings: [strings[0]], values: [] as unknown[] };
+  values.forEach((value, index) => {
+    if (typeof value === "object" && value !== null && "strings" in value && "values" in value) {
+      const inner = flatten((value as { strings: string[] }).strings, (value as { values: unknown[] }).values);
+      out.strings[out.strings.length - 1] += inner.strings[0];
+      out.strings.push(...inner.strings.slice(1));
+      out.values.push(...inner.values);
+      out.strings[out.strings.length - 1] += strings[index + 1];
+    } else {
+      out.values.push(value);
+      out.strings.push(strings[index + 1]);
+    }
+  });
+  return out;
+}
 
 const m = vi.hoisted(() => ({ executed: [] as string[], statements: [] as { strings: readonly string[]; values: unknown[] }[], finished: vi.fn() }));
 
 vi.mock("@/domain/ingest/ingest.data", () => ({
   inTransaction: async (write: (tx: unknown) => Promise<number>) =>
     write({
+      // Nested fragments (READING_SQL) flattened as Prisma does, so the checks see the whole statement.
       $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
-        m.executed.push(strings.join("?"));
-        m.statements.push({ strings: [...strings], values });
+        const flat = flatten(strings, values);
+        m.executed.push(flat.strings.join("?"));
+        m.statements.push({ strings: [...flat.strings], values: flat.values });
         return 3;
       },
     }),
@@ -52,5 +74,14 @@ describe("rebuildReadStats", () => {
     );
     expect(m.statements.some(({ values }) => values.some((value) => typeof value === "number" && !Number.isInteger(value)))).toBe(true);
     expect(unsafe).toEqual([]);
+  });
+
+  it("measures completion with the profile's one rule: dwell capped, over the expected time with its floor (READING_SQL)", async () => {
+    await rebuildReadStats();
+    const insert = m.statements[1];
+    expect(insert.strings.join("?")).toContain("GREATEST(?::float8, ");
+    expect(insert.values).toContain(READING.minExpectedMs);
+    expect(insert.values).toContain(READING.maxDwellMs);
+    expect(insert.values).toContain(60_000 / READING.wordsPerMinute);
   });
 });

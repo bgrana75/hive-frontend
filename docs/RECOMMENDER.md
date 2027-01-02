@@ -44,7 +44,8 @@ as a filter. "For you" (§12) reads the `comment` rows; follows and joins it rea
 ## 3. Reading time
 
 - The client reports time on a post only while the tab is visible and the post is on screen, capped at 10 minutes.
-- **Completion** = dwell ÷ expected reading time (words ÷ 230 wpm, plus 4 s per image), capped at 1.
+- **Completion** = dwell ÷ expected reading time (words ÷ 230 wpm, plus 4 s per image, at least 15 s:
+  `READING.minExpectedMs`, since 2027-01-02), capped at 1.
 - Under 5 seconds counts as a bounce (no signal). Completion 0.3 → +1, 0.6 → +2, 0.9 → +3.
 - Events are batched and sent with `sendBeacon`, so nothing is lost when the tab closes.
 
@@ -367,7 +368,7 @@ faded authors; signal count), built by `buildInterestProfile` from:
 | Save | 4 | `bookmark` |
 | Reblog | 5 | the reblog index (`reblog`; made here or on any front-end) |
 | Comment on a post | 3, once per post | `interest_signal` kind `comment` |
-| Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
+| Reading | 1 / 2 / 3 at completion 0.3 / 0.6 / 0.9 (§3: words ÷ 230 wpm + 4 s per image, at least 15 s; under 5 s nothing; dwell capped at 10 min) | `reading_event` dwell |
 | Pictures browsed on a card | 1 from the second picture on (`READING.gallery`); with reading, the better of the two | `reading_event` gallery |
 | Shown, never opened | no points: the response measure's (below) | `reading_event` impressions |
 | "Not interested" | −5 (never a signal in the count) | `not_interested` |
@@ -436,8 +437,8 @@ mostly re-reading vectors, so it was dropped). No stemming: the vector uses the 
 we trust per post; not worth it before the tf-idf words prove themselves.
 
 **Read quality** (`src/domain/feed/read-quality.ts`): from `post_read_stats` (the `read-stats` stream: per post,
-distinct logged-in readers shown or opening it, readers who opened it, the sum of their completion, from
-`reading_event` of 7 days; the author's own events and accounts with personalisation off left out; rebuilt whole
+distinct logged-in readers shown or opening it, readers who opened it, the sum of their completion (the profile's
+own rule, floor included, through the one SQL twin `READING_SQL.completion`), from `reading_event` of 7 days; the author's own events and accounts with personalisation off left out; rebuilt whole
 every full pass, so a cleared history stops counting within 5 minutes; the privacy notice says so). Open rate and
 completion are smoothed toward the site's averages with 10 pseudo-readers and combined as
 √(open rate ÷ p₀ × completion ÷ c₀), clamped to [0.5, 2]; exactly 1 without data. Aggregate only: no account in the
@@ -554,6 +555,24 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
   reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
   `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
   (`like (account, liked_at)`). No new index or migration.
+
+### Minimum expected reading time (built 2027-01-02 on `feature/feed-signals`, not yet approved)
+
+Completion was dwell ÷ (words ÷ 230 wpm + 4 s per image). For a very short post that is a few seconds: a 20-word post
+expected 5 s, so the bounce time itself (5 s) was a complete read, worth 3 profile points and the best possible read
+quality for the post. Now the expected time has a floor, `READING.minExpectedMs` = **15 s** (interest-profile.ts,
+`completionBaseMs`):
+
+- 15 s is three bounce times: a real look at a short post, a snap, or a few photos (about four pictures at 4 s), and
+  about 58 words at 230 wpm, so only posts shorter than that change. On a 20-word post, 5 s now earns 1 point
+  (completion 0.33), 9 s 2 points, 13.5 s 3. Longer (20 s or more) would make a reader who reads a short poem twice
+  look like a skimmer.
+- **One rule in both places.** The profile (`readingCompletion` over `completionBaseMs`) and the anonymous read counts
+  (`post_read_stats`, the `read-stats` stream) use the same constants; the SQL is written once, `READING_SQL.completion`
+  in src/domain/reading/reading-columns.data.ts (dwell capped at `READING.maxDwellMs`, over max(floor, expected),
+  capped at 1, NULL for a post with no length), and the measurement report uses it too.
+- The composer's "n min read" keeps the plain estimate (`expectedReadingMs`, no floor).
+- Bias not addressed: completion still favours fast readers; a per-length-cohort normalisation is not built.
 
 ### Slower confidence ramp (built 2027-01-02 on `feature/feed-signals`, not yet approved)
 

@@ -92,6 +92,17 @@ export const READING = {
   /** Expected reading time = words ÷ wordsPerMinute + secondsPerImage per image. */
   wordsPerMinute: 230,
   secondsPerImage: 4,
+  /**
+   * The least time completion is measured against (`completionBaseMs`). Without it a 20-word post
+   * (5 s expected) or a snap counted as fully read after 5 s, the bounce time itself, so a glance
+   * earned 3 points and the best read quality. 15 s is three bounce times: a real look at a short
+   * post, a few photos (about four pictures at 4 s) or a snap, and about 58 words at 230 wpm, so
+   * only posts shorter than that are affected; at 5 s a short post now earns 1 point (completion
+   * 0.33), at 9 s 2, at 13.5 s 3. Longer (20 s+) would make a reader who reads a short poem twice
+   * look like a skimmer. Only for completion: `expectedReadingMs` (the composer's "n min read") is
+   * the plain estimate.
+   */
+  minExpectedMs: 15_000,
   /** Completion (dwell ÷ expected, capped at 1) at or above `completion` gives `points`, best first. */
   steps: [
     { completion: 0.9, points: 3 },
@@ -177,12 +188,22 @@ export function expectedReadingMs(wordCount: number, imageCount: number): number
   return (Math.max(0, wordCount) / READING.wordsPerMinute) * 60_000 + Math.max(0, imageCount) * READING.secondsPerImage * 1_000;
 }
 
-/** Completion 0–1: dwell ÷ expected reading time, capped at 1; null when the length is unknown or zero. */
-export function readingCompletion(dwellMs: number, wordCount: number | null, imageCount: number | null): number | null {
+/**
+ * The time a read is measured against: the expected reading time, never under READING.minExpectedMs;
+ * null when the length is unknown or zero (no completion then). The SQL twin is
+ * `READING_SQL.completion` (src/domain/reading/reading-columns.data.ts), built from the same constants.
+ */
+export function completionBaseMs(wordCount: number | null, imageCount: number | null): number | null {
   if (wordCount === null) return null;
   const expected = expectedReadingMs(wordCount, imageCount ?? 0);
-  if (expected <= 0) return null;
-  return Math.min(1, Math.min(dwellMs, READING.maxDwellMs) / expected);
+  return expected > 0 ? Math.max(READING.minExpectedMs, expected) : null;
+}
+
+/** Completion 0–1: dwell ÷ `completionBaseMs`, capped at 1; null when the length is unknown or zero. */
+export function readingCompletion(dwellMs: number, wordCount: number | null, imageCount: number | null): number | null {
+  const base = completionBaseMs(wordCount, imageCount);
+  if (base === null) return null;
+  return Math.min(1, Math.min(dwellMs, READING.maxDwellMs) / base);
 }
 
 /** Points for reading one post (0–3): nothing under the bounce time or without a known length. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildInterestProfile,
+  completionBaseMs,
   decay,
   EMPTY_PROFILE,
   evidencePoints,
@@ -55,7 +56,27 @@ describe("reading time", () => {
     expect(readingCompletion(10_000_000, 460, 0)).toBe(1);
   });
 
-  it("gives a post shown and never opened no points: it is the response measure's (RESPONSE)", () => {
+  it("measures a short post against at least READING.minExpectedMs (15 s), so a glance is not a full read", () => {
+    expect(READING.minExpectedMs).toBe(15_000);
+    expect(completionBaseMs(20, 0)).toBe(15_000);
+    expect(completionBaseMs(460, 0)).toBe(120_000);
+    expect(completionBaseMs(0, 0)).toBeNull();
+    expect(completionBaseMs(null, null)).toBeNull();
+    // A 20-word post (5 s expected): 5 s was a full read (3 points); now 1, 2 and 3 points at 5, 9 and 13.5 s.
+    expect(readingCompletion(5_000, 20, 0)).toBeCloseTo(1 / 3, 10);
+    expect(readingPoints(5_000, 20, 0)).toBe(1);
+    expect(readingPoints(9_000, 20, 0)).toBe(2);
+    expect(readingPoints(13_500, 20, 0)).toBe(3);
+    // Photos: two pictures (8 s expected) need the floor too; a long post is unchanged.
+    expect(readingCompletion(8_000, 0, 2)).toBeCloseTo(8 / 15, 10);
+    expect(readingPoints(108_000, 460, 0)).toBe(3);
+  });
+
+  it("keeps the composer's estimate plain (no floor)", () => {
+    expect(expectedReadingMs(20, 0)).toBeCloseTo(5_217, 0);
+  });
+
+    it("gives a post shown and never opened no points: it is the response measure's (RESPONSE)", () => {
     expect(evidencePoints(reading({ opened: false, impressions: 5 }))).toBe(0);
     expect(evidencePoints(reading({ opened: true, dwellMs: 1_000 }))).toBe(0);
   });
