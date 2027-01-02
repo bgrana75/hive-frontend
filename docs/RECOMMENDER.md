@@ -31,6 +31,8 @@ The feed is the product's differentiator. It ranks by **what a person is interes
 | Subscribe to community | chain | community affinity +5 | |
 | Shown but not opened | our events | (fade) | Since 2026-12-25 the response measure: ignored impressions fade an author, community, tag or word gradually; responses cancel them (§12 "Discovery"). |
 | "Not interested" | our DB (`not_interested`) | −5, and hides the post | Built 2027-01-02 (`PROFILE.weights.notInterested`): the post's More menu (cards and the post page), logged in, not on one's own post. −5 on its author, community, tags and words, decaying like every signal; never counted in the profile's `signals`. The post is hidden from the reader's feeds at once and For you leaves it out. Undo from the toast, the menu or the Not interested page ("Not interested" below). |
+| Own posts (seeding) | our mirror (`content`) | +1 to their community and tags | Built 2027-01-02 (`PROFILE.seed`): topic only, never an author affinity; at most +6 per community or tag from all seeding, at most 5 signals (§12 "Seeded from your own history"). |
+| Own comments (seeding) | our reply mirror (`reply`) | +0.5 to the commented post's community and tags | Built 2027-01-02: same caps; the reply mirror keeps 8 days, so only the last week of comments. |
 | Mute author / community | chain + our DB | removed from candidates | A filter, not a score. |
 
 Not used: Hive votes, payout, reputation, stake.
@@ -82,7 +84,8 @@ recomputed incrementally when events arrive, and fully rebuilt nightly.
   gradual ramp: 15 signals over at least 4 authors or joined communities for a fully personal feed, §12
   "Slower confidence ramp".)
 - **New login with Hive history:** seed the profile from non-financial on-chain history: community
-  subscriptions, follows, communities and tags the user posts and comments in, reblogs.
+  subscriptions, follows, communities and tags the user posts and comments in, reblogs. (Built 2027-01-02 from our
+  own database only, §12 "Seeded from your own history".)
 - **Empty account:** an optional "pick a few topics" step, then the popular feed blended in until the profile
   has enough signals.
 
@@ -399,8 +402,9 @@ database.
 **Deliberate deviations from §2–7 in v1:**
 
 - Tips are not signals yet (no data for them); reblogs (2026-12-27) and "Not interested" (2027-01-02) are; language (§4) is not used.
-- §5's browser-side profile for logged-out visitors and the seeding from posting history are not built: logged out
-  the tab invites to log in; a new account starts from its follows, joins, likes and comments.
+- §5's browser-side profile for logged-out visitors is not built: logged out the tab invites to log in. A new
+  account starts from its follows, joins, likes, comments, reblogs and, since 2027-01-02, its own posts and comments
+  (§12 "Seeded from your own history").
 - An unlike is reflected at the next rebuild (at most a day; the like index marks dirty only on new likes).
 - Profiles are rebuilt whole (they are small), not updated incrementally.
 - §11's per-feed metrics are not recorded: events do not say which feed they came from. Adding a `source` field
@@ -555,6 +559,30 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
   reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
   `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
   (`like (account, liked_at)`). No new index or migration.
+
+### Seeded from your own history (built 2027-01-02 on `feature/feed-signals`, not yet approved)
+
+A reader with a Hive history should not start blank. Follows and joined communities were already read live, and the
+reader's reblogs of others' posts were already +5 (`reblog`, made here or on any front-end). New: where the reader
+writes, as weak topic signals (`PROFILE.seed` in interest-profile.ts, evidence kinds `ownPost` / `ownComment`):
+
+- **Own root posts** (`content`, by author): +1 (`seed.weights.ownPost`) to the post's community and its tags
+  (shared like every signal, at most `maxTagsPerPost`). Posting in a community says what the writer cares about, not
+  their taste in others' posts: a third of a like.
+- **Own comments** (`reply`, the newest first): +0.5 (`seed.weights.ownComment`) to the community and tags of the
+  post commented on. Replies in the reader's own threads and under snap containers are left out. The reply mirror
+  keeps 8 days (`REPLY_RETENTION_DAYS`), so this covers about the last week; a comment made here is already the +3
+  `comment` signal on its post.
+- **Never an author affinity**: not for the reader themself, not for the author they answered. No words either
+  (terms stay for posts the reader responded to).
+- **Bounded**: all seeding together adds at most `seed.maxPerKey` = 6 (two likes) to one community or tag, so a daily
+  poster in one community does not drown every like; it counts as at most `seed.maxSignals` = 5 of the 15 signals
+  toward confidence, so one's own output never makes a profile look fully known; at most `seed.maxRows` = 200 of each
+  are read per rebuild. It decays like everything else (30-day half-life, 180-day lookback).
+- **Cost**: one more query in the profile rebuild (UNION ALL of two bounded index scans): `content (author,
+  created_at)` and a new index `reply (author, created_at desc)` (migration `20270106090000_reply_author`). No HafSQL
+  read at all: posts older than the mirror's window and comments older than 8 days are not seeded.
+- Not built: own snaps (snap communities) as seeds; a one-off HafSQL backfill of an older posting history.
 
 ### Minimum expected reading time (built 2027-01-02 on `feature/feed-signals`, not yet approved)
 

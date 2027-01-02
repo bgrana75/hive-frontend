@@ -295,3 +295,37 @@ describe("Not interested (the negative signal)", () => {
     expect(after.terms.sunset).toBeUndefined();
   });
 });
+
+describe("seeding from the account's own history (PROFILE.seed)", () => {
+  const own = (overrides: Partial<ProfileEvidence> = {}): ProfileEvidence =>
+    ({ kind: "ownPost", author: "me", community: "hive-1", tags: ["photo", "travel"], at: now, ...overrides }) as ProfileEvidence;
+
+  it("weighs own posts and comments below a like, as topic signals only", () => {
+    expect(PROFILE.seed.weights.ownPost).toBeLessThan(PROFILE.weights.like);
+    expect(PROFILE.seed.weights.ownComment).toBeLessThan(PROFILE.seed.weights.ownPost);
+    const profile = buildInterestProfile("me", [own(), own({ kind: "ownComment", author: "me", community: "hive-2", tags: ["food"] })], now);
+    expect(profile.authors).toEqual({});
+    expect(profile.communities).toEqual({ "hive-1": 1, "hive-2": 0.5 });
+    expect(profile.tags).toEqual({ photo: 0.5, travel: 0.5, food: 0.5 });
+    expect(profile.signals).toBe(2);
+    expect(profile.fatigue).toEqual({});
+  });
+
+  it("never gives the reader an author affinity for themself, nor for the post a comment answered", () => {
+    const profile = buildInterestProfile("me", [own(), own({ kind: "ownComment", author: "alice" })], now);
+    expect(profile.authors).toEqual({});
+  });
+
+  it("adds at most PROFILE.seed.maxPerKey per community or tag, and counts as at most PROFILE.seed.maxSignals signals", () => {
+    const daily = Array.from({ length: 30 }, () => own({ tags: [] }));
+    const profile = buildInterestProfile("me", [...daily, like({ community: "hive-1" })], now);
+    expect(profile.communities["hive-1"]).toBeCloseTo(PROFILE.seed.maxPerKey + PROFILE.weights.like, 6);
+    expect(profile.signals).toBe(PROFILE.seed.maxSignals + 1);
+  });
+
+  it("decays like everything else, and a post with no community or tags counts for nothing", () => {
+    const old = buildInterestProfile("me", [own({ at: daysAgo(PROFILE.halfLifeDays), tags: [] })], now);
+    expect(old.communities["hive-1"]).toBeCloseTo(0.5, 6);
+    expect(buildInterestProfile("me", [own({ community: null, tags: [] })], now).signals).toBe(0);
+  });
+});

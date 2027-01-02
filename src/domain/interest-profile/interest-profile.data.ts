@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { SNAP_CONTAINERS } from "@/domain/content/content";
 import { emptyQueryStats, type StreamResult } from "@/domain/ingest/ingest";
 import { commitPage, finishRun, readStreamState } from "@/domain/ingest/ingest.data";
 import { READING_COLUMNS } from "@/domain/reading/reading-columns.data";
@@ -14,6 +15,7 @@ import {
   PROFILE,
   type InterestProfile,
   type ProfileEvidence,
+  type SeedKind,
 } from "./interest-profile";
 import { parseStoredNetwork } from "./network";
 import { markNetworkDue } from "./network.data";
@@ -25,7 +27,7 @@ import { markNetworkDue } from "./network.data";
  *   following an author, joining a community, recorded after a broadcast from both signing routes.
  *   Votes are never recorded (CLAUDE.md §6).
  * - The precomputed profile (`interest_profile`): built from likes, saves, comments, reblogs,
- *   "Not interested" marks and reading (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is
+ *   "Not interested" marks, reading and the account's own posts and comments (`buildInterestProfile`), stored as positive affinity maps. A change to anything it is
  *   built from marks the row dirty (`markProfileDirty`; the reblog index marks it when it indexes the
  *   account's reblog, src/domain/reblog/reblog.data.ts); the ingest's `profiles` stream rebuilds dirty
  *   rows within one light pass (30 s) and every row at least daily (decay, unlikes). The For-you
@@ -109,6 +111,13 @@ interface SignalRow {
   terms: string[] | null;
 }
 
+interface SeedRow {
+  kind: SeedKind;
+  at: Date;
+  community: string | null;
+  tags: string[] | null;
+}
+
 interface ReadingRow {
   author: string;
   at: Date;
@@ -130,14 +139,18 @@ const TERMS_COLUMN = Prisma.sql`(SELECT t.terms FROM content_term t WHERE t.cont
  * Everything the profile is built from, for one account, newer than PROFILE.lookbackDays: likes
  * (`like`, by its (account, …) primary key), saves (`bookmark`), comments (`interest_signal`),
  * reblogs (our reblog index, by (account, reblogged_at): made here or on any front-end), "Not
- * interested" marks (`not_interested`, by (account, created_at)), and reading per post (`reading_event`, by (account, created_at)). Each joins our mirror for the post's
+ * interested" marks (`not_interested`, by (account, created_at)), the account's own history for
+ * seeding (PROFILE.seed: its root posts in our mirror, by `content (author, created_at)`, and the
+ * posts it replied to, by `reply (author, created_at)`; replies under its own posts and under snaps
+ * left out; the newest PROFILE.seed.maxRows of each), and reading per post (`reading_event`, by
+ * (account, created_at)). Each joins our mirror for the post's
  * community, tags, length and stored words (`content_term`, by primary key); a post the mirror no
  * longer holds still gives its author.
  */
 async function readEvidence(account: string, now: Date): Promise<ProfileEvidence[]> {
   const since = new Date(now.getTime() - PROFILE.lookbackDays * 86_400_000);
   const db = getDb();
-  const [signals, reading] = await Promise.all([
+  const [signals, seeds, reading] = await Promise.all([
     db.$queryRaw<SignalRow[]>`
       SELECT 'like' AS kind, l.author, l.liked_at AS at, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM "like" l LEFT JOIN content c ON c.author = l.author AND c.permlink = l.permlink
@@ -159,6 +172,17 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
       SELECT 'notInterested', n.author, n.created_at, c.community, c.tags[1:5], ${TERMS_COLUMN}
       FROM not_interested n LEFT JOIN content c ON c.author = n.author AND c.permlink = n.permlink
       WHERE n.account = ${account} AND n.created_at > ${since}`,
+    db.$queryRaw<SeedRow[]>`
+      (SELECT 'ownPost' AS kind, c.created_at AS at, c.community, c.tags[1:5] AS tags
+        FROM content c
+        WHERE c.author = ${account} AND c.kind = 'POST' AND c.created_at > ${since}
+        ORDER BY c.created_at DESC LIMIT ${PROFILE.seed.maxRows})
+      UNION ALL
+      (SELECT 'ownComment', r.created_at, c.community, c.tags[1:5]
+        FROM reply r JOIN content c ON c.author = r.root_author AND c.permlink = r.root_permlink AND c.kind = 'POST'
+        WHERE r.author = ${account} AND r.root_author <> ${account} AND r.root_author <> ALL(${[...SNAP_CONTAINERS]}::text[])
+          AND r.created_at > ${since}
+        ORDER BY r.created_at DESC LIMIT ${PROFILE.seed.maxRows})`,
     db.$queryRaw<ReadingRow[]>`
       SELECT r.author, r.at, r.impressions, r.opened, r.dwell_ms, r.gallery_picture, c.word_count, c.image_count, c.community, c.tags[1:5] AS tags, ${TERMS_COLUMN}
       FROM (
@@ -175,6 +199,8 @@ async function readEvidence(account: string, now: Date): Promise<ProfileEvidence
   ]);
   return [
     ...signals.map((row): ProfileEvidence => ({ kind: row.kind, author: row.author, at: row.at, community: row.community, tags: row.tags ?? [], terms: row.terms ?? [] })),
+    // Seeding: no author affinity is ever taken from these (the reader's own, or the post they answered).
+    ...seeds.map((row): ProfileEvidence => ({ kind: row.kind, author: account, at: row.at, community: row.community, tags: row.tags ?? [] })),
     ...reading.map(
       (row): ProfileEvidence => ({
         kind: "reading",

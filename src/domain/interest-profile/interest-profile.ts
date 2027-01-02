@@ -46,6 +46,27 @@ export const PROFILE = {
   maxTagsPerPost: 5,
   /** Entries kept per map (authors, communities, tags), the strongest first: bounds the stored row. */
   maxEntries: 200,
+  /**
+   * Seeding from the account's own history (docs/RECOMMENDER.md §5, "Seeded from your own history"):
+   * where the reader posts and comments says what they care about, before they like anything here.
+   * Weak topic signals only: the community and tags of their own root posts (`ownPost`) and of the
+   * posts they comment on (`ownComment`), never an author affinity (not for themself, not for the
+   * post they answered: a comment made here is already the +3 `comment` signal). Decayed like
+   * everything else.
+   * - weights: below a like (3) and a read (1–3): posting in a community is about the writer, a
+   *   signal of topic, not of taste in others' posts; a comment a half of a post.
+   * - maxPerKey: a daily poster in one community would otherwise pile up ~20 points there and drown
+   *   every like; seeding adds at most two likes' worth (6) per community or tag.
+   * - maxSignals: the seed counts as at most this many signals toward confidence, so a prolific
+   *   poster does not get a "fully known" profile from their own output (FOR_YOU.fullConfidenceSignals 15).
+   * - maxRows: at most this many of the newest own posts and comments are read per rebuild.
+   */
+  seed: {
+    weights: { ownPost: 1, ownComment: 0.5 },
+    maxPerKey: 6,
+    maxSignals: 5,
+    maxRows: 200,
+  },
 } as const;
 
 /**
@@ -162,11 +183,14 @@ export interface SignalTarget {
  * One piece of evidence about the account, as the DAL reads it:
  * - `like`, `save`, `comment`, `reblog`: one each per post;
  * - `notInterested`: the reader marked the post "Not interested" (a negative signal);
+ * - `ownPost`, `ownComment`: a root post the account wrote, or the post it commented on (seeding,
+ *   PROFILE.seed): only the community and tags are used;
  * - `reading`: everything the account's reading events say about one post (impressions, opened,
  *   total dwell, how far its card's pictures were browsed), with the post's length when we know it.
  */
 export type ProfileEvidence =
   | (SignalTarget & { kind: "like" | "save" | "comment" | "reblog" | "notInterested"; at: Date })
+  | (SignalTarget & { kind: SeedKind; at: Date })
   | (SignalTarget & {
       kind: "reading";
       at: Date;
@@ -179,6 +203,10 @@ export type ProfileEvidence =
       wordCount: number | null;
       imageCount: number | null;
     });
+
+/** The seeding kinds (PROFILE.seed): topic only. */
+export type SeedKind = keyof typeof PROFILE.seed.weights;
+const isSeed = (evidence: ProfileEvidence): evidence is SignalTarget & { kind: SeedKind; at: Date } => evidence.kind in PROFILE.seed.weights;
 
 // ---------------------------------------------------------------------------------------------
 // Reading
@@ -223,6 +251,7 @@ export const galleryPoints = (picture: number | undefined): number => ((picture 
  * for a post shown and left alone: that is the response measure's).
  */
 export function evidencePoints(evidence: ProfileEvidence): number {
+  if (isSeed(evidence)) return PROFILE.seed.weights[evidence.kind];
   if (evidence.kind !== "reading") return PROFILE.weights[evidence.kind];
   const read = evidence.opened ? readingPoints(evidence.dwellMs, evidence.wordCount, evidence.imageCount) : 0;
   return Math.max(read, galleryPoints(evidence.galleryPicture));
@@ -233,7 +262,7 @@ export function evidencePoints(evidence: ProfileEvidence): number {
  * and how many impressions it ignored. "Not interested" is neither: it is its own negative points.
  */
 export function responseOf(evidence: ProfileEvidence): { responded: boolean; ignored: number } {
-  if (evidence.kind === "notInterested") return { responded: false, ignored: 0 };
+  if (evidence.kind === "notInterested" || isSeed(evidence)) return { responded: false, ignored: 0 };
   if (evidence.kind !== "reading") return { responded: true, ignored: 0 };
   if (evidence.opened || galleryPoints(evidence.galleryPicture) > 0) return { responded: true, ignored: 0 };
   return { responded: false, ignored: Math.min(Math.max(0, evidence.impressions), RESPONSE.impressionsPerPost) };
@@ -288,8 +317,10 @@ const faded = (map: Map<string, number>, tally: Tally) =>
  * tag and word, the impressions ignored against the responses: topics fade here, authors' excess is
  * stored for the feed (which knows who is followed). Negative points ("Not interested") are
  * subtracted from the same keys (words too, without the two-authors rule) and never counted in
- * `signals`; a key left at zero or below is not stored. Evidence about the account's own posts is
- * ignored (liking yourself says nothing new). Deterministic.
+ * `signals`; a key left at zero or below is not stored. Seeding evidence (own posts and comments,
+ * PROFILE.seed) adds only to communities and tags, at most PROFILE.seed.maxPerKey per key, and counts
+ * as at most PROFILE.seed.maxSignals signals. Other evidence about the account's own posts is ignored
+ * (liking yourself says nothing new). Deterministic.
  */
 export function buildInterestProfile(account: string, evidence: readonly ProfileEvidence[], now: Date): InterestProfile {
   const authors = new Map<string, number>();
@@ -299,7 +330,16 @@ export function buildInterestProfile(account: string, evidence: readonly Profile
   const termPenalties = new Map<string, number>();
   const tallies = { authors: new Tally(), communities: new Tally(), tags: new Tally(), terms: new Tally() };
   let signals = 0;
+  const seeded = { communities: new Map<string, number>(), tags: new Map<string, number>(), count: 0 };
   for (const item of evidence) {
+    if (isSeed(item)) {
+      const value = evidencePoints(item) * decay(item.at, now);
+      const postTags = item.tags.slice(0, PROFILE.maxTagsPerPost);
+      if (item.community) add(seeded.communities, item.community, value);
+      for (const tag of postTags) add(seeded.tags, tag, value / postTags.length);
+      if (item.community || postTags.length > 0) seeded.count += 1;
+      continue;
+    }
     if (item.author === account) continue;
     const weight = decay(item.at, now);
     const { responded, ignored } = responseOf(item);
@@ -321,6 +361,9 @@ export function buildInterestProfile(account: string, evidence: readonly Profile
     if (points > 0 && postTerms.length > 0) termPosts.push({ author: item.author, value, terms: postTerms });
     if (points < 0) for (const [word, share] of termShares(postTerms)) add(termPenalties, word, value * share);
   }
+  for (const [key, value] of seeded.communities) add(communities, key, Math.min(value, PROFILE.seed.maxPerKey));
+  for (const [key, value] of seeded.tags) add(tags, key, Math.min(value, PROFILE.seed.maxPerKey));
+  signals += Math.min(seeded.count, PROFILE.seed.maxSignals);
   const terms = termAffinities(termPosts);
   for (const [word, penalty] of termPenalties) if (terms.has(word)) add(terms, word, penalty);
   return {

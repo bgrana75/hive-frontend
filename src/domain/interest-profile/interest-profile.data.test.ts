@@ -115,3 +115,15 @@ describe("rebuildInterestProfiles", () => {
     expect(m.upserts[0]).toEqual(expect.objectContaining({ update: expect.objectContaining({ terms: {}, fatigue: {} }) }));
   });
 });
+
+describe("seeding evidence", () => {
+  it("reads the account's own root posts and the posts it replied to (not its own threads), newest first and bounded", async () => {
+    const { rebuildInterestProfile } = await import("./interest-profile.data");
+    await rebuildInterestProfile("alice", new Date("2027-01-02T00:00:00Z"));
+    const seed = m.queries.find((sql) => sql.includes("'ownPost'")) ?? "";
+    expect(seed).toContain("WHERE c.author = ? AND c.kind = 'POST'");
+    expect(seed).toContain("FROM reply r JOIN content c ON c.author = r.root_author");
+    expect(seed).toContain("r.author = ? AND r.root_author <> ? AND r.root_author <> ALL(?::text[])");
+    expect(seed.match(/LIMIT \?/g)).toHaveLength(2);
+  });
+});

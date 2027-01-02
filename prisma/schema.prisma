@@ -149,6 +149,8 @@ model Reply {
   @@index([rootAuthor, rootPermlink])
   @@index([parentAuthor, parentPermlink])
   @@index([createdAt])
+  /// One account's replies, newest first: the interest profile's seeding (PROFILE.seed).
+  @@index([author, createdAt(sort: Desc)])
   @@map("reply")
 }
 
