@@ -263,34 +263,46 @@ describe("who votes for a witness", () => {
 });
 
 describe("a profile's Governance tab", () => {
-  it("shows the account's witnesses with rank and the proposals it supports, readable logged out", async () => {
+  it("opens on Witnesses with rank and count; Proposals is read only once opened, and kept when switching back", async () => {
     m.readAccountWitnessVotes.mockResolvedValue({ proxy: null, witnesses: { ...witnesses, witnesses: [witnesses.witnesses[2]] } });
-    m.readAccountProposalVotes.mockResolvedValue([proposals.proposals[0]]);
+    m.readAccountProposalVotes.mockResolvedValue([proposals.proposals[0], proposals.proposals[1]]);
+    const user = userEvent.setup();
     await renderWithApp(<AccountGovernance account="bob" />, { session: null });
     const witnessList = await screen.findByRole("list", { name: "Witnesses @bob votes for" });
     expect(within(witnessList).getByText("@gtg")).toBeTruthy();
     expect(Number(/#(\d+)/.exec(within(witnessList).getByRole("listitem").textContent ?? "")?.[1])).toBe(3);
     expect(screen.getByText("1 witness vote")).toBeTruthy();
+    expect((await screen.findByRole("tab", { name: "Witnesses, 1" })).getAttribute("aria-selected")).toBe("true");
+    expect(m.readAccountWitnessVotes).toHaveBeenCalledWith("bob");
+    expect(m.readAccountProposalVotes).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("tab", { name: "Proposals" }));
     const proposalList = await screen.findByRole("list", { name: "Proposals @bob supports" });
     expect(within(proposalList).getByText("Hive Keychain Development Proposal 2026")).toBeTruthy();
-    expect(m.readAccountWitnessVotes).toHaveBeenCalledWith("bob");
-    expect(m.readAccountProposalVotes).toHaveBeenCalledWith("bob");
+    expect(await screen.findByRole("tab", { name: "Proposals, 2" })).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: "Witnesses, 1" }));
+    await user.click(screen.getByRole("tab", { name: "Proposals, 2" }));
+    expect(m.readAccountWitnessVotes).toHaveBeenCalledTimes(1);
+    expect(m.readAccountProposalVotes).toHaveBeenCalledTimes(1);
   });
 
-  it("names the proxy, and says so when there is nothing", async () => {
+  it("keeps the proxy under Witnesses, with no count; an empty Proposals says so", async () => {
     m.readAccountWitnessVotes.mockResolvedValue({ proxy: "blocktrades", witnesses: { witnesses: [], cursor: null, asOf: witnesses.asOf } });
     m.readAccountProposalVotes.mockResolvedValue([]);
+    const user = userEvent.setup();
     await renderWithApp(<AccountGovernance account="bob" />, { session: null });
     expect(await screen.findByText(/witness votes follow/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "@blocktrades" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Witnesses" })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Proposals" }));
     expect(await screen.findByText("No proposals supported")).toBeTruthy();
   });
 
   it("offers Try again when no node answered", async () => {
     m.readAccountWitnessVotes.mockRejectedValue(new Error("down"));
-    m.readAccountProposalVotes.mockResolvedValue([]);
     await renderWithApp(<AccountGovernance account="bob" />, { session: null });
-    expect((await screen.findAllByRole("button", { name: "Try again" })).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
 

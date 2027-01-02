@@ -2428,6 +2428,12 @@
     "keHint": "Recompensas ganhas ÷ Hive Power",
     "keLoading": "Lendo KE…",
     "governance": {
+      "views": {
+        "label": "Visão de governança",
+        "witnesses": "Testemunhas",
+        "proposals": "Propostas",
+        "withCount": "{view}, {count}"
+      },
       "witnesses": {
         "title": "{count, plural, =0 {Votos em testemunhas} one {# voto em testemunha} other {# votos em testemunhas}}",
         "label": "Testemunhas em que @{name} vota",

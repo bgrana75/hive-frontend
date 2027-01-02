@@ -2428,6 +2428,12 @@
     "keHint": "Recompensas ganadas ÷ Hive Power",
     "keLoading": "Leyendo KE…",
     "governance": {
+      "views": {
+        "label": "Vista de gobernanza",
+        "witnesses": "Testigos",
+        "proposals": "Propuestas",
+        "withCount": "{view}, {count}"
+      },
       "witnesses": {
         "title": "{count, plural, =0 {Votos de testigos} one {# voto de testigo} other {# votos de testigos}}",
         "label": "Testigos por los que vota @{name}",

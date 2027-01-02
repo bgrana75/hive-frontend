@@ -1,11 +1,14 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 
 import { ChainReadFailed } from "@/components/chain/chain-read-failed";
 import { useChainRead } from "@/components/chain/use-chain-read";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProfileTabControls } from "@/components/user/profile-post-views";
 import { UserLink } from "@/components/user/user-link";
 import { toUserRef } from "@/domain/user/user";
 
@@ -14,27 +17,72 @@ import { GovernanceViewerProvider } from "./governance-viewer";
 import { ProposalRow } from "./proposal-row";
 import { WitnessRow } from "./witness-row";
 
+const VIEWS = ["witnesses", "proposals"] as const;
+type View = (typeof VIEWS)[number];
+
 /**
- * A profile's Governance tab: whom the account votes for as witness (with rank and facts), or the
- * proxy its votes follow, and the proposals it supports, ended ones included. Both read by the
- * reader's browser from public nodes (src/client-chain/governance-reads.ts), for every reader, so the
- * server makes no chain read for this tab. The rows are the governance pages' own, so a logged-in
- * viewer can vote from here too (their own votes come from the governance viewer state).
+ * A profile's Governance tab: two in-page views (Tabs, no URL of their own), Witnesses (default:
+ * whom the account votes for as witness, with rank and facts, or the proxy its votes follow) and
+ * Proposals (the proposals it supports, ended ones included), each with its count once read. Each
+ * view reads its data when first shown and keeps it when the other is opened. Both read by the
+ * reader's browser from public nodes (src/client-chain/governance-reads.ts), for every reader, so
+ * the server makes no chain read for this tab. The rows are the governance pages' own, so a
+ * logged-in viewer can vote from here too (their own votes come from the governance viewer state).
  */
 export function AccountGovernance({ account }: { account: string }) {
+  const t = useTranslations("Profile.governance");
+  const format = useFormatter();
+  const [view, setView] = useState<View>("witnesses");
+  const [opened, setOpened] = useState<ReadonlySet<View>>(() => new Set(["witnesses"]));
+  const [counts, setCounts] = useState<Partial<Record<View, number>>>({});
+  const choose = (next: View) => {
+    setView(next);
+    setOpened((current) => (current.has(next) ? current : new Set([...current, next])));
+  };
+  const counted = (key: View) => (count: number) => setCounts((current) => (current[key] === count ? current : { ...current, [key]: count }));
   return (
     <GovernanceViewerProvider>
-      <div className="flex flex-col gap-4">
-        <AccountWitnessVotesCard account={account} />
-        <AccountProposalVotesCard account={account} />
-      </div>
+      <Tabs value={view} onValueChange={(value) => choose(value === "proposals" ? "proposals" : "witnesses")}>
+        <div className="flex flex-col gap-3">
+          <ProfileTabControls>
+            <TabsList aria-label={t("views.label")}>
+              {VIEWS.map((key) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  size="sm"
+                  aria-label={counts[key] === undefined ? undefined : t("views.withCount", { view: t(`views.${key}`), count: format.number(counts[key]) })}
+                >
+                  {t(`views.${key}`)}
+                  {counts[key] === undefined ? null : <span className="text-muted-foreground tabular-nums">{format.number(counts[key])}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </ProfileTabControls>
+          <TabsContent value="witnesses" keepMounted>
+            <AccountWitnessVotesCard account={account} onCount={counted("witnesses")} />
+          </TabsContent>
+          <TabsContent value="proposals" keepMounted>
+            {opened.has("proposals") ? <AccountProposalVotesCard account={account} onCount={counted("proposals")} /> : null}
+          </TabsContent>
+        </div>
+      </Tabs>
     </GovernanceViewerProvider>
   );
 }
 
-function AccountWitnessVotesCard({ account }: { account: string }) {
+/** Tells the tab row a view's count once its read is in. */
+function useReportCount(count: number | null, onCount: (count: number) => void) {
+  useEffect(() => {
+    if (count !== null) onCount(count);
+  }, [count, onCount]);
+}
+
+function AccountWitnessVotesCard({ account, onCount }: { account: string; onCount: (count: number) => void }) {
   const t = useTranslations("Profile.governance.witnesses");
   const read = useChainRead(`witness-votes:${account}`, async () => (await import("@/client-chain/governance-reads")).readAccountWitnessVotes(account));
+  // Under a proxy the account has no witness votes of its own: no count.
+  useReportCount(read.status === "found" && !read.value.proxy ? read.value.witnesses.witnesses.length : null, onCount);
   if (read.status === "loading") return <GovernanceRowsSkeleton label={t("loading")} />;
   if (read.status === "failed" || read.status === "missing") return <ChainReadFailed retry={read.retry} />;
   const { proxy, witnesses } = read.value;
@@ -59,9 +107,10 @@ function AccountWitnessVotesCard({ account }: { account: string }) {
   );
 }
 
-function AccountProposalVotesCard({ account }: { account: string }) {
+function AccountProposalVotesCard({ account, onCount }: { account: string; onCount: (count: number) => void }) {
   const t = useTranslations("Profile.governance.proposals");
   const read = useChainRead(`proposal-votes:${account}`, async () => (await import("@/client-chain/governance-reads")).readAccountProposalVotes(account));
+  useReportCount(read.status === "found" ? read.value.length : null, onCount);
   if (read.status === "loading") return <GovernanceRowsSkeleton label={t("loading")} />;
   if (read.status === "failed" || read.status === "missing") return <ChainReadFailed retry={read.retry} />;
   const proposals = read.value;

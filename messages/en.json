@@ -2428,6 +2428,12 @@
     "keHint": "Rewards earned ÷ Hive Power",
     "keLoading": "Reading KE…",
     "governance": {
+      "views": {
+        "label": "Governance view",
+        "witnesses": "Witnesses",
+        "proposals": "Proposals",
+        "withCount": "{view}, {count}"
+      },
       "witnesses": {
         "title": "{count, plural, =0 {Witness votes} one {# witness vote} other {# witness votes}}",
         "label": "Witnesses @{name} votes for",
