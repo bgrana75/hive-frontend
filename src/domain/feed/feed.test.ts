@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   AUTOMATED_ACCOUNT_OVERRIDES,
+  COUNTED_READER,
+  isCountedReader,
   automatedSource,
   CAPS,
   capPage,
@@ -299,5 +301,28 @@ describe("capPage", () => {
       cursor = page.cursor;
     }
     expect(new Set(seen).size).toBe(500);
+  });
+});
+
+describe("counted readers (COUNTED_READER)", () => {
+  const at = new Date("2027-01-10T00:00:00Z");
+  const daysBefore = (days: number) => new Date(at.getTime() - days * 86_400_000);
+  const reader = { createdAt: daysBefore(30), reputation: 40, automated: false };
+
+  it("counts an account at least a week old, at or above the reputation floor, not automated", () => {
+    expect(isCountedReader(reader, at)).toBe(true);
+    expect(isCountedReader({ ...reader, createdAt: daysBefore(COUNTED_READER.minAccountAgeDays) }, at)).toBe(true);
+  });
+
+  it("does not count an account younger than a week when it acted, nor one whose age is unknown", () => {
+    expect(isCountedReader({ ...reader, createdAt: daysBefore(COUNTED_READER.minAccountAgeDays - 0.01) }, at)).toBe(false);
+    expect(isCountedReader({ ...reader, createdAt: null }, at)).toBe(false);
+  });
+
+  it("does not count a flagged or automated account; a reputation not read yet, or a new account's 25, passes", () => {
+    expect(isCountedReader({ ...reader, reputation: 24 }, at)).toBe(false);
+    expect(isCountedReader({ ...reader, automated: true }, at)).toBe(false);
+    expect(isCountedReader({ ...reader, reputation: null }, at)).toBe(true);
+    expect(isCountedReader({ ...reader, reputation: 25 }, at)).toBe(true);
   });
 });

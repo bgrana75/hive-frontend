@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { COUNTED_READER } from "@/domain/feed/feed";
 import { READING } from "@/domain/interest-profile/interest-profile";
 
 /** The `read-stats` stream: one rewrite of `post_read_stats` from reading events, counts only. */
@@ -61,6 +62,16 @@ describe("rebuildReadStats", () => {
       expect(insert).toMatch(/NOT EXISTS \(SELECT 1 FROM reading_preference p WHERE p\.account = e\.account AND NOT p\.personalise\)/);
       expect(insert).toMatch(/INSERT INTO post_read_stats \(content_id, readers, opens, completion_sum, updated_at\)/);
     });
+  });
+
+  it("counts only counted readers, judged at their first event on the post (COUNTED_READER)", async () => {
+    await rebuildReadStats();
+    const insert = m.executed[1];
+    expect(insert).toContain("min(e.created_at) AS first_at");
+    expect(insert).toContain("FROM account_age ra WHERE ra.account = r.account");
+    expect(insert).toContain("ra.created_at <= r.first_at - make_interval(days => ?::int)");
+    expect(insert).toContain("NOT EXISTS (SELECT 1 FROM automated_account ra_auto WHERE ra_auto.account = r.account)");
+    expect(m.statements[1].values).toContain(COUNTED_READER.minAccountAgeDays);
   });
 
   it("casts every non-integer number it binds (Postgres would type a bare parameter as the integer column next to it)", async () => {

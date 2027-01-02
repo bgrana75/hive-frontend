@@ -188,6 +188,16 @@ export function reputationScore(raw: string | number | bigint): number {
 }
 
 /**
+ * The lowest raw reputation whose display score (`reputationScore`) is at least `score`: the inverse
+ * of the rule above, for a floor written in SQL over the stored raw value. Score 25 gives -10⁹ (a
+ * raw value down to −10⁹ still shows 25).
+ */
+export function minRawReputation(score: number): number {
+  const level = 9 + Math.abs(score - 25) / 9;
+  return score > 25 ? Math.ceil(10 ** level) : -Math.floor(10 ** level);
+}
+
+/**
  * The KE ratio ("Krampus coefficient", defined by @azircon and shown by PeakD after the reputation):
  * the author and curation rewards an account has earned in its lifetime divided by the Hive Power it
  * holds now, `(posting_rewards + curation_rewards) / own HP`. Low means the account keeps (powers up)

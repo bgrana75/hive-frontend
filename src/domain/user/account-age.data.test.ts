@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   missing: [] as string[],
   limits: [] as number[],
+  queries: [] as string[],
   hafsql: [] as { sql: string; names: string[] }[],
   rpc: [] as string[][],
   written: [] as { table: string; rows: unknown[] }[],
@@ -18,8 +19,9 @@ const created = { alice: new Date("2026-12-01T08:00:00Z"), bob: new Date("2026-0
 
 vi.mock("@/server/db", () => ({
   getDb: () => ({
-    $queryRaw: async (_strings: TemplateStringsArray, limit: number) => {
+    $queryRaw: async (strings: TemplateStringsArray, limit: number) => {
       m.limits.push(limit);
+      m.queries.push(strings.join("?"));
       return m.missing.map((author) => ({ author }));
     },
   }),
@@ -53,6 +55,7 @@ const { ACCOUNT_AGE_INGEST } = await import("./account-age");
 beforeEach(() => {
   m.missing = ["alice", "bob", "ghost"];
   m.limits = [];
+  m.queries = [];
   m.hafsql = [];
   m.rpc = [];
   m.written = [];
@@ -96,5 +99,14 @@ describe("the account-ages stream", () => {
     const result = await ingestAccountAges();
     expect(m.hafsql).toEqual([]);
     expect(result).toMatchObject({ read: 0, written: 0 });
+  });
+});
+
+describe("who gets an age", () => {
+  it("authors of mirrored content first, then readers here (an interest profile), for the counted-reader rule", async () => {
+    await ingestAccountAges();
+    expect(m.queries[0]).toContain("FROM content c");
+    expect(m.queries[0]).toContain("SELECT p.account, NULL FROM interest_profile p");
+    expect(m.queries[0]).toContain("ORDER BY newest DESC NULLS LAST");
   });
 });

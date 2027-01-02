@@ -88,6 +88,42 @@ export const CONTENT_FLOOR = {
   minReputation: 25,
 } as const;
 
+/**
+ * Who counts toward what one account's actions say to everyone else (docs/RECOMMENDER.md "Counted
+ * readers"): the likes in Hot's quality, the anonymous read counts (`post_read_stats`: read quality and
+ * For you's discovery reader budget). An account that is not a counted reader still likes, reads and
+ * is personalised normally: its own profile, its own like on the post and the public like count are
+ * untouched; it only does not raise a post for others. Against cheap farms of fresh accounts.
+ * - minAccountAgeDays: the account was at least this old when it acted (the like's or the first
+ *   event's time, so a farm has to age its accounts before they count, and a real newcomer counts
+ *   after a week). A week: Hot's window (HOT_WINDOW_DAYS), so an account made for one post's push
+ *   never counts while that post is ranked.
+ * - minReputation: CONTENT_FLOOR.minReputation, the same spam floor as for authors (flagged accounts
+ *   only; a new account is at 25 and passes). An account whose reputation is not read yet passes
+ *   (it is what hivemind gives a new account); the age has to be known.
+ * - not automated (`automated_account`).
+ * The SQL twin is `countedReaderSql` in counted-reader.data.ts, over the same constants (the floor
+ * turned into hivemind's raw value by `minRawReputation`, src/domain/user/user.ts).
+ */
+export const COUNTED_READER = {
+  minAccountAgeDays: 7,
+  minReputation: CONTENT_FLOOR.minReputation,
+} as const;
+
+/** What the counted-reader rule reads about one account. `reputation` is the display score (`reputationScore`), null when not read yet. */
+export interface ReaderFacts {
+  createdAt: Date | null;
+  reputation: number | null;
+  automated: boolean;
+}
+
+/** COUNTED_READER: true when an action the account took at `at` may count for others. Unknown age = not counted. */
+export function isCountedReader(reader: ReaderFacts, at: Date): boolean {
+  if (reader.automated || reader.createdAt === null) return false;
+  if (at.getTime() - reader.createdAt.getTime() < COUNTED_READER.minAccountAgeDays * 86_400_000) return false;
+  return reader.reputation === null || reader.reputation >= COUNTED_READER.minReputation;
+}
+
 /** An empty shell: under CONTENT_FLOOR.minWordsWithoutImage words and no image. */
 export const isEmptyShell = (wordCount: number | null, imageCount: number | null): boolean =>
   (wordCount ?? 0) < CONTENT_FLOOR.minWordsWithoutImage && (imageCount ?? 0) === 0;

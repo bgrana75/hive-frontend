@@ -160,7 +160,8 @@ below hivemind's grey reputation line, author muted in the community, hidden, au
 - `quality = 1 + ln(1 + 3·likes + 3·engaged repliers + 1·one-liner repliers)`. A replier is a distinct account
   other than the author and not an automated account (detector in docs/INGEST.md §5); engaged = wrote at least
   one reply of 8+ words. This is §6's "distinct non-bot repliers" with replies weighted by substance; likes,
-  completions and saves join when they exist (likes have no on-chain data yet, so today the term is 0).
+  completions and saves join when they exist (likes have no on-chain data yet, so today the term is 0). Since
+  2027-01-02 only likes by counted readers count here ("Counted readers" below); the like count shown is every like.
 - `penalty` multiplies: recurring series (3+ posts by the author with the same title, dates and numbers blanked,
   in 7 days) or templated body (2+ with the same body fingerprint) ×0.5, once; author is an automated account
   ×0.3; chat room (30+ human replies, 60 %+ one-liners) ×0.6.
@@ -442,7 +443,7 @@ we trust per post; not worth it before the tf-idf words prove themselves.
 
 **Read quality** (`src/domain/feed/read-quality.ts`): from `post_read_stats` (the `read-stats` stream: per post,
 distinct logged-in readers shown or opening it, readers who opened it, the sum of their completion (the profile's
-own rule, floor included, through the one SQL twin `READING_SQL.completion`), from `reading_event` of 7 days; the author's own events and accounts with personalisation off left out; rebuilt whole
+own rule, floor included, through the one SQL twin `READING_SQL.completion`), from `reading_event` of 7 days; the author's own events, accounts with personalisation off and, since 2027-01-02, accounts that are not counted readers ("Counted readers" below) left out; rebuilt whole
 every full pass, so a cleared history stops counting within 5 minutes; the privacy notice says so). Open rate and
 completion are smoothed toward the site's averages with 10 pseudo-readers and combined as
 √(open rate ÷ p₀ × completion ÷ c₀), clamped to [0.5, 2]; exactly 1 without data. Aggregate only: no account in the
@@ -559,6 +560,33 @@ before. Rules and constants in `src/domain/feed/for-you.ts` (`FOR_YOU.seen`, `wi
   reader with 2,139 in 7 days), 300,000 mirror rows: `seenStats` with the last sighting 7 ms (bitmap scan of
   `reading_event (account, created_at)`, nested loop on `content (author, permlink)`); the likes read 0.1 ms
   (`like (account, liked_at)`). No new index or migration.
+
+### Counted readers (built 2027-01-02 on `feature/feed-signals`, not yet approved)
+
+Shared quality (Hot's likes, the anonymous read counts behind read quality and For you's discovery reader budget) is
+what one account's actions say to everyone else, so a farm of fresh accounts could buy it. One definition decides who
+counts, `COUNTED_READER` / `isCountedReader` in src/domain/feed/feed.ts, with one SQL twin `countedReaderSql`
+(src/domain/feed/counted-reader.data.ts) over the same constants:
+
+- **At least 7 days old when acting** (`minAccountAgeDays`): judged at the like's time, or at the reader's first
+  event on the post, so a farm must age its accounts first and a real newcomer counts after a week. A week is Hot's
+  window: an account made to push one post never counts while that post is ranked.
+- **At or above the reputation floor** (`minReputation` = `CONTENT_FLOOR.minReputation`, 25; a spam filter only, as for
+  authors): only community-flagged accounts fall below. In SQL the floor is turned into hivemind's raw value once
+  (`minRawReputation`, user.ts: 25 ↔ raw ≥ −10⁹).
+- **Not automated** (`automated_account`).
+- **Missing data:** account ages and reputations are our `account_age` table, which only held authors. The
+  `account-ages` and `reputations` streams now also cover readers here (accounts with an interest profile: they
+  like, save, read or comment here), authors first, in the same batched reads (no per-request chain read, no new
+  query shape on HafSQL: more names in the same `= ANY` lookups, a few hundred accounts). An account with **no age
+  row is not counted** (fail closed: the age is the guard; a new reader's row arrives within a pass or two). A
+  **reputation not read yet passes** (hivemind gives a new account 25, at the floor).
+- **What does not change:** a non-counted account's like, read and impression still build its own profile and its own
+  For you, its like still shows on the post and in the public like count, and it still counts in the measurement
+  report. It only raises no post for others.
+- **Cost:** two primary-key lookups per like or per (reader, post) inside the queries that already read them (Hot's
+  candidate snapshot, the `read-stats` rebuild). No new table, index or migration.
+- Not covered: repliers (Hot's replier terms keep the automated-replier rule); the like count on cards.
 
 ### Seeded from your own history (built 2027-01-02 on `feature/feed-signals`, not yet approved)
 

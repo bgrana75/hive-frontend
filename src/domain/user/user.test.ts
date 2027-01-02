@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeUserListCursor, encodeUserListCursor, keRatio, profileMetadata, profileWebsite, reputationScore } from "./user";
+import { decodeUserListCursor, encodeUserListCursor, keRatio, profileMetadata, minRawReputation, profileWebsite, reputationScore } from "./user";
 
 describe("profileWebsite", () => {
   it("keeps http(s) links and labels them without scheme, www and trailing slash", () => {
@@ -84,5 +84,16 @@ describe("user list cursor", () => {
     for (const value of ["", "1", "1.2.3", "-1.2", "a.b", "99999999999.1", "3000000000.1", null, undefined]) {
       expect(decodeUserListCursor(value)).toBeNull();
     }
+  });
+});
+
+describe("minRawReputation", () => {
+  it("is the lowest raw value whose display score reaches the floor (the inverse of reputationScore)", () => {
+    for (const score of [10, 24, 25, 26, 40, 60]) {
+      const raw = minRawReputation(score);
+      expect(reputationScore(raw)).toBeGreaterThanOrEqual(score);
+      expect(reputationScore(raw - Math.max(1, Math.abs(raw) * 1e-6))).toBeLessThan(score);
+    }
+    expect(minRawReputation(25)).toBe(-1_000_000_000);
   });
 });

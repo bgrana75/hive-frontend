@@ -11,8 +11,8 @@ import { chainTimeSchema } from "@/lib/hive-time";
 import { ACCOUNT_AGE_INGEST, toAccountAgeRows } from "./account-age";
 
 /**
- * The `account-ages` ingest stream (docs/INGEST.md): stores when each author of mirrored content
- * created their Hive account, once (it never changes). Each pass takes the authors of mirrored
+ * The `account-ages` ingest stream (docs/INGEST.md): stores when each author of mirrored content, and
+ * each reader here, created their Hive account, once (it never changes). Each pass takes the authors of mirrored
  * posts and snaps that have no row yet, newest content first (a newcomer's first post gets its row
  * in the same light pass), at most ACCOUNT_AGE_INGEST.maxPerPass. The same query fills a fresh
  * table: no separate backfill. Two readers, one mapper (`toAccountAgeRows`) and one writer:
@@ -34,13 +34,23 @@ const ACCOUNT_AGE_WRITE: BulkWrite = {
 
 type Reader = (names: readonly string[]) => Promise<Map<string, Date>>;
 
-/** Authors of mirrored content without a stored creation time, those with the newest content first. */
+/**
+ * Accounts without a stored creation time: authors of mirrored content, those with the newest content
+ * first, then readers here (accounts with an interest profile: they like, save, read or comment here),
+ * whose age the counted-reader rule reads (COUNTED_READER, src/domain/feed/feed.ts).
+ */
 async function authorsWithoutAge(limit: number): Promise<string[]> {
   const rows = await getDb().$queryRaw<{ author: string }[]>`
-    SELECT c.author FROM content c
-    WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = c.author)
-    GROUP BY c.author
-    ORDER BY max(c.created_at) DESC
+    SELECT author FROM (
+      SELECT c.author, max(c.created_at) AS newest FROM content c
+      WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = c.author)
+      GROUP BY c.author
+      UNION ALL
+      SELECT p.account, NULL FROM interest_profile p
+      WHERE NOT EXISTS (SELECT 1 FROM account_age a WHERE a.account = p.account)
+        AND NOT EXISTS (SELECT 1 FROM content c WHERE c.author = p.account)
+    ) due
+    ORDER BY newest DESC NULLS LAST
     LIMIT ${limit}`;
   return rows.map(({ author }) => author);
 }

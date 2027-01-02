@@ -13,7 +13,7 @@ import { AUTHOR_REPUTATION_INGEST, toReputationRows } from "./account-age";
 
 /**
  * The `reputations` ingest stream (docs/INGEST.md): keeps `account_age.reputation` current for the
- * authors of posts in the candidate window (HOT_WINDOW_DAYS), those never read or read more than
+ * authors of posts in the candidate window (HOT_WINDOW_DAYS) and of readers here, those never read or read more than
  * AUTHOR_REPUTATION_INGEST.maxAgeHours ago first, at most `maxPerPass` per pass (about 2,000 authors
  * a week on 2026-12-25: one or two passes a day do any work). For you's spam floor reads it
  * (CONTENT_FLOOR.minReputation) and post cards show it next to the author's name
@@ -55,14 +55,19 @@ const REPUTATION_WRITE: BulkWrite = {
 
 type Reader = (names: readonly string[]) => Promise<Map<string, string>>;
 
-/** Authors of the window's posts whose reputation is missing or stale, the stalest first. */
+/**
+ * Authors of the window's posts, and readers here (an interest profile: the counted-reader rule reads
+ * their reputation, COUNTED_READER in src/domain/feed/feed.ts), whose reputation is missing or stale,
+ * the stalest first.
+ */
 async function authorsDue(now: Date): Promise<string[]> {
   const since = new Date(now.getTime() - HOT_WINDOW_DAYS * 86_400_000);
   const staleBefore = new Date(now.getTime() - AUTHOR_REPUTATION_INGEST.maxAgeHours * 3_600_000);
   const rows = await getDb().$queryRaw<{ account: string }[]>`
     SELECT a.account FROM account_age a
     WHERE (a.reputation_at IS NULL OR a.reputation_at < ${staleBefore})
-      AND EXISTS (SELECT 1 FROM content c WHERE c.author = a.account AND c.kind = 'POST' AND c.created_at > ${since})
+      AND (EXISTS (SELECT 1 FROM content c WHERE c.author = a.account AND c.kind = 'POST' AND c.created_at > ${since})
+        OR EXISTS (SELECT 1 FROM interest_profile p WHERE p.account = a.account))
     ORDER BY a.reputation_at NULLS FIRST
     LIMIT ${AUTHOR_REPUTATION_INGEST.maxPerPass}`;
   return rows.map(({ account }) => account);

@@ -4,13 +4,16 @@ import { Prisma } from "@/generated/prisma/client";
 
 import { reputationScore } from "@/domain/user/user";
 
+import { countedReaderSql } from "./counted-reader.data";
 import type { CapKey, HotInputs } from "./feed";
 import type { DiscoveryFacts } from "./for-you";
 
 /**
  * The ranking inputs of a mirrored post or snap (`content c`), as SQL columns, and the ONE place
  * their row becomes HotInputs. Read by Hot (post.data.ts) and by search ranking (src/domain/search),
- * so both score the same facts. Likes leave out self-likes (LIKES_SPEC §7). Reply stats not
+ * so both score the same facts. Likes leave out self-likes (LIKES_SPEC §7) and likes by accounts
+ * that were not counted readers when they liked (COUNTED_READER, feed.ts): this is Hot's quality
+ * input, never the like count shown on the card. Reply stats not
  * measured yet (null, before the first refresh by current code) fall back to the legacy
  * `human_replier_count`. No bodies: small rows.
  */
@@ -20,7 +23,8 @@ export const HOT_INPUT_COLUMNS = Prisma.sql`c.id, c.author, c.community, c.creat
   c.tags[1:5] AS tags,
   EXISTS (SELECT 1 FROM automated_account a WHERE a.account = c.author) AS automated_author,
   (SELECT count(*) FROM "like" k
-    WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author) AS likes`;
+    WHERE k.author = c.author AND k.permlink = c.permlink AND k.account <> c.author
+      AND ${countedReaderSql(Prisma.sql`k.account`, Prisma.sql`k.liked_at`)}) AS likes`;
 
 /**
  * What For you's discovery path reads beyond Hot's inputs (`DiscoveryFacts`, for-you.ts), with
