@@ -18,6 +18,14 @@ export const PUBLIC_HIVE_NODES: readonly string[] = [
 ];
 
 /**
+ * Public nodes that also serve the HAF block explorer's REST API at `/hafbe-api` (witness voters
+ * with their stake; checked on api.hive.blog 2027-01-02). Each must be in PUBLIC_HIVE_NODES, so the
+ * Content-Security-Policy already allows it (a test checks). The browser's reads only
+ * (src/client-chain/hafbe-api.ts).
+ */
+export const HAFBE_API_NODES: readonly string[] = ["https://api.hive.blog", "https://api.syncad.com"];
+
+/**
  * The HiveAuth relay the wallet library opens a WebSocket to when a reader signs in with HiveAuth
  * (Aioha's built-in default, `HAS_SERVER` in its hiveauth wrapper; it takes no option for it). Kept
  * here so the Content-Security-Policy allows exactly it; check it when upgrading @aioha/aioha.

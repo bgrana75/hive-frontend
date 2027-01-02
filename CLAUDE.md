@@ -428,8 +428,9 @@ Rules:
   fallback, cached 30 s per account; `invalidateGovernance`) and `governance.actions.ts` (Load more, lookup,
   the viewer's witnesses beyond the loaded pages `loadVotedWitnesses` over `getVotedWitnesses`, `refreshGovernance`). The viewer's state is its own per-user read, `/api/viewer/governance`, used only by these
   pages. These votes need the ACTIVE key: they go only through the one wallet dialog (`WalletActionsProvider`,
-  `needsBalances: false`), never the signer (`docs/AUTH.md` §9 "Governance votes"). The UI is
-  `src/components/governance`.
+  `needsBalances: false`), never the signer (`docs/AUTH.md` §9 "Governance votes"). Who votes for a witness, with weight (`witness-voters.ts`: the
+  block explorer's `/hafbe-api` voters, own + proxied stake) is read by the browser (`src/client-chain/governance-reads.ts`,
+  `HAFBE_API_NODES`). The UI is `src/components/governance`.
 - **Profiles** (`/@account`, `src/app/[locale]/(site)/user/[account]`): one layout (header + tab bar) over a page per tab,
   tabs `PROFILE_TABS` / lists `PROFILE_LISTS` in `src/domain/user/profile-tabs.ts`, URLs `routes.userTab` /
   `routes.userList` / `routes.userWallet` (one rewrite entry in `HIVE_PATH_REWRITES`). The header is

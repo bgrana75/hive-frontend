@@ -3,7 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { z } from "zod";
 
-import { assetSchema, decimalTextToUnits, formatUnits, unitsOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
+import { assetSchema, decimalTextToUnits, formatUnits, unitsOf, vestingGlobalsSchema, vestingRatioOf, vestsToHp, type Asset, type VestingRatio } from "@/domain/asset/asset";
 import { isAccountName } from "@/domain/content/hive-identifiers";
 import { REFUSED, refusable, shortenOnFallback, unlessRefused, type Refused } from "@/domain/source/source.data";
 import { toUserRef } from "@/domain/user/user";
@@ -60,11 +60,7 @@ export const walletAccountSchema = votingAccountsSchema.element.extend({
 });
 type WalletAccountRow = z.infer<typeof walletAccountSchema>;
 
-const globalsSchema = z.object({
-  total_vesting_fund_hive: assetSchema,
-  total_vesting_shares: assetSchema,
-  hbd_interest_rate: z.number().int().nonnegative(),
-});
+const globalsSchema = vestingGlobalsSchema.extend({ hbd_interest_rate: z.number().int().nonnegative() });
 const priceSchema = z.object({ base: assetSchema, quote: assetSchema });
 const savingsWithdrawalsSchema = z.array(
   z.object({ to: z.string(), memo: z.string().catch(""), request_id: z.number().int(), amount: assetSchema, complete: chainTime }),
@@ -111,7 +107,7 @@ async function readChainFacts(): Promise<ChainFacts> {
     hiveRpc.call("condenser_api.get_current_median_history_price", [], priceSchema, RPC_OPTIONS).catch(() => null),
   ]);
   return {
-    ratio: { fundUnits: globals.total_vesting_fund_hive.units, sharesUnits: globals.total_vesting_shares.units },
+    ratio: vestingRatioOf(globals),
     hbdInterestRate: globals.hbd_interest_rate,
     price:
       price && price.base.symbol === "HBD" && price.quote.symbol === "HIVE" && unitsOf(price.quote) > BigInt(0)

@@ -2979,7 +2979,24 @@
       },
       "votedLoading": "Leyendo el resto de tus testigos…",
       "votedError": "No se pudieron leer algunos de tus testigos ahora.",
-      "retry": "Intentar de nuevo"
+      "retry": "Intentar de nuevo",
+      "voters": {
+        "open": "Votantes",
+        "openLabel": "Quién vota por @{name}",
+        "title": "Quién vota por @{name}",
+        "sort": "Ordenar votantes",
+        "sorts": {
+          "weight": "Mayor peso",
+          "newest": "Más recientes"
+        },
+        "total": "{count, plural, one {# cuenta vota directamente} other {# cuentas votan directamente}}",
+        "list": "Votantes",
+        "empty": "Nadie vota por este testigo.",
+        "error": "No se pudieron cargar los votantes.",
+        "weight": "{amount}",
+        "proxied": "incl. {amount} por proxy",
+        "hint": "El peso es el Hive Power propio del votante más el Hive Power que otros le confían como proxy. Las cuentas que votan mediante un proxy cuentan dentro del peso de su proxy."
+      }
     },
     "viewer": {
       "title": "Tus votos de testigos",

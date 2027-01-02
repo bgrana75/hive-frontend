@@ -24,6 +24,7 @@ import { WitnessViewerCard } from "./witness-viewer-card";
 const m = vi.hoisted(() => ({
   refreshGovernance: vi.fn(),
   loadVotedWitnesses: vi.fn(),
+  readWitnessVoters: vi.fn(),
   loadMyWallet: vi.fn(),
   checkAccountExists: vi.fn(),
   router: { refresh: vi.fn(), replace: vi.fn(), push: vi.fn() },
@@ -38,6 +39,7 @@ vi.mock("@/domain/governance/governance.actions", () => ({
   lookupWitness: vi.fn(),
   loadVotedWitnesses: m.loadVotedWitnesses,
 }));
+vi.mock("@/client-chain/governance-reads", () => ({ readWitnessVoters: m.readWitnessVoters }));
 vi.mock("@/domain/wallet/wallet.actions", () => ({
   refreshWallet: vi.fn(),
   loadMyWallet: m.loadMyWallet,
@@ -221,6 +223,35 @@ describe("Your votes filter", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByText("Some of your witnesses could not be read just now.")).toBeNull());
     expect(m.loadVotedWitnesses).toHaveBeenLastCalledWith(["faraway"]);
+  });
+});
+
+describe("who votes for a witness", () => {
+  it("opens the voters, heaviest first with weight and the proxied part, then newest and more pages", async () => {
+    const voter = (name: string, weight: string, proxied: string) => ({
+      voter: { name, avatarUrl: "", profileUrl: `/@${name}` },
+      weightHp: { units: weight, symbol: "HP" as const },
+      proxiedHp: { units: proxied, symbol: "HP" as const },
+      votedAt: "2026-12-01T00:00:00.000Z",
+    });
+    m.readWitnessVoters.mockImplementation(async (_w: string, _sort: string, cursor: string | null) =>
+      cursor
+        ? { voters: [voter("third", "1000", "0")], next: null, total: 3, asOf: "2026-12-28T00:00:00.000Z" }
+        : { voters: [voter("whale", "12500000000", "10000000000"), voter("minnow", "2000", "0")], next: "2", total: 3, asOf: "2026-12-28T00:00:00.000Z" },
+    );
+    const user = await renderGovernance(viewer());
+    await user.click(screen.getByRole("button", { name: "Who votes for @gtg" }));
+    const list = await screen.findByRole("list", { name: "Voters" });
+    expect(m.readWitnessVoters).toHaveBeenCalledWith("gtg", "weight", null);
+    expect(within(list).getAllByRole("listitem").map((row) => row.getAttribute("data-account"))).toEqual(["whale", "minnow"]);
+    expect(within(list).getByText("12.5M HP")).toBeTruthy();
+    expect(within(list).getByText("incl. 10M HP proxied")).toBeTruthy();
+    expect(screen.getByText("3 accounts vote directly")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(3));
+    await user.click(screen.getByRole("tab", { name: "Newest" }));
+    await waitFor(() => expect(m.readWitnessVoters).toHaveBeenLastCalledWith("gtg", "newest", null));
   });
 });
 

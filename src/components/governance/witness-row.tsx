@@ -14,10 +14,11 @@ import { formatAmountCompact, formatAmountWithSymbol } from "@/domain/wallet/wal
 import { GovernanceFacts } from "./governance-facts";
 import { useGovernanceViewer } from "./governance-viewer";
 import { GovernanceVoteButton, VotedBadge } from "./governance-vote-button";
+import { WitnessVotersButton } from "./witness-voters";
 
 /**
  * A witness in the list: rank, avatar and name, its state (disabled, inactive, the viewer's vote),
- * Vote / Remove vote; then its facts: approval in HP, version, last block, missed blocks, price
+ * Vote / Remove vote and Voters (who votes for it, with weight); then its facts: approval in HP, version, last block, missed blocks, price
  * feed, announcement. One layout at every width (rows, never a table), wrapping on phones.
  */
 export function WitnessRow({ witness, asOf }: { witness: Witness; asOf: string }) {
@@ -72,7 +73,10 @@ export function WitnessRow({ witness, asOf }: { witness: Witness; asOf: string }
         </span>
         <GovernanceFacts facts={facts} />
       </div>
-      <GovernanceVoteButton kind="witnesses" voted={voted} disabled={blocked} values={{ name }} onPress={() => voteWitness(name, !voted)} />
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <GovernanceVoteButton kind="witnesses" voted={voted} disabled={blocked} values={{ name }} onPress={() => voteWitness(name, !voted)} />
+        <WitnessVotersButton witness={name} />
+      </div>
     </li>
   );
 }

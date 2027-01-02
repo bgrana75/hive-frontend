@@ -173,6 +173,15 @@ export interface VestingRatio {
   sharesUnits: string;
 }
 
+/** The two fields of `get_dynamic_global_properties` the share price is made of (server and browser reads). */
+export const vestingGlobalsSchema = z.object({ total_vesting_fund_hive: assetSchema, total_vesting_shares: assetSchema });
+
+/** The share price from those fields. */
+export const vestingRatioOf = (globals: z.infer<typeof vestingGlobalsSchema>): VestingRatio => ({
+  fundUnits: globals.total_vesting_fund_hive.units,
+  sharesUnits: globals.total_vesting_shares.units,
+});
+
 /** micro-VESTS → milli-HIVE (HP), floored. */
 export function vestsToHp(vests: bigint, ratio: VestingRatio): bigint {
   const shares = BigInt(ratio.sharesUnits);

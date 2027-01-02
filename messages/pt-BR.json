@@ -2979,7 +2979,24 @@
       },
       "votedLoading": "Lendo o restante das suas testemunhas…",
       "votedError": "Não foi possível ler algumas das suas testemunhas agora.",
-      "retry": "Tentar de novo"
+      "retry": "Tentar de novo",
+      "voters": {
+        "open": "Eleitores",
+        "openLabel": "Quem vota em @{name}",
+        "title": "Quem vota em @{name}",
+        "sort": "Ordenar eleitores",
+        "sorts": {
+          "weight": "Maior peso",
+          "newest": "Mais recentes"
+        },
+        "total": "{count, plural, one {# conta vota diretamente} other {# contas votam diretamente}}",
+        "list": "Eleitores",
+        "empty": "Ninguém vota nesta testemunha.",
+        "error": "Não foi possível carregar os eleitores.",
+        "weight": "{amount}",
+        "proxied": "incl. {amount} via proxy",
+        "hint": "O peso é o Hive Power da própria conta mais o Hive Power delegado a ela como proxy. Contas que votam por um proxy contam dentro do peso do proxy."
+      }
     },
     "viewer": {
       "title": "Seus votos em testemunhas",

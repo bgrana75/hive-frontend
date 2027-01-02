@@ -2979,7 +2979,24 @@
       },
       "votedLoading": "Reading the rest of your witnesses…",
       "votedError": "Some of your witnesses could not be read just now.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "voters": {
+        "open": "Voters",
+        "openLabel": "Who votes for @{name}",
+        "title": "Who votes for @{name}",
+        "sort": "Sort voters",
+        "sorts": {
+          "weight": "Heaviest",
+          "newest": "Newest"
+        },
+        "total": "{count, plural, one {# account votes directly} other {# accounts vote directly}}",
+        "list": "Voters",
+        "empty": "No one votes for this witness.",
+        "error": "The voters could not load.",
+        "weight": "{amount}",
+        "proxied": "incl. {amount} proxied",
+        "hint": "Weight is the voter's own Hive Power plus the Hive Power proxied to them. Accounts voting through a proxy count inside their proxy's weight."
+      }
     },
     "viewer": {
       "title": "Your witness votes",
